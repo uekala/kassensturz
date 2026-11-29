@@ -42,6 +42,16 @@ class EBError(UserFacingError):
         c = (self.code or "").upper()
         return "SESSION" in c and any(w in c for w in ("EXPIRED", "CLOSED", "INVALID", "NOT_FOUND", "DOES_NOT_EXIST", "REVOKED"))
 
+    @property
+    def rate_limited(self) -> bool:
+        """Die Bank lässt für heute keine weiteren Abrufe zu – dann nicht weiter fragen."""
+        return self.status == 429 or (self.code or "").upper() == "ASPSP_RATE_LIMIT_EXCEEDED"
+
+
+RATE_LIMIT_TEXT = "Die Bank erlaubt ohne dich nur wenige Abrufe pro Tag. Versuch es später noch einmal."
+# Fehlercodes von Enable Banking, wenn die Bank selbst nicht oder fehlerhaft antwortet.
+BANK_DOWN_CODES = {"ASPSP_ERROR", "ASPSP_TIMEOUT"}
+
 
 # --- Zugangsdaten und Anfragen -----------------------------------------------------------
 
@@ -84,11 +94,25 @@ def _explain(status: int, data: dict | None, text: str) -> EBError:
     msg = str(data.get("message") or data.get("detail") or text or "")[:300]
     if status == 401:
         return EBError("Enable Banking lehnt die Anmeldung ab. Prüfe App-ID und Schlüssel.", status, code)
-    if status == 429:
-        return EBError("Die Bank erlaubt ohne dich nur wenige Abrufe pro Tag. Versuch es später noch einmal.", status, code)
     err = EBError(f"Enable Banking meldet einen Fehler ({status}): {msg}", status, code)
+    if err.rate_limited:
+        return EBError(RATE_LIMIT_TEXT, status, code)
     if err.session_gone:
         return EBError("Die Freigabe bei der Bank ist abgelaufen oder wurde widerrufen. Erneuere sie unter Konten.", status, code)
+    upper = code.upper()
+    if upper in BANK_DOWN_CODES:
+        return EBError(f"Die Bank hat über Enable Banking gerade nicht geantwortet (Code {code}). Meist ist das eine "
+                       "kurze Störung bei der Bank. Versuch es später noch einmal.", status, code)
+    if status in (408, 500, 502, 503, 504):
+        return EBError(f"Enable Banking hat gerade nicht geantwortet (Code {code or status}). Meist ist das eine kurze "
+                       "Störung. Versuch es später noch einmal.", status, code)
+    if upper == "ASPSP_PSU_ACTION_REQUIRED":
+        return EBError("Die Bank verlangt eine Aktion von dir, bevor sie wieder Daten herausgibt. Melde dich einmal im "
+                       "Online-Banking oder in der App der Bank an und bestätige dort offene Hinweise; hilft das nicht, "
+                       "erneuere die Freigabe unter Konten.", status, code)
+    if upper == "ASPSP_ACCOUNT_NOT_ACCESSIBLE":
+        return EBError("Die Bank gibt dieses Konto über die Freigabe nicht heraus. Erneuere die Freigabe unter Konten und "
+                       "wähle das Konto dabei mit aus.", status, code)
     return err
 
 
@@ -107,8 +131,13 @@ def call(method: str, path: str, *, db: Database | None = None, params=None, bod
             headers["Psu-User-Agent"] = psu["ua"][:200]
     try:
         r = requests.request(method, f"{API}{path}", params=params, json=body, headers=headers, timeout=40)
+    except requests.Timeout as exc:
+        raise EBError("Enable Banking hat nicht rechtzeitig geantwortet. Versuch es später noch einmal.") from exc
     except requests.RequestException as exc:
-        raise EBError(f"Enable Banking ist nicht erreichbar: {exc}") from exc
+        # Für die Oberfläche ohne die lange technische Meldung; die steht im Protokoll.
+        log.info("Enable Banking nicht erreichbar: %s", exc)
+        raise EBError(f"Enable Banking ist nicht erreichbar ({exc.__class__.__name__}). Prüfe die Internetverbindung "
+                      "von Home Assistant und versuch es später noch einmal.") from exc
     try:
         data = r.json() if r.content else {}
     except ValueError:
@@ -464,7 +493,7 @@ def _sync(job: Job, eb_id: int, psu: dict | None) -> dict:
                 try:
                     txs = fetch_transactions(db, acc["eb_uid"], start, psu)
                 except EBError as exc:
-                    if exc.status in (400, 422) and not exc.session_gone:
+                    if exc.status in (400, 422) and not exc.session_gone and not exc.rate_limited:
                         # Viele Banken liefern ältere Umsätze nur kurz nach der Freigabe – dann eben 89 Tage
                         txs = fetch_transactions(db, acc["eb_uid"], date.today() - timedelta(days=89), psu)
                     else:
@@ -477,7 +506,7 @@ def _sync(job: Job, eb_id: int, psu: dict | None) -> dict:
                 if bal:
                     meta = {"balance_cents": bal[0], "balance_date": bal[1]}
             except EBError as exc:
-                if exc.session_gone or exc.status == 429:
+                if exc.session_gone or exc.rate_limited:
                     raise
                 log.info("Kontostand nicht verfügbar: %s", exc)
             r = ledger.import_rows(db, acc["id"], rows, "openbanking", f"Open Banking {sess['aspsp_name']}", meta)

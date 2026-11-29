@@ -126,3 +126,41 @@ def test_budget_jump_over_both_levels_reports_both(db):
 def _tx(acc, day, cents, cat, tag):
     return {"account_id": acc, "booking_date": day, "amount_cents": cents, "counterparty": "Erfundener Laden",
             "purpose": "Test", "category_id": cat, "hash": f"test-{tag}", "source": "manuell"}
+
+
+class _Answer:
+    def __init__(self, status, text):
+        self.status_code, self.text = status, text
+
+
+def _fake_ha(monkeypatch, answers):
+    """Home Assistant, das der Reihe nach mit den angegebenen Antworten reagiert; zählt die Anfragen."""
+    calls = []
+
+    def post(url, **kwargs):
+        calls.append(url)
+        return answers[min(len(calls), len(answers)) - 1]
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "erfundenes-token")
+    monkeypatch.setattr(ha, "_down_until", 0.0)
+    monkeypatch.setattr(ha.requests, "post", post)
+    return calls
+
+
+def test_restarting_home_assistant_is_reported_once(monkeypatch, caplog):
+    for answer in (_Answer(502, "502: Bad Gateway"),
+                   _Answer(400, '{"result":"error","message":"System is not ready with state: shutdown"}')):
+        calls = _fake_ha(monkeypatch, [answer])
+        caplog.clear()
+        sent = [ha._post(f"/states/sensor.kassensturz_test_{i}", {"state": 1}) for i in range(5)]
+        # Vorher: fünf Anfragen und fünf Warnungen, je Sensor eine. Jetzt: eine Anfrage, eine Warnung.
+        assert sent == [False] * 5
+        assert len(calls) == 1
+        assert len([r for r in caplog.records if r.name == "kassensturz.ha"]) == 1
+        assert "nicht bereit" in caplog.text
+
+
+def test_other_errors_do_not_block_the_next_sensor(monkeypatch):
+    calls = _fake_ha(monkeypatch, [_Answer(400, '{"message":"Erfundener Fehler"}'), _Answer(200, "{}")])
+    assert ha._post("/states/sensor.kassensturz_kaputt", {"state": "x"}) is False
+    assert ha._post("/states/sensor.kassensturz_gut", {"state": 1}) is True
+    assert len(calls) == 2

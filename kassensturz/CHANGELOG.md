@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.79
+
+- Open Banking: Antwortet die Bank nicht, verlangt sie eine Aktion von dir oder gibt sie ein Konto nicht heraus, sagt Kassensturz das jetzt verständlich auf Deutsch statt mit der englischen Meldung von Enable Banking. Ist Enable Banking nicht erreichbar, steht dort ein kurzer Hinweis statt der langen technischen Meldung.
+- Open Banking: Meldet die Bank ihr Tageslimit mit eigenem Fehlercode, fragt Kassensturz nicht mehr gleich ein zweites Mal nach.
+- Startet Home Assistant neu, steht im Protokoll eine Warnung statt einer für jeden Sensor.
+- Anleitung: Alle Optionen in der Tabelle, Klarna und Advanzia in der Liste der Datei-Importe.
+- Abhängigkeiten aktualisiert: uvicorn 0.55.0, pypdf 7.2.0.
+
 ## 0.3.78
 
 - Weboberfläche auf schmalen Handys: Die Übersicht war immer mindestens 375 px breit. Auf 360-px-Handys liefen Beträge, „Prüfen“ und das Diagramm über den Rand. Jetzt passt sie ab 320 px.

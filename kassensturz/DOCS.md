@@ -92,6 +92,8 @@ Für Konten, die weder Open Banking noch FinTS abdecken, und als Alternative fü
 | Revolut | CSV | Konto → Kontoauszug → Excel/CSV |
 | PayPal | CSV | Aktivitäten → Kontoauszüge → Benutzerdefiniert |
 | American Express | CSV | Umsätze → Herunterladen |
+| Klarna | CSV | Dateiname mit „klarna“, Spalten lassen sich im Import zuordnen |
+| Advanzia | PDF-Monatsabrechnung | siehe Abschnitt „Advanzia-Kreditkarte“ unten |
 | alle anderen | CSV mit Datum und Betrag | Spalten lassen sich im Import zuordnen |
 
 Kassensturz merkt sich die Spaltenzuordnung je Dateiformat. Überlappende Zeiträume sind kein Problem: Pro Tag und Betrag wird nur
@@ -671,7 +673,11 @@ actions:
 | `events` | Ereignisse für Automationen senden (Standard: an) |
 | `large_transaction` | Betrag in Euro, ab dem eine Abbuchung als groß gilt (Standard: 500, 0 schaltet ab) |
 | `warn_threshold` | Warnung, wenn die Prognose unter diesen Betrag in Euro fällt |
+| `cancellation_reminder_days` | Tage vor Ende einer Kündigungsfrist, an denen Kassensturz erinnert, kommagetrennt (Standard: `45,21,7`, erlaubt 1 bis 365) |
 | `import_folder` | Eingangsordner, Standard `/share/kassensturz`; leer lässt ihn aus |
+| `trusted_proxies` | Nur für die Handy-App: IP-Adressen oder Netze der Proxys, über die sie per HTTPS kommt, z. B. `172.30.32.1/32` für den Tailscale-Service (Standard: leer) |
+| `mobile_client_networks` | Nur für die Handy-App: private Netze, aus denen Geräte die App direkt per HTTPS erreichen dürfen (Standard: leer) |
+| `mobile_server_url` | Nur für die Handy-App: HTTPS-Adresse ohne Pfad für den QR-Code zum Koppeln; leer schaltet den QR-Code ab |
 
 ## Datenschutz
 

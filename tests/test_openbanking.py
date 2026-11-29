@@ -160,3 +160,64 @@ def test_consent_without_accounts_is_not_saved(db, monkeypatch, renew):
     assert ("DELETE", "/sessions/ks-test-neu") in calls
     rows = db.query("SELECT session_id FROM eb_sessions")
     assert rows == ([{"session_id": "ks-test-alt"}] if renew else [])
+
+
+@pytest.mark.parametrize(("status", "data", "expected"), [
+    (503, {"code": 503, "error": "ASPSP_TIMEOUT", "message": "ASPSP timeout"}, "Die Bank hat über Enable Banking gerade nicht geantwortet (Code ASPSP_TIMEOUT)"),
+    (422, {"code": 422, "error": "ASPSP_ERROR", "message": "ASPSP error"}, "kurze Störung bei der Bank"),
+    (502, None, "Enable Banking hat gerade nicht geantwortet (Code 502)"),
+    (422, {"code": 422, "error": "ASPSP_PSU_ACTION_REQUIRED", "message": "PSU action required"}, "Aktion von dir"),
+    (422, {"code": 422, "error": "ASPSP_ACCOUNT_NOT_ACCESSIBLE", "message": "Account not accessible"}, "Konto dabei mit aus"),
+    (422, {"code": 422, "error": "ASPSP_RATE_LIMIT_EXCEEDED", "message": "Rate limit"}, "nur wenige Abrufe pro Tag"),
+    (429, {}, "nur wenige Abrufe pro Tag"),
+    # Unverändert: abgelaufene Freigabe, falsche Anmeldung und alles Unbekannte
+    (422, {"code": 422, "error": "EXPIRED_SESSION", "message": "Session is expired"}, "abgelaufen oder wurde widerrufen"),
+    (401, {"code": 401, "message": "Invalid JWT"}, "Prüfe App-ID und Schlüssel"),
+    (422, {"code": 422, "error": "WRONG_REQUEST_PARAMETERS", "message": "Erfundene Meldung"},
+     "Enable Banking meldet einen Fehler (422): Erfundene Meldung"),
+])
+def test_bank_errors_are_explained_in_plain_words(status, data, expected):
+    from kassensturz import openbanking
+
+    err = openbanking._explain(status, data, "Erfundener Text")
+    assert expected in str(err)
+    assert err.status == status
+    assert err.rate_limited == ("wenige Abrufe" in expected)
+
+
+def test_rate_limit_by_error_code_stops_without_another_request(client, bank):
+    from kassensturz import fints_sync, openbanking
+
+    client.put("/api/eb/config", json={"app_id": eb_mock.APP_ID, "private_key": bank.pem})
+    auth = client.post("/api/eb/auth", json={"aspsp": "N26", "country": "DE"}).json()
+    # Manche Banken melden das Tageslimit nicht mit 429, sondern mit 422 und eigenem Code.
+    bank.failures = {"transactions": (422, "ASPSP_RATE_LIMIT_EXCEEDED")}
+    r = client.post("/api/eb/complete", json={"text": f"https://enablebanking.com/?code=good-5&state={auth['state']}"}).json()
+    job = _wait(fints_sync.JOBS[r["job"]["id"]])
+    assert job.state == "error" and job.error == openbanking.RATE_LIMIT_TEXT
+    # Vorher fragte Kassensturz gleich noch einmal mit 89 Tagen nach; jetzt bleibt es bei einer Anfrage.
+    assert len([q for q in bank.requests if q[1] == "/accounts/acc-1/transactions"]) == 1
+    assert not [q for q in bank.requests if q[1] == "/accounts/acc-1/balances"]
+
+
+def test_unreachable_enable_banking_has_a_short_message(db, monkeypatch):
+    import requests
+
+    from kassensturz import openbanking
+
+    pem, _ = eb_mock.make_key()
+    openbanking._token_cache.clear()
+
+    def refuse(*args, **kwargs):
+        raise requests.ConnectionError("HTTPSConnectionPool(host='api.example.invalid', port=443): Max retries exceeded")
+    monkeypatch.setattr(openbanking.requests, "request", refuse)
+    with pytest.raises(openbanking.EBError) as refused:
+        openbanking.call("GET", "/application", db=db, app_id=eb_mock.APP_ID, pem=pem)
+    assert str(refused.value).startswith("Enable Banking ist nicht erreichbar (ConnectionError).")
+    assert "HTTPSConnectionPool" not in str(refused.value)
+
+    def slow(*args, **kwargs):
+        raise requests.ReadTimeout("Read timed out. (read timeout=40)")
+    monkeypatch.setattr(openbanking.requests, "request", slow)
+    with pytest.raises(openbanking.EBError, match="nicht rechtzeitig geantwortet"):
+        openbanking.call("GET", "/application", db=db, app_id=eb_mock.APP_ID, pem=pem)
