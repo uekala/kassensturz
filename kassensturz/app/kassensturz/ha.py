@@ -27,6 +27,12 @@ def available() -> bool:
 _down_until = 0.0
 
 
+def _not_ready(r: requests.Response) -> bool:
+    """Home Assistant startet gerade neu oder fährt herunter: Der Supervisor meldet 502 bis 504,
+    Home Assistant selbst 400 mit „System is not ready“."""
+    return r.status_code in (502, 503, 504) or (r.status_code == 400 and "not ready" in r.text.lower())
+
+
 def _post(path: str, payload: dict) -> bool:
     global _down_until
     token = _token()
@@ -35,6 +41,12 @@ def _post(path: str, payload: dict) -> bool:
     try:
         r = requests.post(f"{API}{path}", json=payload, timeout=8, headers={"Authorization": f"Bearer {token}"})
         if r.status_code >= 400:
+            if _not_ready(r):
+                # Die übrigen Sensoren würden genauso abgewiesen: einmal melden statt für jeden einzeln.
+                _down_until = time.time() + 120
+                log.warning("Home Assistant ist gerade nicht bereit (%s), vermutlich ein Neustart; zwei Minuten "
+                            "lang keine weiteren Anfragen.", r.status_code)
+                return False
             log.warning("Home Assistant antwortet %s auf %s: %s", r.status_code, path, r.text[:200])
             return False
         return True

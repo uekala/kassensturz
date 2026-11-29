@@ -28,6 +28,8 @@ class Bank:
         self.history_limit_days = 90   # ältere Umsätze nur direkt nach der Freigabe
         self.fresh = set()
         self.always_limit = False
+        # Antwortet bei einem Endpunkt des Kontos mit einem Fehler: {"balances": (422, "ASPSP_ERROR")}
+        self.failures = {}
         self.requests = []
         self.code_counter = 0
         today = date.today()
@@ -95,6 +97,9 @@ def start(bank: Bank):
             if u.path.startswith("/accounts/acc-1/"):
                 if bank.expired:
                     return self._send(422, {"code": 422, "error": "EXPIRED_SESSION", "message": "Session is expired"})
+                failure = bank.failures.get(u.path.rsplit("/", 1)[-1])
+                if failure:
+                    return self._send(failure[0], {"code": failure[0], "error": failure[1], "message": "Erfundener Fehler"})
                 if u.path.endswith("/balances"):
                     return self._send(200, {"balances": [
                         {"balance_type": "ITAV", "balance_amount": {"amount": "1000.00", "currency": "EUR"}},
