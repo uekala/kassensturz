@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.15 ist die Version im Add-on-Image (python:3.15-slim-bookworm).
+        # 3.14 ist die Version im Add-on-Image (python:3.14-slim-trixie).
         python-version: ["3.14"]
     steps:
       - name: Check out repository
