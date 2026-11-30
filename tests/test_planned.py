@@ -187,7 +187,8 @@ def test_person_sees_only_plans_on_own_and_shared_accounts(db, giro):
 
 def test_mobile_forecast_reports_planned_part(db, giro):
     from kassensturz import mobile_read
-    planned.create(db, {"label": "Erfundene Rechnung", "cents": 12300, "due_date": day(1), "account_id": giro})
+    # Heute fällig: zählt an jedem Tag, auch wenn der Zeitraum der Prognose heute endet.
+    planned.create(db, {"label": "Erfundene Rechnung", "cents": 12300, "due_date": day(0), "account_id": giro})
     dto = mobile_read._forecast_dto(analytics.forecast(db))
     assert dto["planned_out_cents"] == -12300
     assert any(u["name"] == "Erfundene Rechnung" and u["interval"] is None for u in dto["upcoming"])

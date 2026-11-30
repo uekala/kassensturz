@@ -118,6 +118,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/sync/answer"): "Rückfrage der Bank beim Abruf beantwortet",
     ("POST", "/api/v1/banks/renew/complete"): "Bankfreigabe erneuert",
     ("POST", "/api/v1/accounts"): "Bargeld-Konto angelegt",
+    ("POST", "/api/v1/import"): "Datei vom Handy importiert",
     ("PUT", "/api/v1/accounts/{account_id}/value"): "Wert eingetragen",
     ("POST", "/api/v1/transactions"): "Buchung angelegt",
     ("PATCH", "/api/v1/transactions/{tx_id}"): "Buchung geändert",
