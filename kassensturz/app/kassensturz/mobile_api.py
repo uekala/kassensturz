@@ -631,7 +631,8 @@ def _sync_public(state: dict, renew: bool = False) -> dict:
     return {
         "sources": [
             {"name": s["name"], "last_sync": s["last_sync"], "state": s["state"], "days_left": s["days_left"],
-             "accounts": s["accounts"], "renew": s.get("renew") if renew else None}
+             "accounts": s["accounts"], "renew": s.get("renew") if renew else None,
+             "stale_days": s.get("stale_days")}
             for s in state["sources"]
         ],
         "last_sync": state["last_sync"],
