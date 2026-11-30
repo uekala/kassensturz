@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.80
+
+- Kontoauszug vom Handy: Die App (ab 0.3.45) schickt eine Datei direkt an Kassensturz, ohne Umweg über Home Assistant.
+  Gelesen werden die Advanzia-Abrechnung als PDF, CAMT, MT940, CSV-Exporte bekannter Banken und jedes Format, das in der
+  Weboberfläche schon einmal zugeordnet wurde. Findet Kassensturz das Konto nicht von selbst, fragt die App danach.
+  Ein unbekanntes CSV-Format und der Finanzguru-Export bleiben in der Weboberfläche.
+- Prognose: Eine geplante Ausgabe, die heute oder früher fällig war und noch offen ist, zählt jetzt auch dann in „Frei
+  verfügbar“, wenn der Zeitraum heute endet (letzter Tag des Monats, Tag vor dem Gehalt).
+
 ## 0.3.79
 
 - Open Banking: Antwortet die Bank nicht, verlangt sie eine Aktion von dir oder gibt sie ein Konto nicht heraus, sagt Kassensturz das jetzt verständlich auf Deutsch statt mit der englischen Meldung von Enable Banking. Ist Enable Banking nicht erreichbar, steht dort ein kurzer Hinweis statt der langen technischen Meldung.

@@ -57,6 +57,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const syncTanCapability = 'sync.tan';
   static const yearCapability = 'year';
   static const reportCapability = 'report';
+  static const importCapability = 'import';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -394,6 +395,10 @@ class MobileConnectionController extends ChangeNotifier {
   /// Ob der Server diesem Handy das Änderungsprotokoll zeigt.
   bool get canShowChanges =>
       _capabilities.contains(changesCapability) && !isReadOnly;
+
+  /// Ob dieses Handy Kontoauszüge an den Server schicken darf.
+  bool get canImportStatements =>
+      _capabilities.contains(importCapability) && !isReadOnly;
 
   /// Ob der Server diesem Handy Projekte zeigt.
   bool get canShowProjects => _capabilities.contains(projectsCapability);
@@ -1005,6 +1010,26 @@ class MobileConnectionController extends ChangeNotifier {
       return null;
     } catch (error) {
       return _describeFailure(error);
+    }
+  }
+
+  /// Schickt einen Kontoauszug an den Server und lädt danach die Zahlen neu.
+  /// Auf dem Gerät bleibt nichts.
+  Future<({Map<String, dynamic>? result, String? error})> importStatement(
+    String filename,
+    Uint8List bytes, {
+    int? accountId,
+  }) async {
+    try {
+      final result = await _apiClient.importStatement(
+        filename,
+        bytes,
+        accountId: accountId,
+      );
+      if (result['status'] != 'choose_account') await loadFinancialData();
+      return (result: result, error: null);
+    } catch (error) {
+      return (result: null, error: await _describeFailure(error));
     }
   }
 

@@ -26,8 +26,10 @@ from . import (
     charging,
     expected,
     household,
+    importers,
     ledger,
     loans,
+    mobile_import,
     mobile_read,
     mobile_write,
     openbanking,
@@ -99,6 +101,8 @@ CAPABILITIES = (
     "year",
     # Monatsbericht und Jahresrückblick als PDF
     "report",
+    # Kontoauszug-Datei vom Handy importieren
+    "import",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -882,6 +886,50 @@ def delete_transaction(tx_id: str, request: Request):
         audit.note(f"Buchung gelöscht: {audit.tx_label(before)}", before["account_id"])
     services.schedule_refresh()
     return {"ok": True}
+
+
+@router.post("/api/v1/import")
+async def import_statement(request: Request, filename: str = Query(default="", max_length=200),
+                           account_id: str | None = Query(default=None, max_length=18)):
+    """Einen Kontoauszug importieren. Der Inhalt der Anfrage ist die rohe Datei.
+
+    Ohne ``account_id`` sucht Kassensturz das Konto selbst; findet es keines, kommt
+    ``status: choose_account`` zurück und die App schickt die Datei mit Konto noch einmal.
+    """
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed_account = None
+    if account_id is not None:
+        parsed_account = _transaction_id(account_id)
+        if parsed_account is None:
+            return _not_found("Konto")
+    limit = importers.MAX_IMPORT_BYTES
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        return _error(413, "too_large", "Die Datei ist größer als 25 MB.")
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > limit:
+            return _error(413, "too_large", "Die Datei ist größer als 25 MB.")
+    db = get_db()
+    if parsed_account is not None and mobile_import._account(db, device.person_id, parsed_account) is None:
+        return _not_found("Konto")
+    try:
+        result = mobile_import.import_file(db, device.person_id, bytes(data), filename, parsed_account)
+    except mobile_import.MobileImportError as error:
+        return _error(error.status, "invalid_request", error.message)
+    if result["status"] == "choose_account":
+        audit.skip()
+        return result
+    if result["status"] == "imported":
+        audit.note(f"Datei „{(filename or 'ohne Namen')[:60]}“ vom Handy importiert: {result['added']} neue Buchungen "
+                   f"auf „{result['account']['name']}“", result["account"]["id"])
+    else:
+        audit.subject(f"{result['added']} neu")
+    services.schedule_refresh()
+    return result
 
 
 @router.get("/api/v1/transactions/{tx_id}/receipts")

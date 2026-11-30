@@ -76,7 +76,9 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     in_period = [u for u in upcoming if u["date"] <= period_end.isoformat()]
     fixed_out = sum(u["amount_cents"] for u in in_period if u["amount_cents"] < 0)
     fixed_in = sum(u["amount_cents"] for u in in_period if u["amount_cents"] > 0)
-    planned_out = sum(p["amount_cents"] for p in plans if p["date"] <= period_end.isoformat())
+    # Was heute oder früher fällig war und noch offen ist, steht mit dem Datum von morgen in der Liste. Es zählt
+    # trotzdem in diesen Zeitraum, auch am letzten Tag des Monats oder am Tag vor dem Gehalt.
+    planned_out = sum(p["amount_cents"] for p in plans if p["late"] or p["date"] <= period_end.isoformat())
     buffer = int(db.get_setting("buffer_cents", 0) or 0)
     days_left = (period_end - today).days + 1
     # Rücklage für seltene Kosten: immer ausgewiesen, abgezogen nur auf Wunsch. Wer sie auf
