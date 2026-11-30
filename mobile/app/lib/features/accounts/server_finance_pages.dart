@@ -12,12 +12,20 @@ import '../projects/projects_page.dart';
 import 'account_value_sheet.dart';
 import 'loan_sheet.dart';
 import 'net_worth_trend.dart';
+import 'statement_import.dart';
 
 /// Konten, wie der Server sie meldet; verwaltet werden sie in Home Assistant.
 class ServerAccountsPage extends StatelessWidget {
-  const ServerAccountsPage({required this.controller, super.key});
+  const ServerAccountsPage({
+    required this.controller,
+    this.statementPicker = pickStatementFile,
+    super.key,
+  });
 
   final MobileConnectionController controller;
+
+  /// Woher ein Kontoauszug kommt; in Tests ersetzt.
+  final StatementPicker statementPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +120,21 @@ class ServerAccountsPage extends StatelessWidget {
                 child: const Text('Wer hat was geändert?'),
               ),
             ),
+          if (controller.canImportStatements) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => importStatement(
+                  context,
+                  controller,
+                  picker: statementPicker,
+                ),
+                icon: const Icon(Icons.upload_file_rounded, size: 18),
+                label: const Text('Kontoauszug importieren'),
+              ),
+            ),
+          ],
           const SizedBox(height: 22),
           if (controller.canShowNetWorthHistory && data != null)
             NetWorthTrend(controller: controller),

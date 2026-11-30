@@ -545,6 +545,37 @@ class MobileApiClient {
   }
 
   /// Hängt ein Foto oder PDF an einen Umsatz. Nie automatisch wiederholt.
+  static const maximumStatementBytes = 25 * 1024 * 1024;
+
+  /// Schickt einen Kontoauszug an den Server. Ohne [accountId] sucht der Server
+  /// das Konto selbst und fragt notfalls mit `status: choose_account` zurück.
+  Future<Map<String, dynamic>> importStatement(
+    String filename,
+    Uint8List bytes, {
+    int? accountId,
+  }) async {
+    if (bytes.isEmpty) {
+      throw const FormatException('Die Datei ist leer.');
+    }
+    if (bytes.length > maximumStatementBytes) {
+      throw const FormatException('Die Datei ist größer als 25 MB.');
+    }
+    final answer = await _authenticatedBinary(
+      method: 'POST',
+      path: '/api/v1/import',
+      query: {'filename': filename, 'account_id': ?accountId?.toString()},
+      body: bytes,
+      maximumResponseBytes: 64 * 1024,
+    );
+    final decoded = _decodeJson(answer);
+    if (decoded is! Map) {
+      throw const FormatException(
+        'Der Server hat keine gültige JSON-Antwort geliefert.',
+      );
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   Future<Map<String, dynamic>> uploadReceipt(
     int transactionId,
     String filename,

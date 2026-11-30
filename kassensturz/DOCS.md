@@ -110,6 +110,10 @@ als Umsatz und prüft die Summe an den Salden der Abrechnung (alter Saldo plus U
 steht ein Haken im Dialog; sonst steht dort die Abweichung, und du vergleichst die Buchungen mit der PDF, bevor du
 importierst. Eine Abrechnung zweimal hochzuladen, fügt nichts hinzu.
 
+In der Handy-App geht dasselbe unter *Konten → Kontoauszug importieren*: Datei wählen, fertig. Die App zeigt, wie viele
+Buchungen neu sind und ob die Summe zur Abrechnung passt. Das gilt auch für CAMT, MT940 und CSV-Exporte, die Kassensturz
+kennt oder die du in der Weboberfläche schon einmal zugeordnet hast. Die Datei wird dabei nicht in der App gespeichert.
+
 Gut zu wissen: Andere PDFs liest Kassensturz nicht. Eine gescannte Abrechnung ohne Text geht nicht, ebenso eine mit
 Passwort. Im Abgleich mit Finanzguru gilt ein so gepflegtes Konto als „per Datei gepflegt“; verglichen wird bis zur
 letzten importierten Abrechnung.
