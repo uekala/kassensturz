@@ -129,7 +129,7 @@ class OutlinedPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: klar.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: klar.ink, width: 1.5),
+        border: Border.all(color: klar.border, width: 1.5),
       ),
       child: child,
     );
@@ -291,7 +291,7 @@ class LinkTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: klar.ink, width: 1.5),
+        side: BorderSide(color: klar.border, width: 1.5),
       ),
       child: InkWell(
         onTap: onTap,

@@ -210,10 +210,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(transport.requests.last.uri.queryParameters['q'], 'kiosk');
+    // Die Filter liegen hinter einem Knopf, damit die Liste oben beginnt.
+    expect(find.text('Einnahmen'), findsNothing);
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ausgaben'));
     await tester.pumpAndSettle();
     expect(transport.requests.last.uri.queryParameters['kind'], 'out');
     expect(transport.requests.last.uri.queryParameters['q'], 'kiosk');
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· Ausgaben'), findsOneWidget);
     await tester.tap(find.byTooltip('Suche leeren'));
     await tester.pumpAndSettle();
     expect(
@@ -332,7 +339,7 @@ void _affordTests() {
   testWidgets('the app answers whether a purchase fits', (tester) async {
     final transport = await _pumpConnectedApp(tester);
 
-    await tester.tap(find.text('Kann ich mir das leisten?'));
+    await tester.tap(find.text('Leisten?'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Prüfen'));
     await tester.pumpAndSettle();

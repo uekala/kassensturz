@@ -1,5 +1,16 @@
 # Änderungen der Mobile-App
 
+## 0.3.44
+
+- Übersicht ruhiger: Kontostand und Prognose stehen in einer Zeile, *Leisten?*, *Auswertung* und *Steuer* in einer
+  Reihe statt in drei Karten. Budgets stehen nur noch unter *Planung*, Kontostände nur noch unter *Konten*.
+- Umsätze: Suchfeld und ein Knopf *Filter* (Einnahmen/Ausgaben, Konto, Kategorie, Ich/Gemeinsam). Die Liste beginnt
+  direkt darunter; was gerade gefiltert ist, steht neben der Zahl der Buchungen.
+- Buchung: Oben stehen Betrag, Empfänger, Konto, Datum, Kategorie und Notiz. Steuer, Garantie, Projekt, Belege, Teilen
+  und *Geld kommt zurück* liegen unter *Weitere Angaben*; ist dort schon etwas eingetragen, ist es aufgeklappt.
+- Karten haben einen hellen statt eines dunklen Rahmens.
+- Der erste Reiter heißt *Übersicht*; die Zurück-Taste führt von jedem Reiter erst dorthin.
+
 ## 0.3.43
 
 - *Auswertung → Monatsbericht als PDF* und im Jahresrückblick oben rechts *Als PDF*: Der Server schreibt den Bericht,
