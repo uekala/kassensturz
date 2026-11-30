@@ -103,6 +103,8 @@ CAPABILITIES = (
     "report",
     # Kontoauszug-Datei vom Handy importieren
     "import",
+    # Konten jeder Art anlegen, umbenennen, ausblenden; Zins und Rate eines Kredits
+    "accounts.manage",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -748,7 +750,7 @@ async def sync_start(request: Request):
 
 @router.post("/api/v1/accounts")
 async def create_account(request: Request):
-    """Ein Bargeldkonto anlegen, die einzige Art, die die App hinzufügen darf."""
+    """Ein Konto ohne Bankanbindung anlegen; ohne ``kind`` ein Bargeld-Konto."""
     device = _authenticated_device(request)
     if isinstance(device, Response):
         return device
@@ -756,11 +758,34 @@ async def create_account(request: Request):
     if payload is None:
         return _error(400, "invalid_request", "Ungültige Anfrage.")
     try:
-        account = mobile_write.create_cash_account(get_db(), payload, owner_person_id=device.person_id)
+        account = mobile_write.create_account(get_db(), payload, owner_person_id=device.person_id)
     except mobile_write.MobileWriteError as error:
         return _write_error(error)
     services.schedule_refresh()
     return JSONResponse({"account": account}, status_code=201)
+
+
+@router.patch("/api/v1/accounts/{account_id}")
+async def update_account(account_id: str, request: Request):
+    """Ein Konto umbenennen, ausblenden oder Zins und Rate eines Kredits setzen."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(account_id)
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    db = get_db()
+    if parsed is None or not household.sees_account(db, device.person_id, parsed):
+        return _not_found("Konto")
+    try:
+        _account, sentence = mobile_write.update_account(db, parsed, payload)
+    except mobile_write.MobileWriteError as error:
+        return _write_error(error)
+    audit.note(sentence, parsed)
+    services.schedule_refresh()
+    account = next((a for a in mobile_write.list_accounts(_view(device))["items"] if a["id"] == parsed), None)
+    return {"account": account}
 
 
 @router.put("/api/v1/accounts/{account_id}/value")
