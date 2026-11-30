@@ -24,7 +24,7 @@ DEFAULTS = {
     "mobile_server_url": "",
 }
 
-VERSION = "0.3.82"
+VERSION = "0.3.83"
 
 
 def load() -> dict:
