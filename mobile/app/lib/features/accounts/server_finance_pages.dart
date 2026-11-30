@@ -9,6 +9,7 @@ import '../budget/triage_page.dart';
 import '../more/changes_page.dart';
 import '../more/household_page.dart';
 import '../projects/projects_page.dart';
+import 'account_edit_sheet.dart';
 import 'account_value_sheet.dart';
 import 'loan_sheet.dart';
 import 'net_worth_trend.dart';
@@ -120,19 +121,31 @@ class ServerAccountsPage extends StatelessWidget {
                 child: const Text('Wer hat was geändert?'),
               ),
             ),
-          if (controller.canImportStatements) ...[
+          if (controller.canImportStatements ||
+              controller.canManageAccounts) ...[
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: () => importStatement(
-                  context,
-                  controller,
-                  picker: statementPicker,
-                ),
-                icon: const Icon(Icons.upload_file_rounded, size: 18),
-                label: const Text('Kontoauszug importieren'),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (controller.canImportStatements)
+                  OutlinedButton.icon(
+                    onPressed: () => importStatement(
+                      context,
+                      controller,
+                      picker: statementPicker,
+                    ),
+                    icon: const Icon(Icons.upload_file_rounded, size: 18),
+                    label: const Text('Kontoauszug importieren'),
+                  ),
+                if (controller.canManageAccounts)
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        showAccountEditSheet(context, controller: controller),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Konto anlegen'),
+                  ),
+              ],
             ),
           ],
           const SizedBox(height: 22),
@@ -153,6 +166,17 @@ class ServerAccountsPage extends StatelessWidget {
                 account: account,
                 showOwnership: split,
                 onTap: _accountTap(context, controller, account),
+                onEdit:
+                    controller.canManageAccounts &&
+                        account['type'] != 'taschengeld'
+                    ? () => showAccountEditSheet(
+                        context,
+                        controller: controller,
+                        accountId: _integer(account['id']),
+                        name: _string(account['name'], ''),
+                        loan: account['type'] == 'kredit',
+                      )
+                    : null,
               ),
           if (controller.financeError != null && data != null) ...[
             const SizedBox(height: 8),
@@ -162,7 +186,8 @@ class ServerAccountsPage extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 10),
-          if (!controller.isReadOnly)
+          // Wer Konten in der App verwaltet, braucht die Erklärung nicht mehr.
+          if (!controller.isReadOnly && !controller.canManageAccounts)
             Text(
               controller.canEditAccountValues
                   ? _valuesInApp
@@ -223,7 +248,11 @@ class _AccountPanel extends StatelessWidget {
     required this.account,
     this.showOwnership = false,
     this.onTap,
+    this.onEdit,
   });
+
+  /// Öffnet Umbenennen, Zins und Rate, Ausblenden; null, wenn das nicht geht.
+  final VoidCallback? onEdit;
 
   final Map<String, dynamic> account;
 
@@ -289,6 +318,13 @@ class _AccountPanel extends StatelessWidget {
             const SizedBox(width: 4),
             Icon(Icons.chevron_right_rounded, color: klar.mutedInk),
           ],
+          if (onEdit != null)
+            IconButton(
+              tooltip: 'Konto bearbeiten',
+              visualDensity: VisualDensity.compact,
+              onPressed: onEdit,
+              icon: Icon(Icons.more_vert_rounded, color: klar.mutedInk),
+            ),
         ],
       ),
     );

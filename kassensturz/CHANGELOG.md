@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.82
+
+- Konten aus der App (ab App 0.3.47): Die App legt Konten jeder Art ohne Bankabruf an (Giro, Tagesgeld, Kreditkarte,
+  Depot, Kredit und weitere), benennt Konten um, blendet sie aus und setzt Sollzins und Monatsrate eines Kredits.
+  Taschengeld-Konten und das Einblenden bleiben in der Weboberfläche. Jede Änderung steht im Änderungsprotokoll.
+
 ## 0.3.81
 
 - Bankabruf: Fehlt der private Schlüssel für Enable Banking (etwa nach einer Wiederherstellung oder einem Umzug), stehen

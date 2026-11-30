@@ -402,6 +402,89 @@ def create_cash_account(db: Database, payload: dict, *, today: date | None = Non
     return next(a for a in list_accounts(db)["items"] if a["id"] == account_id)
 
 
+# Was sich aus der App anlegen lässt. Taschengeld bleibt in der Weboberfläche, weil dazu Betrag, Rhythmus und Kind gehören.
+APP_ACCOUNT_KINDS = ("giro", "tagesgeld", "sparkonto", "kreditkarte", "paypal", CASH_KIND, "depot", "festgeld", "vl",
+                     "immobilie", "kredit", "sonstiges")
+
+
+def create_account(db: Database, payload: dict, *, today: date | None = None, owner_person_id: int | None = None) -> dict:
+    """Ein Konto ohne Bankanbindung anlegen. Ohne ``kind`` wie bisher ein Bargeld-Konto.
+
+    Das Konto gehört der Person des Geräts. Umsätze kommen danach von Hand oder aus einer Datei; eine Bank
+    wird in der Weboberfläche verbunden.
+    """
+    if "kind" not in payload:
+        return create_cash_account(db, payload, today=today, owner_person_id=owner_person_id)
+    if set(payload) - {"name", "kind"}:
+        raise _invalid("Die Anfrage enthält unbekannte Felder.")
+    kind = payload.get("kind")
+    if kind not in APP_ACCOUNT_KINDS:
+        raise _invalid("Diese Kontoart lässt sich in der App nicht anlegen.")
+    name = payload.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise _invalid("Bitte gib dem Konto einen Namen.")
+    name = " ".join(name.split())[:60]
+    with db.tx(immediate=True):
+        if db.one("SELECT id FROM accounts WHERE lower(name) = lower(?) AND archived = 0", (name,)):
+            raise MobileWriteError(409, "duplicate", "Ein Konto mit diesem Namen gibt es schon.")
+        manual = db.scalar(
+            "SELECT COUNT(*) FROM accounts WHERE archived = 0 AND connection_id IS NULL AND eb_session_id IS NULL")
+        if int(manual or 0) >= MAX_MANUAL_ACCOUNTS:
+            raise MobileWriteError(409, "limit", "Mehr Konten lassen sich aus der App nicht anlegen.")
+        account_id = db.insert("accounts", {
+            "name": name, "kind": kind, "created": now_iso(), "owner_person_id": owner_person_id,
+            # Rücklagen, Anlagen und Kredite sind nicht für den Alltag da.
+            "in_forecast": 0 if kind in ledger.SAVINGS_KINDS else 1,
+            "sort": int(db.scalar("SELECT COALESCE(MAX(sort), 0) FROM accounts") or 0) + 1})
+    return next(a for a in list_accounts(db)["items"] if a["id"] == account_id)
+
+
+def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict | None, str]:
+    """Ein Konto umbenennen, ausblenden oder Zins und Rate eines Kredits setzen.
+
+    Gibt das Konto (None, wenn es jetzt ausgeblendet ist) und den Satz für das Änderungsprotokoll zurück.
+    """
+    from . import loans
+
+    allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents"}
+    if not payload or set(payload) - allowed:
+        raise _invalid("Die Anfrage enthält unbekannte Felder.")
+    account = db.one("SELECT * FROM accounts WHERE id = ? AND archived = 0", (account_id,))
+    if account is None:
+        raise MobileWriteError(404, "not_found", "Konto nicht gefunden.")
+    data: dict = {}
+    notes = []
+    if "name" in payload:
+        name = payload["name"]
+        if not isinstance(name, str) or not name.strip():
+            raise _invalid("Bitte gib dem Konto einen Namen.")
+        name = " ".join(name.split())[:60]
+        if name != account["name"]:
+            if db.one("SELECT id FROM accounts WHERE lower(name) = lower(?) AND archived = 0 AND id != ?", (name, account_id)):
+                raise MobileWriteError(409, "duplicate", "Ein Konto mit diesem Namen gibt es schon.")
+            data["name"] = name
+            notes.append(f"„{account['name']}“ heißt jetzt „{name}“")
+    if {"loan_rate_milli", "loan_payment_cents"} & set(payload):
+        if account["kind"] != "kredit":
+            raise _invalid("Zins und Rate gibt es nur bei einem Kredit.")
+        try:
+            data.update(loans.clean_terms(payload))
+        except loans.LoanError as error:
+            raise _invalid(error.message) from None
+        notes.append(f"Zins oder Rate von „{account['name']}“ geändert")
+    if "archived" in payload:
+        if payload["archived"] is not True:
+            raise _invalid("Einblenden geht in der Weboberfläche.")
+        if account["kind"] == "taschengeld":
+            raise _invalid("Ein Taschengeld-Konto verwaltest du in der Weboberfläche.")
+        data["archived"] = 1
+        notes.append(f"„{data.get('name', account['name'])}“ ausgeblendet")
+    if data:
+        db.update("accounts", "id", account_id, data)
+    item = next((a for a in list_accounts(db)["items"] if a["id"] == account_id), None)
+    return item, "; ".join(notes) or f"„{account['name']}“ unverändert"
+
+
 MAX_VALUE_CENTS = 10_000_000_000  # 100 Mio. €
 
 
