@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.46
+
+- Bankabruf: *Stand je Bank* zeigt für jede Bank den letzten Abruf. Fehlt der Schlüssel für Enable Banking oder wurde
+  eine Bank seit Tagen nicht abgerufen, steht das als Hinweis in der Karte (ab Server 0.3.81).
+
 ## 0.3.45
 
 - *Konten → Kontoauszug importieren*: Datei auf dem Handy wählen, Kassensturz liest sie und zeigt, wie viele Buchungen

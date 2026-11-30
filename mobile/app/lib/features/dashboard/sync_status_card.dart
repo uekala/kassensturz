@@ -22,6 +22,51 @@ class SyncStatusCard extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Jede Bank mit ihrem letzten Abruf, damit eine hängende auffällt.
+  void _showBanks(BuildContext context, ServerSyncStatus status, DateTime now) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final klar = KlarColors.of(sheetContext);
+        final textTheme = Theme.of(sheetContext).textTheme;
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            children: [
+              Text('Stand je Bank', style: textTheme.titleLarge),
+              const SizedBox(height: 8),
+              for (final bank in status.banks)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(bank.name, style: textTheme.titleMedium),
+                      const SizedBox(height: 2),
+                      Text(
+                        bank.lastSync == null
+                            ? 'Noch nie abgerufen'
+                            : 'Letzter Abruf: '
+                                  '${formatMoment(bank.lastSync!, now)}',
+                        style: textTheme.bodyMedium,
+                      ),
+                      if (bank.problem != null)
+                        Text(
+                          bank.problem!,
+                          style: TextStyle(color: klar.warn, fontSize: 13),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = controller.syncStatus;
@@ -76,6 +121,14 @@ class SyncStatusCard extends StatelessWidget {
                   child: Text('Freigabe für ${renewal.name} erneuern'),
                 ),
               ),
+          if (status.banks.length > 1)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => _showBanks(context, status, now),
+                child: const Text('Stand je Bank'),
+              ),
+            ),
           const SizedBox(height: 12),
           if (controller.bankQuestion != null)
             BankQuestionPanel(

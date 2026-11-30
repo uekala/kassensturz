@@ -38,6 +38,8 @@ def test_status_names_banks_and_times_but_no_identifiers(db, bank, monkeypatch):
     with https_client() as client:
         assert client.get("/api/v1/sync").status_code == 401
         data = client.get("/api/v1/sync", headers=paired_headers(client)).json()
+    stale = data["sources"][0].pop("stale_days")
+    assert stale == (datetime.now() - datetime(2026, 11, 14, 6, 30, 5)).days >= banksync.STALE_AFTER_DAYS
     assert data["sources"] == [{"name": "Erfundene Bank", "last_sync": "2026-11-14T06:30:05", "state": "ok",
                                 "days_left": 99, "accounts": 1, "renew": None}]
     assert data["last_sync"] == data["newest_sync"] == "2026-11-14T06:30:05"
@@ -301,3 +303,22 @@ def test_choice_approval_and_cancel(db, bank, monkeypatch):
         thread.join(2)
         assert "answer" not in got and job.state == "cancelled"
         assert client.get("/api/v1/sync", headers=headers).json()["question"] is None
+
+
+def test_a_missing_key_shows_instead_of_silently_skipping(db, bank, monkeypatch):
+    """Nach einer Wiederherstellung fehlt der Schlüssel: Die Bank steht in der Liste, abgerufen wird sie nicht."""
+    reset_mobile_guards(monkeypatch)
+    monkeypatch.setattr(openbanking, "is_configured", lambda _db: False)
+    with https_client() as client:
+        data = client.get("/api/v1/sync", headers=paired_headers(client)).json()
+    source = data["sources"][0]
+    assert (source["name"], source["state"], source["renew"], source["stale_days"]) == ("Erfundene Bank", "no_key", None, None)
+    assert data["can_start"] is False and data["next_sync"] is None
+
+
+def test_a_fresh_bank_is_not_stale(db):
+    fresh = {"automatic": True, "last_sync": (datetime.now() - timedelta(days=1)).isoformat()}
+    old = {"automatic": True, "last_sync": (datetime.now(UTC) - timedelta(days=5, hours=1)).isoformat()}
+    assert banksync._stale_days(fresh) is None and banksync._stale_days(old) == 5
+    assert banksync._stale_days({"automatic": False, "last_sync": "2026-01-01T00:00:00"}) is None
+    assert banksync._stale_days({"automatic": True, "last_sync": None}) is None

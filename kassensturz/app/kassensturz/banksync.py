@@ -37,20 +37,24 @@ def _next_daily(now: datetime, sync_time: str) -> str:
 def sources(db: Database) -> list[dict]:
     """Alle Wege, auf denen Umsätze ohne Zutun ankommen, ohne Zugangsdaten."""
     out = []
-    if openbanking.is_configured(db):
-        for s in openbanking.list_sessions(db):
-            if not s["accounts"]:
-                state = "no_accounts"
-            elif s["status"] != "active":
-                state = "expired"
-            elif (s["last_status"] or "ok") != "ok":
-                state = "error"
-            else:
-                state = "ok"
-            out.append({"id": f"eb:{s['id']}", "name": s["aspsp_name"], "last_sync": s["last_sync"], "state": state,
-                        "days_left": s["days_left"], "accounts": len(s["accounts"]), "automatic": state in ("ok", "error"),
-                        "renew": s["id"] if state != "no_accounts" and (s["status"] != "active" or (
-                            s["days_left"] is not None and s["days_left"] <= openbanking.RENEW_DAYS)) else None})
+    # Ohne den privaten Schlüssel (er fehlt etwa nach einer Wiederherstellung) ruft Kassensturz diese Banken
+    # nicht ab. Sie stehen trotzdem in der Liste, damit das auffällt statt still zu passieren.
+    has_key = openbanking.is_configured(db)
+    for s in openbanking.list_sessions(db):
+        if not has_key:
+            state = "no_key"
+        elif not s["accounts"]:
+            state = "no_accounts"
+        elif s["status"] != "active":
+            state = "expired"
+        elif (s["last_status"] or "ok") != "ok":
+            state = "error"
+        else:
+            state = "ok"
+        out.append({"id": f"eb:{s['id']}", "name": s["aspsp_name"], "last_sync": s["last_sync"], "state": state,
+                    "days_left": s["days_left"], "accounts": len(s["accounts"]), "automatic": state in ("ok", "error"),
+                    "renew": s["id"] if state not in ("no_accounts", "no_key") and (s["status"] != "active" or (
+                        s["days_left"] is not None and s["days_left"] <= openbanking.RENEW_DAYS)) else None})
     for c in db.query("SELECT id, name, last_sync, last_status FROM connections ORDER BY id"):
         has_pin = secrets_store.has_pin(c["id"])
         rejected = fints_sync.login_rejected(db, c["id"]) is not None
@@ -58,7 +62,25 @@ def sources(db: Database) -> list[dict]:
         state = "needs_pin" if not has_pin else "error" if rejected or (c["last_status"] or "ok") != "ok" else "ok"
         out.append({"id": f"fints:{c['id']}", "name": c["name"], "last_sync": c["last_sync"], "state": state,
                     "days_left": None, "accounts": accounts, "automatic": has_pin and not rejected, "renew": None})
+    for item in out:
+        item["stale_days"] = _stale_days(item)
     return out
+
+
+STALE_AFTER_DAYS = 3
+
+
+def _stale_days(source: dict, now: datetime | None = None) -> int | None:
+    """Tage seit dem letzten Abruf, wenn eine Bank von selbst abgerufen werden sollte und es zu lange her ist."""
+    if not source["automatic"] or not source["last_sync"]:
+        return None
+    try:
+        last = datetime.fromisoformat(str(source["last_sync"]))
+    except ValueError:
+        return None
+    now = now or (datetime.now(last.tzinfo) if last.tzinfo else datetime.now())
+    days = (now - last).days
+    return days if days >= STALE_AFTER_DAYS else None
 
 
 def _run_state() -> dict:
