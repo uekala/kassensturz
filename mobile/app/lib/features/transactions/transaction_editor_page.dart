@@ -555,10 +555,7 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
               value: _categoryLabel(),
               onTap: _saving ? null : _pickCategory,
             ),
-            if (_purposeOnTop) ...[
-              const SizedBox(height: 16),
-              purposeField,
-            ],
+            if (_purposeOnTop) ...[const SizedBox(height: 16), purposeField],
             const SizedBox(height: 14),
             TextFormField(
               controller: _note,
@@ -584,10 +581,7 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
               ),
             ],
             if (_moreOpen) ...[
-              if (!_purposeOnTop) ...[
-                const SizedBox(height: 10),
-                purposeField,
-              ],
+              if (!_purposeOnTop) ...[const SizedBox(height: 10), purposeField],
               if (canTax) ...[
                 const SizedBox(height: 14),
                 _PickerTile(
