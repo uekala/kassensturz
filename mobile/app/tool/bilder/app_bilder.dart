@@ -207,13 +207,13 @@ void main() {
   _scene('Heute, Leisten, Papierkram, Auswertung', (tester) async {
     final phone = await _Phone.start(tester);
     await phone.shot('01-heute');
-    if (await phone.open(find.text('Kann ich mir das leisten?'), 'Leisten')) {
+    if (await phone.open(find.text('Leisten?'), 'Leisten')) {
       await tester.enterText(find.byType(TextField).hitTestable(), '300');
       await tester.tap(find.text('Prüfen').hitTestable());
       await phone.shot('03-leisten');
       await phone.back();
     }
-    if (await phone.open(find.text('Steuer und Garantien'), 'Papierkram')) {
+    if (await phone.open(find.text('Steuer'), 'Papierkram')) {
       await phone.shot('04-steuer-und-garantien');
       await phone.back();
     }
@@ -243,8 +243,10 @@ void main() {
     final title = first['counterparty'].toString();
     if (await phone.open(find.text(title), 'Buchung $title')) {
       await phone.shot('08-buchung');
-      await phone.down();
-      await phone.shot('09-buchung-unten');
+      if (await phone.open(find.text('Weitere Angaben'), 'Weitere Angaben')) {
+        await phone.down();
+        await phone.shot('09-buchung-unten');
+      }
       await phone.back();
     }
     // A Supercharger booking carries what Ladecockpit knows about it.

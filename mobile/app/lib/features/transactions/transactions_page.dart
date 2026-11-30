@@ -149,6 +149,105 @@ class _TransactionsPageState extends State<TransactionsPage> {
     );
   }
 
+  Future<void> _resetFilters(MobileConnectionController controller) async {
+    await controller.setTransactionKind(null);
+    await controller.setTransactionFilter();
+    if (controller.canFilterParts) await controller.setViewPart(null);
+  }
+
+  /// Alle Filter in einem Fenster, damit die Liste oben beginnt.
+  Future<void> _openFilters(MobileConnectionController controller) {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => AnimatedBuilder(
+        animation: controller,
+        builder: (sheetContext, _) {
+          final textTheme = Theme.of(sheetContext).textTheme;
+          final accountNames = {
+            for (final account in controller.accounts) account.id: account.name,
+          };
+          final categoryNames = {
+            for (final category in controller.categories)
+              category.id: category.name,
+          };
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Filter', style: textTheme.titleLarge),
+                  if (controller.canFilterParts) ...[
+                    const SizedBox(height: 14),
+                    PartFilter(controller: controller),
+                  ],
+                  if (controller.canSearchTransactions) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(value: '', label: Text('Alle')),
+                          ButtonSegment(value: 'in', label: Text('Einnahmen')),
+                          ButtonSegment(value: 'out', label: Text('Ausgaben')),
+                        ],
+                        selected: {controller.filterKind ?? ''},
+                        onSelectionChanged: (selection) =>
+                            controller.setTransactionKind(
+                              selection.first.isEmpty ? null : selection.first,
+                            ),
+                      ),
+                    ),
+                  ],
+                  if (controller.canWriteTransactions) ...[
+                    const SizedBox(height: 12),
+                    _FilterButton(
+                      label: _nameOf(
+                        accountNames,
+                        controller.filterAccountId,
+                        'Alle Konten',
+                      ),
+                      active: controller.filterAccountId != null,
+                      onPressed: () => _chooseAccountFilter(controller),
+                    ),
+                    const SizedBox(height: 8),
+                    _FilterButton(
+                      label: _nameOf(
+                        categoryNames,
+                        controller.filterCategoryId,
+                        'Alle Kategorien',
+                      ),
+                      active: controller.filterCategoryId != null,
+                      onPressed: () => _chooseCategoryFilter(controller),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => _resetFilters(controller),
+                        child: const Text('Zurücksetzen'),
+                      ),
+                      const Spacer(),
+                      FilledButton(
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                        child: const Text('Fertig'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   static String _nameOf(Map<int, String> names, int? id, String fallback) {
     if (id == null) return fallback;
     return names[id] ?? fallback;
@@ -186,6 +285,23 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final categoryNames = {
       for (final category in controller.categories) category.id: category.name,
     };
+    final countLabel = '$total ${total == 1 ? 'Buchung' : 'Buchungen'}';
+    final hasFilterSheet =
+        canWrite ||
+        controller.canSearchTransactions ||
+        controller.canFilterParts;
+    // Was gerade eingeschränkt ist, in Worten; die Suche steht schon im Feld.
+    final filters = <String>[
+      if (controller.canFilterParts && controller.viewPart == 'own') 'Ich',
+      if (controller.canFilterParts && controller.viewPart == 'shared')
+        'Gemeinsam',
+      if (controller.filterKind == 'in') 'Einnahmen',
+      if (controller.filterKind == 'out') 'Ausgaben',
+      if (controller.filterAccountId != null)
+        _nameOf(accountNames, controller.filterAccountId, 'Konto'),
+      if (controller.filterCategoryId != null)
+        _nameOf(categoryNames, controller.filterCategoryId, 'Kategorie'),
+    ];
 
     return RefreshIndicator(
       onRefresh: controller.refreshTransactions,
@@ -193,79 +309,60 @@ class _TransactionsPageState extends State<TransactionsPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Text(
-            '$total ${total == 1 ? 'Buchung' : 'Buchungen'}',
-            style: textTheme.bodyMedium,
-          ),
-          if (controller.canFilterParts) ...[
-            const SizedBox(height: 14),
-            PartFilter(controller: controller),
-          ],
-          if (controller.canSearchTransactions) ...[
-            const SizedBox(height: 14),
-            TextField(
-              controller: _search,
-              textInputAction: TextInputAction.search,
-              onChanged: _onSearchChanged,
-              onSubmitted: _applySearch,
-              decoration: InputDecoration(
-                hintText: 'Empfänger, Zweck oder Notiz suchen',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Suche leeren',
-                        onPressed: _clearSearch,
-                        icon: const Icon(Icons.close_rounded),
-                      ),
+          Row(
+            children: [
+              Expanded(
+                child: controller.canSearchTransactions
+                    ? TextField(
+                        controller: _search,
+                        textInputAction: TextInputAction.search,
+                        onChanged: _onSearchChanged,
+                        onSubmitted: _applySearch,
+                        decoration: InputDecoration(
+                          hintText: 'Suchen',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: _search.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Suche leeren',
+                                  onPressed: _clearSearch,
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                        ),
+                      )
+                    : Text(countLabel, style: textTheme.bodyMedium),
               ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: '', label: Text('Alle')),
-                  ButtonSegment(value: 'in', label: Text('Einnahmen')),
-                  ButtonSegment(value: 'out', label: Text('Ausgaben')),
-                ],
-                selected: {controller.filterKind ?? ''},
-                onSelectionChanged: (selection) =>
-                    controller.setTransactionKind(
-                      selection.first.isEmpty ? null : selection.first,
-                    ),
-              ),
-            ),
-          ],
-          if (canWrite) ...[
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _FilterButton(
-                    label: _nameOf(
-                      accountNames,
-                      controller.filterAccountId,
-                      'Alle Konten',
-                    ),
-                    active: controller.filterAccountId != null,
-                    onPressed: () => _chooseAccountFilter(controller),
-                  ),
-                ),
+              if (hasFilterSheet) ...[
                 const SizedBox(width: 8),
-                Expanded(
-                  child: _FilterButton(
-                    label: _nameOf(
-                      categoryNames,
-                      controller.filterCategoryId,
-                      'Alle Kategorien',
+                Badge(
+                  isLabelVisible: filters.isNotEmpty,
+                  label: Text('${filters.length}'),
+                  backgroundColor: klar.brand,
+                  textColor: klar.onBrand,
+                  child: IconButton.outlined(
+                    tooltip: 'Filter',
+                    onPressed: () => _openFilters(controller),
+                    style: IconButton.styleFrom(
+                      foregroundColor: klar.ink,
+                      minimumSize: const Size(48, 48),
+                      side: BorderSide(
+                        color: filters.isEmpty ? klar.fieldBorder : klar.brand,
+                        width: 1.5,
+                      ),
                     ),
-                    active: controller.filterCategoryId != null,
-                    onPressed: () => _chooseCategoryFilter(controller),
+                    icon: const Icon(Icons.filter_list_rounded, size: 22),
                   ),
                 ),
               ],
+            ],
+          ),
+          if (controller.canSearchTransactions || filters.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              filters.isEmpty
+                  ? countLabel
+                  : '$countLabel · ${filters.join(' · ')}',
+              style: textTheme.bodySmall,
             ),
           ],
           if (controller.financeError != null) ...[

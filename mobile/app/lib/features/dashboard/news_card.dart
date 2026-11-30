@@ -26,7 +26,7 @@ class NewsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: klar.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: klar.ink, width: 1.5),
+        border: Border.all(color: klar.border, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
