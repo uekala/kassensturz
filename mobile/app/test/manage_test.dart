@@ -63,7 +63,7 @@ void main() {
     expect(find.text('Wofür: Bitte ausfüllen.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).at(0), 'Erfundener Urlaub');
-    await tester.enterText(find.byType(TextField).at(1), '2.000');
+    await tester.enterText(find.byType(TextField).at(1), '2000');
     await tester.tap(find.text('Speichern'));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
