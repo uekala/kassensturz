@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.81
+
+- Bankabruf: Fehlt der private Schlüssel für Enable Banking (etwa nach einer Wiederherstellung oder einem Umzug), stehen
+  die Banken jetzt trotzdem im Stand des Abrufs, mit dem Hinweis auf den fehlenden Schlüssel. Bisher fehlten sie dort
+  einfach, und der Abruf wurde still übersprungen.
+- Der Stand des Abrufs nennt je Bank, seit wie vielen Tagen nichts abgerufen wurde, sobald es drei oder mehr sind.
+
 ## 0.3.80
 
 - Kontoauszug vom Handy: Die App (ab 0.3.45) schickt eine Datei direkt an Kassensturz, ohne Umweg über Home Assistant.
