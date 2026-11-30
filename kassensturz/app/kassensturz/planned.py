@@ -187,7 +187,9 @@ def upcoming(db: Database, account_ids: list[int], start: date, end: date) -> li
         out.append({"key": f"planned:{r['id']}", "planned": r["id"], "name": r["label"], "amount_cents": -r["cents"],
                     "kind": "planned", "account_id": r["account_id"], "interval": None,
                     "date": start.isoformat() if late else r["due_date"],
-                    "overdue": r["due_date"] < (start - timedelta(days=1)).isoformat()})
+                    "overdue": r["due_date"] < (start - timedelta(days=1)).isoformat(),
+                    # Heute oder früher fällig und noch offen: zählt, auch wenn der Zeitraum heute endet.
+                    "late": late})
     return out
 
 

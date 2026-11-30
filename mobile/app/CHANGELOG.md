@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.45
+
+- *Konten → Kontoauszug importieren*: Datei auf dem Handy wählen, Kassensturz liest sie und zeigt, wie viele Buchungen
+  neu sind. Geht mit der Advanzia-Abrechnung als PDF, CAMT, MT940 und CSV-Exporten, die Kassensturz kennt (ab Server
+  0.3.80). Findet der Server das Konto nicht selbst, fragt die App einmal danach. Die Datei wird nicht in der App
+  gespeichert.
+
 ## 0.3.44
 
 - Übersicht ruhiger: Kontostand und Prognose stehen in einer Zeile, *Leisten?*, *Auswertung* und *Steuer* in einer
