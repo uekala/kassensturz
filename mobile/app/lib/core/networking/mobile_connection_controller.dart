@@ -59,6 +59,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const reportCapability = 'report';
   static const importCapability = 'import';
   static const accountsManageCapability = 'accounts.manage';
+  static const manageCapability = 'manage';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -396,6 +397,9 @@ class MobileConnectionController extends ChangeNotifier {
   /// Ob der Server diesem Handy das Änderungsprotokoll zeigt.
   bool get canShowChanges =>
       _capabilities.contains(changesCapability) && !isReadOnly;
+
+  /// Ob dieses Handy Projekte, Sparziele und Kategorien pflegen darf.
+  bool get canManage => _capabilities.contains(manageCapability) && !isReadOnly;
 
   /// Ob dieses Handy Konten anlegen, umbenennen und ausblenden darf.
   bool get canManageAccounts =>
@@ -910,6 +914,27 @@ class MobileConnectionController extends ChangeNotifier {
     () => _apiClient.createCashAccount(name, balanceCents: balanceCents),
     capability: accountsCapability,
   );
+
+  Future<String?> createProject(String name, {int? budgetCents}) => _write(
+    () => _apiClient.createProject(name, budgetCents: budgetCents),
+    capability: manageCapability,
+  );
+
+  Future<String?> saveGoal(int? id, Map<String, dynamic> fields) => _write(
+    () => _apiClient.saveGoal(id, fields),
+    capability: manageCapability,
+  );
+
+  Future<String?> deleteGoal(int id) =>
+      _write(() => _apiClient.deleteGoal(id), capability: manageCapability);
+
+  Future<String?> saveCategory(int? id, String name, {int? parentId}) => _write(
+    () => _apiClient.saveCategory(id, name, parentId: parentId),
+    capability: manageCapability,
+  );
+
+  Future<String?> forgetLearned(int id) =>
+      _write(() => _apiClient.forgetLearned(id), capability: manageCapability);
 
   /// Legt ein Konto ohne Bankabruf an. Null bei Erfolg, sonst die Meldung.
   Future<String?> createAccount(String name, String kind) => _write(

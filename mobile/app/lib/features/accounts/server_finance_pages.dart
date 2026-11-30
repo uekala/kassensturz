@@ -8,6 +8,7 @@ import '../budget/budget_editor_sheet.dart';
 import '../budget/triage_page.dart';
 import '../more/changes_page.dart';
 import '../more/household_page.dart';
+import '../more/manage_sheets.dart';
 import '../projects/projects_page.dart';
 import 'account_edit_sheet.dart';
 import 'account_value_sheet.dart';
@@ -507,7 +508,7 @@ class ServerBudgetPage extends StatelessWidget {
           ],
           const SizedBox(height: 6),
           Text(_budgetHint(controller), style: textTheme.bodySmall),
-          ..._savingsSections(context, data),
+          ..._savingsSections(context, data, controller),
         ],
       ),
     );
@@ -662,6 +663,7 @@ String _string(dynamic value, String fallback) =>
 List<Widget> _savingsSections(
   BuildContext context,
   Map<String, dynamic>? data,
+  MobileConnectionController controller,
 ) {
   final textTheme = Theme.of(context).textTheme;
   final goals = _maps(data?['goals']);
@@ -672,11 +674,25 @@ List<Widget> _savingsSections(
       : const <Map<String, dynamic>>[];
 
   return [
-    if (goals.isNotEmpty) ...[
+    if (goals.isNotEmpty || controller.canManage) ...[
       const SizedBox(height: 28),
-      const SectionTitle('Sparziele'),
+      SectionTitle(
+        'Sparziele',
+        action: controller.canManage ? 'Anlegen' : null,
+        onAction: controller.canManage
+            ? () => showGoalSheet(context, controller)
+            : null,
+      ),
       const SizedBox(height: 10),
-      for (final goal in goals) _GoalBlock(goal: goal),
+      if (goals.isEmpty)
+        Text('Noch kein Sparziel.', style: textTheme.bodySmall),
+      for (final goal in goals)
+        _GoalBlock(
+          goal: goal,
+          onTap: controller.canManage
+              ? () => showGoalSheet(context, controller, goal: goal)
+              : null,
+        ),
     ],
     if (reserve is Map && items.isNotEmpty) ...[
       const SizedBox(height: 22),
@@ -704,9 +720,12 @@ List<Widget> _savingsSections(
 }
 
 class _GoalBlock extends StatelessWidget {
-  const _GoalBlock({required this.goal});
+  const _GoalBlock({required this.goal, this.onTap});
 
   final Map<String, dynamic> goal;
+
+  /// Öffnet das Formular zum Ändern; null, wenn dieses Handy das nicht darf.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -730,8 +749,24 @@ class _GoalBlock extends StatelessWidget {
     final own = goal['ownership'] == 'mine';
     final note = own ? '$detail · nur für dich' : detail;
 
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: _goalBody(textTheme, saved, target, progress, note),
+      ),
+    );
+  }
+
+  Widget _goalBody(
+    TextTheme textTheme,
+    int saved,
+    int target,
+    Object? progress,
+    String note,
+  ) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

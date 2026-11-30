@@ -23,6 +23,7 @@ from . import (
     anomalies,
     audit,
     banksync,
+    categorize,
     charging,
     expected,
     household,
@@ -38,6 +39,7 @@ from . import (
     planned,
     projects,
     report,
+    savings,
     services,
     sharing,
 )
@@ -105,6 +107,8 @@ CAPABILITIES = (
     "import",
     # Konten jeder Art anlegen, umbenennen, ausblenden; Zins und Rate eines Kredits
     "accounts.manage",
+    # Projekte, Sparziele und Kategorien anlegen und ändern; Gelerntes ansehen und vergessen
+    "manage",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -1323,6 +1327,193 @@ def _project_item(p: dict) -> dict:
             "left_cents": p.get("left_cents"), "archived": bool(p.get("archived")), "cost_cents": int(p["cost_cents"]),
             "spent_cents": int(p["spent_cents"]), "back_cents": int(p["back_cents"]), "count": int(p["count"]),
             "first": p.get("first"), "last": p.get("last")}
+
+
+# --- Pflege aus der App: Projekte, Sparziele, Kategorien, Gelerntes ---------------------------------
+
+async def _adult_payload(request: Request):
+    """Gerät und JSON-Inhalt einer schreibenden Pflege-Anfrage; eine Antwort, wenn etwas nicht passt."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device, None
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage."), None
+    return device, payload
+
+
+@router.post("/api/v1/projects")
+async def create_project(request: Request):
+    device, payload = await _adult_payload(request)
+    if isinstance(device, Response):
+        return device
+    if set(payload) - {"name", "note", "budget_cents"}:
+        return _error(400, "invalid_request", "Die Anfrage enthält unbekannte Felder.")
+    try:
+        project = projects.create(get_db(), payload)
+    except projects.ProjectError as error:
+        return _error(error.status, "invalid_request", error.message)
+    audit.subject(project["name"])
+    return JSONResponse({"project": _project_item(project)}, status_code=201)
+
+
+@router.patch("/api/v1/projects/{project_id}")
+async def change_project(project_id: str, request: Request):
+    device, payload = await _adult_payload(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(project_id)
+    if parsed is None:
+        return _not_found("Projekt")
+    if not payload or set(payload) - {"name", "note", "budget_cents", "archived"}:
+        return _error(400, "invalid_request", "Die Anfrage enthält unbekannte Felder.")
+    try:
+        projects.change(get_db(), parsed, payload)
+        project = projects.detail(_view(device), parsed)
+    except projects.ProjectError as error:
+        return _error(error.status, "not_found" if error.status == 404 else "invalid_request", error.message)
+    audit.subject(project["name"])
+    return {"project": _project_item(project)}
+
+
+def _visible_goal(device, goal_id: int | None) -> bool:
+    return goal_id is not None and any(int(g["id"]) == goal_id for g in savings.list_goals(_view(device)))
+
+
+GOAL_FIELDS = {"name", "target_cents", "saved_cents", "due_date"}
+
+
+@router.post("/api/v1/goals")
+async def create_goal(request: Request):
+    """Ein Sparziel anlegen. Es gehört der Person des Geräts; ohne Person ist es gemeinsam."""
+    device, payload = await _adult_payload(request)
+    if isinstance(device, Response):
+        return device
+    if set(payload) - GOAL_FIELDS:
+        return _error(400, "invalid_request", "Die Anfrage enthält unbekannte Felder.")
+    try:
+        goal_id = savings.create_goal(get_db(), {**payload, "owner_person_id": device.person_id})
+    except savings.GoalError as error:
+        return _error(400, "invalid_request", str(error))
+    audit.subject(get_db().scalar("SELECT name FROM goals WHERE id = ?", (goal_id,)))
+    services.schedule_refresh()
+    return JSONResponse({"id": goal_id}, status_code=201)
+
+
+@router.patch("/api/v1/goals/{goal_id}")
+async def change_goal(goal_id: str, request: Request):
+    device, payload = await _adult_payload(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(goal_id)
+    if not _visible_goal(device, parsed):
+        return _not_found("Sparziel")
+    if not payload or set(payload) - GOAL_FIELDS:
+        return _error(400, "invalid_request", "Die Anfrage enthält unbekannte Felder.")
+    try:
+        savings.update_goal(get_db(), parsed, payload)
+    except savings.GoalError as error:
+        return _error(400, "invalid_request", str(error))
+    audit.subject(get_db().scalar("SELECT name FROM goals WHERE id = ?", (parsed,)))
+    services.schedule_refresh()
+    return {"ok": True}
+
+
+@router.delete("/api/v1/goals/{goal_id}")
+def delete_goal(goal_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(goal_id)
+    if not _visible_goal(device, parsed):
+        return _not_found("Sparziel")
+    audit.subject(get_db().scalar("SELECT name FROM goals WHERE id = ?", (parsed,)))
+    get_db().execute("DELETE FROM goals WHERE id = ?", (parsed,))
+    services.schedule_refresh()
+    return {"ok": True}
+
+
+@router.post("/api/v1/categories")
+async def create_category(request: Request):
+    """Eine eigene Kategorie anlegen, auf Wunsch unter einer vorhandenen."""
+    device, payload = await _adult_payload(request)
+    if isinstance(device, Response):
+        return device
+    if set(payload) - {"name", "parent_id"}:
+        return _error(400, "invalid_request", "Die Anfrage enthält unbekannte Felder.")
+    name = payload.get("name")
+    if not isinstance(name, str) or not " ".join(name.split()):
+        return _error(400, "invalid_request", "Bitte gib der Kategorie einen Namen.")
+    name = " ".join(name.split())[:60]
+    db = get_db()
+    parent_id = payload.get("parent_id")
+    kind = "expense"
+    if parent_id is not None:
+        parent = db.one("SELECT id, kind, parent_id FROM categories WHERE id = ?", (parent_id,)) if (
+            isinstance(parent_id, int) and not isinstance(parent_id, bool)) else None
+        if parent is None or parent["parent_id"] is not None or parent["kind"] == "transfer":
+            return _error(400, "invalid_request", "Die übergeordnete Kategorie passt nicht.")
+        kind = parent["kind"]
+    if db.one("SELECT id FROM categories WHERE lower(name) = lower(?)", (name,)):
+        return _error(409, "duplicate", "Eine Kategorie mit diesem Namen gibt es schon.")
+    sort = int(db.scalar("SELECT MAX(sort) FROM categories") or 0) + 10
+    category_id = db.insert("categories", {"name": name, "parent_id": parent_id, "kind": kind, "sort": sort})
+    audit.subject(name)
+    return JSONResponse({"id": category_id, "name": name}, status_code=201)
+
+
+@router.patch("/api/v1/categories/{category_id}")
+async def rename_category(category_id: str, request: Request):
+    device, payload = await _adult_payload(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(category_id)
+    db = get_db()
+    before = db.one("SELECT id, name FROM categories WHERE id = ?", (parsed,)) if parsed is not None else None
+    if before is None:
+        return _not_found("Kategorie")
+    name = payload.get("name")
+    if set(payload) != {"name"} or not isinstance(name, str) or not " ".join(name.split()):
+        return _error(400, "invalid_request", "Bitte gib der Kategorie einen Namen.")
+    name = " ".join(name.split())[:60]
+    if db.one("SELECT id FROM categories WHERE lower(name) = lower(?) AND id != ?", (name, parsed)):
+        return _error(409, "duplicate", "Eine Kategorie mit diesem Namen gibt es schon.")
+    db.update("categories", "id", parsed, {"name": name})
+    audit.subject(f"{before['name']} heißt jetzt {name}")
+    services.schedule_refresh()
+    return {"id": parsed, "name": name}
+
+
+@router.get("/api/v1/learned")
+def list_learned(request: Request):
+    """Was Kassensturz aus Korrekturen gelernt hat: Name und Kategorie, sonst nichts."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    if household.is_child(get_db(), device.person_id):
+        return _error(403, "read_only", "Mit diesem Handy lässt sich nichts ändern.")
+    rows = get_db().query(
+        "SELECT l.id, l.label, l.sign, c.name AS category_name FROM learned_categories l "
+        "LEFT JOIN categories c ON c.id = l.category_id WHERE l.parent_id IS NULL ORDER BY l.label COLLATE NOCASE LIMIT 500")
+    return {"items": [{"id": int(r["id"]), "label": r["label"], "sign": r["sign"], "category": r["category_name"]}
+                      for r in rows]}
+
+
+@router.delete("/api/v1/learned/{learned_id}")
+def forget_learned(learned_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(learned_id)
+    db = get_db()
+    row = db.one("SELECT label FROM learned_categories WHERE id = ? AND parent_id IS NULL", (parsed,)) if parsed else None
+    if row is None:
+        return _not_found("Eintrag")
+    categorize.forget(db, parsed)
+    changed = categorize.recategorize(db)
+    audit.subject(row["label"])
+    services.schedule_refresh()
+    return {"ok": True, "recategorized": changed}
 
 
 @router.get("/api/v1/projects")

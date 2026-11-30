@@ -724,6 +724,42 @@ class MobileApiClient {
   Future<Map<String, dynamic>> projects() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/projects');
 
+  Future<Map<String, dynamic>> createProject(String name, {int? budgetCents}) =>
+      _authenticatedJson(
+        method: 'POST',
+        path: '/api/v1/projects',
+        body: {'name': name, 'budget_cents': ?budgetCents},
+      );
+
+  /// Legt ein Sparziel an ([id] ist null) oder ändert eines.
+  Future<Map<String, dynamic>> saveGoal(int? id, Map<String, dynamic> fields) =>
+      _authenticatedJson(
+        method: id == null ? 'POST' : 'PATCH',
+        path: id == null ? '/api/v1/goals' : '/api/v1/goals/$id',
+        body: fields,
+      );
+
+  Future<Map<String, dynamic>> deleteGoal(int id) =>
+      _authenticatedJson(method: 'DELETE', path: '/api/v1/goals/$id');
+
+  /// Legt eine Kategorie an ([id] ist null) oder benennt eine um.
+  Future<Map<String, dynamic>> saveCategory(
+    int? id,
+    String name, {
+    int? parentId,
+  }) => _authenticatedJson(
+    method: id == null ? 'POST' : 'PATCH',
+    path: id == null ? '/api/v1/categories' : '/api/v1/categories/$id',
+    body: {'name': name, if (id == null) 'parent_id': ?parentId},
+  );
+
+  /// Was der Server aus Korrekturen gelernt hat.
+  Future<Map<String, dynamic>> learned() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/learned');
+
+  Future<Map<String, dynamic>> forgetLearned(int id) =>
+      _authenticatedJson(method: 'DELETE', path: '/api/v1/learned/$id');
+
   /// Ein Projekt mit Kosten nach Kategorie und Monat und seinen Buchungen.
   Future<Map<String, dynamic>> project(int id) {
     if (id <= 0) throw const FormatException('Das Projekt ist ungültig.');
