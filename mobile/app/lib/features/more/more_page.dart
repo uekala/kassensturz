@@ -590,24 +590,26 @@ class _InfoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      decoration: BoxDecoration(
+    // Ein eigenes Material, damit ein Tipp auf die Zeile sichtbar wird.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Material(
         color: klar.surface,
         borderRadius: BorderRadius.circular(14),
-      ),
-      child: ListTile(
-        dense: true,
-        onTap: onTap,
-        trailing: onTap == null
-            ? null
-            : const Icon(Icons.chevron_right_rounded),
-        leading: Icon(icon, color: colors.primary),
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          onTap: onTap,
+          trailing: onTap == null
+              ? null
+              : const Icon(Icons.chevron_right_rounded),
+          leading: Icon(icon, color: colors.primary),
+          title: Text(
+            title,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
         ),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
       ),
     );
   }

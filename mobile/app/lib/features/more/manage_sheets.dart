@@ -184,9 +184,7 @@ class _ManageSheetState extends State<_ManageSheet> {
             if (delete != null)
               Center(
                 child: TextButton(
-                  onPressed: _saving
-                      ? null
-                      : () => _run(delete, 'Gelöscht.'),
+                  onPressed: _saving ? null : () => _run(delete, 'Gelöscht.'),
                   child: Text(widget.deleteLabel ?? 'Löschen'),
                 ),
               ),
