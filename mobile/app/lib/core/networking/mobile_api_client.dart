@@ -441,6 +441,28 @@ class MobileApiClient {
     );
   }
 
+  /// Legt ein Konto beliebiger Art ohne Bankanbindung an.
+  Future<Map<String, dynamic>> createAccount(String name, String kind) {
+    if (name.trim().isEmpty) {
+      throw const FormatException('Bitte gib dem Konto einen Namen.');
+    }
+    return _authenticatedJson(
+      method: 'POST',
+      path: '/api/v1/accounts',
+      body: {'name': name.trim(), 'kind': kind},
+    );
+  }
+
+  /// Benennt ein Konto um, blendet es aus oder setzt Zins und Rate.
+  Future<Map<String, dynamic>> updateAccount(
+    int accountId,
+    Map<String, dynamic> changes,
+  ) => _authenticatedJson(
+    method: 'PATCH',
+    path: '/api/v1/accounts/$accountId',
+    body: changes,
+  );
+
   /// Trägt den heutigen Wert einer Geldanlage oder die Restschuld eines Kredits ein.
   Future<Map<String, dynamic>> setAccountValue(int accountId, int cents) =>
       _authenticatedJson(
