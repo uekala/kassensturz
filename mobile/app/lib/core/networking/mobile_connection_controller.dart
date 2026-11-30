@@ -58,6 +58,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const yearCapability = 'year';
   static const reportCapability = 'report';
   static const importCapability = 'import';
+  static const accountsManageCapability = 'accounts.manage';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -395,6 +396,10 @@ class MobileConnectionController extends ChangeNotifier {
   /// Ob der Server diesem Handy das Änderungsprotokoll zeigt.
   bool get canShowChanges =>
       _capabilities.contains(changesCapability) && !isReadOnly;
+
+  /// Ob dieses Handy Konten anlegen, umbenennen und ausblenden darf.
+  bool get canManageAccounts =>
+      _capabilities.contains(accountsManageCapability) && !isReadOnly;
 
   /// Ob dieses Handy Kontoauszüge an den Server schicken darf.
   bool get canImportStatements =>
@@ -904,6 +909,18 @@ class MobileConnectionController extends ChangeNotifier {
   Future<String?> createCashAccount(String name, {int? balanceCents}) => _write(
     () => _apiClient.createCashAccount(name, balanceCents: balanceCents),
     capability: accountsCapability,
+  );
+
+  /// Legt ein Konto ohne Bankabruf an. Null bei Erfolg, sonst die Meldung.
+  Future<String?> createAccount(String name, String kind) => _write(
+    () => _apiClient.createAccount(name, kind),
+    capability: accountsManageCapability,
+  );
+
+  /// Ändert Name, Zins oder Rate eines Kontos oder blendet es aus.
+  Future<String?> updateAccount(int id, Map<String, dynamic> changes) => _write(
+    () => _apiClient.updateAccount(id, changes),
+    capability: accountsManageCapability,
   );
 
   Future<String?> createTransaction(Map<String, dynamic> fields) =>

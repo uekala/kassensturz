@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.47
+
+- *Konten → Konto anlegen*: Name und Art wählen, fertig. Über die drei Punkte an einem Konto: umbenennen, ausblenden,
+  beim Kredit Sollzins und Monatsrate (ab Server 0.3.82).
+- Der Erklärtext unter der Kontenliste entfällt.
+
 ## 0.3.46
 
 - Bankabruf: *Stand je Bank* zeigt für jede Bank den letzten Abruf. Fehlt der Schlüssel für Enable Banking oder wurde
