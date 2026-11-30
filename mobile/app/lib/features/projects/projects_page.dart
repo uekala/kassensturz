@@ -4,6 +4,7 @@ import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
+import '../more/manage_sheets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic value) {
   if (value is! List) return const [];
@@ -75,6 +76,23 @@ class _ProjectsPageState extends State<ProjectsPage> {
     });
   }
 
+  Future<void> _create() async {
+    await showManageSheet(
+      context,
+      title: 'Projekt anlegen',
+      done: 'Projekt angelegt.',
+      fields: const [
+        ManageField(key: 'name', label: 'Name', required: true),
+        ManageField(key: 'budget', label: 'Rahmen (optional)', amount: true),
+      ],
+      onSave: (values) => widget.controller.createProject(
+        values['name']! as String,
+        budgetCents: values['budget'] as int?,
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
@@ -89,11 +107,21 @@ class _ProjectsPageState extends State<ProjectsPage> {
           children: [
             Text(
               'Was der Urlaub, das Auto oder die Renovierung insgesamt '
-              'gekostet hat, über alle Kategorien und Monate. Anlegen geht in '
-              'Kassensturz in Home Assistant; Buchungen ordnest du auch hier '
-              'an der Buchung zu.',
+              'gekostet hat, über alle Kategorien und Monate. Buchungen '
+              'ordnest du an der Buchung zu.',
               style: textTheme.bodySmall,
             ),
+            if (widget.controller.canManage) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _create,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Projekt anlegen'),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             if (items == null && _error == null)
               const Center(child: CircularProgressIndicator())

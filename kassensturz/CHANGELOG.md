@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.83
+
+- Pflege aus der App (ab App 0.3.48): Projekte anlegen und ändern, Sparziele anlegen, ändern und löschen, Kategorien
+  anlegen und umbenennen, Gelerntes ansehen und vergessen. Ein Sparziel vom Handy gehört der Person des Geräts; fremde
+  Sparziele bleiben unerreichbar. Nicht für Kinderhandys. Jede Änderung steht im Änderungsprotokoll.
+
 ## 0.3.82
 
 - Konten aus der App (ab App 0.3.47): Die App legt Konten jeder Art ohne Bankabruf an (Giro, Tagesgeld, Kreditkarte,

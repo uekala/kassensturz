@@ -1,0 +1,98 @@
+"""Pflege aus der App: Projekte, Sparziele, Kategorien, Gelerntes – nur erfundene Daten."""
+from test_mobile_write import https_client, paired_headers, reset_mobile_guards
+
+from kassensturz import household
+
+
+def test_projects_are_created_and_changed(db, monkeypatch):
+    reset_mobile_guards(monkeypatch)
+    with https_client() as client:
+        assert client.post("/api/v1/projects", json={"name": "Erfundener Umbau"}).status_code == 401
+        headers = paired_headers(client)
+        assert "manage" in client.get("/api/v1/me", headers=headers).json()["capabilities"]
+        made = client.post("/api/v1/projects", json={"name": "Erfundener Umbau", "budget_cents": 500000}, headers=headers)
+        assert made.status_code == 201, made.text
+        project = made.json()["project"]
+        assert (project["name"], project["budget_cents"], project["archived"]) == ("Erfundener Umbau", 500000, False)
+        assert client.post("/api/v1/projects", json={"name": "erfundener umbau"}, headers=headers).status_code in (400, 409)
+        assert client.post("/api/v1/projects", json={"name": "X", "archived": True}, headers=headers).status_code == 400
+        url = f"/api/v1/projects/{project['id']}"
+        changed = client.patch(url, json={"name": "Umbau Bad", "archived": True}, headers=headers)
+        assert changed.status_code == 200 and changed.json()["project"]["name"] == "Umbau Bad"
+        assert changed.json()["project"]["archived"] is True
+        assert client.patch(url, json={}, headers=headers).status_code == 400
+        assert client.patch("/api/v1/projects/999999", json={"name": "x"}, headers=headers).status_code == 404
+        assert [p["name"] for p in client.get("/api/v1/projects", headers=headers).json()["items"]] == ["Umbau Bad"]
+
+
+def test_goals_are_created_changed_and_deleted(db, monkeypatch):
+    reset_mobile_guards(monkeypatch)
+    with https_client() as client:
+        headers = paired_headers(client)
+        made = client.post("/api/v1/goals", json={"name": "Erfundener Urlaub", "target_cents": 200000, "saved_cents": 5000,
+                                                 "due_date": "2027-08-01"}, headers=headers)
+        assert made.status_code == 201, made.text
+        goal_id = made.json()["id"]
+        goals = client.get("/api/v1/overview", headers=headers).json()["goals"]
+        assert [(g["name"], g["target_cents"], g["saved_cents"]) for g in goals] == [("Erfundener Urlaub", 200000, 5000)]
+        for bad in ({"name": "x"}, {"name": "x", "target_cents": 0}, {"name": "x", "target_cents": 5, "account_id": 1}):
+            assert client.post("/api/v1/goals", json=bad, headers=headers).status_code == 400, bad
+        assert client.patch(f"/api/v1/goals/{goal_id}", json={"saved_cents": 9000}, headers=headers).status_code == 200
+        assert db.scalar("SELECT saved_cents FROM goals WHERE id = ?", (goal_id,)) == 9000
+        assert client.patch(f"/api/v1/goals/{goal_id}", json={"owner_person_id": 1}, headers=headers).status_code == 400
+        assert client.patch("/api/v1/goals/999999", json={"saved_cents": 1}, headers=headers).status_code == 404
+        assert client.delete(f"/api/v1/goals/{goal_id}", headers=headers).status_code == 200
+        assert db.scalar("SELECT COUNT(*) FROM goals") == 0
+        assert client.delete(f"/api/v1/goals/{goal_id}", headers=headers).status_code == 404
+
+
+def test_a_goal_of_another_person_stays_out_of_reach(db, monkeypatch):
+    reset_mobile_guards(monkeypatch)
+    anna = household.create_person(db, {"name": "Anna"})["id"]
+    ben = household.create_person(db, {"name": "Ben"})["id"]
+    theirs = db.insert("goals", {"name": "Bens Rad", "target_cents": 90000, "saved_cents": 0, "owner_person_id": ben,
+                                 "created": "2026-11-01T00:00:00"})
+    with https_client() as client:
+        secret = client.post("/api/mobile/pairings", json={"person_id": anna}).json()["pairing_secret"]
+        token = client.post("/api/v1/pair", json={"pairing_secret": secret, "device_name": "Anna"}).json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.patch(f"/api/v1/goals/{theirs}", json={"saved_cents": 1}, headers=headers).status_code == 404
+        assert client.delete(f"/api/v1/goals/{theirs}", headers=headers).status_code == 404
+        mine = client.post("/api/v1/goals", json={"name": "Annas Ziel", "target_cents": 1000}, headers=headers).json()["id"]
+        assert db.scalar("SELECT owner_person_id FROM goals WHERE id = ?", (mine,)) == anna
+
+
+def test_categories_are_added_and_renamed(db, monkeypatch):
+    reset_mobile_guards(monkeypatch)
+    parent = db.one("SELECT id, kind FROM categories WHERE parent_id IS NULL AND kind = 'expense' ORDER BY id LIMIT 1")
+    child = db.one("SELECT id FROM categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1")
+    with https_client() as client:
+        headers = paired_headers(client)
+        made = client.post("/api/v1/categories", json={"name": " Erfundenes  Hobby ", "parent_id": parent["id"]}, headers=headers)
+        assert made.status_code == 201 and made.json()["name"] == "Erfundenes Hobby"
+        row = db.one("SELECT parent_id, kind FROM categories WHERE id = ?", (made.json()["id"],))
+        assert (row["parent_id"], row["kind"]) == (parent["id"], "expense")
+        assert client.post("/api/v1/categories", json={"name": "erfundenes hobby"}, headers=headers).status_code == 409
+        for bad in ({"name": ""}, {"name": "x", "parent_id": child["id"]}, {"name": "x", "parent_id": "1"}, {"name": "x", "kind": "income"}):
+            assert client.post("/api/v1/categories", json=bad, headers=headers).status_code == 400, bad
+        url = f"/api/v1/categories/{made.json()['id']}"
+        assert client.patch(url, json={"name": "Erfundener Sport"}, headers=headers).json()["name"] == "Erfundener Sport"
+        assert client.patch(url, json={"name": "x", "budget_cents": 5}, headers=headers).status_code == 400
+        assert client.patch("/api/v1/categories/999999", json={"name": "x"}, headers=headers).status_code == 404
+        names = [c["name"] for c in client.get("/api/v1/categories", headers=headers).json()["items"]]
+        assert "Erfundener Sport" in names
+
+
+def test_learned_entries_are_listed_and_forgotten(db, monkeypatch):
+    reset_mobile_guards(monkeypatch)
+    category = db.scalar("SELECT id FROM categories WHERE kind = 'expense' ORDER BY id LIMIT 1")
+    learned = db.insert("learned_categories", {"key": "erfundener laden", "label": "Erfundener Laden", "sign": "out",
+                                                "category_id": category})
+    with https_client() as client:
+        headers = paired_headers(client)
+        items = client.get("/api/v1/learned", headers=headers).json()["items"]
+        assert [(i["id"], i["label"], i["sign"]) for i in items] == [(learned, "Erfundener Laden", "out")]
+        assert set(items[0]) == {"id", "label", "sign", "category"}
+        assert client.delete(f"/api/v1/learned/{learned}", headers=headers).status_code == 200
+        assert client.get("/api/v1/learned", headers=headers).json()["items"] == []
+        assert client.delete(f"/api/v1/learned/{learned}", headers=headers).status_code == 404

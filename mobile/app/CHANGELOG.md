@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.48
+
+- *Planung → Projekte → Projekt anlegen*, mit Rahmen auf Wunsch.
+- *Planung → Sparziele → Anlegen*; Tipp auf ein Sparziel ändert Betrag und Gespartes oder löscht es.
+- *Einstellungen → Kategorien und Gelerntes*: Kategorien anlegen und umbenennen, gelernte Zuordnungen vergessen
+  (alles ab Server 0.3.83).
+
 ## 0.3.47
 
 - *Konten → Konto anlegen*: Name und Art wählen, fertig. Über die drei Punkte an einem Konto: umbenennen, ausblenden,
