@@ -5,6 +5,7 @@ import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_pairing_payload.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/update/update_check.dart';
+import 'categories_page.dart';
 import 'pairing_scanner_page.dart';
 
 class MorePage extends StatefulWidget {
@@ -333,6 +334,22 @@ class _MorePageState extends State<MorePage> {
                       'Dieser Server kann noch keine Umsätze speichern. '
                       'Aktualisiere Kassensturz in Home Assistant.',
                 ),
+              if (widget.controller.canManage) ...[
+                const SizedBox(height: 18),
+                _sectionTitle(context, 'ORDNUNG'),
+                const SizedBox(height: 8),
+                _InfoTile(
+                  icon: Icons.category_outlined,
+                  title: 'Kategorien und Gelerntes',
+                  subtitle: 'Anlegen, umbenennen, Zuordnungen vergessen',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          CategoriesPage(controller: widget.controller),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
               _sectionTitle(context, 'SICHERHEIT'),
               const SizedBox(height: 8),
@@ -561,30 +578,38 @@ class _InfoTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      decoration: BoxDecoration(
+    // Ein eigenes Material, damit ein Tipp auf die Zeile sichtbar wird.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Material(
         color: klar.surface,
         borderRadius: BorderRadius.circular(14),
-      ),
-      child: ListTile(
-        dense: true,
-        leading: Icon(icon, color: colors.primary),
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          onTap: onTap,
+          trailing: onTap == null
+              ? null
+              : const Icon(Icons.chevron_right_rounded),
+          leading: Icon(icon, color: colors.primary),
+          title: Text(
+            title,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
         ),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
       ),
     );
   }
