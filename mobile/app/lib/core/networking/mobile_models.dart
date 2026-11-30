@@ -503,6 +503,7 @@ class ServerSyncStatus {
     required this.errors,
     required this.problems,
     required this.sources,
+    this.banks = const [],
     this.renewals = const [],
     this.question,
     this.lastSync,
@@ -525,6 +526,7 @@ class ServerSyncStatus {
     }
     final problems = <String>[];
     final renewals = <({int id, String name})>[];
+    final banks = <({String name, DateTime? lastSync, String? problem})>[];
     var count = 0;
     final sources = json['sources'];
     if (sources is List) {
@@ -534,7 +536,14 @@ class ServerSyncStatus {
         final days = entry['days_left'];
         final renew = entry['renew'];
         if (renew is int) renewals.add((id: renew, name: name));
+        final before = problems.length;
+        final stale = entry['stale_days'];
         switch (entry['state']) {
+          case 'no_key':
+            problems.add(
+              '$name: Schlüssel für Enable Banking fehlt. Lade die '
+              '.pem-Datei in Kassensturz in Home Assistant hoch.',
+            );
           case 'expired':
             problems.add('$name: Freigabe abgelaufen');
           case 'no_accounts':
@@ -550,8 +559,18 @@ class ServerSyncStatus {
                     ? '$name: Freigabe läuft heute ab'
                     : '$name: Freigabe läuft in $days Tagen ab',
               );
+            } else if (stale is int) {
+              problems.add('$name: seit $stale Tagen kein Abruf');
             }
         }
+        final last = entry['last_sync'];
+        banks.add((
+          name: name,
+          lastSync: last is String ? DateTime.tryParse(last) : null,
+          problem: problems.length > before
+              ? problems.last.substring(name.length + 2)
+              : null,
+        ));
       }
     }
     final added = runMap['added'];
@@ -563,6 +582,7 @@ class ServerSyncStatus {
       added: added is int ? added : 0,
       errors: errors,
       problems: problems,
+      banks: banks,
       renewals: renewals,
       question: BankQuestion.tryParse(json['question']),
       sources: count,
@@ -581,6 +601,9 @@ class ServerSyncStatus {
 
   /// Banken, die Aufmerksamkeit brauchen, fertig zum Anzeigen.
   final List<String> problems;
+
+  /// Jede Bank mit ihrem letzten Abruf und dem, was mit ihr nicht stimmt.
+  final List<({String name, DateTime? lastSync, String? problem})> banks;
 
   /// Bank-Einwilligungen, die bald enden oder geendet haben und sich vom
   /// Handy aus verlängern lassen.

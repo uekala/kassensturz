@@ -87,6 +87,11 @@ void main() {
     expect(fine.problems, isEmpty);
     expect(fine.sources, 1);
 
+    expect(fine.banks.single.name, isNotEmpty);
+    expect(fine.banks.single.problem, isNull);
+    final noKey = ServerSyncStatus.fromJson(_status(state: 'no_key'));
+    expect(noKey.problems.single, contains('Schlüssel für Enable Banking'));
+    expect(noKey.banks.single.problem, startsWith('Schlüssel für'));
     expect(ServerSyncStatus.fromJson(_status(state: 'expired')).problems, [
       'Erfundene Bank: Freigabe abgelaufen',
     ]);
