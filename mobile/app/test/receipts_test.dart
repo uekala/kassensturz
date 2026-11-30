@@ -216,6 +216,12 @@ void main() {
     await tester.pumpAndSettle();
     final list = find.byType(ListView).first;
 
+    // Steuer, Garantie und Belege liegen hinter „Weitere Angaben“.
+    expect(find.text('Für die Steuererklärung'), findsNothing);
+    await _reveal(tester, find.text('Weitere Angaben'), list, -200);
+    await tester.tap(find.text('Weitere Angaben'));
+    await tester.pumpAndSettle();
+
     await _reveal(tester, find.text('rechnung.jpg'), list, -200);
     expect(find.text('2 KB'), findsOneWidget);
 
