@@ -111,10 +111,6 @@ class _KassensturzShellState extends State<KassensturzShell>
     setState(() => _selectedIndex = 1);
   }
 
-  void _openBudget() {
-    setState(() => _selectedIndex = 2);
-  }
-
   void _openAnalysis() {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -239,7 +235,6 @@ class _KassensturzShellState extends State<KassensturzShell>
         LiveDashboardPage(
           controller: controller,
           onOpenTransactions: _openTransactions,
-          onOpenBudget: _openBudget,
           onOpenAnalysis: _openAnalysis,
         ),
       ),

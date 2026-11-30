@@ -51,6 +51,13 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
   bool _saving = false;
   String? _error;
 
+  /// Ob die selten gebrauchten Angaben aufgeklappt sind.
+  bool _moreOpen = false;
+
+  /// Ein Verwendungszweck, den die Bank geliefert hat, steht oben; ein leerer
+  /// gehört zu den weiteren Angaben.
+  late final bool _purposeOnTop;
+
   bool get _isNew => widget.existing == null;
   bool get _fullyEditable => _isNew || widget.existing!.manual;
 
@@ -93,6 +100,13 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
     _counterparty = TextEditingController(text: existing?.counterparty ?? '');
     _purpose = TextEditingController(text: existing?.purpose ?? '');
     _note = TextEditingController(text: existing?.note ?? '');
+    _purposeOnTop = _purpose.text.isNotEmpty;
+    // Wer schon etwas eingetragen hat, soll es nicht suchen müssen.
+    _moreOpen =
+        existing != null &&
+        (existing.taxKind != null ||
+            existing.warrantyUntil != null ||
+            existing.receiptCount > 0);
     final manualAccounts = widget.controller.manualAccounts;
     if (_isNew && manualAccounts.length == 1) {
       _accountId = manualAccounts.first.id;
@@ -401,6 +415,34 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
       );
     }
 
+    final controller = widget.controller;
+    final isExpense = existing != null && existing.amountCents < 0;
+    final canTax = existing != null && controller.canTagTax;
+    final canWarranty = isExpense && controller.canSetWarranty;
+    final canProjects = existing != null && controller.canShowProjects;
+    final canReceipts = existing != null && controller.canUseReceipts;
+    final canShare = existing != null && controller.canShareExpenses;
+    final canMoneyBack = isExpense && controller.canManagePlans;
+    // Was hinter „Weitere Angaben“ steckt, in der Reihenfolge der Felder.
+    final more = <String>[
+      if (!_purposeOnTop) 'Verwendungszweck',
+      if (canTax) 'Steuer',
+      if (canWarranty) 'Garantie',
+      if (canProjects) 'Projekt',
+      if (canReceipts) 'Belege',
+      if (canShare) 'Teilen',
+      if (canMoneyBack) 'Erstattung',
+    ];
+    final purposeField = TextFormField(
+      controller: _purpose,
+      enabled: _fullyEditable && !_saving,
+      maxLength: 140,
+      decoration: const InputDecoration(
+        labelText: 'Verwendungszweck (optional)',
+        counterText: '',
+      ),
+    );
+
     final title = _isNew
         ? 'Neuer Umsatz'
         : _fullyEditable
@@ -513,16 +555,10 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
               value: _categoryLabel(),
               onTap: _saving ? null : _pickCategory,
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _purpose,
-              enabled: _fullyEditable && !_saving,
-              maxLength: 140,
-              decoration: const InputDecoration(
-                labelText: 'Verwendungszweck (optional)',
-                counterText: '',
-              ),
-            ),
+            if (_purposeOnTop) ...[
+              const SizedBox(height: 16),
+              purposeField,
+            ],
             const SizedBox(height: 14),
             TextFormField(
               controller: _note,
@@ -534,65 +570,75 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
                 counterText: '',
               ),
             ),
-            if (existing != null && widget.controller.canTagTax) ...[
-              const SizedBox(height: 14),
-              _PickerTile(
-                label: 'Für die Steuererklärung',
-                value: taxKindLabels[_taxKind] ?? 'Nicht relevant',
-                onTap: _saving ? null : _pickTaxKind,
-              ),
-            ],
-            if (existing != null &&
-                existing.amountCents < 0 &&
-                widget.controller.canSetWarranty) ...[
-              const SizedBox(height: 14),
-              _PickerTile(
-                label: 'Garantie bis',
-                value: _warrantyLabel(),
-                onTap: _saving ? null : _pickWarranty,
-              ),
-            ],
             if (existing != null && widget.controller.canShowCharging)
               TransactionChargingSection(
                 controller: widget.controller,
                 transactionId: existing.id,
               ),
-            if (existing != null && widget.controller.canShowProjects)
-              ProjectSection(
-                controller: widget.controller,
-                transactionId: existing.id,
-              ),
-            if (existing != null && widget.controller.canUseReceipts) ...[
-              const SizedBox(height: 16),
-              ReceiptsSection(
-                controller: widget.controller,
-                transactionId: existing.id,
-                picker: widget.receiptPicker,
+            if (more.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _MoreToggle(
+                open: _moreOpen,
+                contents: more.join(', '),
+                onTap: () => setState(() => _moreOpen = !_moreOpen),
               ),
             ],
-            if (existing != null && widget.controller.canShareExpenses) ...[
-              const SizedBox(height: 16),
-              ShareSection(
-                controller: widget.controller,
-                transactionId: existing.id,
-              ),
-            ],
-            if (existing != null &&
-                existing.amountCents < 0 &&
-                widget.controller.canManagePlans) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _saving
-                    ? null
-                    : () => showMoneyBackDialog(
-                        context,
-                        controller: widget.controller,
-                        transactionId: existing.id,
-                        expenseCents: existing.amountCents,
-                      ),
-                icon: const Icon(Icons.undo_rounded),
-                label: const Text('Geld kommt zurück'),
-              ),
+            if (_moreOpen) ...[
+              if (!_purposeOnTop) ...[
+                const SizedBox(height: 10),
+                purposeField,
+              ],
+              if (canTax) ...[
+                const SizedBox(height: 14),
+                _PickerTile(
+                  label: 'Für die Steuererklärung',
+                  value: taxKindLabels[_taxKind] ?? 'Nicht relevant',
+                  onTap: _saving ? null : _pickTaxKind,
+                ),
+              ],
+              if (canWarranty) ...[
+                const SizedBox(height: 14),
+                _PickerTile(
+                  label: 'Garantie bis',
+                  value: _warrantyLabel(),
+                  onTap: _saving ? null : _pickWarranty,
+                ),
+              ],
+              if (existing != null && canProjects)
+                ProjectSection(
+                  controller: widget.controller,
+                  transactionId: existing.id,
+                ),
+              if (existing != null && canReceipts) ...[
+                const SizedBox(height: 16),
+                ReceiptsSection(
+                  controller: widget.controller,
+                  transactionId: existing.id,
+                  picker: widget.receiptPicker,
+                ),
+              ],
+              if (existing != null && canShare) ...[
+                const SizedBox(height: 16),
+                ShareSection(
+                  controller: widget.controller,
+                  transactionId: existing.id,
+                ),
+              ],
+              if (existing != null && canMoneyBack) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : () => showMoneyBackDialog(
+                          context,
+                          controller: widget.controller,
+                          transactionId: existing.id,
+                          expenseCents: existing.amountCents,
+                        ),
+                  icon: const Icon(Icons.undo_rounded),
+                  label: const Text('Geld kommt zurück'),
+                ),
+              ],
             ],
             if (_error != null) ...[
               const SizedBox(height: 14),
@@ -624,6 +670,55 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
                     ? 'Auf dem Server speichern'
                     : 'Erneut versuchen',
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Klappt die selten gebrauchten Angaben auf und sagt vorher, was dahinter liegt.
+class _MoreToggle extends StatelessWidget {
+  const _MoreToggle({
+    required this.open,
+    required this.contents,
+    required this.onTap,
+  });
+
+  final bool open;
+  final String contents;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Weitere Angaben', style: textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    contents,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              color: klar.ink,
             ),
           ],
         ),

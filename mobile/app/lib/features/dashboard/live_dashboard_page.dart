@@ -14,14 +14,12 @@ class LiveDashboardPage extends StatelessWidget {
   const LiveDashboardPage({
     required this.controller,
     required this.onOpenTransactions,
-    required this.onOpenBudget,
     required this.onOpenAnalysis,
     super.key,
   });
 
   final MobileConnectionController controller;
   final VoidCallback onOpenTransactions;
-  final VoidCallback onOpenBudget;
   final VoidCallback onOpenAnalysis;
 
   @override
@@ -96,24 +94,13 @@ class LiveDashboardPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Figure(
-                        label: 'Kontostand',
-                        value: formatEuro(balance / 100),
-                      ),
-                    ),
-                    Expanded(
-                      child: _Figure(
-                        label: 'Prognose Monatsende',
-                        value: monthEnd is int
-                            ? formatEuro(monthEnd / 100)
-                            : 'Nicht verfügbar',
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 10),
+                Text(
+                  monthEnd is int
+                      ? 'Kontostand ${formatEuro(balance / 100)} · '
+                            'Monatsende ${formatEuro(monthEnd / 100)}'
+                      : 'Kontostand ${formatEuro(balance / 100)}',
+                  style: textTheme.bodySmall,
                 ),
               ],
               if (controller.news != null) ...[
@@ -125,39 +112,39 @@ class LiveDashboardPage extends StatelessWidget {
                 const SizedBox(height: 18),
                 SyncStatusCard(controller: controller),
               ],
-              if (controller.canAfford) ...[
+              if (controller.canAfford ||
+                  controller.canShowPapers ||
+                  controller.canShowStats) ...[
                 const SizedBox(height: 18),
-                _LinkTile(
-                  icon: Icons.shopping_bag_outlined,
-                  title: 'Kann ich mir das leisten?',
-                  subtitle: 'Betrag eingeben, Folgen bis zum Gehalt sehen',
-                  onTap: () => showAffordSheet(context, controller: controller),
-                ),
-              ],
-              if (controller.canShowPapers) ...[
-                SizedBox(height: controller.canAfford ? 10 : 18),
-                _LinkTile(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'Steuer und Garantien',
-                  subtitle: 'Was du absetzen kannst, was bald abläuft',
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => PapersPage(controller: controller),
-                    ),
-                  ),
-                ),
-              ],
-              if (controller.canShowStats) ...[
-                SizedBox(
-                  height: controller.canAfford || controller.canShowPapers
-                      ? 10
-                      : 18,
-                ),
-                _LinkTile(
-                  icon: Icons.insights_rounded,
-                  title: 'Auswertung',
-                  subtitle: 'Kategorien, Monatsvergleich, Verlauf',
-                  onTap: onOpenAnalysis,
+                Row(
+                  children: [
+                    if (controller.canAfford)
+                      _QuickAction(
+                        icon: Icons.shopping_bag_outlined,
+                        label: 'Leisten?',
+                        hint: 'Kann ich mir das leisten?',
+                        onTap: () =>
+                            showAffordSheet(context, controller: controller),
+                      ),
+                    if (controller.canShowStats)
+                      _QuickAction(
+                        icon: Icons.insights_rounded,
+                        label: 'Auswertung',
+                        hint: 'Kategorien, Monatsvergleich, Verlauf',
+                        onTap: onOpenAnalysis,
+                      ),
+                    if (controller.canShowPapers)
+                      _QuickAction(
+                        icon: Icons.receipt_long_outlined,
+                        label: 'Steuer',
+                        hint: 'Steuer und Garantien',
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => PapersPage(controller: controller),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
               if (alerts.isNotEmpty) ...[
@@ -176,38 +163,19 @@ class LiveDashboardPage extends StatelessWidget {
                   controller: controller,
                   plans: _asMap(data['plans']),
                 ),
-              const SizedBox(height: 24),
               if (accounts.isEmpty)
                 const QuietMessage(
                   'Auf dem Server sind noch keine Konten angelegt.',
-                )
-              else
-                SizedBox(
-                  height: 76,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: accounts.length,
-                    separatorBuilder: (context, _) => const SizedBox(width: 10),
-                    itemBuilder: (context, index) =>
-                        _AccountTile(account: accounts[index]),
-                  ),
                 ),
-              // Ein Kind hat keinen Planungs-Tab; Budgets erscheinen nur, wenn
-              // es welche gibt.
-              if (!ownOnly || budgets.isNotEmpty) ...[
+              // Budgets stehen unter Planung. Ein Kind hat diesen Tab nicht und
+              // sieht seine Budgets deshalb hier.
+              if (ownOnly && budgets.isNotEmpty) ...[
                 const SizedBox(height: 26),
-                SectionTitle(
-                  'Budgets',
-                  action: ownOnly ? null : 'Alle',
-                  onAction: ownOnly ? null : onOpenBudget,
-                ),
+                const SectionTitle('Budgets'),
                 const SizedBox(height: 8),
-                if (budgets.isEmpty)
-                  const QuietMessage('Noch keine Budgets eingerichtet.')
-                else
-                  for (final budget in budgets) _BudgetRow(budget: budget),
+                for (final budget in budgets) _BudgetRow(budget: budget),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: 22),
               SectionTitle(
                 'Letzte Umsätze',
                 action: 'Alle',
@@ -221,7 +189,7 @@ class LiveDashboardPage extends StatelessWidget {
               else if (transactions.isEmpty)
                 const QuietMessage('Noch keine Buchungen vorhanden.')
               else
-                for (var index = 0; index < 4; index++)
+                for (var index = 0; index < 5; index++)
                   if (index < transactions.length) ...[
                     if (index > 0) const Divider(height: 1),
                     _TransactionRow(transaction: transactions[index]),
@@ -306,50 +274,56 @@ class _DashboardUnavailable extends StatelessWidget {
   }
 }
 
-class _LinkTile extends StatelessWidget {
-  const _LinkTile({
+/// Ein kurzer Weg zu einer Nebenseite: Symbol und ein Wort, ohne Rahmen.
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
     required this.icon,
-    required this.title,
-    required this.subtitle,
+    required this.label,
+    required this.hint,
     required this.onTap,
   });
 
   final IconData icon;
-  final String title;
-  final String subtitle;
+  final String label;
+
+  /// Der ganze Name, für Vorlesefunktionen und langes Drücken.
+  final String hint;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    return Material(
-      color: klar.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: klar.ink, width: 1.5),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-          child: Row(
-            children: [
-              Icon(icon, color: klar.brand),
-              const SizedBox(width: 12),
-              Expanded(
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Tooltip(
+          message: hint,
+          child: Material(
+            color: klar.softBrand,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: textTheme.bodySmall),
+                    Icon(icon, color: klar.brand, size: 22),
+                    const SizedBox(height: 6),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: klar.ink,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: klar.ink),
-            ],
+            ),
           ),
         ),
       ),
@@ -373,45 +347,6 @@ class _Figure extends StatelessWidget {
         const SizedBox(height: 2),
         Text(value, style: textTheme.titleMedium),
       ],
-    );
-  }
-}
-
-class _AccountTile extends StatelessWidget {
-  const _AccountTile({required this.account});
-
-  final Map<String, dynamic> account;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final known = account['balance_known'] == true;
-    return SizedBox(
-      width: 160,
-      child: OutlinedPanel(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              account['name']?.toString() ?? 'Konto',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              known
-                  ? formatEuro(_asInt(account['balance_cents']) / 100)
-                  : 'Nicht verfügbar',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.titleMedium,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
