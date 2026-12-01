@@ -117,9 +117,9 @@ class _ContractRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final interval = contract.interval ?? '';
     final details = <String>[
+      // Die Kategorie steht im Vertrag selbst; die Zeile bleibt kurz.
       if (interval.isNotEmpty) interval,
-      if (contract.categoryName != null) contract.categoryName!,
-      if (nextDue.isNotEmpty) 'nächste Zahlung $nextDue',
+      if (nextDue.isNotEmpty) 'nächste am $nextDue',
       if (deadline.isNotEmpty) 'kündbar bis $deadline',
     ].join(' · ');
     return EntryRow(
@@ -127,11 +127,9 @@ class _ContractRow extends StatelessWidget {
       detail: details.isEmpty ? 'Vertrag' : details,
       amount: formatSignedEuro(contract.amountCents / 100),
       positive: contract.amountCents > 0,
-      badge: (contract.priceChangeCents ?? 0) < 0
-          ? 'teurer'
-          : contract.status == 'detected'
-          ? 'neu'
-          : null,
+      // Nur was Aufmerksamkeit braucht: „neu“ stand sonst an jedem erkannten
+      // Vertrag.
+      badge: (contract.priceChangeCents ?? 0) < 0 ? 'teurer' : null,
       onTap: onTap,
     );
   }
