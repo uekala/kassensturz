@@ -46,6 +46,17 @@ anderen Monat des letzten halben Jahres wiederholt (die Küche, die Anzahlung f�
 weiter im Kontostand und in den Budgets des Monats; *Ohne N große Einzelausgaben* unter dem Betrag listet sie auf. Die
 Budget-Vorschläge lassen sie ebenfalls weg. Steht so etwas noch bevor, gehört es zu den geplanten Ausgaben.
 
+**Woraus der Alltag besteht:** *So setzt sich das zusammen* unter dem Betrag öffnet die Rechnung: die letzten drei vollen
+Monate mit ihrer Summe (gerechnet wird mit dem mittleren, damit ein einzelner teurer Monat die Prognose nicht umwirft),
+den Schnitt je Kategorie und die zwölf Empfänger mit den größten Summen. Passt die Zahl nicht, liegt es fast immer an
+einem dieser Empfänger:
+
+- Es ist ein Übertrag auf ein eigenes Konto: in den Umsätzen der Kategorie „Umbuchung“ zuordnen.
+- Es kommt regelmäßig: Dann gehört es zu den Verträgen und steht mit seinem Tag in der Prognose.
+- Es ist kein Alltag (eine Geldanlage, eine Anschaffung in Raten, Geld an die Familie): *Herausnehmen*. Der Empfänger
+  zählt weiter im Kontostand und in den Budgets, aber nicht mehr in der Prognose. Unter „Nicht mitgezählt“ steht er mit
+  *Wieder mitzählen*.
+
 **Überträge auf eigene Konten außerhalb der Prognose** zählen als feste Abbuchung: die Sparrate aufs Tagesgeld oder die
 Monatsrate an eine Kreditkarte, die nicht in der Prognose steht. Erkannt wird, was in mindestens zwei der letzten drei
 vollen Monate genau einmal und in ähnlicher Höhe kam und zuletzt im Vormonat oder schon in diesem Monat. In „Als Nächstes“
@@ -626,7 +637,7 @@ Mit `sensors: true` legt Kassensturz diese Sensoren an und aktualisiert sie alle
 |---|---|
 | `sensor.kassensturz_kontostand` | Summe der Konten in der Prognose, Einzelstände als Attribut `konten`; `aeltester_stand` und `veraltete_konten` (siehe unten) |
 | `sensor.kassensturz_frei_verfuegbar` | frei bis zum nächsten Gehalt, Attribute `bis` und `pro_tag`; `aeltester_stand` und `veraltete_konten` |
-| `sensor.kassensturz_prognose_monatsende` | erwarteter Stand am Monatsende |
+| `sensor.kassensturz_prognose_monatsende` | erwarteter Stand am Monatsende; Attribute `alltag_pro_monat`, `alltag_monate`, `alltag_kategorien`, `einzelausgaben`, `ausgenommene_empfaenger` |
 | `sensor.kassensturz_tiefster_stand` | tiefster erwarteter Stand der nächsten 45 Tage, Attribut `datum` |
 | `sensor.kassensturz_fixkosten_monat` | Summe aller laufenden Verträge pro Monat |
 | `sensor.kassensturz_ausgaben_monat` | Ausgaben im laufenden Monat |

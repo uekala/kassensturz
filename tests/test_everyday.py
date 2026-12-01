@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import pytest
 from kassensturz.util import add_months, month_start
 
-from kassensturz import analytics, categorize, ledger, services
+from kassensturz import analytics, categorize, ha, ledger, services
 
 TODAY = date.today()
 THIS = month_start(TODAY)
@@ -235,3 +235,79 @@ def test_new_accounts_named_after_a_card_get_the_text_right_away(client, db):
     assert kept["settlement_pattern"] == "mein text"
     plain = client.post("/api/accounts", json={"name": "KS-Zweitkonto", "kind": "giro"}).json()
     assert not plain["settlement_pattern"]
+
+
+# --- Woraus sich der Alltag zusammensetzt, und Empfänger herausnehmen ------------------------------------------
+
+def test_breakdown_explains_the_rate_by_month_category_and_payee(client, db, giro):
+    groceries(db, giro, months=(1, 2, 3))                                    # 300 € je Monat
+    for back, cents in ((1, -20000), (2, -90000), (3, -40000)):
+        book(db, giro, in_month(back, 7), cents // 2, "Erfundener Broker")   # je unter 500 €: keine Einzelausgabe
+        book(db, giro, in_month(back, 17), cents // 2, "Erfundener Broker")
+    food = db.scalar("SELECT id FROM categories WHERE builtin_key = 'lebensmittel'")
+    db.execute("UPDATE transactions SET category_id = ?, category_locked = 1 WHERE counterparty = 'Erfundener Supermarkt'", (food,))
+    parts = client.get("/api/forecast/everyday").json()
+    months = [add_months(THIS, -i).strftime("%Y-%m") for i in (3, 2, 1)]
+    assert [(m["month"], m["cents"], m["used"]) for m in parts["months"]] == [
+        (months[0], 70000, True), (months[1], 120000, False), (months[2], 50000, False)]
+    assert parts["basis"] == "months" and parts["month_cents"] == analytics.variable_daily_rate(db, [giro]) * 30
+    assert [(c["name"], c["month_cents"]) for c in parts["categories"]] == [("Sonstiges", 50000), ("Lebensmittel & Drogerie", 30000)]
+    assert parts["categories"][1]["id"] == food
+    broker = parts["payees"][0]
+    assert (broker["name"], broker["cents"], broker["count"], broker["month_cents"], broker["can_exclude"]) == (
+        "Erfundener Broker", 150000, 6, 50000, True)
+    assert parts["excluded"] == []
+    # Die Übersicht trägt Monate und Kategorien, aber keine Empfänger.
+    seen = client.get("/api/overview").json()["forecast"]["everyday"]
+    assert seen["months"] == parts["months"] and seen["categories"] == parts["categories"] and "payees" not in seen
+
+
+def test_payee_taken_out_no_longer_counts_in_the_forecast_but_stays_in_budgets(client, db, giro):
+    groceries(db, giro, months=(1, 2, 3))
+    for back in (1, 2, 3):
+        book(db, giro, in_month(back, 7), -45000, "Erfundener Broker")
+    with_broker = analytics.variable_daily_rate(db, [giro])
+    low_before = analytics.forecast(db)["low_point"]["cents"]
+    spent_before = analytics.month_stats(db, add_months(THIS, -1).strftime("%Y-%m"))["expense_cents"]
+
+    assert client.post("/api/forecast/everyday/payee", json={"name": "", "excluded": True}).status_code == 400
+    after = client.post("/api/forecast/everyday/payee", json={"name": "Erfundener  Broker", "excluded": True}).json()
+    assert [(i["name"], i["month_cents"]) for i in after["excluded"]] == [("Erfundener Broker", 45000)]
+    assert "Erfundener Broker" not in [i["name"] for i in after["payees"]]
+    without = analytics.variable_daily_rate(db, [giro])
+    assert 900 <= without <= 1100 and with_broker > without + 1300
+    fc = analytics.forecast(db)
+    assert fc["low_point"]["cents"] > low_before and fc["everyday"]["excluded_count"] == 1
+    assert analytics.month_stats(db, add_months(THIS, -1).strftime("%Y-%m"))["expense_cents"] == spent_before
+
+    # Zweimal herausnehmen ändert nichts; wieder mitzählen stellt die alte Rate her.
+    client.post("/api/forecast/everyday/payee", json={"name": "Erfundener Broker", "excluded": True})
+    assert len(analytics.excluded_payees(db)) == 1
+    back = client.post("/api/forecast/everyday/payee", json={"name": "Erfundener Broker", "excluded": False}).json()
+    assert back["excluded"] == [] and analytics.variable_daily_rate(db, [giro]) == with_broker
+
+
+def test_breakdown_without_a_full_month_and_without_accounts(db):
+    assert analytics.everyday_breakdown(db)["basis"] == "none"
+    acc = db.insert("accounts", {"name": "KS-Neues-Konto", "kind": "giro", "in_forecast": 1})
+    ledger.set_balance_anchor(db, acc, 100000, TODAY.isoformat())
+    for offset in range(0, 10):
+        book(db, acc, (TODAY - timedelta(days=offset)).isoformat(), -2000, "Erfundener Supermarkt")
+    parts = analytics.everyday_breakdown(db)
+    if parts["basis"] == "days":                                             # am Monatsanfang reicht das Fenster in den Vormonat
+        assert parts["months"] == [] and parts["month_cents"] == analytics.variable_daily_rate(db, [acc]) * 30
+        assert parts["payees"][0]["name"] == "Erfundener Supermarkt"
+
+
+def test_month_end_sensor_carries_the_everyday_parts_without_payees(db, giro, monkeypatch):
+    groceries(db, giro, months=(1, 2, 3))
+    posted = {}
+    monkeypatch.setattr(ha, "available", lambda: True)
+    monkeypatch.setattr(ha, "_post", lambda path, body: posted.update({path: body}) or True)
+    ha.push_sensors(services.build_summary(db))
+    attrs = posted["/states/sensor.kassensturz_prognose_monatsende"]["attributes"]
+    assert attrs["alltag_pro_monat"] == pytest.approx(analytics.variable_daily_rate(db, [giro]) * 30 / 100)
+    assert len(attrs["alltag_monate"]) == 3 and set(attrs["alltag_monate"].values()) == {300.0}
+    assert attrs["alltag_kategorien"] and sum(attrs["alltag_kategorien"].values()) == pytest.approx(300.0)
+    assert (attrs["einzelausgaben"], attrs["ausgenommene_empfaenger"]) == (0, 0)
+    assert "Supermarkt" not in str(attrs)

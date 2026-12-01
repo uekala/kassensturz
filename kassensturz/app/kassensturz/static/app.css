@@ -1238,3 +1238,10 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .tally-lines li.tally-note { display: flex; align-items: flex-start; gap: 6px; padding: 0 0 4px calc(1.2em + 8px); font-size: .8rem; color: var(--warn); }
 .tally-lines li.tally-note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; }
 .hero-caption .link-btn { font-size: inherit; }
+
+/* Aufschlüsselung des Alltags: Zeilen mit Knopf rechts, der Name führt zu den Umsätzen. */
+.sheet-sub { margin: 18px 0 6px; }
+.row.everyday-payee { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+.row.everyday-payee .title { grid-column: 1; text-align: left; justify-self: start; min-width: 0; overflow-wrap: anywhere; }
+.row.everyday-payee .sub { grid-column: 1; white-space: normal; }
+.row.everyday-payee .btn { grid-column: 2; grid-row: 1 / span 2; }

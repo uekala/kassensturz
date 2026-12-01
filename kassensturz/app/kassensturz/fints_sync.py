@@ -264,7 +264,8 @@ def _explain(exc: Exception, replies: list | None = None) -> str:
         return ("Die Bank kennt die FinTS-Produkt-ID noch nicht (Code 9078). Neue Registrierungen erreichen die Banken einmal "
                 "pro Woche, und jede Bank übernimmt sie nach eigenem Zeitplan: wenige Tage bis mehrere Wochen. Prüfe, ob die "
                 "ID in der Konfiguration der App genau die 25 Zeichen aus der Mail hat, und versuch es in einigen Tagen "
-                "wieder. An PIN und Anmeldename liegt es nicht.")
+                "wieder. An PIN und Anmeldename liegt es nicht. Bis dahin: die Bank über Open Banking verbinden, wenn sie dort "
+                "gelistet ist, oder die Umsätze als Datei importieren.")
     if any(code == "9210" for code, _text in replies or []) and not isinstance(exc, UserFacingError):
         # 9210 heißt bei der Anmeldung: Diese Bank kennt den Anmeldenamen so nicht.
         return ("Die Bank kennt diesen Zugang nicht." + said + " Prüfe im Bankzugang Bankleitzahl, Anmeldename und "
