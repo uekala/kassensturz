@@ -180,3 +180,58 @@ def test_irregular_or_ended_transfers_are_not_projected(db, giro):
     move(1, 3, -15000)
     move(1, 20, -15000)
     assert analytics.standing_transfers(db, [giro], start, end, TODAY) != []     # zwei glatte Monate tragen die Regel
+
+
+# --- Kartenzahlungen erkennen, auch wenn das Kartenkonto keinen Abrechnungstext hat ---------------------------
+
+def test_known_card_names_get_their_settlement_text():
+    assert categorize.known_settlement("Advanzia") == ("advanzia", True)
+    assert categorize.known_settlement("Gebührenfrei Mastercard Gold") == ("advanzia", True)
+    assert categorize.known_settlement("PayPal Erika Musterfrau", "paypal") == ("paypal", False)
+    assert categorize.known_settlement("Amex Gold", "kreditkarte") == ("american express,amex", True)
+    assert categorize.known_settlement("Advanzia Tagesgeld") is None          # dieselbe Bank, aber keine Karte
+    assert categorize.known_settlement("Barclays", "tagesgeld") is None
+    assert categorize.known_settlement("KS-Girokonto") is None
+    assert categorize.known_settlement("Paypalast Reisen") is None            # nur als ganzes Wort
+
+
+def test_upgrade_fills_missing_settlement_once_and_card_payments_stop_counting_twice(db, giro):
+    """Ein Kartenkonto aus dem Finanzguru-Export oder der Handy-App hatte keinen Abrechnungstext."""
+    card = db.insert("accounts", {"name": "Advanzia", "kind": "giro", "in_forecast": 1})
+    paypal = db.insert("accounts", {"name": "PayPal Erika Musterfrau", "kind": "paypal", "in_forecast": 1})
+    spar = db.insert("accounts", {"name": "Advanzia Tagesgeld", "kind": "tagesgeld", "in_forecast": 0})
+    own = db.insert("accounts", {"name": "Klarna", "kind": "sonstiges", "settlement_pattern": "eigener text", "in_forecast": 1})
+    groceries(db, giro, months=(1, 2, 3))
+    usual = analytics.variable_daily_rate(db, [giro, card])
+    for back in (1, 2, 3):
+        book(db, giro, in_month(back, 10), -30000, "Advanzia Bank S.A.", purpose=f"Kartenzahlung {back}")
+        book(db, card, in_month(back, 11), 30000, "ZAHLUNG ERHALTEN - BESTEN DANK", purpose=f"Danke {back}")
+        book(db, giro, in_month(back, 12), -4500, "PayPal Europe S.a.r.l. et Cie S.C.A", purpose=f"Ihr Einkauf {back}")
+    categorize.recategorize(db)
+    assert analytics.variable_daily_rate(db, [giro, card]) > usual + 900      # vorher: Kartenzahlung zählt als Ausgabe
+
+    db.set_setting(categorize.RULES_VERSION_KEY, categorize.RULES_VERSION - 1)
+    assert categorize.upgrade(db) > 0
+    rows = {a["id"]: a for a in db.query("SELECT id, kind, settlement_pattern FROM accounts")}
+    assert (rows[card]["kind"], rows[card]["settlement_pattern"]) == ("kreditkarte", "advanzia")
+    assert (rows[paypal]["kind"], rows[paypal]["settlement_pattern"]) == ("paypal", "paypal")
+    assert rows[spar]["settlement_pattern"] is None and rows[own]["settlement_pattern"] == "eigener text"
+    assert rows[giro]["settlement_pattern"] is None
+    refs = {r["rule_ref"] for r in db.query("SELECT rule_ref FROM transactions WHERE account_id = ? AND is_transfer = 1", (giro,))}
+    assert refs == {f"settlement:{card}", f"settlement:{paypal}"}
+    assert analytics.variable_daily_rate(db, [giro, card]) == usual
+
+    # Nur einmal: Wer den Text danach leert, behält seine Entscheidung.
+    db.update("accounts", "id", card, {"settlement_pattern": None})
+    db.set_setting(categorize.RULES_VERSION_KEY, categorize.RULES_VERSION - 1)
+    categorize.upgrade(db)
+    assert db.scalar("SELECT settlement_pattern FROM accounts WHERE id = ?", (card,)) is None
+
+
+def test_new_accounts_named_after_a_card_get_the_text_right_away(client, db):
+    made = client.post("/api/accounts", json={"name": "Advanzia", "kind": "kreditkarte"}).json()
+    assert made["settlement_pattern"] == "advanzia"
+    kept = client.post("/api/accounts", json={"name": "Amex", "kind": "kreditkarte", "settlement_pattern": "mein text"}).json()
+    assert kept["settlement_pattern"] == "mein text"
+    plain = client.post("/api/accounts", json={"name": "KS-Zweitkonto", "kind": "giro"}).json()
+    assert not plain["settlement_pattern"]
