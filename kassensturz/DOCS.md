@@ -137,6 +137,7 @@ Für Konten, die weder Open Banking noch FinTS abdecken, und als Alternative fü
 | ING | CSV | Umsätze → Download |
 | DKB | CSV | Umsätze → Export |
 | comdirect | CSV | Umsätze → Export |
+| 1822direkt | CSV | Umsätze → Export (CSV) |
 | N26 | CSV | Web-App → Downloads |
 | Revolut | CSV | Konto → Kontoauszug → Excel/CSV |
 | PayPal | CSV | Aktivitäten → Kontoauszüge → Benutzerdefiniert |

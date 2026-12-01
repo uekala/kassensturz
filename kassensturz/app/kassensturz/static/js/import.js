@@ -51,6 +51,8 @@ async function chargingImport(form) {
 
 export function importSheet(res) {
   let mapping = res.mapping ? { ...res.mapping } : null;
+  // Ohne Vorschlag vom Server bliebe das Fenster leer, statt den Hinweis zur Datei zu zeigen.
+  const suggest = res.suggest || { name: "Neues Konto", kind: "giro", settlement: "" };
   const sh = openSheet("", { wide: true });
   const draw = () => {
     const accs = store.accounts.filter((a) => !a.archived);
@@ -70,8 +72,8 @@ export function importSheet(res) {
         ${accs.map((a) => html`<option value="${a.id}" ${a.id === target ? raw("selected") : ""}>${a.name}</option>`)}</select></label>
       <div id="im-new" ${target ? raw("hidden") : ""}>
         <div class="field-row">
-          <label class="field"><span>Name</span><input class="input" id="im-name" value="${res.suggest.name}"></label>
-          <label class="field"><span>Art</span><select id="im-kind">${Object.entries(KIND_LABEL).map(([k, l]) => html`<option value="${k}" ${k === res.suggest.kind ? raw("selected") : ""}>${l}</option>`)}</select></label>
+          <label class="field"><span>Name</span><input class="input" id="im-name" value="${suggest.name}"></label>
+          <label class="field"><span>Art</span><select id="im-kind">${Object.entries(KIND_LABEL).map(([k, l]) => html`<option value="${k}" ${k === suggest.kind ? raw("selected") : ""}>${l}</option>`)}</select></label>
         </div>
       </div>
       ${mapping ? html`<details ${res.error ? raw("open") : ""}><summary class="link-btn">Spaltenzuordnung prüfen</summary>
@@ -104,7 +106,7 @@ export function importSheet(res) {
       $("#im-go", sh.el).disabled = true;
       const body = { token: res.token, mapping };
       if (res.account_id) body.account_id = res.account_id;
-      else body.new_account = { name: $("#im-name", sh.el).value, kind: $("#im-kind", sh.el).value, settlement_pattern: res.suggest.settlement };
+      else body.new_account = { name: $("#im-name", sh.el).value, kind: $("#im-kind", sh.el).value, settlement_pattern: suggest.settlement };
       try {
         const r = await api("import/commit", { method: "POST", body });
         sh.close();

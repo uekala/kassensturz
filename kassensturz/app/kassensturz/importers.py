@@ -37,7 +37,8 @@ SYNONYMS: dict[str, list[str]] = {
     "date": ["buchungstag", "buchungsdatum", "buchung", "booking date", "completed date", "abschlussdatum", "datum", "date",
              "transaktionsdatum", "transaction date", "umsatztag", "belegdatum", "started date", "startdatum"],
     "value_date": ["valutadatum", "valuta", "wertstellung", "wertstellungsdatum", "wertstellung valuta", "value date", "wertstellungstag"],
-    "amount": ["betrag", "betrag eur", "betrag in eur", "umsatz in eur", "umsatz", "umsatzbetrag", "amount", "amount eur", "netto", "wert", "summe"],
+    "amount": ["betrag", "betrag eur", "betrag in eur", "umsatz in eur", "umsatz", "umsatzbetrag", "amount", "amount eur", "netto", "wert", "summe",
+               "soll haben"],
     "debit": ["soll", "belastung", "ausgang", "debit", "abgang", "lastschrift betrag"],
     "credit": ["haben", "gutschrift", "eingang", "credit", "zugang"],
     "fee": ["fee"],
@@ -82,6 +83,13 @@ PRESETS = [
      "name": "Volksbank Girokonto"},
     {"id": "sparkasse", "label": "Sparkasse", "needs": {"beguenstigter zahlungspflichtiger", "auftragskonto"}, "kind": "giro", "name": "Sparkasse Girokonto",
      "map": {"purpose": ["verwendungszweck"]}},
+    # Die 1822direkt nennt die Betragsspalte „Soll/Haben“ und verteilt den Verwendungszweck auf Vwz.0 bis Vwz.17. Die
+    # Spalte „Kontonummer“ ist das eigene Konto, nicht die Gegenseite.
+    {"id": "1822direkt", "label": "1822direkt", "needs": {"soll haben", "empfaenger auftraggeber name"}, "kind": "giro",
+     "name": "1822direkt Girokonto",
+     "map": {"date": "buchungstag", "amount": "soll haben", "counterparty": "empfaenger auftraggeber name",
+             "iban": "empfaenger auftraggeber iban", "booking_text": "buchungsart", "end_to_end": "end to end identifikation",
+             "purpose": [f"vwz {i}" for i in range(18)]}},
     {"id": "klarna", "label": "Klarna", "any_name": "klarna", "kind": "sonstiges", "name": "Klarna", "settlement": "klarna"},
     {"id": "advanzia", "label": "Advanzia", "any_name": "advanzia", "kind": "kreditkarte", "name": "Advanzia Mastercard", "settlement": "advanzia"},
 ]
@@ -545,8 +553,10 @@ def analyze(data: bytes, filename: str, mapping_override: dict | None = None) ->
         return _finanzguru(finanzguru.parse(table, start))
     hidx = _find_header(table)
     if hidx < 0:
-        return {"kind": "csv", "error": "Keine Kopfzeile mit Datum und Betrag gefunden. Prüfe, ob du den Umsatz-Export als CSV gewählt hast.",
-                "headers": [], "rows": [], "meta": {}}
+        # Dieselbe Form wie jedes andere Ergebnis: Die Oberfläche zeichnet daraus ihr Fenster und zeigt den Hinweis.
+        res = _result("csv", "CSV", [], {}, None)
+        res["error"] = "Keine Kopfzeile mit Datum und Betrag gefunden. Prüfe, ob du den Umsatz-Export als CSV gewählt hast."
+        return res
     headers = [h.strip() for h in table[hidx]]
     body = table[hidx + 1:]
     mapping, preset = auto_mapping(headers)

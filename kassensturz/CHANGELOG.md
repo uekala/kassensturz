@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.3.90
+
+- Überweisungen zwischen den eigenen Konten sind Umbuchungen, auch wenn Kassensturz für den eigenen Namen etwas anderes
+  gelernt hat. Bisher gewann das Gelernte: Der Übertrag vom Giro- aufs Zweitkonto zählte auf der einen Seite als
+  Ausgabe, auf der anderen als Einnahme, hob den Alltag in der Prognose und galt als „nächstes Gehalt“. Der Bestand
+  wird beim Start einmal neu zugeordnet; von Hand gesetzte Kategorien bleiben.
+- Gehalt und Kleinbetrag vom selben Absender: Überweist der Arbeitgeber neben dem Gehalt einmal eine Erstattung,
+  erwartete die Prognose im nächsten Monat die Erstattung statt des Gehalts. Eingänge, die weniger als ein Drittel
+  oder mehr als das Dreifache des üblichen Betrags sind, gehören nicht mehr zur Reihe.
+- Datei-Import: Der Umsatz-Export der 1822direkt wird gelesen (Betrag in „Soll/Haben“, Verwendungszweck in Vwz.0 bis
+  Vwz.17), in der Weboberfläche und vom Handy.
+- Datei-Import: Erkennt Kassensturz in einer CSV keine Kopfzeile, steht das jetzt im Fenster. Bisher blieb es leer.
+
 ## 0.3.89
 
 - Der Alltag in der Prognose lässt sich nachlesen: *So setzt sich das zusammen* unter „frei verfügbar“ zeigt die letzten

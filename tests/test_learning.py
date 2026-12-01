@@ -148,3 +148,27 @@ def test_learn_key_ignores_legal_forms_numbers_and_short_names():
     assert categorize.learn_key({"counterparty": "AB"}) is None
     assert categorize.learn_key({"counterparty": ""}) is None
     assert categorize.learn_key({"counterparty": "Klarna Bank AB"}) is None
+
+
+def test_own_accounts_stay_transfers_whatever_was_learned_for_the_own_name(client, db):
+    """Der eigene Name steht auch auf Überweisungen an andere. Was dort gelernt wurde, gilt nicht zwischen eigenen Konten."""
+    giro = db.insert("accounts", {"name": "Giro", "kind": "giro", "iban": "DE02120300000000202051"})
+    second = db.insert("accounts", {"name": "Zweitkonto", "kind": "giro", "iban": "DE02500105170137075030"})
+    loan, income = _cat(db, "Testkredit"), _cat(db, "Testeinnahme", "income")
+    for sign, category in (("out", loan), ("in", income)):
+        db.insert("learned_categories", {"key": "erika beispiel", "sign": sign, "category_id": category})
+    rows = [
+        {"booking_date": "2026-11-02", "amount_cents": -50000, "counterparty": "Erika Beispiel", "purpose": "Spaß",
+         "counterparty_iban": "DE02500105170137075030"},
+        {"booking_date": "2026-11-03", "amount_cents": -18000, "counterparty": "Erika Beispiel", "purpose": "Rate",
+         "counterparty_iban": "DE02100500000054540402"},
+    ]
+    ledger.import_rows(db, giro, rows, "datei")
+    ledger.import_rows(db, second, [{"booking_date": "2026-11-02", "amount_cents": 50000, "counterparty": "Erika Beispiel",
+                                     "purpose": "Spaß", "counterparty_iban": "DE02120300000000202051"}], "datei")
+    categorize.recategorize(db)
+
+    got = {(r["account_id"], r["amount_cents"]): (r["is_transfer"], r["rule_ref"], r["category_id"])
+           for r in db.query("SELECT account_id, amount_cents, is_transfer, rule_ref, category_id FROM transactions")}
+    assert got[(giro, -50000)][:2] == (1, "own-iban") and got[(second, 50000)][:2] == (1, "own-iban")
+    assert got[(giro, -18000)] == (0, "learned", loan)      # an ein fremdes Konto: weiter wie gelernt

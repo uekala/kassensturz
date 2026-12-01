@@ -22,6 +22,8 @@ INTERVALS = [
 INTERVAL_BY_NAME = {i[0]: i for i in INTERVALS}
 
 LOOKBACK_DAYS = 430
+# Eingänge desselben Absenders gehören zu einer Reihe, solange sie höchstens um diesen Faktor vom üblichen abweichen.
+INCOME_SPREAD = 3
 
 
 def monthly_factor(interval: str | None) -> float:
@@ -109,6 +111,20 @@ def _analyze(txs: list[dict], tol_ratio: float) -> dict | None:
     }
 
 
+def _regular_income(group: list[dict]) -> list[dict]:
+    """Die Eingänge eines Absenders ohne das, was der Höhe nach nicht dazugehört.
+
+    Der Arbeitgeber überweist das Gehalt und einmal eine Erstattung über 30 €; die Kasse zahlt die Rente und
+    einmal eine Kleinigkeit nach. Zählt der kleine Betrag als letzte Zahlung der Reihe, erwartet die Prognose
+    im nächsten Monat 30 € statt des Gehalts. Was weniger als ein Drittel oder mehr als das Dreifache des
+    üblichen Eingangs ist, bleibt deshalb außen vor. Eine Sonderzahlung liegt darunter und zählt weiter mit."""
+    if len(group) < 3:
+        return group
+    usual = statistics.median(t["amount_cents"] for t in group)
+    kept = [t for t in group if usual / INCOME_SPREAD <= t["amount_cents"] <= usual * INCOME_SPREAD]
+    return kept if len(kept) >= 2 else group
+
+
 def _group_key(t: dict) -> str | None:
     sign = "in" if t["amount_cents"] > 0 else "out"
     if t.get("creditor_id") and sign == "out":
@@ -139,6 +155,8 @@ def detect(db: Database) -> dict:
     found: dict[str, tuple[dict, list[dict]]] = {}
     for key, group in groups.items():
         tol = 0.30 if key.startswith("cred:") else 0.12
+        if key.endswith(":in"):
+            group = _regular_income(group)
         # Bei mehreren Buchungen desselben Zahlungspartners am selben Tag
         # zuerst nach Einzelbeträgen clustern. Eine Gesamtsumme pro Tag kann
         # sonst unterschiedliche Abos oder Käufe zu einer Zahlung verfälschen.
