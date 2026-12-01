@@ -112,7 +112,7 @@ export async function renderOverview(view, _params, seq) {
           </ul>
           <div class="tally-sum">
             <span class="hero-number ${free < 0 ? "negative" : ""}">${free < 0 ? "−" : ""}${euros}<span class="cur">,${cents} €</span></span>
-            <p class="hero-caption">${(periodText + perDay).replace(/\.$/, "")}. Für den Alltag gibst du sonst rund ${moneyRound(fc.variable_daily_cents * 30)} im Monat aus.${ev.one_off_count ? html` <button class="link-btn" id="ov-oneoffs">Ohne ${ev.one_off_count === 1 ? "eine große Einzelausgabe" : `${ev.one_off_count} große Einzelausgaben`}</button>` : ""}</p>
+            <p class="hero-caption">${(periodText + perDay).replace(/\.$/, "")}. Für den Alltag gibst du sonst rund ${moneyRound(fc.variable_daily_cents * 30)} im Monat aus.${fc.variable_daily_cents > 0 || ev.one_off_count || ev.excluded_count ? html` <button class="link-btn" id="ov-everyday">So setzt sich das zusammen</button>` : ""}</p>
           </div>
         </section>
         ${notes.length ? html`<div class="alerts">${notes}</div>` : ""}
@@ -193,7 +193,7 @@ export async function renderOverview(view, _params, seq) {
     else if (d.i) go("konten");
     else if (d.k.startsWith("budget")) go("budgets");
   });
-  if ($("#ov-oneoffs")) $("#ov-oneoffs").onclick = () => oneOffSheet(ev);
+  if ($("#ov-everyday")) $("#ov-everyday").onclick = () => everydaySheet(fc);
   $("#plan-add").onclick = () => plannedEditSheet(null);
   $("#ov-import").onclick = () => pickImportFile();
   $("#ov-bank").onclick = async () => { try { bankChooser(await api("eb")); } catch (err) { toast(err.message, { error: true }); } };
@@ -213,6 +213,51 @@ function staleText(stale) {
   const parts = stale.slice(0, 3).map((s) => `${s.name} vom ${dShort(s.date)}`);
   const more = stale.length - parts.length;
   return `Stand: ${parts.join(", ")}${more > 0 ? ` und ${more} ${more === 1 ? "weiteres Konto" : "weitere Konten"}` : ""}`;
+}
+
+// Woraus sich „so viel gibst du im Alltag aus“ zusammensetzt: Monate, Kategorien, größte Empfänger.
+// Ein Empfänger lässt sich hier herausnehmen; die Prognose rechnet dann ohne ihn.
+async function everydaySheet(fc, parts) {
+  const ev = fc.everyday;
+  let data = parts;
+  if (!data) {
+    try { data = await api("forecast/everyday"); } catch (e) { toast(e.message, { error: true }); return; }
+  }
+  const month = (m) => fmtMonth.format(D(`${m}-01`));
+  const basis = data.basis === "months"
+    ? (data.months.length === 3 ? "Gerechnet wird mit dem mittleren der letzten drei vollen Monate. So wirft ein einzelner teurer Monat die Prognose nicht um."
+      : data.months.length === 2 ? "Gerechnet wird mit dem Schnitt der letzten beiden vollen Monate." : "Gerechnet wird mit dem letzten vollen Monat.")
+    : "Es gibt noch keinen vollen Monat; gerechnet wird mit dem bisherigen Schnitt pro Tag.";
+  const sh = openSheet(html`${sheetHead("Dein Alltag in der Prognose")}
+    <p>Rund <strong>${moneyRound(data.month_cents)}</strong> im Monat: alle Ausgaben der Konten in der Prognose, ohne Verträge, Umbuchungen und große Einzelausgaben.</p>
+    <p class="small muted">${basis}</p>
+    ${data.months.length ? html`<ul class="list">${data.months.map((m) => html`<li class="row static"><span class="title">${month(m.month)}</span>${m.used ? html`<span class="sub">damit rechnet die Prognose</span>` : ""}<span class="amount">${money(-m.cents)}</span></li>`)}</ul>` : ""}
+    ${data.categories.length ? html`<h3 class="sheet-sub">Wofür, im Schnitt pro Monat</h3>
+      <ul class="list">${data.categories.map((c) => html`<li class="row static"><span class="title">${c.name}</span><span class="amount">${money(-c.month_cents)}</span></li>`)}</ul>` : ""}
+    ${data.payees.length ? html`<h3 class="sheet-sub">An wen am meisten</h3>
+      <p class="small muted">Gehört ein Empfänger nicht zum Alltag (eine Geldanlage, eine Anschaffung in Raten, Geld an die Familie), nimm ihn heraus. Er zählt weiter im Kontostand und in den Budgets, aber nicht mehr in der Prognose.</p>
+      <ul class="list">${data.payees.map((y, i) => html`<li class="row static everyday-payee"><button class="link-btn title" data-show="${i}">${y.name}</button>
+        <span class="sub">${y.count === 1 ? "eine Buchung" : `${y.count} Buchungen`}, ${moneyRound(y.month_cents)} im Monat</span>
+        ${y.can_exclude ? html`<button class="btn small" data-out="${i}">Herausnehmen</button>` : ""}</li>`)}</ul>` : ""}
+    ${data.excluded.length || ev.one_off_count ? html`<h3 class="sheet-sub">Nicht mitgezählt</h3>
+      <ul class="list">${data.excluded.map((y, i) => html`<li class="row static everyday-payee"><span class="title">${y.name}</span>
+        <span class="sub">von dir herausgenommen${y.month_cents ? `, ${moneyRound(y.month_cents)} im Monat` : ""}</span>
+        <button class="btn small" data-in="${i}">Wieder mitzählen</button></li>`)}
+        ${ev.one_off_count ? html`<li class="row static everyday-payee"><span class="title">${ev.one_off_count === 1 ? "Eine große Einzelausgabe" : `${ev.one_off_count} große Einzelausgaben`}</span>
+          <span class="sub">zusammen ${money(-ev.one_off_cents)}</span><button class="btn small" id="ev-oneoffs">Ansehen</button></li>` : ""}</ul>` : ""}
+    <p class="small muted">Ist eine Zahlung in Wahrheit ein Übertrag auf ein eigenes Konto, ordne sie in den Umsätzen der Kategorie „Umbuchung“ zu. Was regelmäßig kommt, gehört zu den Verträgen: Dann steht es mit seinem Tag in der Prognose.</p>
+    <div class="actions"><button class="btn" data-close>Schließen</button></div>`.s);
+  const change = async (name, excluded) => {
+    let next;
+    try { next = await api("forecast/everyday/payee", { method: "POST", body: { name, excluded } }); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close(); await rerender();
+    // Die Übersicht ist neu gerechnet; das Fenster zeigt gleich, was sich geändert hat.
+    everydaySheet({ ...fc, everyday: { ...ev, excluded_count: next.excluded.length } }, next);
+  };
+  on(sh.el, "[data-out]", "click", (_e, el) => change(data.payees[Number(el.dataset.out)].name, true));
+  on(sh.el, "[data-in]", "click", (_e, el) => change(data.excluded[Number(el.dataset.in)].name, false));
+  on(sh.el, "[data-show]", "click", (_e, el) => { sh.close(); go("umsaetze", { q: data.payees[Number(el.dataset.show)].name }); });
+  if ($("#ev-oneoffs", sh.el)) $("#ev-oneoffs", sh.el).onclick = () => { sh.close(); oneOffSheet(ev); };
 }
 
 // Was die Alltagsrate außen vor lässt: große Einzelausgaben der letzten Monate.

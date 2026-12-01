@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.3.89
+
+- Der Alltag in der Prognose lässt sich nachlesen: *So setzt sich das zusammen* unter „frei verfügbar“ zeigt die letzten
+  vollen Monate mit ihrer Summe und den Monat, mit dem gerechnet wird, den Schnitt je Kategorie und die Empfänger mit den
+  größten Summen. Bisher stand dort nur eine Zahl.
+- Empfänger herausnehmen: Gehört ein Empfänger nicht zum Alltag (eine Geldanlage, eine Anschaffung in Raten, Geld an die
+  Familie), nimmt *Herausnehmen* ihn aus der Prognose. Im Kontostand und in den Budgets zählt er weiter; *Wieder
+  mitzählen* macht es rückgängig. Der Name eines Empfängers führt zu seinen Umsätzen.
+- Sensor `prognose_monatsende` trägt die Rechnung dahinter: `alltag_pro_monat`, `alltag_monate`, `alltag_kategorien`,
+  `einzelausgaben` und `ausgenommene_empfaenger`. Empfänger stehen dort nicht.
+- FinTS: Kennt die Bank die Produkt-ID noch nicht (Code 9078), nennt die Meldung, was bis dahin geht: Open Banking oder
+  Datei-Import.
+
 ## 0.3.88
 
 - Behoben: Die Suche in *Bank verbinden* und in der Kategorienauswahl einer Buchung blendete nichts aus. Die Liste blieb
