@@ -230,6 +230,8 @@ def serialize_overview(
     for item in alerts:
         if not (item.get("title") and item.get("text")):
             continue
+        if item.get("sync"):
+            continue  # Der Stand des Abrufs hat in der App eine eigene Karte.
         dto = {
             "level": item["level"] if item.get("level") in {"critical", "warning", "info"} else "info",
             "title": _text(item.get("title"), 120),

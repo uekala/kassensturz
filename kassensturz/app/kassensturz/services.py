@@ -16,6 +16,7 @@ from . import (
     contracts,
     expected,
     fints_sync,
+    freshness,
     ha,
     health,
     household,
@@ -47,6 +48,7 @@ def build_summary(db: Database) -> dict:
     return {
         "forecast": fc,
         "accounts": accounts,
+        "freshness": freshness.summary(db, accounts, today),
         "worth": net_worth(accounts),
         "goals": savings.list_goals(db, today),
         # Budgets des Haushalts zählen die gemeinsamen Konten; eigene Budgets stehen bei der Person.
@@ -71,6 +73,56 @@ def net_worth(accounts: list[dict]) -> dict:
     return {"total_cents": sum(groups.values()), "groups": groups, "loan_count": loans}
 
 
+# Eine Kreditkarte gilt als in Raten abbezahlt, wenn ihr Minus deutlich größer ist als alles, was in den
+# letzten sechs Wochen mit ihr bezahlt wurde: Dann stammt die Schuld aus früheren Abrechnungen.
+CARD_DEBT_MIN_CENTS = 50_000
+CARD_DEBT_WINDOW_DAYS = 45
+CARD_DEBT_FACTOR = 1.5
+HINT_OFF_PREFIX = "hint_off:"
+
+
+def hint_dismissed(db: Database, key: str) -> bool:
+    return bool(db.get_setting(HINT_OFF_PREFIX + key, False))
+
+
+def dismiss_hint(db: Database, key: str) -> bool:
+    """Blendet einen Hinweis aus, der sich so entscheiden lässt („So lassen“)."""
+    if not isinstance(key, str) or not key.startswith("card-debt:") or not key[10:].isdigit():
+        return False
+    db.set_setting(HINT_OFF_PREFIX + key, True)
+    return True
+
+
+def card_debt_hints(db: Database, summary: dict, today: date | None = None) -> list[dict]:
+    """Eine Kreditkarte, die in Raten abbezahlt wird, macht „frei verfügbar“ unbrauchbar.
+
+    In der Rechnung steht ihr ganzes Minus, als wäre es bis zum Gehalt fällig. Stimmt das nicht, gehört die
+    Karte aus Kontostand und Prognose heraus; ihre Monatsrate zählt dann als feste Abbuchung."""
+    today = today or date.today()
+    out = []
+    for a in summary["accounts"]:
+        if a["kind"] != "kreditkarte" or not a["in_forecast"] or not a["balance_known"]:
+            continue
+        debt = -a["balance_now"]
+        if debt < CARD_DEBT_MIN_CENTS:
+            continue
+        key = f"card-debt:{a['id']}"
+        if hint_dismissed(db, key):
+            continue
+        charged = -int(db.scalar(
+            "SELECT COALESCE(SUM(amount_cents), 0) FROM transactions WHERE account_id = ? AND amount_cents < 0 "
+            "AND is_transfer = 0 AND booking_date >= ?",
+            (a["id"], (today - timedelta(days=CARD_DEBT_WINDOW_DAYS)).isoformat())) or 0)
+        if debt <= charged * CARD_DEBT_FACTOR:
+            continue
+        out.append({"key": key, "level": "info", "card_debt": a["id"],
+                    "title": f"{a['name']} zählt ganz gegen „frei verfügbar“",
+                    "text": f"Die Karte steht mit {euro(a['balance_now'])} in der Rechnung, als wäre alles bis zum "
+                            "nächsten Gehalt fällig. Zahlst du sie in Raten ab, nimm sie aus Kontostand und Prognose: "
+                            "Dann zählt nur deine Rate."})
+    return out
+
+
 # Tage vor Ablauf einer Bankfreigabe, an denen erinnert wird.
 EB_NOTICE_DAYS = (14, 7, 2)
 
@@ -82,6 +134,9 @@ def alerts(db: Database, summary: dict) -> list[dict]:
     fc = summary["forecast"]
     threshold = int(opts.get("warn_threshold") or 0) * 100
     today = date.today()
+    # Zuerst, worauf alles Weitere beruht: ob die Zahlen überhaupt aktuell sind.
+    out += freshness.alerts(db, summary.get("freshness") or freshness.summary(db, summary["accounts"], today), today)
+    out += card_debt_hints(db, summary, today)
     if fc["accounts"] and fc["low_point"]["cents"] < threshold:
         d = date.fromisoformat(fc["low_point"]["date"])
         out.append({"key": f"low:{today.isocalendar()[0]}-{today.isocalendar()[1]}", "level": "critical",

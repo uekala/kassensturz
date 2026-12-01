@@ -73,7 +73,7 @@ export async function renderBudgets(view, params, seq) {
         ${data.budgets.length ? html`<div>${data.budgets.map(budgetRow)}</div>` : html`<p class="muted">Tipp auf eine Kategorie rechts oder unten, um ein Monatsbudget festzulegen.</p>`}
       </section>
       ${suggest.length ? html`<section class="section"><div class="section-head"><h2>Vorschläge</h2>${suggest.length > 1 ? html`<button class="link-btn" id="bs-all">Alle übernehmen</button>` : ""}</div>
-        <p class="small muted">Aus deinen Ausgaben ${data.suggestions.months === 1 ? "des letzten vollen Monats" : `der letzten ${data.suggestions.months} vollen Monate`}, je Monat und aufgerundet.</p>
+        <p class="small muted">Aus deinen Ausgaben ${data.suggestions.months === 1 ? "des letzten vollen Monats" : `der letzten ${data.suggestions.months} vollen Monate`}, je Monat und aufgerundet.${data.suggestions.one_off_count ? ` ${data.suggestions.one_off_count === 1 ? "Eine große Einzelausgabe" : `${data.suggestions.one_off_count} große Einzelausgaben`} ab ${moneyRound(data.suggestions.one_off_min_cents)} ${data.suggestions.one_off_count === 1 ? "bleibt" : "bleiben"} außen vor.` : ""}</p>
         <ul class="list">${suggest.map((s) => html`<li class="row static"><span class="title">${s.name}</span>
           <span class="sub">Schnitt ${money(s.average_cents)}${s.current_cents ? `, bisher ${moneyRound(s.current_cents)}` : ""}</span>
           <span class="amount">${money(s.suggested_cents)}<small><button class="link-btn tiny" data-suggest="${s.category_id}">Übernehmen</button></small></span></li>`)}</ul>

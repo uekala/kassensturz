@@ -1,5 +1,28 @@
 # Änderungen
 
+## 0.3.86
+
+- Wie alt die Zahlen sind: Hat ein Konto zu lange nichts bekommen, steht es unter dem Kontostand mit seinem Tag
+  („Stand: Kreditkarte vom 6. Nov.“). Bisher sah eine Summe aus alten Ständen aus wie eine von heute.
+- Die Übersicht meldet, wenn eine Bank nicht mehr abgerufen wird: Schlüssel für Enable Banking fehlt, Anmeldung per FinTS
+  abgelehnt, seit drei oder mehr Tagen kein Abruf. Das kommt auch als Benachrichtigung, höchstens einmal pro Woche. Ein
+  Konto ohne Bankabruf bekommt nach 35 Tagen ohne neuen Stand einen Hinweis.
+- Fehlt der Schlüssel für Enable Banking, zeigt *Konten → Open Banking* die verbundenen Banken mit „wartet auf Schlüssel“
+  und den Knopf *Schlüssel hochladen*, statt so auszusehen, als wäre nie etwas eingerichtet gewesen. Nach dem Hochladen
+  fragt Kassensturz nicht mehr nach einer neuen Bank.
+- Alltag ohne Ausreißer: Eine einzelne Ausgabe ab 500 €, die kein Vertrag ist und sich bei diesem Empfänger nicht
+  wiederholt, zählt nicht mehr in „so viel gibst du sonst im Alltag aus“, in der Prognose und in den Budget-Vorschlägen.
+  Bisher hoben eine Küche oder eine Anzahlung die Prognose für Monate. *Ohne N große Einzelausgaben* listet sie auf.
+- Regelmäßige Überträge auf eigene Konten außerhalb der Prognose (Sparrate aufs Tagesgeld, Monatsrate an eine Kreditkarte)
+  zählen als feste Abbuchung und stehen in „Als Nächstes“. Bisher fehlten sie in „frei verfügbar“.
+- Kreditkarte in Raten: Zählt eine Karte mit einem Minus in der Prognose, das deutlich größer ist als ihre Einkäufe der
+  letzten sechs Wochen, fragt Kassensturz, ob sie aus der Prognose soll. Außerhalb der Prognose steht ihr Minus bei den
+  Schulden statt bei den Rücklagen.
+- Hinweise zum Nachlesen stehen in der Übersicht unter der Rechnung; über ihr steht nur noch, was Handeln verlangt.
+- Sensoren `kontostand` und `frei_verfuegbar` tragen `aeltester_stand` und `veraltete_konten`.
+- Kategorien: rund 20 weitere Händler und Begriffe erkannt (unter anderem Zahnarzt- und Hausarztpraxen, Cinestar, Rituals,
+  OMV, Müllgebühren, Kirchensteuer). Der Bestand wird einmal neu zugeordnet; von Hand Gesetztes bleibt.
+
 ## 0.3.85
 
 - Schneller: Die Schriftdateien kommen 30 Tage lang ohne Nachfrage aus dem Zwischenspeicher des Browsers. Bisher fragte

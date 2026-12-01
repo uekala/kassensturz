@@ -24,6 +24,39 @@ der letzten drei Monate.
 In die Summe fließen alle Konten ein, bei denen „Zählt zum Kontostand und zur Prognose“ aktiv ist. Tagesgeldkonten sind
 standardmäßig ausgenommen.
 
+**Wie alt die Zahlen sind:** Jede Summe ist nur so aktuell wie das älteste Konto darin. Hat ein Konto zu lange nichts
+bekommen, steht es unter dem Kontostand mit seinem Tag („Stand: Kreditkarte vom 6. Nov.“): ein Konto mit Bankabruf nach
+drei Tagen ohne Abruf, ein von Hand gepflegtes nach einer Woche. Dazu kommen Hinweise:
+
+- *Bankabruf steht: Schlüssel fehlt* – der private Schlüssel von Enable Banking ist nicht mehr da (nach einer
+  Wiederherstellung oder Neuinstallation). Der Hinweis öffnet das Hochladen; die Freigaben der Banken bleiben.
+- *… seit N Tagen kein Abruf* – der tägliche Abruf scheitert oder ist nicht gelaufen. Der Grund steht unter *Konten* beim
+  Bankzugang. Eine einzelne verpasste Nacht meldet Kassensturz nicht.
+- *… wird nicht mehr abgerufen* – die Bank hat die Anmeldung per FinTS abgelehnt; Kassensturz versucht es nicht von selbst
+  wieder, damit der Zugang nicht gesperrt wird.
+- *…: Stand vom …* – ein Konto ohne Bankabruf hat seit mehr als 35 Tagen nichts bekommen, also länger als einen
+  Abrechnungsmonat. Tippen öffnet das Eintragen des Stands.
+
+Die ersten drei kommen auch als Benachrichtigung, höchstens einmal pro Woche. Ein Konto ohne Guthaben, auf dem seit 90
+Tagen nichts gebucht wurde, gilt als ruhend und wird nicht genannt. Bargeld und Taschengeld zählen hier nicht.
+
+**Alltag ohne Ausreißer:** „Für den Alltag gibst du sonst rund … im Monat aus“ und die Prognose rechnen mit deinen
+gewöhnlichen Ausgaben. Eine einzelne Ausgabe ab 500 €, die kein Vertrag ist und sich bei diesem Empfänger in keinem
+anderen Monat des letzten halben Jahres wiederholt (die Küche, die Anzahlung fürs Auto), bleibt dabei außen vor. Sie steht
+weiter im Kontostand und in den Budgets des Monats; *Ohne N große Einzelausgaben* unter dem Betrag listet sie auf. Die
+Budget-Vorschläge lassen sie ebenfalls weg. Steht so etwas noch bevor, gehört es zu den geplanten Ausgaben.
+
+**Überträge auf eigene Konten außerhalb der Prognose** zählen als feste Abbuchung: die Sparrate aufs Tagesgeld oder die
+Monatsrate an eine Kreditkarte, die nicht in der Prognose steht. Erkannt wird, was in mindestens zwei der letzten drei
+vollen Monate genau einmal und in ähnlicher Höhe kam und zuletzt im Vormonat oder schon in diesem Monat. In „Als Nächstes“
+heißt die Zeile „Übertrag an …“. Zwischen Konten, die beide in der Prognose zählen, bleibt es eine Umbuchung.
+
+**Kreditkarte in Raten:** Eine Kreditkarte in der Prognose zählt mit ihrem ganzen Minus gegen „frei verfügbar“, als würde
+alles bis zum nächsten Gehalt eingezogen. Für Karten, die jeden Monat ganz abgerechnet werden, stimmt das. Ist das Minus
+deutlich größer als alles, was in den letzten sechs Wochen mit der Karte bezahlt wurde, fragt Kassensturz nach: *Aus der
+Prognose nehmen* oder *So lassen*. Außerhalb der Prognose steht das Minus der Karte bei den Schulden im Vermögen, und
+nur deine regelmäßige Zahlung an die Karte zählt als feste Abbuchung. Einkäufe mit der Karte zählen weiter in den Budgets.
+
 ## Bankabruf per Open Banking
 
 Banken müssen in der EU eine Schnittstelle für Kontoumsätze anbieten (PSD2) – auch Neobanken wie N26 und Revolut, die kein
@@ -51,6 +84,11 @@ Benachrichtigung); *Erneuern* führt durch dieselben Schritte, die Konten bleibe
 Welche Banken Enable Banking anbindet, siehst du in der Bankauswahl. Manche stehen unter dem Land ihres Sitzes, PayPal
 etwa unter Luxemburg. Für Banken, die dort fehlen, bleibt der Datei-Import; für Advanzia siehe unten. Der private Schlüssel liegt nur auf dem Gerät und ist von Backups ausgenommen; nach einer
 Wiederherstellung lädst du ihn einfach neu hoch.
+
+**Schlüssel fehlt:** Ohne den Schlüssel ruft Kassensturz keine dieser Banken ab. Die Übersicht meldet das, und unter
+*Konten → Open Banking* stehen die verbundenen Banken mit „wartet auf Schlüssel“. *Schlüssel hochladen* nimmt dieselbe
+`.pem`-Datei wie bei der Einrichtung; die App-ID ist noch eingetragen, die Freigaben gelten weiter. Ist die Datei verloren,
+legst du bei Enable Banking eine neue App an und gibst die Banken einmal neu frei.
 
 ## Bankabruf per FinTS
 
@@ -580,8 +618,8 @@ Mit `sensors: true` legt Kassensturz diese Sensoren an und aktualisiert sie alle
 
 | Sensor | Inhalt |
 |---|---|
-| `sensor.kassensturz_kontostand` | Summe der Konten in der Prognose, Einzelstände als Attribut |
-| `sensor.kassensturz_frei_verfuegbar` | frei bis zum nächsten Gehalt, Attribute `bis` und `pro_tag` |
+| `sensor.kassensturz_kontostand` | Summe der Konten in der Prognose, Einzelstände als Attribut `konten`; `aeltester_stand` und `veraltete_konten` (siehe unten) |
+| `sensor.kassensturz_frei_verfuegbar` | frei bis zum nächsten Gehalt, Attribute `bis` und `pro_tag`; `aeltester_stand` und `veraltete_konten` |
 | `sensor.kassensturz_prognose_monatsende` | erwarteter Stand am Monatsende |
 | `sensor.kassensturz_tiefster_stand` | tiefster erwarteter Stand der nächsten 45 Tage, Attribut `datum` |
 | `sensor.kassensturz_fixkosten_monat` | Summe aller laufenden Verträge pro Monat |
@@ -591,15 +629,24 @@ Mit `sensors: true` legt Kassensturz diese Sensoren an und aktualisiert sie alle
 | `sensor.kassensturz_budget_*` | Restbudget je Kategorie mit Budget |
 | `sensor.kassensturz_vermoegen` | alles zusammen, Kredite abgezogen; Attribute `alltag`, `ruecklagen`, `depots`, `immobilien`, `kredite` |
 | `sensor.kassensturz_ersparnisse` | Rücklagen und Depots |
-| `sensor.kassensturz_schulden` | Restschuld aller Kredite |
+| `sensor.kassensturz_schulden` | Restschuld aller Kredite, dazu das Minus von Kreditkarten außerhalb der Prognose |
 | `sensor.kassensturz_ruecklage_jahreskosten` | was für Jahreskosten zurückgelegt sein sollte, Attribut `pro_monat` |
 | `sensor.kassensturz_sparziel_*` | gesparter Betrag je Sparziel, Attribute `ziel`, `rest`, `prozent`, `bis`, `pro_monat` |
 
 Kontostand, Konten, Vermögen, Ersparnisse und Schulden führen eine Langzeitstatistik. Damit zeigt die
 Statistik-Karte ihren Verlauf über Monate und Jahre.
 
+`aeltester_stand` ist der Tag des ältesten Kontos in der Summe, `veraltete_konten` die Liste der Konten, die schon zu
+lange nichts bekommen haben (leer, wenn alles aktuell ist). Damit lässt sich eine Karte ausgrauen oder eine Automation
+bauen, die nur mit frischen Zahlen arbeitet:
+
+```yaml
+condition: template
+value_template: "{{ state_attr('sensor.kassensturz_frei_verfuegbar', 'veraltete_konten') | count == 0 }}"
+```
+
 Benachrichtigungen gibt es, wenn die Prognose unter `warn_threshold` fällt, ein Vertrag teurer wird, eine Kündigungsfrist naht,
-ein Budget überschritten ist, der tägliche Abruf eine TAN braucht oder neue Buchungen eingegangen sind
+ein Budget überschritten ist, der tägliche Abruf eine TAN braucht, eine Bank seit Tagen nicht mehr abgerufen wird oder neue Buchungen eingegangen sind
 (abschaltbar mit `notify_new_transactions`). Ohne `notify_service` landen sie als persistente
 Benachrichtigung in Home Assistant, mit zum Beispiel `notify.mobile_app_pixel` direkt auf dem Handy.
 
