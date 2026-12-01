@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.88
+
+- Behoben: Die Suche in *Bank verbinden* und in der Kategorienauswahl einer Buchung blendete nichts aus. Die Liste blieb
+  vollständig stehen, egal was im Suchfeld stand.
+
 ## 0.3.87
 
 - Kartenzahlungen zählen nicht mehr doppelt: Ein Kartenkonto aus dem Finanzguru-Export oder aus der Handy-App hatte
