@@ -311,16 +311,7 @@ class _MorePageState extends State<MorePage> {
               const SizedBox(height: 22),
               _sectionTitle(context, 'VERBINDUNG'),
               const SizedBox(height: 8),
-              _InfoTile(
-                icon: Icons.dns_outlined,
-                title: 'Serveradresse',
-                subtitle: session!.serverUrl,
-              ),
-              _InfoTile(
-                icon: Icons.phonelink_lock_outlined,
-                title: 'Gekoppeltes Gerät',
-                subtitle: session.deviceName,
-              ),
+              // Adresse und Gerät stehen schon in der Karte darüber.
               _InfoTile(
                 icon: Icons.sync_rounded,
                 title: 'Letzte erfolgreiche Synchronisierung',

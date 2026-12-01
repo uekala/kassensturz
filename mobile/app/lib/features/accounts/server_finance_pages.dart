@@ -110,24 +110,14 @@ class ServerAccountsPage extends StatelessWidget {
                 ),
               ),
           ],
-          if (controller.canShowChanges)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => ChangesPage(controller: controller),
-                  ),
-                ),
-                child: const Text('Wer hat was geändert?'),
-              ),
-            ),
           if (controller.canImportStatements ||
-              controller.canManageAccounts) ...[
+              controller.canManageAccounts ||
+              controller.canShowChanges) ...[
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (controller.canImportStatements)
                   OutlinedButton.icon(
@@ -145,6 +135,23 @@ class ServerAccountsPage extends StatelessWidget {
                         showAccountEditSheet(context, controller: controller),
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: const Text('Konto anlegen'),
+                  ),
+                // Selten gebraucht: hinter drei Punkten statt als eigene Zeile.
+                if (controller.canShowChanges)
+                  PopupMenuButton<String>(
+                    tooltip: 'Weitere Aktionen',
+                    icon: const Icon(Icons.more_horiz_rounded),
+                    onSelected: (_) => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => ChangesPage(controller: controller),
+                      ),
+                    ),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'changes',
+                        child: Text('Wer hat was geändert?'),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -263,6 +270,12 @@ class _AccountPanel extends StatelessWidget {
   /// Nur mit einem Haushalt: sagen, ob das Konto privat oder gemeinsam ist.
   final bool showOwnership;
 
+  /// Ein Stand von heute oder gestern braucht kein Datum in der Zeile.
+  static bool _isFresh(String isoDate) {
+    final day = DateTime.tryParse(isoDate);
+    return day != null && DateTime.now().difference(day).inDays < 2;
+  }
+
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
@@ -277,7 +290,7 @@ class _AccountPanel extends StatelessWidget {
     final detail = [
       _typeLabels[type] ?? 'Konto',
       if (showOwnership) _ownershipLabel(account['ownership']),
-      if (date.isNotEmpty) 'Stand ${formatShortDate(date)}',
+      if (date.isNotEmpty && !_isFresh(date)) 'Stand ${formatShortDate(date)}',
       if (previous is int && previousDate.isNotEmpty)
         '${formatSignedEuro((balance - previous) / 100)} seit '
             '${formatShortDate(previousDate)}',
@@ -410,33 +423,40 @@ class ServerBudgetPage extends StatelessWidget {
             ),
             const SizedBox(height: 10),
           ],
-          if (controller.canShowProjects && !controller.isReadOnly) ...[
-            LinkTile(
-              icon: Icons.folder_open_rounded,
-              title: 'Projekte',
-              subtitle: 'Was etwas insgesamt gekostet hat',
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => ProjectsPage(controller: controller),
-                ),
-              ),
+          if ((controller.canShowProjects && !controller.isReadOnly) ||
+              (controller.canSuggestBudgets &&
+                  controller.canEditBudgets &&
+                  data != null)) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (controller.canShowProjects && !controller.isReadOnly)
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => ProjectsPage(controller: controller),
+                      ),
+                    ),
+                    icon: const Icon(Icons.folder_open_rounded, size: 18),
+                    label: const Text('Projekte'),
+                  ),
+                if (controller.canSuggestBudgets &&
+                    controller.canEditBudgets &&
+                    data != null)
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            BudgetSuggestionsPage(controller: controller),
+                      ),
+                    ),
+                    icon: const Icon(Icons.auto_graph_rounded, size: 18),
+                    label: const Text('Budgets vorschlagen'),
+                  ),
+              ],
             ),
-            const SizedBox(height: 10),
-          ],
-          if (controller.canSuggestBudgets &&
-              controller.canEditBudgets &&
-              data != null) ...[
-            LinkTile(
-              icon: Icons.auto_graph_rounded,
-              title: 'Budgets vorschlagen',
-              subtitle: 'Aus deinen Ausgaben der letzten Monate',
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => BudgetSuggestionsPage(controller: controller),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
           ],
           if (controller.financeLoading && data == null)
             const Center(child: CircularProgressIndicator())

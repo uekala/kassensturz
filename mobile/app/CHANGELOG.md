@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.50
+
+- Konten: Das Datum des Stands steht nur noch dabei, wenn er älter als gestern ist. *Wer hat was geändert?* liegt
+  hinter den drei Punkten neben *Konto anlegen*.
+- Planung: *Projekte* und *Budgets vorschlagen* sind zwei Knöpfe in einer Zeile statt zwei Karten.
+- Einstellungen: Serveradresse und Gerät stehen nur noch in der Karte oben, nicht zusätzlich darunter.
+
 ## 0.3.49
 
 - Bankabruf: Fehlt der Schlüssel für Enable Banking, steht das einmal für alle betroffenen Banken in der Karte, mit dem
