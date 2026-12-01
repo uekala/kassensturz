@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.85
+
+- Schneller: Die Schriftdateien kommen 30 Tage lang ohne Nachfrage aus dem Zwischenspeicher des Browsers. Bisher fragte
+  jeder Aufruf der Oberfläche für jede der sechs geladenen Schriftdateien beim Server nach, ob sie sich geändert hat. Skripte und Stil werden weiter bei
+  jedem Aufruf geprüft, damit nach einem Update nichts Altes bleibt.
+
 ## 0.3.84
 
 - Einstellungen: Jede der fünf Gruppen (Du & Haushalt, Verbindungen, Kategorien & Regeln, Steuer & Garantien, Daten &
