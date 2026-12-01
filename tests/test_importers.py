@@ -37,6 +37,7 @@ EXPECTED = {
     "paypal.csv": ("PayPal", 4, {"-5995": "Zalando SE"}),
     "amex.csv": ("American Express", 3, {"-1599": "NETFLIX.COM", "41200": "ZAHLUNG ERHALTEN. BESTEN DANK"}),
     "advanzia_export.csv": ("Advanzia", 2, {"-12990": "IKEA Kaarst"}),
+    "1822direkt.csv": ("1822direkt", 3, {"245000": "Musterstadt Verwaltung", "-4999": "Muster Energie GmbH", "-12000": "Erika Beispiel"}),
     "camt.xml": ("CAMT", 2, {"-8900": "Stadtwerke Musterstadt AG"}),
     "konto.sta": ("MT940", 2, {"345012": "Muster Systemhaus GmbH", "-1599": "Netflix International B.V."}),
 }
@@ -81,3 +82,16 @@ def test_mapping_override_inverts():
 def test_unknown_file_gives_hint():
     res = importers.analyze(b"hallo;welt\n1;2\n", "x.csv")
     assert res.get("error")
+    # Dieselben Felder wie bei einer lesbaren Datei, sonst bleibt das Fenster „Import prüfen“ leer.
+    assert res["count"] == 0 and res["suggest"]["name"] and res["mapping"] is None
+
+
+def test_1822direkt_takes_the_other_side_and_the_split_purpose():
+    res = importers.analyze(fixture_bytes("1822direkt.csv"), "umsaetze-1234567890-2026-12-01.csv")
+    by_amount = {r["amount_cents"]: r for r in res["rows"]}
+    energy = by_amount[-4999]
+    assert energy["counterparty_iban"] == "DE02500105170137075030"      # nicht die eigene Kontonummer aus Spalte eins
+    assert energy["purpose"] == "Abschlag November Kundennr 55"
+    assert (energy["creditor_id"], energy["mandate_ref"], energy["end_to_end"]) == ("DE98ZZZ09999999999", "M-123", "E2E-1")
+    assert energy["booking_text"] == "Lastschrift" and by_amount[-12000]["end_to_end"] is None
+    assert res["suggest"]["name"] == "1822direkt Girokonto"

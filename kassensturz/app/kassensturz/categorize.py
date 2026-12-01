@@ -236,16 +236,19 @@ def classify(tx: dict, ctx: Context) -> tuple[int | None, int, str | None]:
             is_tr = 1 if (r["mark_transfer"] or ctx.cat_kind.get(r["category_id"]) == "transfer") else 0
             return (r["category_id"] or (transfer_id if is_tr else None), is_tr, f"user:{r['id']}")
 
+    # Geht das Geld auf ein eigenes Konto oder kommt es von dort, ist es eine Umbuchung. Das steht vor dem
+    # Gelernten: Der eigene Name steht auch auf Überweisungen an andere, und was dort gelernt wurde (eine
+    # Kreditrate, ein Geschenk), darf den Übertrag zwischen den eigenen Konten nicht zur Ausgabe oder zur
+    # Einnahme machen.
+    iban = (tx.get("counterparty_iban") or "").replace(" ", "").upper()
+    if iban and iban in ctx.own_ibans and ctx.own_ibans[iban] != tx["account_id"]:
+        return (transfer_id, 1, "own-iban")
+
     for key in learn_keys(tx):
-        if key.startswith("iban:") and key[5:] in ctx.own_ibans:
-            continue  # eigene Konten sind Umbuchungen, keine gelernte Kategorie
         learned = ctx.learned.get((key, _sign_of(amount)))
         if learned in ctx.cat_kind:
             return (learned, 1 if ctx.cat_kind[learned] == "transfer" else 0, "learned")
 
-    iban = (tx.get("counterparty_iban") or "").replace(" ", "").upper()
-    if iban and iban in ctx.own_ibans and ctx.own_ibans[iban] != tx["account_id"]:
-        return (transfer_id, 1, "own-iban")
     for rx, acc_id in ctx.settlements:
         if acc_id != tx["account_id"] and (rx.search(cp) or rx.search(purpose)):
             return (transfer_id, 1, f"settlement:{acc_id}")
@@ -420,7 +423,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 4
+RULES_VERSION = 5
 RULES_VERSION_KEY = "rules_version"
 
 
