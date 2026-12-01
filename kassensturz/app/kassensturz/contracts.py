@@ -24,6 +24,8 @@ INTERVAL_BY_NAME = {i[0]: i for i in INTERVALS}
 LOOKBACK_DAYS = 430
 # Eingänge desselben Absenders gehören zu einer Reihe, solange sie höchstens um diesen Faktor vom üblichen abweichen.
 INCOME_SPREAD = 3
+# Weicht der letzte Eingang nach lauter gleichen um mehr als diesen Anteil ab, gilt er als Sonderzahlung.
+INCOME_ONE_OFF = 0.25
 
 
 def monthly_factor(interval: str | None) -> float:
@@ -101,6 +103,14 @@ def _analyze(txs: list[dict], tol_ratio: float) -> dict | None:
                 prev_amount = int(ref)
     variable = within < 1.0 and not stable_before
     forecast_amount = int(statistics.median(amounts[-3:])) if variable else last_amount
+    # Sonderzahlung: Kam nach lauter gleichen Eingängen einmal deutlich mehr oder weniger (Weihnachtsgeld, eine
+    # Nachzahlung), ist das kein neues Gehalt. Erwartet wird weiter der übliche Betrag, und eine Preisänderung ist es
+    # auch nicht. Bleibt es beim neuen Betrag, sind die Eingänge im nächsten Monat nicht mehr gleich, und es zählt
+    # die Mitte der letzten drei.
+    if last_amount > 0 and stable_before:
+        usual = int(statistics.median(before_last))
+        if abs(last_amount - usual) > usual * INCOME_ONE_OFF:
+            forecast_amount, prev_amount = usual, None
     last = dates[-1]
     nxt = next_after(last, interval)
     active = date.today() <= last + timedelta(days=round(length * 1.5) + 6)
