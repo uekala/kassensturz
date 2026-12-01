@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, vertraege. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, ICON, NF0, api, dFull, dShort, html, money, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toast, todayIso } from "./core.js";
+import { $, ICON, NF0, api, confirmButton, dFull, dShort, fieldError, html, money, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toast, todayIso } from "./core.js";
 import { renderSeq, rerender } from "./router.js";
 
 /* ------------------------------------------------------------------ Verträge */
@@ -133,7 +133,13 @@ export function contractSheet(c) {
     }).join("") : "Bisher keine Kündigungsvorgänge dokumentiert.";
   }).catch((error) => { history.textContent = "Verlauf konnte nicht geladen werden: " + error.message; });
   on(history, "[data-abort-cancellation]", "click", async (_event, button) => {
-    if (!window.confirm("Diesen Vorgang in Kassensturz abbrechen? Eine bereits geöffnete Mail-App wird dadurch nicht geschlossen oder verändert. Der Vertragsstatus bleibt unverändert.")) return;
+    // Zweiter Tipp bestätigt, wie bei jedem anderen Löschen. Der Vertrag selbst bleibt, wie er ist.
+    if (!button.dataset.armed) {
+      button.dataset.armed = "1"; button.dataset.label = button.textContent;
+      button.textContent = "Wirklich abbrechen? Der Vertrag bleibt unverändert"; button.classList.add("armed");
+      setTimeout(() => { if (!button.isConnected || !button.dataset.armed) return; delete button.dataset.armed; button.textContent = button.dataset.label; button.classList.remove("armed"); }, 4000);
+      return;
+    }
     button.disabled = true;
     try {
       await api("contracts/" + encodeURIComponent(c.key) + "/cancellation-events/" + button.dataset.abortCancellation + "/abort", { method: "POST", body: { user_confirmed_aborted: true } });
@@ -160,7 +166,8 @@ export function contractSheet(c) {
     cancel_effective: $("#c-cancelled", sh.el).checked ? $("#c-eff", sh.el).value : "",
   }, "Vertrag gespeichert");
   if ($("#c-confirm", sh.el)) $("#c-confirm", sh.el).onclick = () => patch({ status: "confirmed" }, "Als Vertrag bestätigt");
-  $("#c-hide", sh.el).onclick = () => (c.manual ? patch(null, "Vertrag gelöscht") : patch({ status: c.status === "ignored" ? "detected" : "ignored" }, c.status === "ignored" ? "Wieder eingeblendet" : "Ausgeblendet"));
+  if (c.manual) confirmButton($("#c-hide", sh.el), "Wirklich löschen?", () => patch(null, "Vertrag gelöscht"));
+  else $("#c-hide", sh.el).onclick = () => patch({ status: c.status === "ignored" ? "detected" : "ignored" }, c.status === "ignored" ? "Wieder eingeblendet" : "Ausgeblendet");
   if ($("#c-ack", sh.el)) $("#c-ack", sh.el).onclick = () => patch({ price_change_ack: true }, "Preisänderung bestätigt");
   if ($("#c-letter", sh.el)) $("#c-letter", sh.el).onclick = () => { sh.close(); letterSheet(c, "ordentlich"); };
   if ($("#c-letter2", sh.el)) $("#c-letter2", sh.el).onclick = () => { sh.close(); letterSheet(c, "sonder"); };
@@ -226,11 +233,11 @@ export function contractSheet(c) {
         const index = Number($("#c-confirm-source", out).value);
         const source = sources[index];
         const confirmed = $("#c-user-confirmed", out).checked;
-        if (!confirmed) { toast("Bitte bestätige zuerst deine eigene Prüfung der Quelle"); return; }
+        if (!confirmed) { fieldError($("#c-user-confirmed", out), "Bitte bestätige zuerst deine eigene Prüfung der Quelle"); return; }
         const email = $("#c-confirm-email", out).value.trim();
         const address = $("#c-confirm-address", out).value.trim();
         const cancellationUrl = $("#c-confirm-url", out).value.trim();
-        if (!email && !address && !cancellationUrl) { toast("Bitte mindestens eine Kontaktangabe eintragen"); return; }
+        if (!email && !address && !cancellationUrl) { fieldError($("#c-confirm-email", out) || $("#c-confirm-url", out), "Bitte mindestens eine Kontaktangabe eintragen"); return; }
         const button = $("#c-confirm-contact", out);
         button.disabled = true;
         try {

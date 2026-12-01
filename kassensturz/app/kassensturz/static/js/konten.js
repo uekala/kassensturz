@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, konten. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, MATURING_KINDS, PCT, SAVINGS_KINDS, SAVING_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fmtMonth, html, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
+import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, MATURING_KINDS, PCT, SAVINGS_KINDS, SAVING_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fieldError, fmtMonth, html, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
 import { connectionSheet, syncSheet } from "./fints.js";
 import { finanzguruSheet, importSheet, pickImportFile } from "./import.js";
 import { renderSeq, rerender } from "./router.js";
@@ -436,7 +436,7 @@ export async function loanSheet(a) {
   if ($("#ln-extra-form", sh.el)) $("#ln-extra-form", sh.el).onsubmit = async (e) => {
     e.preventDefault();
     const cents = Math.abs(parseMoney($("#ln-extra", sh.el).value) || 0);
-    if (!cents) { toast("Bitte einen Betrag eintragen"); return; }
+    if (!cents) { fieldError($("#ln-extra", sh.el), "Bitte einen Betrag eintragen"); return; }
     try {
       const x = (await api(`accounts/${a.id}/loan?extra_cents=${cents}`)).extra;
       $("#ln-extra-out", sh.el).innerHTML = html`<div class="alert" style="margin-top:10px;display:block;cursor:default"><strong>${money(x.cents)} heute getilgt</strong>
@@ -460,7 +460,7 @@ export function balanceSheet(a) {
     <div class="actions"><button class="btn primary" id="bal-save">Speichern</button></div>`.s);
   $("#bal-save", sh.el).onclick = async () => {
     const cents = parseMoney($("#bal-amt", sh.el).value);
-    if (cents === null) { toast("Bitte einen Betrag eintragen"); return; }
+    if (cents === null) { fieldError($("#bal-amt", sh.el), "Bitte einen Betrag eintragen"); return; }
     await api(`accounts/${a.id}/balance`, { method: "POST", body: { balance_cents: cents, date: $("#bal-date", sh.el).value } });
     sh.close(); toast(`${word} gespeichert`); rerender();
   };

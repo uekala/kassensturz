@@ -1,7 +1,7 @@
 // Kassensturz – Oberfläche, uebersicht. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
 import { affordHtml, budgetSheet } from "./budgets.js";
-import { $, D, ICON, NF0, VALUE_KINDS, api, dFull, dShort, esc, fmtMonth, fmtShort, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
+import { $, D, ICON, NF0, VALUE_KINDS, api, dFull, dShort, esc, fieldError, fmtMonth, fmtShort, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
 import { accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
 import { pickImportFile } from "./import.js";
 import { go, renderSeq, rerender } from "./router.js";
@@ -170,7 +170,7 @@ export async function renderOverview(view, _params, seq) {
   $("#afford-form").onsubmit = async (e) => {
     e.preventDefault();
     const cents = parseMoney($("#afford-amt").value);
-    if (cents === null || cents === 0) { toast("Bitte einen Betrag eintragen"); return; }
+    if (cents === null || cents === 0) { fieldError($("#afford-amt"), "Bitte einen Betrag eintragen"); return; }
     try { $("#afford-out").innerHTML = affordHtml(await api("afford?amount_cents=" + Math.abs(cents)), true); } catch (err) { toast(err.message, { error: true }); }
   };
   on(view, "[data-acc]", "click", (_e, el) => go("umsaetze", { account: el.dataset.acc }));
@@ -332,7 +332,7 @@ export function expectedNewSheet(t) {
     <div class="actions"><button class="btn primary" id="exp-save">Merken</button><button class="btn" data-close>Abbrechen</button></div>`.s);
   $("#exp-save", sh.el).onclick = async () => {
     const cents = parseMoney($("#exp-amt", sh.el).value);
-    if (!cents || cents < 0) { toast("Bitte einen Betrag eintragen"); return; }
+    if (!cents || cents < 0) { fieldError($("#exp-amt", sh.el), "Bitte einen Betrag eintragen"); return; }
     const body = { cents, due_date: $("#exp-due", sh.el).value || null, note: $("#exp-note", sh.el).value };
     if (t) body.tx_id = t.id;
     else { body.label = $("#exp-label", sh.el).value; body.account_id = Number($("#exp-acc", sh.el).value); }
@@ -381,8 +381,8 @@ export function plannedEditSheet(p, cents) {
     <div class="actions"><button class="btn primary" id="plan-save">${p ? "Speichern" : "Einplanen"}</button><button class="btn" data-close>Abbrechen</button></div>`.s);
   $("#plan-save", sh.el).onclick = async () => {
     const amount = parseMoney($("#plan-amt", sh.el).value);
-    if (!amount || amount < 0) { toast("Bitte einen Betrag eintragen"); return; }
-    if (!$("#plan-due", sh.el).value) { toast("Bitte den Tag eintragen"); return; }
+    if (!amount || amount < 0) { fieldError($("#plan-amt", sh.el), "Bitte einen Betrag eintragen"); return; }
+    if (!$("#plan-due", sh.el).value) { fieldError($("#plan-due", sh.el), "Bitte den Tag eintragen"); return; }
     const body = { label: $("#plan-label", sh.el).value, cents: amount, due_date: $("#plan-due", sh.el).value,
       account_id: Number($("#plan-acc", sh.el).value), note: $("#plan-note", sh.el).value };
     try { await api(p ? `planned/${p.id}` : "planned", { method: "POST", body }); sh.close(); toast(p ? "Gespeichert" : "Eingeplant. Zählt jetzt in der Prognose mit"); rerender(); }
