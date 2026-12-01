@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.92
+
+- Sparrate für Depot und VL: Am Konto stehen *Sparrate im Monat* und *Nächste Einzahlung am*. Am Termin wächst der
+  Wert um die Sparrate und steht im Verlauf, danach jeden Monat am selben Tag. Verpasste Termine holt Kassensturz
+  nach, höchstens zwölf. Ein von Hand eingetragener Wert gilt weiter; liegt er am Termin oder danach, ist die
+  Einzahlung darin schon enthalten. Kurs, Zinsen und Zulagen kennt Kassensturz nicht. Kontostand, Prognose und
+  Budgets ändern sich durch die Sparrate nicht.
+
 ## 0.3.91
 
 - Sonderzahlung ist kein neues Gehalt: Kam nach lauter gleichen Eingängen einmal deutlich mehr (Weihnachtsgeld, eine
