@@ -147,7 +147,12 @@ class _ChargingMonthCardState extends State<ChargingMonthCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (_months.isEmpty) return const SizedBox.shrink();
+    // Ohne Ladevorgang in diesem Monat braucht die Auswertung den Abschnitt
+    // nicht; offene Ladevorgänge bleiben sichtbar.
+    final loaded = _months.any((m) => m['month'] == widget.month);
+    if (_months.isEmpty || (!loaded && _unlinked == 0)) {
+      return const SizedBox.shrink();
+    }
     final textTheme = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 26),
