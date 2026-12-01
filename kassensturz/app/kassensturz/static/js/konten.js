@@ -25,7 +25,14 @@ export async function renderAccounts(view, _params, seq) {
     const conn = conns.find((c) => c.id === a.connection_id);
     return conn ? `${conn.name} per FinTS, ${range}` : `Datei-Import, ${range}`;
   };
+  // Ohne den privaten Schlüssel (nach einer Wiederherstellung oder Neuinstallation) ruft Kassensturz nichts ab.
+  // Die verbundenen Banken bleiben trotzdem sichtbar, sonst sähe es aus, als wäre nie etwas eingerichtet gewesen.
+  const ebPaused = !eb.configured && eb.sessions.length > 0;
   const ebRow = (s) => {
+    if (ebPaused) {
+      return html`<li class="row static"><span class="title">${s.aspsp_name} <span class="chip warn">wartet auf Schlüssel</span></span>
+        <span class="sub">${s.accounts.map((a) => a.name).join(", ") || "keine Konten"}${s.last_sync ? `. Zuletzt abgerufen ${dFull(s.last_sync.slice(0, 10))}` : ""}</span></li>`;
+    }
     const expired = s.status === "expired";
     const soon = !expired && s.days_left !== null && s.days_left <= 14;
     const chip = expired ? html` <span class="chip crit">abgelaufen</span>` : soon ? html` <span class="chip warn">noch ${Math.max(0, s.days_left)} Tage</span>` : "";
@@ -84,6 +91,9 @@ export async function renderAccounts(view, _params, seq) {
         ${eb.configured ? html`
           ${eb.sessions.length ? html`<ul class="list">${eb.sessions.map(ebRow)}</ul>` : html`<p class="small muted">Eingerichtet, aber noch keine Bank verbunden.</p>`}
           <div class="actions"><button class="btn small" id="eb-connect">${raw(ICON.bank)}Bank verbinden</button></div>`
+          : ebPaused ? html`<p class="note">Der private Schlüssel von Enable Banking fehlt, etwa nach einer Wiederherstellung oder Neuinstallation. So lange ruft Kassensturz diese ${eb.sessions.length === 1 ? "Bank" : "Banken"} nicht ab. Die Freigaben bleiben bestehen.</p>
+            <ul class="list">${eb.sessions.map(ebRow)}</ul>
+            <div class="actions"><button class="btn small primary" id="eb-setup">Schlüssel hochladen</button></div>`
           : html`<p class="small muted">Umsätze automatisch über die offizielle EU-Schnittstelle abrufen – auch bei N26, Revolut und anderen Banken ohne FinTS. Über Enable Banking, für eigene Konten kostenlos.</p>
             <div class="actions"><button class="btn small primary" id="eb-setup">Open Banking einrichten</button></div>`}
       </section>
@@ -145,14 +155,19 @@ export function bankChooser(eb) {
 export async function ebSetupSheet() {
   const eb = await api("eb");
   let pem = null;
-  const sh = openSheet(html`${sheetHead("Open Banking einrichten")}
-    <p class="small muted">Kassensturz nutzt dafür Enable Banking, einen lizenzierten Kontoinformationsdienst. Für eigene Konten ist das kostenlos. Einmalig bei Enable Banking:</p>
-    <ol class="steps">
+  // Schlüssel fehlt, Banken sind aber verbunden: Dann geht es nur ums Wiederhochladen, nicht ums Einrichten.
+  const restore = !eb.configured && eb.sessions.length > 0;
+  const steps = html`<ol class="steps">
       <li>Auf <a href="https://enablebanking.com/sign-in/" target="_blank" rel="noopener">enablebanking.com</a> registrieren und im Control Panel unter „API applications“ eine neue App anlegen:
         Umgebung <strong>Production</strong>, Redirect-URL <code>${eb.redirect_url}</code>, Schlüssel im Browser erzeugen lassen. Der Browser lädt dabei eine .pem-Datei herunter.</li>
       <li>Bei der neuen App „Activate by linking accounts“ wählen und deine Konten einmal verknüpfen.</li>
       <li>App-ID und .pem-Datei hier eintragen.</li>
-    </ol>
+    </ol>`;
+  const sh = openSheet(html`${sheetHead(restore ? "Schlüssel wieder hochladen" : "Open Banking einrichten")}
+    ${restore ? html`<p class="small muted">Wähle die .pem-Datei aus, die du beim Einrichten bei Enable Banking heruntergeladen hast. Die Freigaben deiner Banken gelten weiter; danach ruft Kassensturz wieder täglich ab.</p>
+      <details><summary class="link-btn">Die Datei ist nicht mehr da</summary>
+        <p class="small muted">Dann legst du bei Enable Banking eine neue App mit neuem Schlüssel an und trägst hier die neue App-ID ein. Die Banken gibst du danach einmal neu frei.</p>${steps}</details>`
+      : html`<p class="small muted">Kassensturz nutzt dafür Enable Banking, einen lizenzierten Kontoinformationsdienst. Für eigene Konten ist das kostenlos. Einmalig bei Enable Banking:</p>${steps}`}
     <label class="field"><span>App-ID</span><input class="input" id="eb-app" value="${eb.app_id}" placeholder="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" autocomplete="off" spellcheck="false"></label>
     <label class="field"><span>Privater Schlüssel (.pem-Datei)</span><input type="file" id="eb-pem" accept=".pem,.key,.txt"></label>
     ${eb.has_key ? html`<p class="small muted" style="margin-top:-6px">Ein Schlüssel ist gespeichert. Nur auswählen, wenn du ihn ersetzen willst.</p>` : ""}
@@ -166,7 +181,8 @@ export async function ebSetupSheet() {
     btn.disabled = true;
     try {
       await api("eb/config", { method: "PUT", body: { app_id: $("#eb-app", sh.el).value, private_key: pem, redirect_url: $("#eb-redir", sh.el).value } });
-      sh.close(); toast("Open Banking ist eingerichtet"); rerender(); ebConnectSheet(null);
+      sh.close(); rerender();
+      if (restore) toast("Schlüssel gespeichert. Mit „Abrufen“ holst du die Umsätze gleich nach"); else { toast("Open Banking ist eingerichtet"); ebConnectSheet(null); }
     } catch (e) { toast(e.message, { error: true }); btn.disabled = false; }
   };
   if ($("#eb-del", sh.el)) confirmButton($("#eb-del", sh.el), "Wirklich entfernen?", async () => { await api("eb/config", { method: "DELETE" }); sh.close(); rerender(); });
