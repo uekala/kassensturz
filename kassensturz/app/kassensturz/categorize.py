@@ -1,6 +1,7 @@
 """Kategorien, eingebaute Regeln, Umbuchungserkennung."""
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 
@@ -91,6 +92,65 @@ BUILTIN_RULES: list[tuple[str, str, list[str]]] = [
 TRANSFER_WORDS = re.compile(r"(?<![a-z])(umbuchung|eigenuebertrag|kontouebertrag|eigene konten|own account|transfer to own)")
 PAYPAL_FUNDING = re.compile(r"bankgutschrift|bankkonto|abbuchung|einzahlung|aufladung|lastschrift.*paypal|top.?up|guthaben aufladen")
 CARD_PAYMENT = re.compile(r"(?<![a-z])zahlung(?![a-z])|zahlung erhalten|zahlungseingang|besten dank|ausgleich|lastschrifteinzug|einzug|payment received|abrechnungsausgleich|ueberweisung erhalten|zahlung - danke")
+
+
+# Karten und Bezahldienste, die man am Namen erkennt: (Wort im Kontonamen, Abrechnungstext, ist immer eine Kreditkarte).
+# Ihre Abbuchung auf dem Girokonto ist eine Umbuchung auf das Kartenkonto. Ohne Abrechnungstext zählte sie als
+# Ausgabe, und die Einkäufe mit der Karte zählten noch einmal.
+KNOWN_SETTLEMENTS = [
+    ("paypal", "paypal", False),
+    ("american express", "american express,amex", True),
+    ("amex", "american express,amex", True),
+    ("klarna", "klarna", False),
+    ("advanzia", "advanzia", True),
+    ("gebuehrenfrei", "advanzia", True),
+    ("barclays", "barclays", True),
+    ("hanseatic", "hanseatic bank", True),
+    ("tf bank", "tf bank", True),
+    ("bank norwegian", "bank norwegian", True),
+    ("consors finanz", "consors finanz", True),
+]
+SETTLEMENTS_FILLED_KEY = "settlements_filled"
+
+
+def known_settlement(name: str | None, kind: str | None = None) -> tuple[str, bool] | None:
+    """Abrechnungstext für ein Konto, das nach einer bekannten Karte oder einem Bezahldienst heißt.
+
+    Gibt (Text, ist Kreditkarte) zurück. Rücklagen und Anlagen bekommen keinen: Ein Tagesgeld bei
+    derselben Bank ist keine Karte."""
+    text = norm(name)
+    if not text or kind in ("tagesgeld", "sparkonto", "depot", "festgeld", "vl", "immobilie", "kredit", "taschengeld", "bargeld"):
+        return None
+    if "tagesgeld" in text or "sparkonto" in text:
+        return None
+    for word, pattern, is_card in KNOWN_SETTLEMENTS:
+        if re.search(r"(?<![a-z0-9])" + re.escape(word) + r"(?![a-z0-9])", text):
+            return pattern, is_card
+    return None
+
+
+def fill_settlements(db: Database) -> list[str]:
+    """Trägt bei Konten, die nach einer bekannten Karte heißen, einmalig den fehlenden Abrechnungstext nach.
+
+    Konten aus dem Finanzguru-Export oder aus der Handy-App hatten keinen. Ein Girokonto ohne IBAN, das nach
+    einer reinen Kartenbank heißt, wird dabei zur Kreditkarte. Läuft nur einmal: Wer den Text danach leert,
+    behält seine Entscheidung."""
+    if db.get_setting(SETTLEMENTS_FILLED_KEY):
+        return []
+    changed = []
+    for a in db.query("SELECT id, name, kind, iban, settlement_pattern FROM accounts WHERE archived = 0"):
+        if (a["settlement_pattern"] or "").strip():
+            continue
+        known = known_settlement(a["name"], a["kind"])
+        if not known:
+            continue
+        data = {"settlement_pattern": known[0]}
+        if known[1] and a["kind"] == "giro" and not (a["iban"] or "").strip():
+            data["kind"] = "kreditkarte"
+        db.update("accounts", "id", a["id"], data)
+        changed.append(a["name"])
+    db.set_setting(SETTLEMENTS_FILLED_KEY, True)
+    return changed
 
 
 def _compile(term: str) -> re.Pattern:
@@ -360,7 +420,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 3
+RULES_VERSION = 4
 RULES_VERSION_KEY = "rules_version"
 
 
@@ -368,6 +428,9 @@ def upgrade(db: Database) -> int:
     """Wendet eine neue Fassung der Regeln einmal auf den Bestand an. Von Hand Gesetztes bleibt."""
     if db.get_setting(RULES_VERSION_KEY) == RULES_VERSION:
         return 0
+    filled = fill_settlements(db)
+    if filled:
+        logging.getLogger("kassensturz").info("Abrechnungstext nachgetragen bei: %s", ", ".join(filled))
     changed = recategorize(db)
     db.set_setting(RULES_VERSION_KEY, RULES_VERSION)
     return changed

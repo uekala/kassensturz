@@ -572,6 +572,12 @@ PayPal-Konto. Kassensturz wertet die Abbuchung als Umbuchung, sobald du das PayP
 für Kreditkartenabrechnungen, Klarna und Überweisungen zwischen eigenen Konten (erkannt an der IBAN). Steuern lässt sich das je
 Konto über das Feld „Abbuchungen auf anderen Konten, die dieses Konto ausgleichen“.
 
+Heißt ein Konto nach einer bekannten Karte oder einem Bezahldienst (Advanzia, American Express, Barclays, Hanseatic Bank,
+TF Bank, Bank Norwegian, Consors Finanz, PayPal, Klarna), trägt Kassensturz dieses Feld beim Anlegen selbst ein. Für
+andere Karten gehört dort hinein, was die Bank bei der Abbuchung in den Text schreibt, zum Beispiel
+„Kreditkartenabrechnung“. Bleibt das Feld leer, zählt die Zahlung an die Karte als Ausgabe und die Einkäufe mit der Karte
+zählen noch einmal.
+
 ## Kategorien und Regeln
 
 Gut 500 Suchbegriffe für deutsche Händler, Versicherer, Energie- und Telefonanbieter sind eingebaut. Wenn du bei einer Buchung
