@@ -91,7 +91,22 @@ void main() {
     expect(fine.banks.single.problem, isNull);
     final noKey = ServerSyncStatus.fromJson(_status(state: 'no_key'));
     expect(noKey.problems.single, contains('Schlüssel für Enable Banking'));
+    expect(noKey.problems.single, contains('Erfundene Bank nicht abgerufen'));
     expect(noKey.banks.single.problem, startsWith('Schlüssel für'));
+    expect(noKey.keyMissing, isTrue);
+    expect(fine.keyMissing, isFalse);
+    // Drei Banken ohne Schlüssel ergeben einen Hinweis, nicht drei.
+    final source = (_status(state: 'no_key')['sources'] as List).single as Map;
+    final three = ServerSyncStatus.fromJson({
+      ..._status(state: 'no_key'),
+      'sources': [
+        for (final name in ['Bank A', 'Bank B', 'Bank C'])
+          {...source, 'name': name},
+      ],
+    });
+    expect(three.problems, hasLength(1));
+    expect(three.problems.single, contains('Bank A, Bank B, Bank C'));
+    expect(three.banks, hasLength(3));
     expect(ServerSyncStatus.fromJson(_status(state: 'expired')).problems, [
       'Erfundene Bank: Freigabe abgelaufen',
     ]);
