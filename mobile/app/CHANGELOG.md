@@ -2,7 +2,7 @@
 
 ## 0.3.51
 
-- Auswertung: *Jahresrückblick* und *Monatsbericht als PDF* sind zwei Knöpfe in einer Zeile statt zwei Karten. Der
+- Auswertung: *Jahresrückblick* und *Monatsbericht* (PDF) stehen als zwei Links in einer Zeile statt als zwei Karten. Der
   Abschnitt *Laden* erscheint nur noch, wenn in dem Monat geladen wurde oder ein Ladevorgang offen ist.
 - Verträge: Die Zeile nennt nur noch Rhythmus und nächste Zahlung; die Kategorie steht im Vertrag selbst. Das Schild
   „neu“ an jedem erkannten Vertrag entfällt, „teurer“ bleibt.
