@@ -318,6 +318,7 @@ void main() {
     }
     await phone.down();
     await phone.shot('18-konten-unten');
+    await phone.open(find.byTooltip('Weitere Aktionen'), 'Weitere Aktionen');
     if (await phone.open(find.text('Wer hat was geändert?'), 'Änderungen')) {
       await phone.shot('31-aenderungen');
       await phone.back();
