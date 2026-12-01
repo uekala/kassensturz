@@ -439,7 +439,9 @@ MIGRATIONS = {
                  # Taschengeld: Betrag je Termin, Rhythmus (week, month) und nächster Termin
                  ("allowance_cents", "INTEGER"), ("allowance_interval", "TEXT"), ("allowance_next", "TEXT"),
                  # Kredit: Sollzins in Tausendstel Prozent pro Jahr und Monatsrate, für den Tilgungsplan
-                 ("loan_rate_milli", "INTEGER"), ("loan_payment_cents", "INTEGER")],
+                 ("loan_rate_milli", "INTEGER"), ("loan_payment_cents", "INTEGER"),
+                 # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
+                 ("saving_cents", "INTEGER"), ("saving_next", "TEXT")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
     # Summe nachgetragener alter Buchungen seit diesem Abruf; der Selbsttest zählt sie nicht als neu
     "balance_checks": [("backfill_cents", "INTEGER DEFAULT 0")],
