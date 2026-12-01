@@ -504,6 +504,7 @@ class ServerSyncStatus {
     required this.problems,
     required this.sources,
     this.banks = const [],
+    this.keyMissing = false,
     this.renewals = const [],
     this.question,
     this.lastSync,
@@ -527,6 +528,7 @@ class ServerSyncStatus {
     final problems = <String>[];
     final renewals = <({int id, String name})>[];
     final banks = <({String name, DateTime? lastSync, String? problem})>[];
+    final withoutKey = <String>[];
     var count = 0;
     final sources = json['sources'];
     if (sources is List) {
@@ -540,10 +542,9 @@ class ServerSyncStatus {
         final stale = entry['stale_days'];
         switch (entry['state']) {
           case 'no_key':
-            problems.add(
-              '$name: Schlüssel für Enable Banking fehlt. Lade die '
-              '.pem-Datei in Kassensturz in Home Assistant hoch.',
-            );
+            // Ein Schlüssel gilt für alle Banken: ein Hinweis statt einem je
+            // Bank, er kommt unten dazu.
+            withoutKey.add(name);
           case 'expired':
             problems.add('$name: Freigabe abgelaufen');
           case 'no_accounts':
@@ -567,11 +568,22 @@ class ServerSyncStatus {
         banks.add((
           name: name,
           lastSync: last is String ? DateTime.tryParse(last) : null,
-          problem: problems.length > before
+          problem: entry['state'] == 'no_key'
+              ? 'Schlüssel für Enable Banking fehlt'
+              : problems.length > before
               ? problems.last.substring(name.length + 2)
               : null,
         ));
       }
+    }
+    if (withoutKey.isNotEmpty) {
+      problems.insert(
+        0,
+        'Der Schlüssel für Enable Banking fehlt, deshalb wird '
+        '${withoutKey.join(', ')} nicht abgerufen. Lade die .pem-Datei in '
+        'Home Assistant hoch: Kassensturz → Konten → Open Banking '
+        'einrichten.',
+      );
     }
     final added = runMap['added'];
     final wait = json['wait_minutes'];
@@ -583,6 +595,7 @@ class ServerSyncStatus {
       errors: errors,
       problems: problems,
       banks: banks,
+      keyMissing: withoutKey.isNotEmpty,
       renewals: renewals,
       question: BankQuestion.tryParse(json['question']),
       sources: count,
@@ -601,6 +614,9 @@ class ServerSyncStatus {
 
   /// Banken, die Aufmerksamkeit brauchen, fertig zum Anzeigen.
   final List<String> problems;
+
+  /// Ob der Schlüssel für Enable Banking fehlt, etwa nach einem Umzug.
+  final bool keyMissing;
 
   /// Jede Bank mit ihrem letzten Abruf und dem, was mit ihr nicht stimmt.
   final List<({String name, DateTime? lastSync, String? problem})> banks;

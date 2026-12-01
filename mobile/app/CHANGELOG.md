@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.49
+
+- Bankabruf: Fehlt der Schlüssel für Enable Banking, steht das einmal für alle betroffenen Banken in der Karte, mit dem
+  Weg zur Einstellung, statt einmal je Bank. Der Satz darunter sagt nicht mehr, die Banken ließen sich nur in Home
+  Assistant abrufen.
+
 ## 0.3.48
 
 - *Planung → Projekte → Projekt anlegen*, mit Rahmen auf Wunsch.
