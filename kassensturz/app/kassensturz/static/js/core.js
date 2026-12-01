@@ -84,6 +84,8 @@ export const PCT = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
 export const VALUE_KINDS = new Set(["depot", "festgeld", "vl", "immobilie", "kredit"]);
 export const SAVINGS_KINDS = new Set(["tagesgeld", "sparkonto", ...VALUE_KINDS]);
 export const MATURING_KINDS = new Set(["festgeld", "kredit"]);
+// Konten mit Sparrate: Der Wert wächst jeden Monat um die Einzahlung.
+export const SAVING_KINDS = new Set(["depot", "vl"]);
 export const GROUP_LABEL = { alltag: "Alltag", ruecklagen: "Rücklagen", depots: "Depots", immobilien: "Immobilien", kredite: "Kredite" };
 
 export const ICON = {

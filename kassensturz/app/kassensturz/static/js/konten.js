@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, konten. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, MATURING_KINDS, PCT, SAVINGS_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fmtMonth, html, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
+import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, MATURING_KINDS, PCT, SAVINGS_KINDS, SAVING_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fmtMonth, html, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
 import { connectionSheet, syncSheet } from "./fints.js";
 import { finanzguruSheet, importSheet, pickImportFile } from "./import.js";
 import { renderSeq, rerender } from "./router.js";
@@ -16,7 +16,8 @@ export async function renderAccounts(view, _params, seq) {
       const due = MATURING_KINDS.has(a.kind) && a.matures_on ? `, ${a.kind === "kredit" ? "läuft bis" : "fällig am"} ${dFull(a.matures_on)}` : "";
       if (!a.balance_known) return `${label}, ${a.kind === "kredit" ? "Restschuld" : "Wert"} noch nicht eingetragen${due}`;
       const change = a.value_prev_cents !== null ? a.balance_now - a.value_prev_cents : null;
-      return label + (change !== null ? `, ${money(change, { plus: true })} seit ${dShort(a.value_prev_date)}` : "") + due;
+      const saving = a.saving_cents ? `, Sparrate ${money(a.saving_cents)} im Monat` : "";
+      return label + (change !== null ? `, ${money(change, { plus: true })} seit ${dShort(a.value_prev_date)}` : "") + saving + due;
     }
     if (a.kind === "taschengeld") return a.allowance_cents ? `${money(a.allowance_cents)} ${a.allowance_interval === "week" ? "jede Woche" : "jeden Monat"}` : "ohne automatische Gutschrift";
     const range = a.last_date ? `Umsätze bis ${dShort(a.last_date)}` : "noch keine Umsätze";
@@ -315,6 +316,13 @@ export function accountSheet(a) {
       </div>
       <p class="small muted" style="margin-top:-6px">Mit Zins und Rate rechnet Kassensturz den Tilgungsplan: Restschuld, Enddatum, Zinsen und was eine Sondertilgung bringt.</p>
     </div>
+    <div id="ac-saving" ${SAVING_KINDS.has(a.kind) ? "" : raw("hidden")}>
+      <div class="field-row">
+        <label class="field"><span>Sparrate im Monat</span><input class="input" id="ac-save-rate" inputmode="decimal" value="${toInput(a.saving_cents)}" placeholder="z. B. 40,00"></label>
+        <label class="field"><span>Nächste Einzahlung am</span><input class="input" type="date" id="ac-save-next" value="${a.saving_next || ""}"></label>
+      </div>
+      <p class="small muted" style="margin-top:-6px">Am Termin wächst der Wert um die Sparrate, danach jeden Monat am selben Tag. Ohne Datum beginnt es am Ersten des nächsten Monats. Kurs, Zinsen und Zulagen kennt Kassensturz nicht: Trag ab und zu den echten Wert ein, die nächste Einzahlung kommt obendrauf. Kontostand und Prognose ändert die Sparrate nicht.</p>
+    </div>
     <div id="ac-pocket" ${a.kind === "taschengeld" ? "" : raw("hidden")}>
       <div class="field-row">
         <label class="field"><span>Taschengeld je Termin</span><input class="input" id="ac-allow" inputmode="decimal" value="${toInput(a.allowance_cents)}" placeholder="z. B. 5,00"></label>
@@ -337,6 +345,10 @@ export function accountSheet(a) {
       body.allowance_cents = Math.abs(parseMoney($("#ac-allow", sh.el).value) || 0) || null;
       body.allowance_interval = $("#ac-allow-int", sh.el).value;
     }
+    if (SAVING_KINDS.has(body.kind)) {
+      body.saving_cents = Math.abs(parseMoney($("#ac-save-rate", sh.el).value) || 0) || null;
+      body.saving_next = $("#ac-save-next", sh.el).value;
+    }
     if (!isNew) body.archived = $("#ac-arch", sh.el).checked ? 1 : 0;
     if (body.kind === "kredit") {
       const rate = $("#ac-rate", sh.el).value.trim().replace("%", "").trim();
@@ -355,6 +367,7 @@ export function accountSheet(a) {
     if (isNew) $("#ac-fc", sh.el).checked = !SAVINGS_KINDS.has(kind);
     $("#ac-due-field", sh.el).hidden = !MATURING_KINDS.has(kind);
     $("#ac-pocket", sh.el).hidden = kind !== "taschengeld";
+    $("#ac-saving", sh.el).hidden = !SAVING_KINDS.has(kind);
     $("#ac-loan-terms", sh.el).hidden = kind !== "kredit";
     $("#ac-fc-row", sh.el).style.display = kind === "taschengeld" ? "none" : "";
     $("#ac-due-label", sh.el).textContent = kind === "kredit" ? "Läuft bis" : "Fällig am";
