@@ -1215,3 +1215,18 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .link-btn, .section-head a { display: inline-block; min-height: 24px; padding-block: 2px; line-height: 20px; }
 /* Nur für Screenreader sichtbar */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Schmale Bildschirme: Links eines Kartenkopfs stehen in einer eigenen Zeile unter der Überschrift. */
+@media (max-width: 480px) {
+  .section-head { flex-wrap: wrap; row-gap: 2px; }
+  .head-links { gap: 4px 14px; }
+}
+
+/* Erster Aufruf: Hinweis, falls das Laden länger als einen Augenblick dauert. */
+.boot { padding: 48px 16px; text-align: center; opacity: 0; animation: boot-in .2s .4s forwards; }
+@keyframes boot-in { to { opacity: 1; } }
+
+/* Einstellungen als Unterseiten: eine Gruppe je Seite, die Leiste oben wechselt zwischen ihnen. */
+.cols.single { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+.cols.single [hidden] { display: none !important; }
+.group-nav .chip[aria-current="page"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
