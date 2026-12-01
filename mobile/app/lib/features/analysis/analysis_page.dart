@@ -142,13 +142,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   Text(review, style: textTheme.bodyMedium),
                 ],
                 if (controller.canShowYear || controller.canShowReport) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 6),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 4,
                     children: [
                       if (controller.canShowYear)
-                        OutlinedButton.icon(
+                        TextButton.icon(
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) => YearReviewPage(
@@ -164,7 +163,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                           label: Text('Jahresrückblick ${_month.year}'),
                         ),
                       if (controller.canShowReport)
-                        OutlinedButton.icon(
+                        TextButton.icon(
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) => ReportPage(
@@ -178,7 +177,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                             Icons.picture_as_pdf_rounded,
                             size: 18,
                           ),
-                          label: const Text('Monatsbericht als PDF'),
+                          label: const Text('Monatsbericht'),
                         ),
                     ],
                   ),
