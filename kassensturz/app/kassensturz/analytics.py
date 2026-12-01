@@ -77,6 +77,30 @@ def everyday(db: Database, account_ids: list[int], today: date | None = None) ->
     }
 
 
+def _by_amount(series: dict) -> list[tuple[tuple[int, int], list[dict], str]]:
+    """Teilt die Überträge an ein Ziel nach ihrer Höhe auf: ((Quelle, Ziel), Buchungen, Schlüssel).
+
+    Ein Sparplan mit zwei Fonds bucht am selben Tag zweimal ab, 250 € und 25 €. Zusammen wären das zwei
+    Überträge im Monat und damit keiner, der „genau einmal“ kommt. Nach Höhe getrennt sind es zwei Reihen, die
+    je einmal im Monat laufen. Die größte behält den Schlüssel ohne Betrag."""
+    out = []
+    for (source, target), items in series.items():
+        groups: list[list[dict]] = []
+        for r in sorted(items, key=lambda r: r["amount_cents"]):
+            middle = statistics.median(-x["amount_cents"] for x in groups[-1]) if groups else 0
+            if groups and abs(-r["amount_cents"] - middle) <= middle * TRANSFER_TOLERANCE:
+                groups[-1].append(r)
+            else:
+                groups.append([r])
+        for index, group in enumerate(groups):
+            group.sort(key=lambda r: r["booking_date"])
+            key = f"transfer:{source}:{target}"
+            if index:
+                key += f":{int(statistics.median(-x['amount_cents'] for x in group))}"
+            out.append(((source, target), group, key))
+    return out
+
+
 def standing_transfers(db: Database, account_ids: list[int], start: date, end: date, today: date | None = None) -> list[dict]:
     """Regelmäßige Überträge von Prognose-Konten auf eigene Konten außerhalb der Prognose, als Zahlungen.
 
@@ -110,7 +134,7 @@ def standing_transfers(db: Database, account_ids: list[int], start: date, end: d
     this_month = today.strftime("%Y-%m")
     full = [add_months(month_start(today), -i).strftime("%Y-%m") for i in range(1, TRANSFER_MONTHS + 1)]
     out = []
-    for (source, target), items in series.items():
+    for (source, target), items, key in _by_amount(series):
         per_month = defaultdict(list)
         for r in items:
             per_month[r["booking_date"][:7]].append(r)
@@ -123,7 +147,7 @@ def standing_transfers(db: Database, account_ids: list[int], start: date, end: d
         last = items[-1]
         # Der Tag wandert mit Wochenenden; die Mitte der bisherigen Tage trifft ihn am ehesten.
         day = int(statistics.median(int(r["booking_date"][8:10]) for r in regular))
-        item = {"key": f"transfer:{source}:{target}", "name": f"Übertrag an {targets[target]['name']}",
+        item = {"key": key, "name": f"Übertrag an {targets[target]['name']}",
                 "amount_cents": last["amount_cents"], "kind": "transfer", "account_id": source, "interval": "monatlich"}
         cursor = month_start(today)
         while cursor <= end:
