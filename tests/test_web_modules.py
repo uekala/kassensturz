@@ -39,3 +39,12 @@ def test_fonts_may_be_cached_but_nothing_else(client):
     assert client.get("/static/fonts/OFL-Inter.txt").headers["cache-control"] == "no-cache"
     missing = client.get("/static/fonts/gibt-es-nicht.woff2")
     assert missing.status_code == 404 and "max-age" not in missing.headers.get("cache-control", "")
+
+
+def test_hidden_wins_over_display_rules():
+    """Die Suche in der Bank- und Kategorienliste blendet per hidden aus; das muss gegen `.cat-list button` gewinnen."""
+    from pathlib import Path
+
+    import kassensturz
+    css = (Path(kassensturz.__file__).parent / "static" / "app.css").read_text(encoding="utf-8")
+    assert "[hidden] { display: none !important; }" in css
