@@ -141,37 +141,45 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   const SizedBox(height: 12),
                   Text(review, style: textTheme.bodyMedium),
                 ],
-                if (controller.canShowYear) ...[
-                  const SizedBox(height: 16),
-                  LinkTile(
-                    icon: Icons.calendar_month_rounded,
-                    title: 'Jahresrückblick ${_month.year}',
-                    subtitle: 'Das ganze Jahr im Vergleich zum Vorjahr',
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => YearReviewPage(
-                          controller: controller,
-                          year: _month.year,
+                if (controller.canShowYear || controller.canShowReport) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      if (controller.canShowYear)
+                        TextButton.icon(
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => YearReviewPage(
+                                controller: controller,
+                                year: _month.year,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.calendar_month_rounded,
+                            size: 18,
+                          ),
+                          label: Text('Jahresrückblick ${_month.year}'),
                         ),
-                      ),
-                    ),
-                  ),
-                ],
-                if (controller.canShowReport) ...[
-                  const SizedBox(height: 8),
-                  LinkTile(
-                    icon: Icons.picture_as_pdf_rounded,
-                    title: 'Monatsbericht als PDF',
-                    subtitle: 'Zum Ansehen, bleibt nur im Speicher der App',
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => ReportPage(
-                          controller: controller,
-                          kind: 'month',
-                          period: _key(_month),
+                      if (controller.canShowReport)
+                        TextButton.icon(
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => ReportPage(
+                                controller: controller,
+                                kind: 'month',
+                                period: _key(_month),
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.picture_as_pdf_rounded,
+                            size: 18,
+                          ),
+                          label: const Text('Monatsbericht'),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 24),

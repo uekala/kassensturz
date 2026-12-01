@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.51
+
+- Auswertung: *Jahresrückblick* und *Monatsbericht* (PDF) stehen als zwei Links in einer Zeile statt als zwei Karten. Der
+  Abschnitt *Laden* erscheint nur noch, wenn in dem Monat geladen wurde oder ein Ladevorgang offen ist.
+- Verträge: Die Zeile nennt nur noch Rhythmus und nächste Zahlung; die Kategorie steht im Vertrag selbst. Das Schild
+  „neu“ an jedem erkannten Vertrag entfällt, „teurer“ bleibt.
+
 ## 0.3.50
 
 - Konten: Das Datum des Stands steht nur noch dabei, wenn er älter als gestern ist. *Wer hat was geändert?* liegt
