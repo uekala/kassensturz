@@ -63,7 +63,12 @@ def everyday(db: Database, account_ids: list[int], today: date | None = None) ->
     start = everyday_window(today).isoformat()
     left_out = [r for r in one_offs(db, today).values() if r["account_id"] in account_ids and r["booking_date"] >= start]
     left_out.sort(key=lambda r: r["amount_cents"])
+    parts = everyday_breakdown(db, account_ids, today, payees=False)
     return {
+        "months": parts["months"],
+        "categories": parts["categories"],
+        "basis": parts["basis"],
+        "excluded_count": len(excluded_payees(db)),
         "one_off_min_cents": ONE_OFF_MIN_CENTS,
         "one_off_count": len(left_out),
         "one_off_cents": sum(-r["amount_cents"] for r in left_out),
@@ -134,37 +139,135 @@ def standing_transfers(db: Database, account_ids: list[int], start: date, end: d
     return out
 
 
+EVERYDAY_EXCLUDED_KEY = "everyday_excluded_payees"
+EVERYDAY_PAYEES_SHOWN = 12
+
+
+def excluded_payees(db: Database) -> list[dict]:
+    """Empfänger, die du aus dem Alltag genommen hast: [{key, name}]."""
+    value = db.get_setting(EVERYDAY_EXCLUDED_KEY, [])
+    return [v for v in value if isinstance(v, dict) and v.get("key")] if isinstance(value, list) else []
+
+
+def set_payee_excluded(db: Database, name: str, excluded: bool) -> bool:
+    """Nimmt einen Empfänger aus der Alltagsrate oder zählt ihn wieder mit. Budgets und Kontostand bleiben."""
+    key = counterparty_key(name)
+    if not key:
+        return False
+    items = [i for i in excluded_payees(db) if i["key"] != key]
+    if excluded:
+        items.append({"key": key, "name": " ".join(str(name).split())[:80]})
+    db.set_setting(EVERYDAY_EXCLUDED_KEY, items)
+    return True
+
+
+def _everyday_entries(db: Database, account_ids: list[int], today: date) -> dict:
+    """Die Ausgaben, die als Alltag zählen, und die vollen Monate, aus denen die Tagesrate entsteht."""
+    start = everyday_window(today)
+    es = [e for e in ledger.entries(db, start.isoformat(), today.isoformat(), account_ids)
+          if e["amount_cents"] < 0 and not e["is_transfer"] and not e["contract_key"]]
+    # Was als einmalige Ausgabe geplant war oder eine große Einzelausgabe ist, ist kein Alltag und soll die
+    # Tagesrate nicht heben. Dazu kommt, was du selbst herausgenommen hast.
+    once = planned.paid_tx_ids(db) | set(one_offs(db, today))
+    if once:
+        es = [e for e in es if e["id"] not in once]
+    out_keys = {i["key"] for i in excluded_payees(db)}
+    left_out = []
+    if out_keys:
+        left_out = [e for e in es if counterparty_key(e["counterparty"]) in out_keys]
+        es = [e for e in es if counterparty_key(e["counterparty"]) not in out_keys]
+    first_s = db.scalar(f"SELECT MIN(booking_date) FROM transactions WHERE account_id IN ({','.join('?' * len(account_ids))})",
+                        tuple(account_ids)) if account_ids else None
+    first = date.fromisoformat(first_s) if first_s else today
+    full = []
+    for i in (1, 2, 3):
+        m = add_months(month_start(today), -i)
+        if first <= m + timedelta(days=3):
+            full.append(m)
+    return {"entries": es, "full": full, "first": first, "start": start, "excluded": left_out}
+
+
+def _month_sums(es: list[dict]) -> dict[str, int]:
+    months = defaultdict(int)
+    for e in es:
+        months[e["booking_date"][:7]] += -e["amount_cents"]
+    return months
+
+
+def _daily_rate(data: dict, today: date) -> int:
+    es = data["entries"]
+    if not es:
+        return 0
+    months = _month_sums(es)
+    if data["full"]:
+        return int(statistics.median(
+            months.get(m.strftime("%Y-%m"), 0) / calendar.monthrange(m.year, m.month)[1] for m in data["full"]))
+    start_d = max(data["first"], data["start"])
+    days = max(14, (today - start_d).days + 1)
+    return int(sum(-e["amount_cents"] for e in es) / days)
+
+
 def variable_daily_rate(db: Database, account_ids: list[int]) -> int:
     """Typische tägliche Ausgaben ohne Verträge, Umbuchungen und große Einzelausgaben (Cent, positiv)."""
     if not account_ids:
         return 0
     today = date.today()
-    start = everyday_window(today)
-    es = [e for e in ledger.entries(db, start.isoformat(), today.isoformat(), account_ids)
-          if e["amount_cents"] < 0 and not e["is_transfer"] and not e["contract_key"]]
-    # Was als einmalige Ausgabe geplant war oder eine große Einzelausgabe ist, ist kein Alltag und soll die
-    # Tagesrate nicht heben.
-    once = planned.paid_tx_ids(db) | set(one_offs(db, today))
-    if once:
-        es = [e for e in es if e["id"] not in once]
-    if not es:
-        return 0
-    first_s = db.scalar(f"SELECT MIN(booking_date) FROM transactions WHERE account_id IN ({','.join('?' * len(account_ids))})",
-                        tuple(account_ids))
-    first = date.fromisoformat(first_s) if first_s else today
-    months = defaultdict(int)
-    for e in es:
-        months[e["booking_date"][:7]] += -e["amount_cents"]
-    full = []
-    for i in (1, 2, 3):
-        m = add_months(month_start(today), -i)
-        if first <= m + timedelta(days=3):
-            full.append(months.get(m.strftime("%Y-%m"), 0) / calendar.monthrange(m.year, m.month)[1])
-    if full:
-        return int(statistics.median(full))
-    start_d = max(first, start)
-    days = max(14, (today - start_d).days + 1)
-    return int(sum(-e["amount_cents"] for e in es) / days)
+    return _daily_rate(_everyday_entries(db, account_ids, today), today)
+
+
+def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today: date | None = None, payees: bool = True) -> dict:
+    """Woraus sich „so viel gibst du im Alltag aus“ zusammensetzt.
+
+    Die vollen Monate mit ihrer Summe (gerechnet wird mit dem mittleren), der Schnitt je Oberkategorie und die
+    Empfänger mit den größten Summen. Ohne vollen Monat gilt der Zeitraum seit der ersten Buchung, auf 30 Tage
+    umgerechnet."""
+    today = today or date.today()
+    ids = account_ids if account_ids is not None else [a["id"] for a in _forecast_accounts(db)]
+    if not ids:
+        return {"month_cents": 0, "months": [], "categories": [], "payees": [], "excluded": excluded_payees(db), "basis": "none"}
+    data = _everyday_entries(db, ids, today)
+    rate = _daily_rate(data, today)
+    labels = [m.strftime("%Y-%m") for m in data["full"]]
+    sums = _month_sums(data["entries"])
+    if labels:
+        used = [e for e in data["entries"] if e["booking_date"][:7] in labels]
+        scale = 1 / len(labels)
+        # Der mittlere Monat trägt die Rate; bei zwei Monaten ist es ihr Schnitt.
+        ranked = sorted(labels, key=lambda m: sums.get(m, 0) / calendar.monthrange(int(m[:4]), int(m[5:7]))[1])
+        middle = ranked[len(ranked) // 2] if len(ranked) % 2 else None
+    else:
+        used = data["entries"]
+        days = max(14, (today - max(data["first"], data["start"])).days + 1)
+        scale = 30 / days
+        middle = None
+    cats, top = category_tree(db)
+    by_cat = defaultdict(int)
+    by_payee: dict[str, dict] = {}
+    for e in used:
+        by_cat[top.get(e["category_id"], e["category_id"])] += -e["amount_cents"]
+        name = " ".join((e["counterparty"] or "").split())
+        key = counterparty_key(name) or "-"
+        item = by_payee.setdefault(key, {"key": key, "name": name or "Ohne Bezeichnung", "cents": 0, "count": 0,
+                                         "can_exclude": key != "-"})
+        item["cents"] += -e["amount_cents"]
+        item["count"] += 1
+    categories = sorted(({"id": cid, "name": cats[cid]["name"] if cid in cats else "Ohne Kategorie",
+                          "month_cents": int(cents * scale)} for cid, cents in by_cat.items()), key=lambda c: -c["month_cents"])
+    out = {
+        "month_cents": rate * 30,
+        "basis": "months" if labels else "days",
+        "months": [{"month": m, "cents": sums.get(m, 0), "used": m == middle} for m in sorted(labels)],
+        "categories": [c for c in categories if c["month_cents"] > 0],
+    }
+    if payees:
+        ranked_payees = sorted(by_payee.values(), key=lambda i: -i["cents"])
+        out["payees"] = [{**i, "month_cents": int(i["cents"] * scale)} for i in ranked_payees[:EVERYDAY_PAYEES_SHOWN]]
+        left = defaultdict(int)
+        for e in data["excluded"]:
+            if not labels or e["booking_date"][:7] in labels:
+                left[counterparty_key(e["counterparty"])] += -e["amount_cents"]
+        out["excluded"] = [{**i, "month_cents": int(left.get(i["key"], 0) * scale)} for i in excluded_payees(db)]
+    return out
 
 
 def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:

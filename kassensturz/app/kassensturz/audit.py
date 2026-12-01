@@ -49,6 +49,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/planned/{item_id}/reopen"): "Geplante Ausgabe wieder geöffnet",
     ("POST", "/api/anomalies/ack"): "Auffälligkeit als geprüft ausgeblendet",
     ("POST", "/api/hints/dismiss"): "Hinweis ausgeblendet",
+    ("POST", "/api/forecast/everyday/payee"): "Empfänger im Alltag der Prognose geändert",
     ("PATCH", "/api/transactions/{tx_id}"): "Buchung geändert",
     ("POST", "/api/transactions/{tx_id}/receipts"): "Beleg hinzugefügt",
     ("DELETE", "/api/receipts/{receipt_id}"): "Beleg gelöscht",
