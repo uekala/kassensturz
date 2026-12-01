@@ -110,7 +110,12 @@ def push_sensors(summary: dict) -> int:
                  {"konten": {a["name"]: _euro(a["balance"]) for a in fc["accounts"]}, **age}, stats=True)
     n += _sensor("frei_verfuegbar", fc["free_cents"], "Kassensturz frei verfügbar", "mdi:wallet-outline",
                  {"bis": fc["period_end"], "zeitraum": fc["period_label"], "pro_tag": _euro(fc["free_per_day_cents"]), **age})
-    n += _sensor("prognose_monatsende", fc["month_end_cents"], "Kassensturz Prognose Monatsende", "mdi:chart-timeline-variant")
+    ev = fc.get("everyday") or {}
+    n += _sensor("prognose_monatsende", fc["month_end_cents"], "Kassensturz Prognose Monatsende", "mdi:chart-timeline-variant",
+                 {"alltag_pro_monat": _euro(fc["variable_daily_cents"] * 30),
+                  "alltag_monate": {m["month"]: _euro(m["cents"]) for m in ev.get("months") or []},
+                  "alltag_kategorien": {c["name"]: _euro(c["month_cents"]) for c in ev.get("categories") or []},
+                  "einzelausgaben": ev.get("one_off_count", 0), "ausgenommene_empfaenger": ev.get("excluded_count", 0)})
     n += _sensor("tiefster_stand", fc["low_point"]["cents"], "Kassensturz tiefster Stand (Prognose)", "mdi:arrow-collapse-down",
                  {"datum": fc["low_point"]["date"]})
     n += _sensor("fixkosten_monat", summary["fixed_monthly_cents"], "Kassensturz Fixkosten pro Monat", "mdi:file-document-multiple-outline",

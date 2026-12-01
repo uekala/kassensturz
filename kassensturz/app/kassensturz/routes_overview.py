@@ -5,7 +5,18 @@ from datetime import date
 
 from fastapi import APIRouter, Body
 
-from . import anomalies, audit, contracts, expected, ha, options, planned, projects, services
+from . import (
+    analytics,
+    anomalies,
+    audit,
+    contracts,
+    expected,
+    ha,
+    options,
+    planned,
+    projects,
+    services,
+)
 from .db import get_db
 from .routes_transactions import _tx_filter
 from .web import _changed, _err
@@ -210,6 +221,21 @@ def planned_drop(item_id: int):
 @router.post("/api/planned/{item_id}/reopen")
 def planned_reopen(item_id: int):
     return _planned(planned.reopen, item_id)
+
+
+@router.get("/api/forecast/everyday")
+def everyday_parts():
+    """Woraus sich die Alltagsausgaben der Prognose zusammensetzen, mit den größten Empfängern."""
+    return analytics.everyday_breakdown(get_db())
+
+
+@router.post("/api/forecast/everyday/payee")
+def everyday_payee(body: dict = Body(...)):
+    """Einen Empfänger aus dem Alltag nehmen oder wieder mitzählen."""
+    if not analytics.set_payee_excluded(get_db(), str(body.get("name") or ""), bool(body.get("excluded"))):
+        _err(400, "Diesen Empfänger gibt es nicht.")
+    _changed()
+    return analytics.everyday_breakdown(get_db())
 
 
 @router.post("/api/hints/dismiss")
