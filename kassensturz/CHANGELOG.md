@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.93
+
+- Sparplan mit mehreren Fonds: Bucht ein Sparplan am selben Tag zweimal ab (250 € und 25 €) und gelten die Käufe als
+  Umbuchung ins Depot, fiel die Rate aus der Prognose, weil sie nicht „genau einmal im Monat“ kam. Überträge an
+  dasselbe Ziel zählen jetzt nach ihrer Höhe getrennt; beide Raten stehen als Zahlung in der Prognose.
+
 ## 0.3.92
 
 - Sparrate für Depot und VL: Am Konto stehen *Sparrate im Monat* und *Nächste Einzahlung am*. Am Termin wächst der
