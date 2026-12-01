@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.91
+
+- Sonderzahlung ist kein neues Gehalt: Kam nach lauter gleichen Eingängen einmal deutlich mehr (Weihnachtsgeld, eine
+  Nachzahlung), erwartete die Prognose diesen Betrag auch im nächsten Monat und meldete eine Änderung. Weicht der
+  letzte Eingang um mehr als ein Viertel ab, zählt weiter der übliche Betrag. Bleibt es beim neuen Betrag, gilt er
+  ab dem zweiten Monat.
+
 ## 0.3.90
 
 - Überweisungen zwischen den eigenen Konten sind Umbuchungen, auch wenn Kassensturz für den eigenen Namen etwas anderes

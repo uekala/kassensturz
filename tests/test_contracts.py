@@ -110,3 +110,34 @@ def test_a_small_payment_from_the_employer_does_not_become_the_salary(db):
     assert salary["last_date"] == (today - timedelta(days=30)).isoformat()
     # Die Erstattung gehört zu keinem Vertrag; eine höhere Sonderzahlung bliebe in der Reihe.
     assert db.scalar("SELECT contract_key FROM transactions WHERE amount_cents = 3000") is None
+
+
+def _salaries(db, account_id, amounts):
+    today = date.today()
+    for back, amount in zip(range(len(amounts), 0, -1), amounts, strict=True):
+        db.insert("transactions", {"account_id": account_id, "booking_date": (today - timedelta(days=30 * back - 20)).isoformat(),
+                                   "amount_cents": amount, "counterparty": "Musterstadt Verwaltung",
+                                   "purpose": f"Lohn/Gehalt {back}", "created": now_iso()})
+
+
+def test_a_bonus_month_is_not_the_new_salary(db):
+    """Nach dem Monat mit Weihnachtsgeld erwartet die Prognose wieder das übliche Gehalt."""
+    account_id = _add_account(db)
+    _salaries(db, account_id, [245000] * 5 + [430000])
+
+    detect(db)
+
+    salary = db.one("SELECT * FROM contracts WHERE key = 'name:musterstadt verwaltung:in'")
+    assert (salary["amount_cents"], salary["prev_amount_cents"], salary["count"]) == (245000, None, 6)
+
+
+def test_a_raise_becomes_the_salary_once_it_stays(db):
+    account_id = _add_account(db)
+    _salaries(db, account_id, [245000] * 5 + [251000])       # kleine Erhöhung: gilt sofort
+    detect(db)
+    assert db.scalar("SELECT amount_cents FROM contracts WHERE key = 'name:musterstadt verwaltung:in'") == 251000
+
+    db.execute("DELETE FROM transactions")
+    _salaries(db, account_id, [245000] * 4 + [330000, 330000])   # großer Sprung, der bleibt
+    detect(db)
+    assert db.scalar("SELECT amount_cents FROM contracts WHERE key = 'name:musterstadt verwaltung:in'") == 330000
