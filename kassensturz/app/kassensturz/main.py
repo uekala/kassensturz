@@ -75,6 +75,7 @@ WEB_LOGIN_LIMIT = 5
 WEB_LOGIN_WINDOW = 300.0
 WEB_LOGIN_FAILURES: dict[str, list[float]] = {}
 _NO_STORE = {"Cache-Control": "no-store"}
+_FONT_CACHE = "public, max-age=2592000"  # 30 Tage
 
 
 def _is_local_peer(request: Request, peer: str) -> bool:
@@ -209,11 +210,18 @@ app = FastAPI(title="Kassensturz", docs_url=None, redoc_url=None, openapi_url=No
 # Skripte, Stil und Listen komprimiert übertragen: Die Oberfläche schrumpft auf rund ein Viertel.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 class _Static(StaticFiles):
-    """Statische Dateien: jedes Mal beim Server nachfragen (ETag), damit nach einem Update kein altes Modul bleibt."""
+    """Statische Dateien: jedes Mal beim Server nachfragen (ETag), damit nach einem Update kein altes Modul bleibt.
+
+    Ausnahme sind die Schriftdateien. Sie ändern sich mit einem Update nicht und dürfen 30 Tage ohne
+    Nachfrage aus dem Zwischenspeicher kommen; das spart bei jedem Aufruf eine Anfrage je Schriftdatei.
+    Eine geänderte Schrift bekommt einen neuen Dateinamen.
+    """
 
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)
-        response.headers["Cache-Control"] = "no-cache"
+        is_font = path.replace("\\", "/").startswith("fonts/") and path.endswith(".woff2")
+        cacheable = is_font and response.status_code in (200, 304)
+        response.headers["Cache-Control"] = _FONT_CACHE if cacheable else "no-cache"
         return response
 
 
