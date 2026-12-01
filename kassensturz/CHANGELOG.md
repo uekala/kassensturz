@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.94
+
+- Löschen fragt überall auf dieselbe Art nach: Der erste Tipp macht den Knopf rot („Wirklich entfernen?“), der zweite
+  führt aus, nach vier Sekunden springt er zurück. Das galt schon für Konten, Sparziele und Personen. Ohne Nachfrage
+  und ohne Weg zurück gingen bisher: eine Regel entfernen, Gelerntes vergessen (beides ordnet Buchungen neu zu), einen
+  Beleg entfernen und einen selbst angelegten Vertrag löschen.
+- „Vorgang abbrechen“ bei einer Kündigung nutzt denselben zweiten Tipp statt eines Browserfensters.
+- Fehlt eine Eingabe (Betrag, Tag, Kategorie, Kontaktangabe), springt der Cursor in das Feld, das Feld ist rot umrandet,
+  bis man tippt, und die Meldung erscheint als Fehler. Bisher kam nur eine neutrale Meldung am unteren Rand.
+
 ## 0.3.93
 
 - Sparplan mit mehreren Fonds: Bucht ein Sparplan am selben Tag zweimal ab (250 € und 25 €) und gelten die Käufe als

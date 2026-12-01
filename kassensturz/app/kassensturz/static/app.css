@@ -1201,6 +1201,9 @@ a.row:hover .title, button.row:hover .title { color: var(--accent-text); }
 html.sheet-open, html.sheet-open body { overflow: hidden; }
 /* Zweiter Klick nötig: Knopf sichtbar „scharf“ */
 .btn.armed, button.armed { background: var(--neg-chart); border-color: var(--neg-chart); color: #fff; }
+/* Eingabefehler: Feld bleibt markiert, bis man tippt (siehe fieldError in core.js). */
+[aria-invalid="true"], [aria-invalid="true"]:focus-visible { border-color: var(--crit); outline-color: var(--crit); }
+input[type="checkbox"][aria-invalid="true"] { outline: 2px solid var(--crit); outline-offset: 2px; }
 /* Fehlermeldungen heben sich von Bestätigungen ab */
 #toast.error { background: #b3261e; color: #fff; }
 /* Einstellungen: Gruppen mit Sprungleiste */

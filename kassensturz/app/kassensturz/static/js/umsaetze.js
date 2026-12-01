@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, umsaetze. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, D, ICON, NF, NF0, api, catName, childCats, dFull, fmtDay, fmtMonth, html, money, on, openSheet, parseMoney, raw, sheetHead, store, toInput, toast, topCats } from "./core.js";
+import { $, $$, D, ICON, NF, NF0, api, catName, childCats, confirmButton, dFull, fmtDay, fmtMonth, html, money, on, openSheet, parseMoney, raw, sheetHead, store, toInput, toast, topCats } from "./core.js";
 import { pickImportFile } from "./import.js";
 import { projectPickSheet } from "./projekte.js";
 import { renderSeq, rerender } from "./router.js";
@@ -306,10 +306,9 @@ export async function bindReceipts(box, txId) {
       ${res.items.length < res.max ? html`<label class="btn small receipt-add">Beleg hinzufügen
         <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden></label>
         <span class="small muted" id="rcpt-status">${res.items.length ? "" : "Foto oder PDF, bis 10 MB."}</span>` : ""}`.s;
-    $$("[data-rcpt-del]", box).forEach((b) => b.onclick = async () => {
-      try { await api(`receipts/${b.dataset.rcptDel}`, { method: "DELETE" }); } catch (e) { toast(e.message, { error: true }); }
-      draw();
-    });
+    $$("[data-rcpt-del]", box).forEach((b) => confirmButton(b, "Wirklich entfernen?", async () => {
+      try { await api(`receipts/${b.dataset.rcptDel}`, { method: "DELETE" }); toast("Beleg entfernt"); } finally { draw(); }
+    }));
     const input = $('input[type="file"]', box);
     if (input) input.onchange = async () => {
       const f = input.files[0];
