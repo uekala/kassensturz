@@ -1230,3 +1230,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .cols.single { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
 .cols.single [hidden] { display: none !important; }
 .group-nav .chip[aria-current="page"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+
+/* Wie alt die Zahlen sind: unter dem Kontostand, wenn ein Konto schon länger nichts bekommen hat. */
+.tally-lines li.tally-note { display: flex; align-items: flex-start; gap: 6px; padding: 0 0 4px calc(1.2em + 8px); font-size: .8rem; color: var(--warn); }
+.tally-lines li.tally-note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+.hero-caption .link-btn { font-size: inherit; }

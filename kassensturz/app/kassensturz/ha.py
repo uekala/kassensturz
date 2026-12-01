@@ -102,11 +102,14 @@ def push_sensors(summary: dict) -> int:
     if not available():
         return 0
     fc = summary["forecast"]
+    # Wie alt die Zahlen sind: der Tag des ältesten Kontos und die Konten, die schon zu lange nichts bekommen haben.
+    fresh = summary.get("freshness") or {}
+    age = {"aeltester_stand": fresh.get("oldest") or "", "veraltete_konten": [i["name"] for i in fresh.get("stale") or []]}
     n = 0
     n += _sensor("kontostand", fc["balance_now"], "Kassensturz Kontostand", "mdi:bank",
-                 {"konten": {a["name"]: _euro(a["balance"]) for a in fc["accounts"]}}, stats=True)
+                 {"konten": {a["name"]: _euro(a["balance"]) for a in fc["accounts"]}, **age}, stats=True)
     n += _sensor("frei_verfuegbar", fc["free_cents"], "Kassensturz frei verfügbar", "mdi:wallet-outline",
-                 {"bis": fc["period_end"], "zeitraum": fc["period_label"], "pro_tag": _euro(fc["free_per_day_cents"])})
+                 {"bis": fc["period_end"], "zeitraum": fc["period_label"], "pro_tag": _euro(fc["free_per_day_cents"]), **age})
     n += _sensor("prognose_monatsende", fc["month_end_cents"], "Kassensturz Prognose Monatsende", "mdi:chart-timeline-variant")
     n += _sensor("tiefster_stand", fc["low_point"]["cents"], "Kassensturz tiefster Stand (Prognose)", "mdi:arrow-collapse-down",
                  {"datum": fc["low_point"]["date"]})
