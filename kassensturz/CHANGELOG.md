@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.84
+
+- Einstellungen: Jede der fünf Gruppen (Du & Haushalt, Verbindungen, Kategorien & Regeln, Steuer & Garantien, Daten &
+  Verlauf) ist jetzt eine eigene Unterseite statt eines Abschnitts auf einer langen Seite. Die Leiste oben wechselt
+  zwischen ihnen und zeigt, wo du bist; die Adresse merkt sich die Unterseite.
+- Schneller: Skripte, Stil und Listen werden komprimiert übertragen (Oberfläche rund 290 KB → 75 KB), und der Browser
+  fordert alle Module der Oberfläche sofort an, statt sie nacheinander zu entdecken.
+- Beim ersten Aufruf steht „Kassensturz lädt …“, falls das Laden länger als einen Augenblick dauert, statt einer leeren Seite.
+- Übersicht auf dem Handy: Die Links im Kopf von „Budgets“ und „Konten“ stehen in einer Zeile unter der Überschrift
+  statt umgebrochen daneben.
+
 ## 0.3.83
 
 - Pflege aus der App (ab App 0.3.48): Projekte anlegen und ändern, Sparziele anlegen, ändern und löschen, Kategorien
