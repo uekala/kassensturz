@@ -30,3 +30,12 @@ def test_page_carries_the_current_version_and_static_files_are_revalidated(clien
     for path in ("/static/app.js", "/static/js/core.js", "/static/app.css"):
         got = client.get(path)
         assert got.status_code == 200 and got.headers["cache-control"] == "no-cache", path
+
+
+def test_fonts_may_be_cached_but_nothing_else(client):
+    """Schriften ändern sich mit einem Update nicht; alles andere wird weiter bei jedem Aufruf nachgefragt."""
+    font = client.get("/static/fonts/inter-400.woff2")
+    assert font.status_code == 200 and font.headers["cache-control"] == "public, max-age=2592000"
+    assert client.get("/static/fonts/OFL-Inter.txt").headers["cache-control"] == "no-cache"
+    missing = client.get("/static/fonts/gibt-es-nicht.woff2")
+    assert missing.status_code == 404 and "max-age" not in missing.headers.get("cache-control", "")
