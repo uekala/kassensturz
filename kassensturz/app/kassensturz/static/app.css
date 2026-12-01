@@ -338,6 +338,9 @@ code { font-size: .88em; background: var(--paper); border: 1px solid var(--rule)
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0; font-size: .92rem; }
 dl.facts dt { color: var(--muted); }
 dl.facts dd { margin: 0; overflow-wrap: anywhere; }
+/* Das Attribut hidden muss gewinnen, auch gegen eine eigene display-Regel wie bei .cat-list button.
+   Ohne das blendete die Suche in der Bank- und Kategorienliste nichts aus. */
+[hidden] { display: none !important; }
 .cat-list { max-height: 46vh; overflow: auto; border: 1px solid var(--rule); border-radius: 10px; margin-top: 8px; }
 .cat-list button { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: none; cursor: pointer; border-bottom: 1px solid var(--rule); }
 .cat-list button.child { padding-left: 28px; }
