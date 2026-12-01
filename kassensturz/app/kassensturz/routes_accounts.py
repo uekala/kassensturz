@@ -170,6 +170,11 @@ def create_account(body: dict = Body(...)):
     if "in_forecast" not in body and data.get("kind") in ledger.SAVINGS_KINDS:
         # Rücklagen, Anlagen und Kredite sind nicht für den Alltag da.
         data["in_forecast"] = 0
+    if not (data.get("settlement_pattern") or "").strip():
+        # Heißt das Konto nach einer bekannten Karte, gilt ihre Abbuchung auf dem Girokonto als Umbuchung.
+        known = categorize.known_settlement(name, data.get("kind"))
+        if known:
+            data["settlement_pattern"] = known[0]
     aid = db.insert("accounts", _allowance_rules(None, _clean_account(data)))
     audit.subject(name[:60], aid)
     categorize.recategorize(db)

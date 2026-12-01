@@ -441,6 +441,9 @@ def _guess_kind(name: str, ref: str) -> str:
         return "paypal"
     if re.search(r"kreditkarte|visa|mastercard|american express|amex|credit", text):
         return "kreditkarte"
+    known = categorize.known_settlement(name)
+    if known and known[1] and not _IBAN.fullmatch(ref):
+        return "kreditkarte"  # heißt nach einer reinen Kartenbank
     if "tagesgeld" in text:
         return "tagesgeld"
     if "spar" in text:
@@ -628,8 +631,11 @@ def commit(db: Database, parsed: dict, accounts: list[dict], categories: list[di
                 name = " ".join(str(choice.get("name") or "").split()) or next(
                     (r["account_name"] for r in rows if r["account_name"]), "") or f"Konto {ref[-4:]}"
                 kind = choice.get("kind") if choice.get("kind") in KINDS else _guess_kind(name, ref)
+                known = categorize.known_settlement(name, kind)
                 account_id = db.insert("accounts", {
                     "name": name[:60], "kind": kind, "iban": ref if _IBAN.fullmatch(ref) else None,
+                    # Damit die Abbuchung der Karte auf dem Girokonto als Umbuchung gilt und nicht doppelt zählt.
+                    "settlement_pattern": known[0] if known else None,
                     "in_forecast": 0 if kind in ledger.SAVINGS_KINDS else 1,
                     "sort": int(db.scalar("SELECT COALESCE(MAX(sort), 0) FROM accounts") or 0) + 1, "created": now_iso(),
                 })
