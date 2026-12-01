@@ -311,3 +311,22 @@ def test_month_end_sensor_carries_the_everyday_parts_without_payees(db, giro, mo
     assert attrs["alltag_kategorien"] and sum(attrs["alltag_kategorien"].values()) == pytest.approx(300.0)
     assert (attrs["einzelausgaben"], attrs["ausgenommene_empfaenger"]) == (0, 0)
     assert "Supermarkt" not in str(attrs)
+
+
+def test_a_savings_plan_with_two_funds_is_two_monthly_transfers(db, giro):
+    """Zwei Käufe am selben Tag, 250 € und 25 €: Beide bleiben als Zahlung in der Prognose."""
+    depot = db.insert("accounts", {"name": "KS-Depot", "kind": "depot", "in_forecast": 0, "settlement_pattern": "wertp.abrechn"})
+    start, end = TODAY + timedelta(days=1), TODAY + timedelta(days=45)
+    for back in (1, 2, 3):
+        book(db, giro, in_month(back, 2), -25150, "Testbank AG", purpose=f"Depot Wertp.Abrechn. Fonds A {back}")
+    for back in (1, 2):
+        book(db, giro, in_month(back, 2), -2500, "Testbank AG", purpose=f"Depot Wertp.Abrechn. Fonds B {back}")
+    categorize.recategorize(db)
+
+    moves = analytics.standing_transfers(db, [giro], start, end, TODAY)
+
+    assert {(u["key"], u["amount_cents"]) for u in moves} == {
+        (f"transfer:{giro}:{depot}", -25150), (f"transfer:{giro}:{depot}:2500", -2500)}
+    assert {u["name"] for u in moves} == {"Übertrag an KS-Depot"}
+    per_key = {key: [u["date"][:7] for u in moves if u["key"] == key] for key in {u["key"] for u in moves}}
+    assert all(len(months) == len(set(months)) for months in per_key.values())      # je Reihe einmal im Monat
