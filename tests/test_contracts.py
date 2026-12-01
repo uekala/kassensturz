@@ -88,3 +88,25 @@ def test_confirmed_contracts_disappear_with_their_deleted_account(db):
     detect(db)
 
     assert db.scalar("SELECT COUNT(*) FROM contracts WHERE manual = 0") == 0
+
+
+def test_a_small_payment_from_the_employer_does_not_become_the_salary(db):
+    """Gehalt und eine Erstattung über 30 € vom selben Absender: erwartet wird weiter das Gehalt."""
+    account_id = _add_account(db)
+    today = date.today()
+    for back in range(6, 0, -1):
+        db.insert("transactions", {"account_id": account_id, "booking_date": (today - timedelta(days=30 * back)).isoformat(),
+                                   "amount_cents": 245000, "counterparty": "Musterstadt Verwaltung",
+                                   "purpose": f"Lohn/Gehalt {back}", "created": now_iso()})
+    db.insert("transactions", {"account_id": account_id, "booking_date": (today - timedelta(days=24)).isoformat(),
+                               "amount_cents": 3000, "counterparty": "Musterstadt Verwaltung", "purpose": "Erstattung",
+                               "created": now_iso()})
+
+    detect(db)
+
+    salary = db.one("SELECT * FROM contracts WHERE key = 'name:musterstadt verwaltung:in'")
+    assert (salary["kind"], salary["interval"], salary["amount_cents"]) == ("income", "monatlich", 245000)
+    assert salary["count"] == 6 and salary["prev_amount_cents"] is None
+    assert salary["last_date"] == (today - timedelta(days=30)).isoformat()
+    # Die Erstattung gehört zu keinem Vertrag; eine höhere Sonderzahlung bliebe in der Reihe.
+    assert db.scalar("SELECT contract_key FROM transactions WHERE amount_cents = 3000") is None

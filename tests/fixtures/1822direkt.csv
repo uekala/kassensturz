@@ -1,0 +1,4 @@
+Kontonummer;Datum/Zeit;Buchungstag;Wertstellung;Soll/Haben;Buchungsschlüssel;Buchungsart;Empfänger/Auftraggeber Name;Empfänger/Auftraggeber IBAN;Empfänger/Auftraggeber BIC;Glaeubiger-ID;Mandatsreferenz;Mandatsdatum;Vwz.0;Vwz.1;Vwz.2;Vwz.3;Vwz.4;Vwz.5;Vwz.6;Vwz.7;Vwz.8;Vwz.9;Vwz.10;Vwz.11;Vwz.12;Vwz.13;Vwz.14;Vwz.15;Vwz.16;Vwz.17;End-to-End-Identifikation
+1234567890;30.10.2026 08:00:00;30.10.2026;30.10.2026;2.450,00;105;Lohn/Gehalt;Musterstadt Verwaltung;DE02120300000000202051;MUSTDEFFXXX;;;;Lohn/Gehalt 4711/202610;;;;;;;;;;;;;;;;;;
+1234567890;02.11.2026 08:00:00;02.11.2026;02.11.2026;-49,99;105;Lastschrift;Muster Energie GmbH;DE02500105170137075030;MUSTDEFFXXX;DE98ZZZ09999999999;M-123;;Abschlag November;Kundennr 55;;;;;;;;;;;;;;;;;E2E-1
+1234567890;05.11.2026 08:00:00;05.11.2026;05.11.2026;-120,00;105;Überweisung;Erika Beispiel;DE02100500000054540402;MUSTDEFFXXX;;;;Danke;;;;;;;;;;;;;;;;;;NOTPROVIDED
