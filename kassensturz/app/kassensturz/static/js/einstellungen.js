@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, einstellungen. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, api, confirmButton, dFull, dShort, html, money, on, openSheet, parseMoney, personName, raw, relDay, sheetHead, store, toInput, toast, topCats } from "./core.js";
+import { $, $$, api, confirmButton, dFull, dShort, fieldError, html, money, on, openSheet, parseMoney, personName, raw, relDay, sheetHead, store, toInput, toast, topCats } from "./core.js";
 import { go, renderSeq, rerender } from "./router.js";
 import { bindCategoryPicker, categoryPicker, drawHealth, drawTax, drawWarranties } from "./umsaetze.js";
 
@@ -295,8 +295,9 @@ export async function renderSettings(view, _params, seq) {
       buffer_cents: Math.abs(parseMoney($("#s-buffer").value) || 0), deduct_reserve: $("#s-reserve").checked } });
     toast("Gespeichert");
   };
-  on(view, "[data-rdel]", "click", async (_e, el) => { const r = await api(`rules/${el.dataset.rdel}`, { method: "DELETE" }); toast(`Regel entfernt, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); });
-  on(view, "[data-ldel]", "click", async (_e, el) => { const r = await api(`learned/${el.dataset.ldel}`, { method: "DELETE" }); toast(`Vergessen, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); });
+  // Beides ordnet Buchungen neu zu und lässt sich nicht zurückholen: zweimal tippen wie bei jedem anderen Löschen.
+  $$("[data-rdel]", view).forEach((button) => confirmButton(button, "Wirklich entfernen?", async () => { const r = await api(`rules/${button.dataset.rdel}`, { method: "DELETE" }); toast(`Regel entfernt, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); }));
+  $$("[data-ldel]", view).forEach((button) => confirmButton(button, "Wirklich vergessen?", async () => { const r = await api(`learned/${button.dataset.ldel}`, { method: "DELETE" }); toast(`Vergessen, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); }));
   $("#r-add").onclick = () => ruleSheet();
   $("#k-add").onclick = () => categorySheet();
   $("#d-recat").onclick = async () => { const r = await api("recategorize", { method: "POST" }); toast(`${r.recategorized} Buchungen neu zugeordnet`); };
@@ -362,7 +363,7 @@ export function ruleSheet() {
     <div class="actions"><button class="btn primary" id="ru-save">Regel anlegen</button></div>`.s);
   bindCategoryPicker(sh.el, (id) => { cat = id; });
   $("#ru-save", sh.el).onclick = async () => {
-    if (!cat) { toast("Bitte eine Kategorie wählen"); return; }
+    if (!cat) { fieldError($("#cat-filter", sh.el), "Bitte eine Kategorie wählen"); return; }
     try { const r = await api("rules", { method: "POST", body: { pattern: $("#ru-pat", sh.el).value, sign: $("#ru-sign", sh.el).value, category_id: cat } }); sh.close(); toast(`Regel angelegt, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); }
     catch (e) { toast(e.message, { error: true }); }
   };

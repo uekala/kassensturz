@@ -114,6 +114,16 @@ export function toast(text, { error = false } = {}) {
   toastTimer = setTimeout(() => el.classList.remove("show"), ms);
 }
 
+// Eingabefehler: Meldung als Fehler, das Feld bekommt den Fokus und bleibt markiert, bis man tippt.
+export function fieldError(el, text) {
+  toast(text, { error: true });
+  if (!el) return;
+  el.setAttribute("aria-invalid", "true");
+  const clear = () => { el.removeAttribute("aria-invalid"); el.removeEventListener("input", clear); el.removeEventListener("change", clear); };
+  el.addEventListener("input", clear); el.addEventListener("change", clear);
+  el.focus();
+}
+
 /* ------------------------------------------------------------------ Zustand */
 export const store = { cats: [], catById: new Map(), accounts: [], persons: [], state: {} };
 export async function loadBase() {
