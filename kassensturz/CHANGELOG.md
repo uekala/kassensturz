@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.87
+
+- Kartenzahlungen zählen nicht mehr doppelt: Ein Kartenkonto aus dem Finanzguru-Export oder aus der Handy-App hatte
+  keinen Abrechnungstext. Die Zahlung vom Girokonto an die Karte galt deshalb als Ausgabe, und die Einkäufe mit der Karte
+  zählten noch einmal. Heißt ein Konto nach einer bekannten Karte oder einem Bezahldienst (Advanzia, American Express,
+  Barclays, Hanseatic Bank, TF Bank, Bank Norwegian, Consors Finanz, PayPal, Klarna), trägt Kassensturz den Text jetzt
+  einmalig nach und ordnet den Bestand neu zu. Ein solches Konto, das als Girokonto ohne IBAN angelegt war, wird zur
+  Kreditkarte. Wer den Text unter *Konten → Konto bearbeiten* wieder leert, behält seine Entscheidung.
+- Neue Konten mit einem dieser Namen bekommen den Abrechnungstext gleich beim Anlegen, in der Weboberfläche, in der
+  Handy-App und beim Import aus Finanzguru.
+
 ## 0.3.86
 
 - Wie alt die Zahlen sind: Hat ein Konto zu lange nichts bekommen, steht es unter dem Kontostand mit seinem Tag

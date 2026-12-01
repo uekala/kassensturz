@@ -431,8 +431,11 @@ def create_account(db: Database, payload: dict, *, today: date | None = None, ow
             "SELECT COUNT(*) FROM accounts WHERE archived = 0 AND connection_id IS NULL AND eb_session_id IS NULL")
         if int(manual or 0) >= MAX_MANUAL_ACCOUNTS:
             raise MobileWriteError(409, "limit", "Mehr Konten lassen sich aus der App nicht anlegen.")
+        known = categorize.known_settlement(name, kind)
         account_id = db.insert("accounts", {
             "name": name, "kind": kind, "created": now_iso(), "owner_person_id": owner_person_id,
+            # Damit die Abbuchung der Karte auf dem Girokonto als Umbuchung gilt und nicht doppelt zählt.
+            "settlement_pattern": known[0] if known else None,
             # Rücklagen, Anlagen und Kredite sind nicht für den Alltag da.
             "in_forecast": 0 if kind in ledger.SAVINGS_KINDS else 1,
             "sort": int(db.scalar("SELECT COALESCE(MAX(sort), 0) FROM accounts") or 0) + 1})
