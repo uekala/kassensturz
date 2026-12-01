@@ -93,7 +93,12 @@ def worth_group(account: dict) -> str:
         return "immobilien"
     if kind == "depot":
         return "depots"
-    return "alltag" if account.get("in_forecast") else "ruecklagen"
+    if account.get("in_forecast"):
+        return "alltag"
+    # Eine Kreditkarte im Minus, die nicht im Alltag zählt, ist keine Rücklage, sondern eine Schuld.
+    if kind == "kreditkarte" and (account.get("balance_now") or 0) < 0:
+        return "kredite"
+    return "ruecklagen"
 
 
 def signed_value(kind: str | None, cents: int) -> int:

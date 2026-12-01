@@ -2,7 +2,7 @@
 
 import { affordHtml, budgetSheet } from "./budgets.js";
 import { $, D, ICON, NF0, VALUE_KINDS, api, dFull, dShort, esc, fmtMonth, fmtShort, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
-import { balanceSheet, bankChooser, ebConnectSheet } from "./konten.js";
+import { accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
 import { pickImportFile } from "./import.js";
 import { go, renderSeq, rerender } from "./router.js";
 import { contractSheet } from "./vertraege.js";
@@ -80,9 +80,14 @@ export async function renderOverview(view, _params, seq) {
     ? `frei bis zum Gehalt am ${dShort(new Date(D(fc.period_end).getTime() + 86400000).toISOString().slice(0, 10))}`
     : `frei bis Monatsende`;
   const perDay = fc.free_per_day_cents > 0 ? `, etwa ${moneyRound(fc.free_per_day_cents)} pro Tag` : "";
-  const alerts = o.alerts.map((a) => html`
+  const stale = (o.freshness && o.freshness.stale) || [];
+  const ev = fc.everyday || { one_off_count: 0, one_offs: [] };
+  const alertHtml = (a) => html`
       <button class="alert ${a.level}" data-alert='${JSON.stringify({ c: a.contract || null, a: a.account || null, k: a.key, e: a.eb || null, i: a.inbox || null })}'>
-        ${raw(a.level === "info" ? ICON.info : ICON.warn)}<div><strong>${a.title}</strong><span>${a.text}</span></div></button>`);
+        ${raw(a.level === "info" ? ICON.info : ICON.warn)}<div><strong>${a.title}</strong><span>${a.text}</span></div></button>`;
+  // Was Handeln verlangt, steht über der Rechnung; Hinweise zum Nachlesen darunter, damit die Zahl oben bleibt.
+  const alerts = o.alerts.filter((a) => a.level !== "info").map(alertHtml);
+  const notes = o.alerts.filter((a) => a.level === "info").map(alertHtml);
   const upcoming = o.upcoming.slice(0, 8).map((u) => html`
       <li class="row static"><span class="title">${u.name}</span><span class="sub">${relDay(u.date)}${u.overdue ? ", überfällig" : ""}</span>
       <span class="amount ${u.amount_cents > 0 ? "pos" : ""}">${money(u.amount_cents, { plus: true })}</span></li>`);
@@ -92,12 +97,13 @@ export async function renderOverview(view, _params, seq) {
       <div class="bal num">${a.balance_known ? money(a.balance_now) : "Stand fehlt"}</div></button>`);
   view.innerHTML = html`
     <h1 class="sr-only">Übersicht</h1>
-    ${o.alerts.length ? html`<div class="alerts">${alerts}</div>` : ""}
+    ${alerts.length ? html`<div class="alerts">${alerts}</div>` : ""}
     <div class="overview">
       <div>
         <section class="tally" aria-label="Kassensturz">
           <ul class="tally-lines">
             <li><span class="op"></span><span>Kontostand heute</span><span class="amount">${money(fc.balance_now)}</span></li>
+            ${stale.length ? html`<li class="tally-note">${raw(ICON.warn)}<span>${staleText(stale)}</span></li>` : ""}
             ${fc.fixed_in_cents ? html`<li><span class="op">+</span><span>feste Eingänge bis ${dShort(fc.period_end)}</span><span class="amount">${money(fc.fixed_in_cents)}</span></li>` : ""}
             <li><span class="op">−</span><span>feste Abbuchungen bis ${dShort(fc.period_end)}</span><span class="amount">${money(Math.abs(fc.fixed_out_cents))}</span></li>
             ${fc.planned_out_cents ? html`<li><span class="op">−</span><span>geplante Ausgaben bis ${dShort(fc.period_end)}</span><span class="amount">${money(Math.abs(fc.planned_out_cents))}</span></li>` : ""}
@@ -106,9 +112,10 @@ export async function renderOverview(view, _params, seq) {
           </ul>
           <div class="tally-sum">
             <span class="hero-number ${free < 0 ? "negative" : ""}">${free < 0 ? "−" : ""}${euros}<span class="cur">,${cents} €</span></span>
-            <p class="hero-caption">${(periodText + perDay).replace(/\.$/, "")}. Für den Alltag gibst du sonst rund ${moneyRound(fc.variable_daily_cents * 30)} im Monat aus.</p>
+            <p class="hero-caption">${(periodText + perDay).replace(/\.$/, "")}. Für den Alltag gibst du sonst rund ${moneyRound(fc.variable_daily_cents * 30)} im Monat aus.${ev.one_off_count ? html` <button class="link-btn" id="ov-oneoffs">Ohne ${ev.one_off_count === 1 ? "eine große Einzelausgabe" : `${ev.one_off_count} große Einzelausgaben`}</button>` : ""}</p>
           </div>
         </section>
+        ${notes.length ? html`<div class="alerts">${notes}</div>` : ""}
         <section class="section">
           <div class="section-head"><h2>Kann ich mir das leisten?</h2></div>
           <form class="afford" id="afford-form"><input class="input" id="afford-amt" inputmode="decimal" placeholder="Betrag in Euro" aria-label="Betrag in Euro">
@@ -173,6 +180,11 @@ export async function renderOverview(view, _params, seq) {
     const waiting = found && found.expected ? o.expected.open.find((x) => x.id === found.expected) : null;
     const due = found && found.planned ? o.planned.open.find((x) => x.id === found.planned) : null;
     if (found && found.anomaly) anomalySheet(found);
+    else if (found && found.card_debt) cardDebtSheet(found);
+    else if (found && found.sync) {
+      // Fehlt der Schlüssel, führt der Hinweis direkt zum Hochladen; sonst zu den Bankzugängen mit Grund und „Abrufen“.
+      if (d.k.startsWith("sync:no-key")) ebSetupSheet(); else go("konten");
+    }
     else if (due) plannedSheet(due);
     else if (waiting) expectedSheet(waiting);
     else if (d.c) { const list = await api("contracts"); const c = list.items.find((x) => x.key === d.c); if (c) contractSheet(c); }
@@ -181,6 +193,7 @@ export async function renderOverview(view, _params, seq) {
     else if (d.i) go("konten");
     else if (d.k.startsWith("budget")) go("budgets");
   });
+  if ($("#ov-oneoffs")) $("#ov-oneoffs").onclick = () => oneOffSheet(ev);
   $("#plan-add").onclick = () => plannedEditSheet(null);
   $("#ov-import").onclick = () => pickImportFile();
   $("#ov-bank").onclick = async () => { try { bankChooser(await api("eb")); } catch (err) { toast(err.message, { error: true }); } };
@@ -193,6 +206,45 @@ export async function renderOverview(view, _params, seq) {
   $("#exp-add").onclick = () => expectedNewSheet(null);
   on(view, "[data-exp]", "click", (_e, el) => expectedSheet(o.expected.open.find((x) => x.id === Number(el.dataset.exp))));
   bindBudgetRows(view);
+}
+
+// Unter dem Kontostand: welche Konten schon länger nichts bekommen haben, das älteste zuerst.
+function staleText(stale) {
+  const parts = stale.slice(0, 3).map((s) => `${s.name} vom ${dShort(s.date)}`);
+  const more = stale.length - parts.length;
+  return `Stand: ${parts.join(", ")}${more > 0 ? ` und ${more} ${more === 1 ? "weiteres Konto" : "weitere Konten"}` : ""}`;
+}
+
+// Was die Alltagsrate außen vor lässt: große Einzelausgaben der letzten Monate.
+function oneOffSheet(ev) {
+  const more = ev.one_off_count - ev.one_offs.length;
+  openSheet(html`${sheetHead("Große Einzelausgaben")}
+    <p class="small muted">Einzelne Ausgaben ab ${moneyRound(ev.one_off_min_cents)}, die kein Vertrag sind und sich bei diesem Empfänger nicht wiederholen. Sie sind gebucht und zählen im Kontostand und in den Budgets des Monats. Für „so viel gibst du sonst im Alltag aus“ und die Prognose zählen sie nicht, weil sie nichts über einen gewöhnlichen Monat sagen.</p>
+    <ul class="list">${ev.one_offs.map((t) => html`<li class="row static"><span class="title">${t.name}</span>
+      <span class="sub">${dFull(t.date)}, ${t.account}</span><span class="amount">${money(t.amount_cents)}</span></li>`)}</ul>
+    ${more > 0 ? html`<p class="small muted">Und ${more} weitere.</p>` : ""}
+    <p class="small muted">Zusammen ${money(ev.one_off_cents)}. Kommt so etwas wieder, trag es unter „Geplante Ausgaben“ ein: Dann zählt es in der Prognose mit.</p>
+    <div class="actions"><button class="btn" data-close>Schließen</button></div>`.s);
+}
+
+// Kreditkarte mit hohem Minus: aus der Prognose nehmen oder so lassen.
+function cardDebtSheet(alert) {
+  const acc = store.accounts.find((a) => a.id === alert.card_debt);
+  if (!acc) return;
+  const sh = openSheet(html`${sheetHead(acc.name)}
+    <p>${alert.text}</p>
+    <p class="small muted"><strong>Aus der Prognose nehmen</strong> passt, wenn du die Karte in Raten abzahlst. Ihr Minus steht dann bei den Schulden im Vermögen, und deine regelmäßige Zahlung an die Karte zählt wie eine feste Abbuchung. Einkäufe mit der Karte zählen weiter in den Budgets.</p>
+    <p class="small muted"><strong>So lassen</strong> passt, wenn die Karte jeden Monat ganz vom Girokonto eingezogen wird.</p>
+    <div class="actions"><button class="btn primary" id="cd-out">Aus der Prognose nehmen</button><button class="btn" id="cd-keep">So lassen</button><button class="btn" id="cd-edit">Konto bearbeiten</button></div>`.s);
+  $("#cd-out", sh.el).onclick = async () => {
+    try { await api(`accounts/${acc.id}`, { method: "PATCH", body: { in_forecast: 0 } }); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close(); toast(`${acc.name} zählt nicht mehr in der Prognose`); rerender();
+  };
+  $("#cd-keep", sh.el).onclick = async () => {
+    try { await api("hints/dismiss", { method: "POST", body: { key: alert.key } }); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close(); rerender();
+  };
+  $("#cd-edit", sh.el).onclick = () => { sh.close(); accountSheet(acc); };
 }
 
 // Ein erwarteter Eingang: was aussteht, welcher Eingang es sein könnte, und das Abhaken von Hand.

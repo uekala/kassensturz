@@ -42,6 +42,7 @@ def overview():
     return {
         "forecast": fc,
         "accounts": s["accounts"],
+        "freshness": {"oldest": s["freshness"]["oldest"], "stale": s["freshness"]["stale"]},
         "budgets": s["budgets"],
         "month": s["month"],
         "fixed_monthly_cents": s["fixed_monthly_cents"],
@@ -209,6 +210,15 @@ def planned_drop(item_id: int):
 @router.post("/api/planned/{item_id}/reopen")
 def planned_reopen(item_id: int):
     return _planned(planned.reopen, item_id)
+
+
+@router.post("/api/hints/dismiss")
+def hint_dismiss(body: dict = Body(...)):
+    """„So lassen“: Ein Hinweis, der eine Entscheidung vorschlägt, kommt danach nicht wieder."""
+    if not services.dismiss_hint(get_db(), body.get("key")):
+        _err(400, "Diesen Hinweis gibt es nicht.")
+    _changed()
+    return {"ok": True}
 
 
 @router.post("/api/anomalies/ack")

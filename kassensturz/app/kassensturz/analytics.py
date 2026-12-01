@@ -9,25 +9,142 @@ from datetime import date, timedelta
 from . import contracts as contracts_mod
 from . import ledger, planned, savings, sharing
 from .db import Database
-from .util import add_months, euro, month_end, month_start
+from .util import add_months, counterparty_key, euro, month_end, month_start
 
 HORIZON_DAYS = 45
+# Ab diesem Betrag ist eine einzelne Ausgabe kein Alltag mehr, wenn sie sich nicht wiederholt.
+ONE_OFF_MIN_CENTS = 50_000
+ONE_OFF_LOOKBACK_MONTHS = 6
+ONE_OFF_SHOWN = 12
+# Überträge aus der Prognose heraus: so viele volle Monate zurück, so weit dürfen die Beträge auseinanderliegen,
+# und so lange zählt ein fälliger Übertrag noch, der nicht gebucht ist (wie bei Verträgen).
+TRANSFER_MONTHS = 3
+TRANSFER_TOLERANCE = 0.25
+TRANSFER_GRACE_DAYS = 10
 
 
 def _forecast_accounts(db: Database) -> list[dict]:
     return [a for a in ledger.accounts_with_balance(db) if a["in_forecast"]]
 
 
+def one_offs(db: Database, today: date | None = None) -> dict[int, dict]:
+    """Große Einzelausgaben des letzten halben Jahres, nach Buchung.
+
+    Eine Anschaffung, eine Anzahlung, eine Handwerkerrechnung: ab 500 €, kein Vertrag, keine Umbuchung, und
+    derselbe Empfänger hat in keinem anderen Monat so viel bekommen. Sie sind passiert, sagen aber nichts
+    darüber, was ein gewöhnlicher Monat kostet. Was sich wiederholt (die Miete per Überweisung, die
+    Werkstatt jeden Monat), bleibt Alltag."""
+    today = today or date.today()
+    start = month_start(add_months(today, -ONE_OFF_LOOKBACK_MONTHS))
+    rows = db.query(
+        "SELECT t.id, t.account_id, t.booking_date, t.amount_cents, t.counterparty, t.purpose, a.name AS account, "
+        "c.kind AS cat_kind FROM transactions t JOIN accounts a ON a.id = t.account_id "
+        "LEFT JOIN categories c ON c.id = t.category_id "
+        "WHERE a.archived = 0 AND a.kind != 'taschengeld' AND t.amount_cents <= ? AND t.is_transfer = 0 "
+        "AND t.contract_key IS NULL AND t.booking_date >= ? AND t.booking_date <= ? ORDER BY t.booking_date, t.id",
+        (-ONE_OFF_MIN_CENTS, start.isoformat(), today.isoformat()))
+    rows = [r for r in rows if r["cat_kind"] != "transfer"]
+    months = defaultdict(set)
+    for r in rows:
+        r["payee"] = counterparty_key(r["counterparty"])
+        if r["payee"]:
+            months[r["payee"]].add(r["booking_date"][:7])
+    return {r["id"]: r for r in rows if not r["payee"] or len(months[r["payee"]]) < 2}
+
+
+def everyday_window(today: date | None = None) -> date:
+    """Ab wann die Alltagsausgaben für die Tagesrate zählen: die letzten drei vollen Monate und der laufende."""
+    return month_start(add_months(today or date.today(), -3))
+
+
+def everyday(db: Database, account_ids: list[int], today: date | None = None) -> dict:
+    """Was die Tagesrate außen vor lässt, zum Nachlesen in der Übersicht."""
+    today = today or date.today()
+    start = everyday_window(today).isoformat()
+    left_out = [r for r in one_offs(db, today).values() if r["account_id"] in account_ids and r["booking_date"] >= start]
+    left_out.sort(key=lambda r: r["amount_cents"])
+    return {
+        "one_off_min_cents": ONE_OFF_MIN_CENTS,
+        "one_off_count": len(left_out),
+        "one_off_cents": sum(-r["amount_cents"] for r in left_out),
+        "one_offs": [{"id": r["id"], "date": r["booking_date"], "name": r["counterparty"] or r["purpose"] or "Ohne Bezeichnung",
+                      "account": r["account"], "amount_cents": r["amount_cents"]} for r in left_out[:ONE_OFF_SHOWN]],
+    }
+
+
+def standing_transfers(db: Database, account_ids: list[int], start: date, end: date, today: date | None = None) -> list[dict]:
+    """Regelmäßige Überträge von Prognose-Konten auf eigene Konten außerhalb der Prognose, als Zahlungen.
+
+    Die Sparrate aufs Tagesgeld oder die Monatsrate an eine Kreditkarte, die nicht in der Prognose zählt, ist
+    für den Alltag weg wie eine Abbuchung. Als Umbuchung taucht sie aber in keinem Vertrag auf. Erkannt wird,
+    was in mindestens zwei der letzten drei vollen Monate genau einmal und in ähnlicher Höhe kam, zuletzt im
+    Vormonat oder schon in diesem. Liegt das Ziel selbst in der Prognose, bleibt es eine Umbuchung."""
+    if not account_ids:
+        return []
+    today = today or date.today()
+    first = month_start(add_months(today, -TRANSFER_MONTHS))
+    marks = ",".join("?" * len(account_ids))
+    rows = db.query(
+        f"SELECT t.account_id, t.booking_date, t.amount_cents, t.counterparty_iban, t.rule_ref FROM transactions t "
+        f"WHERE t.account_id IN ({marks}) AND t.is_transfer = 1 AND t.amount_cents < 0 AND t.booking_date >= ? "
+        "AND t.booking_date <= ? ORDER BY t.booking_date, t.id", (*account_ids, first.isoformat(), today.isoformat()))
+    if not rows:
+        return []
+    targets = {a["id"]: a for a in db.query("SELECT id, name, iban, kind FROM accounts WHERE archived = 0")}
+    by_iban = {(a["iban"] or "").replace(" ", "").upper(): a["id"] for a in targets.values() if a["iban"]}
+    series = defaultdict(list)
+    for r in rows:
+        ref = r["rule_ref"] or ""
+        target = int(ref[11:]) if ref.startswith("settlement:") and ref[11:].isdigit() else \
+            by_iban.get((r["counterparty_iban"] or "").replace(" ", "").upper())
+        if target is None or target not in targets or target in account_ids or target == r["account_id"]:
+            continue
+        if targets[target]["kind"] == "taschengeld":
+            continue  # Taschengeld bucht Kassensturz selbst
+        series[(r["account_id"], target)].append(r)
+    this_month = today.strftime("%Y-%m")
+    full = [add_months(month_start(today), -i).strftime("%Y-%m") for i in range(1, TRANSFER_MONTHS + 1)]
+    out = []
+    for (source, target), items in series.items():
+        per_month = defaultdict(list)
+        for r in items:
+            per_month[r["booking_date"][:7]].append(r)
+        regular = [per_month[m][0] for m in full if len(per_month[m]) == 1]
+        if len(regular) < 2 or not (per_month.get(full[0]) or per_month.get(this_month)):
+            continue
+        middle = statistics.median(-r["amount_cents"] for r in regular)
+        if any(abs(-r["amount_cents"] - middle) > middle * TRANSFER_TOLERANCE for r in regular):
+            continue
+        last = items[-1]
+        # Der Tag wandert mit Wochenenden; die Mitte der bisherigen Tage trifft ihn am ehesten.
+        day = int(statistics.median(int(r["booking_date"][8:10]) for r in regular))
+        item = {"key": f"transfer:{source}:{target}", "name": f"Übertrag an {targets[target]['name']}",
+                "amount_cents": last["amount_cents"], "kind": "transfer", "account_id": source, "interval": "monatlich"}
+        cursor = month_start(today)
+        while cursor <= end:
+            due = date(cursor.year, cursor.month, min(day, calendar.monthrange(cursor.year, cursor.month)[1]))
+            if not per_month.get(cursor.strftime("%Y-%m")):
+                if start <= due <= end:
+                    out.append({**item, "date": due.isoformat(), "overdue": False})
+                elif due < start and (start - due).days <= TRANSFER_GRACE_DAYS:
+                    # Fällig, aber noch nicht gebucht: steht wie ein überfälliger Vertrag einmal aus.
+                    out.append({**item, "date": start.isoformat(), "overdue": True})
+            cursor = add_months(cursor, 1)
+    out.sort(key=lambda x: (x["date"], x["amount_cents"]))
+    return out
+
+
 def variable_daily_rate(db: Database, account_ids: list[int]) -> int:
-    """Typische tägliche Ausgaben ohne Verträge und Umbuchungen (Cent, positiv)."""
+    """Typische tägliche Ausgaben ohne Verträge, Umbuchungen und große Einzelausgaben (Cent, positiv)."""
     if not account_ids:
         return 0
     today = date.today()
-    start = month_start(add_months(today, -3))
+    start = everyday_window(today)
     es = [e for e in ledger.entries(db, start.isoformat(), today.isoformat(), account_ids)
           if e["amount_cents"] < 0 and not e["is_transfer"] and not e["contract_key"]]
-    # Was als einmalige Ausgabe geplant war, ist kein Alltag und soll die Tagesrate nicht heben.
-    once = planned.paid_tx_ids(db)
+    # Was als einmalige Ausgabe geplant war oder eine große Einzelausgabe ist, ist kein Alltag und soll die
+    # Tagesrate nicht heben.
+    once = planned.paid_tx_ids(db) | set(one_offs(db, today))
     if once:
         es = [e for e in es if e["id"] not in once]
     if not es:
@@ -58,6 +175,9 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     cons = contracts_mod.list_contracts(db)
     end = today + timedelta(days=horizon_days)
     upcoming = [u for u in contracts_mod.upcoming(db, today + timedelta(days=1), end, cons) if u["account_id"] in ids or u["account_id"] is None]
+    # Überträge auf eigene Konten außerhalb der Prognose stehen fest wie eine Abbuchung.
+    upcoming = sorted(upcoming + standing_transfers(db, ids, today + timedelta(days=1), end, today),
+                      key=lambda x: (x["date"], x["amount_cents"]))
     # Geplante Einmalausgaben: stehen fest wie eine Abbuchung, gehören aber zu keinem Vertrag.
     plans = planned.upcoming(db, ids, today + timedelta(days=1), end)
     rate = variable_daily_rate(db, ids)
@@ -116,6 +236,7 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
         "planned_out_cents": planned_out,
         "variable_daily_cents": rate,
         "variable_expected_cents": rate * days_left,
+        "everyday": everyday(db, ids, today),
         "buffer_cents": buffer,
         "reserve_cents": rsv["reserved_cents"],
         "reserve_monthly_cents": rsv["monthly_cents"],
@@ -342,8 +463,8 @@ def _round_budget(cents: int) -> int:
 def budget_suggestions(db: Database, today: date | None = None) -> dict:
     """Budgets aus den Ausgaben der letzten vollen Monate.
 
-    Je Oberkategorie der Durchschnitt, aufgerundet. Das Auffangbecken „Sonstiges"
-    bekommt keinen Vorschlag: Dort hilft Zuordnen, kein Budget.
+    Je Oberkategorie der Durchschnitt, aufgerundet, ohne große Einzelausgaben. Das Auffangbecken
+    „Sonstiges" bekommt keinen Vorschlag: Dort hilft Zuordnen, kein Budget.
     """
     today = today or date.today()
     end = month_start(today) - timedelta(days=1)
@@ -362,8 +483,14 @@ def budget_suggestions(db: Database, today: date | None = None) -> dict:
         return {"months": 0, "items": []}
     cats, top = category_tree(db)
     spent = defaultdict(int)
+    # Eine Anschaffung im Zeitraum soll kein Monatsbudget in die Höhe treiben.
+    once = one_offs(db, today)
+    skipped = set()
     for e in sharing.spending(db, months[-1].isoformat(), end.isoformat()):
         if e["is_transfer"] or e["amount_cents"] >= 0 or not e["category_id"]:
+            continue
+        if e["id"] in once:
+            skipped.add(e["id"])
             continue
         spent[top.get(e["category_id"], e["category_id"])] += -e["amount_cents"]
     items = []
@@ -381,7 +508,7 @@ def budget_suggestions(db: Database, today: date | None = None) -> dict:
         items.append({"category_id": cid, "name": c["name"], "average_cents": average,
                       "suggested_cents": suggested, "current_cents": current})
     items.sort(key=lambda i: -i["average_cents"])
-    return {"months": len(months), "items": items}
+    return {"months": len(months), "items": items, "one_off_count": len(skipped), "one_off_min_cents": ONE_OFF_MIN_CENTS}
 
 
 def _year_period(db: Database, start: date, end: date) -> dict:
