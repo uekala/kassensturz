@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import Body, FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -205,6 +206,8 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Kassensturz", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+# Skripte, Stil und Listen komprimiert übertragen: Die Oberfläche schrumpft auf rund ein Viertel.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 class _Static(StaticFiles):
     """Statische Dateien: jedes Mal beim Server nachfragen (ETag), damit nach einem Update kein altes Modul bleibt."""
 
@@ -431,6 +434,9 @@ def healthz():
 def index():
     # Die Version in den Adressen von Skript und Stil zwingt den Browser nach einem Update zum Neuladen.
     page = (STATIC / "index.html").read_text(encoding="utf-8").replace("?v=0.3.22", f"?v={options.VERSION}")
+    # Alle Module gleich mit anfordern, statt sie erst nach und nach über ihre Importe zu entdecken.
+    preload = "".join(f'  <link rel="modulepreload" href="static/js/{f.name}">\n' for f in sorted((STATIC / "js").glob("*.js")))
+    page = page.replace("</head>", preload + "</head>", 1)
     return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 

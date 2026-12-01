@@ -63,6 +63,8 @@ export function bindCalendar(box) {
   };
 }
 
+const GROUPS = ["du", "verbindungen", "kategorien", "steuer", "daten"];
+
 export async function renderSettings(view, _params, seq) {
   const [s, rules, learned, devices, sharing, changes, cal] = await Promise.all([
     api("settings"),
@@ -105,7 +107,7 @@ export async function renderSettings(view, _params, seq) {
           <span class="amount"><button class="btn small" data-person="${p.id}">Bearbeiten</button></span></li>`)}</ul>`
           : html`<p class="small muted">Noch niemand angelegt. Solange kein Konto einer Person gehört, sieht jedes gekoppelte Handy alles.</p>`}
         ${unassigned ? html`<div class="alert warning" style="margin:10px 0"><div><strong>${unassigned === 1 ? "Ein Handy ist" : `${unassigned} Handys sind`} keiner Person zugeordnet</strong>
-          <p class="small">Solche Handys sehen nur die gemeinsamen Konten. Ordne sie unten unter „Mobile Geräte“ zu.</p></div></div>` : ""}
+          <p class="small">Solche Handys sehen nur die gemeinsamen Konten. Ordne sie unter <a href="#/einstellungen?bereich=verbindungen">Verbindungen → Mobile Geräte</a> zu.</p></div></div>` : ""}
         ${store.persons.length > 1 ? html`
           <div class="section-head" style="margin-top:22px"><h2>Ausgleich</h2><button class="link-btn" id="st-add">Zahlung eintragen</button></div>
           ${sharing.balances.length ? html`<ul class="list">${sharing.balances.map((b) => html`<li class="row static">
@@ -196,7 +198,19 @@ export async function renderSettings(view, _params, seq) {
       </section>
     </div></div>`.s;
   // Sprungleiste: scrollt zur Gruppe und setzt den Fokus dorthin, damit Tastatur und Screenreader mitkommen.
-  $$("[data-jump]", view).forEach((b) => { b.onclick = () => { const g = $("#grp-" + b.dataset.jump, view); g.scrollIntoView({ behavior: "smooth", block: "start" }); g.focus({ preventScroll: true }); }; });
+  // Unterseiten: Jede Gruppe ist eine eigene Seite, die Adresse merkt sich die gewählte (#/einstellungen?bereich=daten).
+  const active = GROUPS.includes(_params?.bereich) ? _params.bereich : GROUPS[0];
+  let group = null;
+  $$(".cols > div > *", view).forEach((el) => {
+    if (el.classList.contains("group-title")) group = el.id.slice(4);
+    el.hidden = group !== active;
+  });
+  $$(".cols > div", view).forEach((col) => { col.hidden = ![...col.children].some((c) => !c.hidden); });
+  $(".cols", view).classList.add("single");
+  $$("[data-jump]", view).forEach((b) => {
+    if (b.dataset.jump === active) b.setAttribute("aria-current", "page");
+    b.onclick = () => go("einstellungen", { bereich: b.dataset.jump });
+  });
   drawTax($("#tax-box"));
   drawWarranties($("#warranty-box"));
   drawHealth($("#health-box"));
