@@ -9,7 +9,17 @@ import re
 from datetime import UTC, date, datetime
 from typing import Any
 
-from . import analytics, contracts, expected, mobile_write, options, planned, savings, services
+from . import (
+    analytics,
+    contracts,
+    expected,
+    mobile_write,
+    options,
+    periods,
+    planned,
+    savings,
+    services,
+)
 from .db import Database
 
 DEFAULT_PAGE_SIZE = 50
@@ -326,7 +336,7 @@ def get_stats(db: Database, *, month: str | None = None) -> dict:
     als Prognose. Umbuchungen zwischen eigenen Konten bleiben außen vor, wie überall.
     Nur Namen und Beträge verlassen den Server.
     """
-    selected = _validate_month(month) or date.today().strftime("%Y-%m")
+    selected = _validate_month(month) or periods.month_of(db, date.today())
     stats = analytics.month_stats(db, selected)
     expense = int(stats["expense_cents"])
     categories = [
@@ -371,6 +381,10 @@ def get_stats(db: Database, *, month: str | None = None) -> dict:
             "income_cents": int(stats["income_cents"]),
             "expense_cents": expense,
             "balance_cents": int(stats["saldo_cents"]),
+            # Kalender- oder Gehaltsmonat; im Gehaltsmonat zeigt die App Beginn und Ende.
+            "basis": str(stats.get("basis") or "calendar"),
+            "start": stats.get("start"),
+            "end": stats.get("end"),
         },
         "categories": categories,
         "history": history,

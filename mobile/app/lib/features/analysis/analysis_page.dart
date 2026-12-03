@@ -56,6 +56,20 @@ class _AnalysisPageState extends State<AnalysisPage> {
     return _month.year == now.year && _month.month == now.month;
   }
 
+  /// „Gehaltsmonat 30.11.2026 bis 30.12.2026“: Im Gehaltsmonat zeigt der Server Beginn und Ende mit.
+  static String _salaryRange(Map<String, dynamic> month) {
+    final start = DateTime.tryParse('${month['start']}');
+    final end = DateTime.tryParse('${month['end']}');
+    if (start == null || end == null) return 'Gehaltsmonat';
+    return 'Gehaltsmonat ${formatDate(start)} bis ${formatDate(end)}';
+  }
+
+  /// Ob der Server schon einen späteren Monat führt als den gezeigten.
+  bool _laterOnServer(List<Map<String, dynamic>> history) {
+    if (history.isEmpty) return false;
+    return '${history.last['month']}'.compareTo(_key(_month)) > 0;
+  }
+
   static String _key(DateTime month) {
     return '${month.year}-${month.month.toString().padLeft(2, '0')}';
   }
@@ -100,15 +114,30 @@ class _AnalysisPageState extends State<AnalysisPage> {
                       icon: const Icon(Icons.chevron_left_rounded),
                     ),
                     Expanded(
-                      child: Text(
-                        '${_monthNames[_month.month - 1]} ${_month.year}',
-                        textAlign: TextAlign.center,
-                        style: textTheme.titleLarge,
+                      child: Column(
+                        children: [
+                          Text(
+                            '${_monthNames[_month.month - 1]} ${_month.year}',
+                            textAlign: TextAlign.center,
+                            style: textTheme.titleLarge,
+                          ),
+                          if (shown && month['basis'] == 'salary')
+                            Text(
+                              _salaryRange(month),
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: klar.mutedInk,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     IconButton(
                       tooltip: 'Nächster Monat',
-                      onPressed: _isCurrentMonth ? null : () => _shift(1),
+                      // Im Gehaltsmonat beginnt der nächste Monat schon mit dem Gehalt am Monatsende.
+                      onPressed: _isCurrentMonth && !_laterOnServer(history)
+                          ? null
+                          : () => _shift(1),
                       icon: const Icon(Icons.chevron_right_rounded),
                     ),
                   ],

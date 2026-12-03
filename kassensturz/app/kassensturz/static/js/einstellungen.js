@@ -97,6 +97,11 @@ export async function renderSettings(view, _params, seq) {
         <label class="field"><span>So viel soll bei „frei verfügbar“ immer übrig bleiben</span><input class="input" id="s-buffer" inputmode="decimal" value="${toInput(s.buffer_cents)}" placeholder="0,00"></label>
         <label class="check"><input type="checkbox" id="s-reserve" ${s.deduct_reserve ? raw("checked") : ""}><span>Rücklage für viertel-, halb- und jährliche Kosten von „frei verfügbar“ abziehen
           <span class="muted small">Lass das aus, wenn du dafür schon Geld auf einem Tagesgeld- oder Sparkonto zurücklegst.</span></span></label>
+        <div class="section-head" style="margin-top:22px"><h2>Monat rechnen nach</h2></div>
+        <label class="check"><input type="radio" name="s-basis" value="calendar" ${s.month_basis !== "salary" ? raw("checked") : ""}><span>Kalendermonat
+          <span class="muted small">Vom 1. bis zum Monatsletzten.</span></span></label>
+        <label class="check"><input type="radio" name="s-basis" value="salary" ${s.month_basis === "salary" ? raw("checked") : ""}><span>Gehaltsmonat
+          <span class="muted small">Von Gehaltseingang zu Gehaltseingang. Das Gehalt vom 30. November zählt zum Dezember, die Ausgaben bis zum nächsten Gehalt auch. Gilt für Auswertung, Budgets und Monatsbericht, auch in der App.</span></span></label>
         <div class="actions"><button class="btn primary" id="s-save">Speichern</button></div>
       </section>
       <section class="section">
@@ -299,7 +304,8 @@ export async function renderSettings(view, _params, seq) {
   });
   $("#s-save").onclick = async () => {
     await api("settings", { method: "PUT", body: { profile: { name: $("#s-name").value, street: $("#s-street").value, city: $("#s-city").value, email: $("#s-email").value },
-      buffer_cents: Math.abs(parseMoney($("#s-buffer").value) || 0), deduct_reserve: $("#s-reserve").checked } });
+      buffer_cents: Math.abs(parseMoney($("#s-buffer").value) || 0), deduct_reserve: $("#s-reserve").checked,
+      month_basis: ($('[name="s-basis"]:checked') || {}).value || "calendar" } });
     toast("Gespeichert");
   };
   // Beides ordnet Buchungen neu zu und lässt sich nicht zurückholen: zweimal tippen wie bei jedem anderen Löschen.
