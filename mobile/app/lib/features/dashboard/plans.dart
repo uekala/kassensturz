@@ -108,7 +108,6 @@ class _PlanRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final cents = item['cents'] is int ? item['cents'] as int : 0;
     final label = item['label']?.toString() ?? '';
-    final account = item['account']?.toString() ?? '';
     final overdue = item['overdue'] == true;
     final day = expense ? item['due_date'] : item['since'];
     final when = day is String
@@ -134,7 +133,6 @@ class _PlanRow extends StatelessWidget {
                     [
                       expense ? 'Geplante Ausgabe' : 'Geld kommt zurück',
                       when,
-                      account,
                       if (overdue) expense ? 'noch offen' : 'steht aus',
                     ].where((part) => part.isNotEmpty).join(', '),
                     style: textTheme.bodySmall?.copyWith(
