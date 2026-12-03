@@ -25,6 +25,7 @@ from . import (
     openbanking,
     options,
     papers,
+    periods,
     planned,
     projects,
     savings,
@@ -44,7 +45,7 @@ def build_summary(db: Database) -> dict:
     cons = contracts.list_contracts(db)
     fc = analytics.forecast(db)
     today = date.today()
-    month = analytics.month_stats(db, today.strftime("%Y-%m"))
+    month = analytics.month_stats(db, periods.month_of(db, today))
     running = [c for c in cons if c["status"] != "ignored" and contracts.is_running(c, today)]
     accounts = ledger.accounts_with_balance(db)
     return {
@@ -362,7 +363,9 @@ def budget_events(summary: dict, today: date | None = None,
     """Je Budget und Monat höchstens zwei Ereignisse: bei 80 % und bei 100 %.
 
     ``own`` sind die eigenen Budgets je Person; ihre Ereignisse tragen zusätzlich die Person."""
-    month = (today or date.today()).strftime("%Y-%m")
+    # Im Gehaltsmonat trägt der Schlüssel dessen Namen, sonst käme dieselbe Meldung am Monatswechsel noch einmal.
+    month = (summary.get("month") or {}).get("month") if today is None else None
+    month = month or (today or date.today()).strftime("%Y-%m")
     out = []
     for person, rows in [(None, summary["budgets"]), *own]:
         for b in rows:
@@ -406,9 +409,11 @@ def month_review_notice(db: Database, today: date | None = None) -> dict | None:
 
     Jede Meldung trägt den Monat im Schlüssel und geht deshalb nur einmal raus."""
     today = today or date.today()
-    if today.day > REVIEW_DAYS:
+    current = periods.month_of(db, today)
+    # Die erste Woche zählt ab Monatsbeginn, im Gehaltsmonat also ab dem Gehaltseingang.
+    if (today - periods.bounds(db, current)[0]).days >= REVIEW_DAYS:
         return None
-    last = date(today.year, today.month, 1) - timedelta(days=1)
+    last = date.fromisoformat(current + "-01") - timedelta(days=1)
     review = analytics.month_review(db, last.strftime("%Y-%m"))
     if not review["has_data"]:
         return None

@@ -321,7 +321,7 @@ export function accountSheet(a) {
         <label class="field"><span>Sparrate im Monat</span><input class="input" id="ac-save-rate" inputmode="decimal" value="${toInput(a.saving_cents)}" placeholder="z. B. 40,00"></label>
         <label class="field"><span>Nächste Einzahlung am</span><input class="input" type="date" id="ac-save-next" value="${a.saving_next || ""}"></label>
       </div>
-      <p class="small muted" style="margin-top:-6px">Am Termin wächst der Wert um die Sparrate, danach jeden Monat am selben Tag. Ohne Datum beginnt es am Ersten des nächsten Monats. Kurs, Zinsen und Zulagen kennt Kassensturz nicht: Trag ab und zu den echten Wert ein, die nächste Einzahlung kommt obendrauf. Kontostand und Prognose ändert die Sparrate nicht.</p>
+      <p class="small muted" style="margin-top:-6px">Am Termin wächst der Wert um die Sparrate, danach jeden Monat am selben Tag, vom Monatsletzten aus immer am Monatsletzten. Ohne Datum beginnt VL zum Monatsende (sie kommt mit dem Gehalt), ein Depot am Ersten des nächsten Monats. Kurs, Zinsen und Zulagen kennt Kassensturz nicht: Trag ab und zu den echten Wert ein, die nächste Einzahlung kommt obendrauf. Kontostand und Prognose ändert die Sparrate nicht.</p>
     </div>
     <div id="ac-pocket" ${a.kind === "taschengeld" ? "" : raw("hidden")}>
       <div class="field-row">

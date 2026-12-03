@@ -21,6 +21,7 @@ from . import (
     ha,
     health,
     options,
+    periods,
     report,
     savings,
     services,
@@ -37,14 +38,14 @@ router = APIRouter()
 @router.get("/api/stats")
 def stats(month: str = ""):
     db = get_db()
-    month = month or date.today().strftime("%Y-%m")
+    month = month or periods.month_of(db, date.today())
     return {"month": analytics.month_stats(db, month), "history": analytics.monthly_totals(db, 12),
             "review": analytics.month_review(db, month)}
 
 
 @router.get("/api/report/month.pdf")
 def report_month(month: str = ""):
-    month = month or date.today().strftime("%Y-%m")
+    month = month or periods.month_of(get_db(), date.today())
     if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
         _err(400, "Ungültiger Monat.")
     try:
@@ -126,6 +127,7 @@ def get_settings():
     opts = options.load()
     return {"profile": db.get_setting("profile", {}) or {}, "buffer_cents": db.get_setting("buffer_cents", 0) or 0,
             "deduct_reserve": bool(db.get_setting("deduct_reserve", False)),
+            "month_basis": periods.basis(db),
             "options": {k: opts.get(k) for k in ("sync_time", "sensors", "notify_service", "warn_threshold", "mobile_server_url")},
             "product_id": bool((opts.get("fints_product_id") or "").strip()), "ha": ha.available()}
 
@@ -140,6 +142,11 @@ def put_settings(body: dict = Body(...)):
         db.set_setting("buffer_cents", int(body["buffer_cents"] or 0))
     if "deduct_reserve" in body:
         db.set_setting("deduct_reserve", bool(body["deduct_reserve"]))
+    if "month_basis" in body:
+        try:
+            periods.set_basis(db, body["month_basis"])
+        except ValueError:
+            _err(400, "Ungültige Monatsart.")
     _changed()
     return get_settings()
 

@@ -1,11 +1,12 @@
 """HTTP-Routen: Kategorien, Budgets, Regeln, Änderungsprotokoll. Aus main.py ausgelagert; main.py bindet sie ein."""
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from fastapi import APIRouter, Body
 
-from . import analytics, audit, categorize, household
+from . import analytics, audit, categorize, household, periods
 from .db import get_db, now_iso
 from .util import euro
 from .web import _changed, _err
@@ -96,20 +97,17 @@ def delete_category(cid: int):
 def get_budgets(month: str = "", person: int | None = None):
     """Budgets des Haushalts oder, mit ``person``, die eigenen einer Person auf ihren eigenen Konten."""
     db = get_db()
-    on = date.fromisoformat(month + "-15") if month else date.today()
-    if on.year == date.today().year and on.month == date.today().month:
-        on = date.today()
-    else:
-        from .util import month_end
-        on = month_end(on)
+    today = date.today()
+    label = month if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month or "") else periods.month_of(db, today)
+    on = today if label == periods.month_of(db, today) else periods.bounds(db, label)[1]
     if person is not None:
         if not household.person_exists(db, person):
             _err(404, "Diese Person gibt es nicht.")
         own = db.part("own", person)
-        return {"budgets": household.own_budgets(db, person, on), "stats": analytics.month_stats(own, on.strftime("%Y-%m")),
+        return {"budgets": household.own_budgets(db, person, on), "stats": analytics.month_stats(own, label),
                 "limits": household.own_budget_limits(db, person)}
     shared = db.part("shared")
-    return {"budgets": analytics.budgets(shared, on), "stats": analytics.month_stats(db, on.strftime("%Y-%m")),
+    return {"budgets": analytics.budgets(shared, on), "stats": analytics.month_stats(db, label),
             # Vorschläge aus den letzten vollen Monaten, wie in der App
             "suggestions": analytics.budget_suggestions(shared)}
 

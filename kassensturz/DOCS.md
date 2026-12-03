@@ -251,8 +251,9 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
 - **Kredit:** Du trägst die Restschuld ein, zum Beispiel vom Jahreskontoauszug. Sie zählt im Vermögen als Minus. Die
   monatliche Rate erkennt Kassensturz weiterhin als Vertrag auf dem Girokonto.
 - **Depot und VL / Bausparen** können eine Sparrate haben: *Sparrate im Monat* und *Nächste Einzahlung am*. Am Termin
-  wächst der Wert um die Sparrate, danach jeden Monat am selben Tag; ohne Datum beginnt es am Ersten des nächsten
-  Monats. Das zählt die Einzahlungen, nicht den Kurs: Trag ab und zu den echten Wert ein, die nächste Einzahlung
+  wächst der Wert um die Sparrate, danach jeden Monat am selben Tag, vom Monatsletzten aus immer am Monatsletzten.
+  Ohne Datum beginnt VL zum Monatsende, weil der Arbeitgeber sie vom Gehalt abzieht, ein Depot am Ersten des
+  nächsten Monats. Das zählt die Einzahlungen, nicht den Kurs: Trag ab und zu den echten Wert ein, die nächste Einzahlung
   kommt obendrauf. Die Abbuchung des Sparplans bleibt auf dem Girokonto ein Vertrag, die VL zahlt der Arbeitgeber
   direkt; Kontostand und Prognose ändert die Sparrate nicht.
 - **Festgeld und Kredit** haben ein Datum für Fälligkeit bzw. Laufzeitende. 30 Tage vorher erscheint ein Hinweis.
@@ -348,6 +349,21 @@ Auf der Übersicht trägst du einen Betrag ein. Kassensturz rechnet, als würdes
 - **Nein:** Der Betrag ist höher als das, was nach den festen Abbuchungen frei ist.
 
 Die Antwort ist eine Rechnung aus deinen bisherigen Zahlen, keine Beratung.
+
+## Kalendermonat oder Gehaltsmonat
+
+Unter *Einstellungen → Monat rechnen nach* wählst du, wie ein Monat in Auswertung, Budgets, Monatsabschluss und
+Monatsbericht zählt, in Home Assistant und in der App:
+
+- **Kalendermonat** (Standard): vom 1. bis zum Monatsletzten.
+- **Gehaltsmonat:** von Gehaltseingang zu Gehaltseingang. Kommt das Gehalt am 30. November, beginnt damit der
+  Gehaltsmonat Dezember und läuft bis zum Tag vor dem nächsten Gehalt. So stehen das Gehalt und die Ausgaben, die
+  davon bezahlt werden, im selben Monat. Als Gehaltseingang zählt eine Gutschrift ab 200 € in der Kategorie Gehalt
+  (oder aus einem erkannten monatlichen Eingang dieser Höhe) zwischen dem 15. des Vormonats und dem 5. des Monats.
+  Ist noch keins da, gilt der letzte Bankarbeitstag des Vormonats. Kommt das Gehalt einmal früher, etwa vor
+  Weihnachten, beginnt der neue Monat an diesem Tag.
+
+Prognose, Jahresrückblick und Durchschnittswerte rechnen immer in Kalendermonaten.
 
 ## Monatsabschluss
 
