@@ -22,9 +22,10 @@ DEFAULTS = {
     "trusted_proxies": "",
     "mobile_client_networks": "",
     "mobile_server_url": "",
+    "web_pin_reset": False,
 }
 
-VERSION = "0.3.94"
+VERSION = "0.3.95"
 
 
 def load() -> dict:

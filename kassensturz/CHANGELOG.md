@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.95
+
+- PIN-Sperre für die Weboberfläche: Unter *Einstellungen → PIN-Sperre und Privatmodus* lässt sich eine PIN aus 4 bis 12
+  Ziffern einrichten. Danach zeigt Kassensturz erst nach der PIN Daten, auch wenn Home Assistant angemeldet bleibt.
+  Ohne Bedienung sperrt die Oberfläche nach einer wählbaren Zeit von selbst (Standard 5 Minuten), das Schloss oben
+  sperrt sofort. Der Server speichert nur einen scrypt-Hash mit Salz und gibt ohne Entsperren keine Daten heraus;
+  nach fünf falschen PINs ist fünf Minuten Pause. Neue Option `web_pin_reset` für eine vergessene PIN.
+- Privatmodus: Das Auge oben ersetzt alle Beträge durch „••• €“, auch in fertigen Sätzen vom Server. Gedacht zum
+  Vorführen. Gilt nur im jeweiligen Browser und bleibt dort gespeichert.
+- Am Handy steht in der Kopfzeile nur noch das Zahnrad ohne das Wort „Einstellungen“, damit Auge und Schloss Platz haben.
+
 ## 0.3.94
 
 - Löschen fragt überall auf dieselbe Art nach: Der erste Tipp macht den Knopf rot („Wirklich entfernen?“), der zweite

@@ -6,6 +6,7 @@ import 'package:kassensturz_mobile/app/kassensturz_app.dart';
 import 'package:kassensturz_mobile/core/design/app_theme.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
+import 'package:kassensturz_mobile/core/privacy.dart';
 import 'package:kassensturz_mobile/features/accounts/server_finance_pages.dart';
 
 import 'support/fake_server.dart';
@@ -171,6 +172,24 @@ void main() {
   _contractTests();
   _affordTests();
   _savingsTests();
+  testWidgets('privacy mode hides every amount and brings them back', (
+    tester,
+  ) async {
+    addTearDown(() => PrivacyMode.hidden.value = false);
+    await _pumpConnectedApp(tester);
+    expect(find.text('1.284,50 €'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Beträge verbergen'));
+    await tester.pumpAndSettle();
+    expect(find.text('1.284,50 €'), findsNothing);
+    expect(find.textContaining(PrivacyMode.hiddenAmount), findsWidgets);
+    expect(find.textContaining(RegExp(r'\d,\d\d €')), findsNothing);
+
+    await tester.tap(find.byTooltip('Beträge zeigen'));
+    await tester.pumpAndSettle();
+    expect(find.text('1.284,50 €'), findsOneWidget);
+  });
+
   testWidgets('connected app shows server data on every tab', (tester) async {
     final transport = await _pumpConnectedApp(tester);
 

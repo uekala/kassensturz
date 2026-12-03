@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.52
+
+- Privatmodus: Das Auge oben neben den Einstellungen (oder *Einstellungen → Privatmodus*) zeigt alle Beträge als
+  „••• €“, auch in Hinweisen und im Änderungsprotokoll. Gedacht, um die App jemandem vorzuführen, ohne die eigenen
+  Zahlen zu zeigen. Der Schalter bleibt nach einem Neustart erhalten.
+- App-Sperre: Der Text nennt jetzt ausdrücklich die PIN des Handys als Weg zum Entsperren neben Fingerabdruck und Gesicht.
+
 ## 0.3.51
 
 - Auswertung: *Jahresrückblick* und *Monatsbericht* (PDF) stehen als zwei Links in einer Zeile statt als zwei Karten. Der

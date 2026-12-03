@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_pairing_payload.dart';
+import '../../core/privacy.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/update/update_check.dart';
 import 'categories_page.dart';
@@ -350,12 +351,22 @@ class _MorePageState extends State<MorePage> {
                 subtitle: 'Deine Finanzdaten bleiben auf deinem Server',
               ),
             ],
-            if (widget.appLock != null ||
-                (widget.updates?.supported ?? false)) ...[
-              const SizedBox(height: 18),
-              _sectionTitle(context, 'APP'),
-              const SizedBox(height: 4),
-            ],
+            const SizedBox(height: 18),
+            _sectionTitle(context, 'APP'),
+            const SizedBox(height: 4),
+            ValueListenableBuilder<bool>(
+              valueListenable: PrivacyMode.hidden,
+              builder: (context, hidden, _) => SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Privatmodus'),
+                subtitle: const Text(
+                  'Zeigt alle Beträge als „••• €“, etwa um die App '
+                  'vorzuführen. Auch über das Auge oben umschaltbar.',
+                ),
+                value: hidden,
+                onChanged: PrivacyMode.set,
+              ),
+            ),
             if (widget.appLock != null)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -363,7 +374,7 @@ class _MorePageState extends State<MorePage> {
                 subtitle: Text(
                   _lockSupported
                       ? 'Fragt beim Öffnen nach Fingerabdruck, Gesicht oder '
-                            'der Gerätesperre, auch nach einer Minute im '
+                            'der PIN des Handys, auch nach einer Minute im '
                             'Hintergrund.'
                       : 'Richte zuerst eine Displaysperre auf dem Handy ein.',
                 ),

@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, vertraege. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, ICON, NF0, api, confirmButton, dFull, dShort, fieldError, html, money, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toast, todayIso } from "./core.js";
+import { $, ICON, api, confirmButton, dFull, dShort, fieldError, heroMoney, html, money, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toast, todayIso } from "./core.js";
 import { renderSeq, rerender } from "./router.js";
 
 /* ------------------------------------------------------------------ Verträge */
@@ -44,7 +44,7 @@ export async function renderContracts(view, _params, seq) {
   view.innerHTML = html`
     <div class="page-head"><h1>Verträge und Abos</h1><button class="btn small" id="c-add">Vertrag hinzufügen</button></div>
     <section class="tally" style="padding-top:4px">
-      <span class="hero-number" style="font-size:clamp(2.6rem,11vw,4rem)">${NF0.format(Math.floor(Math.abs(data.fixed_monthly_cents) / 100))}<span class="cur">,${String(Math.abs(data.fixed_monthly_cents) % 100).padStart(2, "0")} €</span></span>
+      <span class="hero-number" style="font-size:clamp(2.6rem,11vw,4rem)">${heroMoney(Math.abs(data.fixed_monthly_cents))}</span>
       <p class="hero-caption">Fixkosten pro Monat aus ${running.length} laufenden Verträgen${priceUp ? html`, davon ${priceUp} zuletzt teurer geworden` : ""}. Jährliche und vierteljährliche Zahlungen sind anteilig eingerechnet.</p>
     </section>
     ${items.length ? "" : html`<p class="muted">Noch keine wiederkehrenden Zahlungen erkannt. Dafür braucht es meist drei Monate Umsätze.</p>`}

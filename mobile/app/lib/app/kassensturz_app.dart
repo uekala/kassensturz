@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/design/app_theme.dart';
 import '../core/networking/mobile_connection_controller.dart';
+import '../core/privacy.dart';
 import '../core/security/app_lock.dart';
 import '../core/update/update_check.dart';
 import 'kassensturz_shell.dart';
@@ -32,8 +33,9 @@ class KassensturzApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       // Über dem Navigator, damit die Sperre auch offene Seiten und Blätter abdeckt.
-      builder: (context, child) =>
-          AppLockGate(lock: lock, child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => PrivacyScope(
+        child: AppLockGate(lock: lock, child: child ?? const SizedBox.shrink()),
+      ),
       home: KassensturzShell(
         mobileConnectionController: mobileConnectionController,
         updateChecker: updateChecker,
