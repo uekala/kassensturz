@@ -22,8 +22,22 @@ export function on(root, sel, ev, fn) {
   $$(sel, root).forEach((el) => el.addEventListener(ev, (e) => fn(e, el)));
 }
 
+/* ------------------------------------------------------------------ Sperre und Privatmodus */
+// Das Sitzungszeichen nach dem Entsperren. Nur im Speicher: Neu laden fragt den Server (Cookie).
+export const guard = { token: "", onLocked: null };
+const PRIVACY_KEY = "kassensturz.privat";
+function readPrivacy() { try { return localStorage.getItem(PRIVACY_KEY) === "1"; } catch { return false; } }
+export const privacy = { on: readPrivacy() };
+export function setPrivacy(on) {
+  privacy.on = Boolean(on);
+  try { localStorage.setItem(PRIVACY_KEY, privacy.on ? "1" : "0"); } catch { /* ohne Speicher gilt es nur bis zum Neuladen */ }
+  document.documentElement.classList.toggle("privat", privacy.on);
+}
+export const HIDDEN = "••• €";
+
 export async function api(path, { method = "GET", body, form } = {}) {
   const opts = { method, headers: {} };
+  if (guard.token) opts.headers["X-Kassensturz-Unlock"] = guard.token;
   if (form) opts.body = form;
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
   let res;
@@ -35,6 +49,11 @@ export async function api(path, { method = "GET", body, form } = {}) {
   }
   let data = null;
   try { data = await res.json(); } catch { /* leer */ }
+  if (res.status === 423 && data?.locked) {
+    guard.token = "";
+    if (guard.onLocked) guard.onLocked();
+    throw new Error("Kassensturz ist gesperrt.");
+  }
   if (!res.ok) {
     const msg = data?.error?.message || (data && data.detail ? (typeof data.detail === "string" ? data.detail : "Eingabe ungültig.") : `Fehler ${res.status}`);
     throw new Error(msg);
@@ -46,13 +65,21 @@ export const NF = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, max
 export const NF0 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 export function money(cents, { plus = false } = {}) {
   if (cents === null || cents === undefined) return "–";
+  if (privacy.on) return HIDDEN;
   const s = NF.format(Math.abs(cents) / 100) + " €";
   if (cents < 0) return "−" + s;
   return (plus && cents > 0 ? "+" : "") + s;
 }
 export function moneyRound(cents) {
   if (cents === null || cents === undefined) return "–";
+  if (privacy.on) return HIDDEN;
   return (cents < 0 ? "−" : "") + NF0.format(Math.abs(cents) / 100) + " €";
+}
+// Große Zahl mit kleinen Cents, wie oben in Übersicht und Verträgen.
+export function heroMoney(cents) {
+  if (privacy.on) return raw(`•••<span class="cur"> €</span>`);
+  const abs = Math.abs(cents || 0);
+  return raw(`${cents < 0 ? "−" : ""}${NF0.format(Math.floor(abs / 100))}<span class="cur">,${String(abs % 100).padStart(2, "0")} €</span>`);
 }
 export function parseMoney(text) {
   let s = String(text || "").trim().replace(/[€\s]/g, "").replace("−", "-");

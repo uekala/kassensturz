@@ -752,6 +752,22 @@ actions:
 | `trusted_proxies` | Nur für die Handy-App: IP-Adressen oder Netze der Proxys, über die sie per HTTPS kommt, z. B. `172.30.32.1/32` für den Tailscale-Service (Standard: leer) |
 | `mobile_client_networks` | Nur für die Handy-App: private Netze, aus denen Geräte die App direkt per HTTPS erreichen dürfen (Standard: leer) |
 | `mobile_server_url` | Nur für die Handy-App: HTTPS-Adresse ohne Pfad für den QR-Code zum Koppeln; leer schaltet den QR-Code ab |
+| `web_pin_reset` | Nur bei vergessener PIN: einschalten und neu starten entfernt die PIN der Weboberfläche; danach wieder ausschalten (Standard: aus) |
+
+## PIN-Sperre und Privatmodus
+
+**PIN-Sperre.** Unter *Einstellungen → Sicherheit* lässt sich eine PIN aus 4 bis 12 Ziffern einrichten. Danach zeigt die
+Oberfläche erst nach der PIN Daten, auch wenn Home Assistant angemeldet bleibt, etwa auf einem Tablet in der Küche.
+Nach einer wählbaren Zeit ohne Bedienung (Standard: 5 Minuten) sperrt sie von selbst; *Jetzt sperren* oben rechts
+sperrt sofort. Die PIN liegt nur als Hash (scrypt mit Salz) in der Datenbank. Nach fünf falschen PINs ist die Eingabe
+fünf Minuten gesperrt; ein Neustart der App sperrt ebenfalls. Ändern oder entfernen lässt sich die PIN nur mit ihr
+selbst. PIN vergessen: Option `web_pin_reset` einschalten, die App neu starten, die Option wieder ausschalten.
+
+Die Handy-App hat ihre eigene Sperre (Fingerabdruck, Gesicht oder die PIN des Handys) unter *Einstellungen → App-Sperre*.
+
+**Privatmodus.** Das Auge oben rechts (im Web wie in der Handy-App) ersetzt alle Beträge durch „•••“. Das ist zum
+Vorführen gedacht: Man sieht, wie Kassensturz aussieht, aber keine Summen. Kontonamen, Buchungstexte und die Form der
+Diagramme bleiben sichtbar. Der Schalter gilt nur auf dem Gerät, auf dem er umgelegt wurde, und bleibt dort gespeichert.
 
 ## Datenschutz
 

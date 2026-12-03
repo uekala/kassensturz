@@ -41,3 +41,6 @@ configuration:
   mobile_server_url:
     name: Serveradresse für die Mobile App
     description: HTTPS-Adresse ohne Pfad, die im QR-Code zum Koppeln steht, z. B. https://kassensturz-prod.example.ts.net. Leer lassen schaltet den QR-Code ab.
+  web_pin_reset:
+    name: PIN der Weboberfläche zurücksetzen
+    description: Nur wenn die PIN vergessen ist. Einschalten und die App neu starten entfernt die PIN; danach wieder ausschalten, sonst lässt sich keine neue PIN setzen.

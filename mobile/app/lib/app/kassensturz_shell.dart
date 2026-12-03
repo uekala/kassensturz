@@ -8,6 +8,7 @@ import '../features/analysis/analysis_page.dart';
 import '../features/budget/planning_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/privacy.dart';
 import '../core/security/app_lock.dart';
 import '../core/update/update_check.dart';
 import '../features/dashboard/live_dashboard_page.dart';
@@ -332,6 +333,8 @@ class _ShellHeader extends StatelessWidget {
             ),
             const SizedBox(width: 10),
           ],
+          const PrivacyButton(),
+          const SizedBox(width: 8),
           Stack(
             clipBehavior: Clip.none,
             children: [

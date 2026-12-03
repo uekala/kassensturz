@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/networking/mobile_connection_controller.dart';
+import '../../core/privacy.dart';
 import '../../core/widgets/klar_widgets.dart';
 
 String _stamp(String value) {
@@ -88,7 +89,7 @@ class _ChangesPageState extends State<ChangesPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item['text']?.toString() ?? '',
+                        PrivacyMode.mask(item['text']?.toString() ?? ''),
                         style: textTheme.bodyLarge,
                       ),
                       const SizedBox(height: 2),
