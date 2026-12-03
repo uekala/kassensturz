@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 from .db import Database, now_iso
-from .util import add_months, counterparty_key, norm
+from .util import add_months, at_month_end, counterparty_key, last_bank_day, month_end, norm
 
 # Name, Tage, Toleranz (Tage), Mindestanzahl Buchungen, Monate (für exakte Fortschreibung)
 INTERVALS = [
@@ -26,6 +26,8 @@ LOOKBACK_DAYS = 430
 INCOME_SPREAD = 3
 # Weicht der letzte Eingang nach lauter gleichen um mehr als diesen Anteil ab, gilt er als Sonderzahlung.
 INCOME_ONE_OFF = 0.25
+# Ein Eingang höchstens so viele Tage vor dem Monatsletzten zählt als „zum Monatsende“ (Wochenende, Feiertage).
+MONTH_END_DAYS = 4
 
 
 def monthly_factor(interval: str | None) -> float:
@@ -33,11 +35,29 @@ def monthly_factor(interval: str | None) -> float:
     return 30.44 / spec[1] if spec else 0.0
 
 
-def next_after(d: date, interval: str) -> date:
+def next_after(d: date, interval: str, month_end_pay: bool = False) -> date:
+    """Der nächste Termin nach ``d``. Mit ``month_end_pay`` ist es der letzte Bankarbeitstag des Zielmonats,
+    wie beim Gehalt zum Monatsende: auf den 30. November folgt der 30. Dezember (Silvester buchen die Banken
+    nicht), auf den 27. Februar der 31. März und nicht der 27."""
     spec = INTERVAL_BY_NAME[interval]
     if spec[4]:
+        if month_end_pay:
+            return last_bank_day(add_months(d.replace(day=1), spec[4]))
         return add_months(d, spec[4])
     return d + timedelta(days=round(spec[1]))
+
+
+def paid_at_month_end(dates: list[date]) -> bool:
+    """Ob ein Eingang zum Monatsende kommt: Die meisten der letzten sechs Buchungen liegen in den letzten
+    Tagen ihres Monats. Kam das Gehalt einmal früher (vor Weihnachten), bleibt es trotzdem beim Monatsende."""
+    recent = dates[-6:]
+    near = sum(1 for d in recent if (month_end(d) - d).days <= MONTH_END_DAYS)
+    return len(recent) >= 2 and near * 3 >= len(recent) * 2
+
+
+def _month_end_contract(c: dict, d: date) -> bool:
+    """Ein Eingang, dessen nächster Termin auf dem Monatsende liegt, bleibt dort."""
+    return c.get("kind") == "income" and at_month_end(d)
 
 
 def _pretty(name: str) -> str:
@@ -112,7 +132,7 @@ def _analyze(txs: list[dict], tol_ratio: float) -> dict | None:
         if abs(last_amount - usual) > usual * INCOME_ONE_OFF:
             forecast_amount, prev_amount = usual, None
     last = dates[-1]
-    nxt = next_after(last, interval)
+    nxt = next_after(last, interval, last_amount > 0 and paid_at_month_end(dates))
     active = date.today() <= last + timedelta(days=round(length * 1.5) + 6)
     return {
         "interval": interval, "amount_cents": forecast_amount, "prev_amount_cents": prev_amount,
@@ -254,7 +274,8 @@ def _link_manual(db: Database) -> None:
         last = max(hits, key=lambda h: h["booking_date"])
         upd = {"last_date": last["booking_date"], "count": len(hits), "amount_cents": last["amount_cents"]}
         if c["interval"] in INTERVAL_BY_NAME:
-            upd["next_due"] = next_after(date.fromisoformat(last["booking_date"]), c["interval"]).isoformat()
+            dates = sorted(date.fromisoformat(h["booking_date"]) for h in hits)
+            upd["next_due"] = next_after(dates[-1], c["interval"], c["kind"] == "income" and paid_at_month_end(dates)).isoformat()
         db.update("contracts", "key", c["key"], upd)
 
 
@@ -312,12 +333,12 @@ def upcoming(db: Database, start: date, end: date, contracts: list[dict] | None 
             if (start - d).days <= 10 and is_running(c, start):
                 out.append({**item, "date": start.isoformat(), "overdue": True})
             while d < start:
-                d = next_after(d, c["interval"])
+                d = next_after(d, c["interval"], _month_end_contract(c, d))
         guard = 0
         while d <= end and guard < 60:
             if is_running(c, d):
                 out.append({**item, "date": d.isoformat(), "overdue": False})
-            d = next_after(d, c["interval"])
+            d = next_after(d, c["interval"], _month_end_contract(c, d))
             guard += 1
     out.sort(key=lambda x: (x["date"], x["amount_cents"]))
     return out

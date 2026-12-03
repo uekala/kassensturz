@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.96
+
+- Gehalt zum Monatsende: Kommt ein Eingang meist in den letzten Tagen des Monats, erwartet Kassensturz den nächsten
+  am letzten Bankarbeitstag des Folgemonats (Wochenende, Feiertage, Heiligabend und Silvester ausgenommen). Bisher
+  rückte der Termin von Monat zu Monat vor: nach dem 27. Februar (Freitag) wurde der 27. März erwartet. Das gilt für
+  Prognose, „bis zum nächsten Gehalt“ und das Überfällig-Melden. Kam das Gehalt einmal früher, bleibt es beim
+  Monatsende.
+- VL zum Monatsende: Ohne Datum beginnt die Sparrate eines VL-Vertrags am Monatsletzten statt am Ersten des
+  nächsten Monats, weil der Arbeitgeber sie vom Gehalt abzieht. Steht der Termin auf dem Monatsletzten, bleibt er
+  dort (30. November, 31. Dezember, 31. Januar, 28. Februar). Ein Depot-Sparplan beginnt weiter am Ersten.
+
 ## 0.3.95
 
 - PIN-Sperre für die Weboberfläche: Unter *Einstellungen → PIN-Sperre und Privatmodus* lässt sich eine PIN aus 4 bis 12
