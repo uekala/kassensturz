@@ -261,12 +261,17 @@ void main() {
     expect(find.textContaining('Depots 12.345,67'), findsOneWidget);
     expect(find.textContaining('Kredite −5.000,00'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.textContaining('läuft bis 30.06.2029'),
+      find.text('Testkredit'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.textContaining('Saldo nicht bestätigt'), findsOneWidget);
-    expect(find.textContaining('Depot · Stand 10.11.2026'), findsOneWidget);
+    // Mit Veränderung braucht das Depot kein Datum des Stands; das
+    // Laufzeitende des Kredits steht erst im Tilgungsplan.
+    expect(find.textContaining('Depot · Stand'), findsNothing);
+    expect(find.textContaining('seit 01.10.2026'), findsOneWidget);
+    expect(find.textContaining('Kredit · Stand 10.11.2026'), findsOneWidget);
+    expect(find.textContaining('läuft bis'), findsNothing);
 
     await tester.tap(find.byTooltip('Einstellungen'));
     await tester.pumpAndSettle();
