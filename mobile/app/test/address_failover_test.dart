@@ -40,9 +40,9 @@ class RoutingTransport implements MobileTransport {
   void close() {}
 }
 
-AddressChoice choiceOn({required bool wifi}) =>
-    AddressChoice(network: () async => NetworkGuess(wifi: wifi, mobileData: !wifi))
-      ..use(external: external, internal: internal);
+AddressChoice choiceOn({required bool wifi}) => AddressChoice(
+  network: () async => NetworkGuess(wifi: wifi, mobileData: !wifi),
+)..use(external: external, internal: internal);
 
 void main() {
   test('im WLAN geht die Anfrage an die interne Adresse', () async {
@@ -88,19 +88,22 @@ void main() {
     expect(inner.seen, [external]);
   });
 
-  test('fremde Adressen, etwa beim Prüfen vor dem Koppeln, bleiben unberührt', () async {
-    final inner = RoutingTransport({'https://anderer.example'});
-    final transport = FailoverMobileTransport(
-      inner,
-      addresses: choiceOn(wifi: true),
-    );
-    await transport.send(
-      method: 'GET',
-      uri: Uri.parse('https://anderer.example/api/v1/health'),
-      headers: const {},
-    );
-    expect(inner.seen, ['https://anderer.example']);
-  });
+  test(
+    'fremde Adressen, etwa beim Prüfen vor dem Koppeln, bleiben unberührt',
+    () async {
+      final inner = RoutingTransport({'https://anderer.example'});
+      final transport = FailoverMobileTransport(
+        inner,
+        addresses: choiceOn(wifi: true),
+      );
+      await transport.send(
+        method: 'GET',
+        uri: Uri.parse('https://anderer.example/api/v1/health'),
+        headers: const {},
+      );
+      expect(inner.seen, ['https://anderer.example']);
+    },
+  );
 
   test('der Kopplungscode kann eine interne Adresse enthalten', () {
     final payload = MobilePairingPayload.fromRawValue(

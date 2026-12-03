@@ -201,7 +201,8 @@ class IoMobileTransport implements MobileTransport, MobileBinaryTransport {
 /// für unterwegs, je nachdem, was [AddressChoice] für das aktuelle Netz
 /// vorschlägt. Gewechselt wird nur, wenn keine Verbindung zustande kam, der
 /// Server die Anfrage also nicht bekommen haben kann.
-class FailoverMobileTransport implements MobileTransport, MobileBinaryTransport {
+class FailoverMobileTransport
+    implements MobileTransport, MobileBinaryTransport {
   FailoverMobileTransport(
     this._inner, {
     required this.addresses,
