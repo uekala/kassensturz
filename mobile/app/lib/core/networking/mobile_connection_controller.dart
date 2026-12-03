@@ -140,6 +140,7 @@ class MobileConnectionController extends ChangeNotifier {
       _notifyIfMounted();
     }
   }
+
   Map<String, dynamic>? get overviewData => _overview;
   List<Map<String, dynamic>> get transactionItems {
     final items = _transactionPage?['items'];

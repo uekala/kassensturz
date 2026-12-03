@@ -34,7 +34,9 @@ class NetworkGuess {
         const Duration(seconds: 2),
       );
       if (list.isEmpty) return null;
-      return NetworkGuess.fromInterfaces(list.map((i) => (i.name, i.addresses)));
+      return NetworkGuess.fromInterfaces(
+        list.map((i) => (i.name, i.addresses)),
+      );
     } on Object {
       return null;
     }
