@@ -350,6 +350,21 @@ Auf der Übersicht trägst du einen Betrag ein. Kassensturz rechnet, als würdes
 
 Die Antwort ist eine Rechnung aus deinen bisherigen Zahlen, keine Beratung.
 
+## Kalendermonat oder Gehaltsmonat
+
+Unter *Einstellungen → Monat rechnen nach* wählst du, wie ein Monat in Auswertung, Budgets, Monatsabschluss und
+Monatsbericht zählt, in Home Assistant und in der App:
+
+- **Kalendermonat** (Standard): vom 1. bis zum Monatsletzten.
+- **Gehaltsmonat:** von Gehaltseingang zu Gehaltseingang. Kommt das Gehalt am 30. November, beginnt damit der
+  Gehaltsmonat Dezember und läuft bis zum Tag vor dem nächsten Gehalt. So stehen das Gehalt und die Ausgaben, die
+  davon bezahlt werden, im selben Monat. Als Gehaltseingang zählt eine Gutschrift ab 200 € in der Kategorie Gehalt
+  (oder aus einem erkannten monatlichen Eingang dieser Höhe) zwischen dem 15. des Vormonats und dem 5. des Monats.
+  Ist noch keins da, gilt der letzte Bankarbeitstag des Vormonats. Kommt das Gehalt einmal früher, etwa vor
+  Weihnachten, beginnt der neue Monat an diesem Tag.
+
+Prognose, Jahresrückblick und Durchschnittswerte rechnen immer in Kalendermonaten.
+
 ## Monatsabschluss
 
 Die Budgetseite fasst jeden Monat in Worten zusammen: wie viel du gespart hast, die Sparquote, ob die Ausgaben über oder

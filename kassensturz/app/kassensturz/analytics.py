@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from . import contracts as contracts_mod
-from . import ledger, planned, savings, sharing
+from . import ledger, periods, planned, savings, sharing
 from .db import Database
 from .util import add_months, counterparty_key, euro, month_end, month_start
 
@@ -392,7 +392,7 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
     """Budgets des Monats mit Verbrauch. ``limits`` ersetzt die Budgets der Kategorien,
     etwa durch die eigenen einer Person; gezählt wird, was ``db`` an Buchungen zeigt."""
     on = on or date.today()
-    start, end = month_start(on), month_end(on)
+    start, end = periods.bounds(db, periods.month_of(db, on))
     cats, top = category_tree(db)
     spent = defaultdict(int)
     for e in sharing.spending(db, start.isoformat(), end.isoformat()):
@@ -401,8 +401,8 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
         spent[e["category_id"]] += -e["amount_cents"]
         if top.get(e["category_id"]) != e["category_id"]:
             spent[("top", top.get(e["category_id"]))] += -e["amount_cents"]
-    days = calendar.monthrange(on.year, on.month)[1]
-    pace = on.day / days
+    days = (end - start).days + 1
+    pace = min(max((on - start).days + 1, 0), days) / days
     out = []
     for cid, c in cats.items():
         b = c["budget_cents"] if limits is None else limits.get(cid)
@@ -418,9 +418,8 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
 
 
 def month_stats(db: Database, month: str) -> dict:
-    y, m = (int(x) for x in month.split("-"))
-    start = date(y, m, 1)
-    end = month_end(start)
+    """Einnahmen und Ausgaben eines Auswertungsmonats (Kalender- oder Gehaltsmonat, siehe ``periods``)."""
+    start, end = periods.bounds(db, month)
     cats, top = category_tree(db)
     inc = exp = 0
     by_top = defaultdict(int)
@@ -442,21 +441,24 @@ def month_stats(db: Database, month: str) -> dict:
                     for cid, v in sorted(by_cat.items(), key=lambda x: -x[1]) if (top.get(cid) if cid else None) == t]
         breakdown.append({"category_id": t, "name": cats[t]["name"] if t in cats else "Ohne Kategorie", "cents": cents,
                           "children": children})
-    return {"month": month, "income_cents": inc, "expense_cents": exp, "saldo_cents": inc - exp, "breakdown": breakdown}
+    return {"month": month, "income_cents": inc, "expense_cents": exp, "saldo_cents": inc - exp, "breakdown": breakdown,
+            "basis": periods.basis(db), "start": start.isoformat(), "end": end.isoformat()}
 
 
 def monthly_totals(db: Database, months: int = 12) -> list[dict]:
     today = date.today()
-    start = month_start(add_months(today, -(months - 1)))
-    res = {}
-    for i in range(months):
-        k = add_months(start, i).strftime("%Y-%m")
-        res[k] = {"month": k, "income_cents": 0, "expense_cents": 0}
+    first = periods._first(periods.month_of(db, today))
+    labels = [add_months(first, i - (months - 1)).strftime("%Y-%m") for i in range(months)]
+    res = {k: {"month": k, "income_cents": 0, "expense_cents": 0} for k in labels}
+    # Die Grenzen jedes Monats einmal bestimmen; im Gehaltsmonat hängen sie am Gehaltseingang.
+    edges = [(periods.bounds(db, k), k) for k in labels]
+    start = edges[0][0][0]
     for e in sharing.spending(db, start.isoformat(), today.isoformat()):
         if e["is_transfer"]:
             continue
-        k = e["booking_date"][:7]
-        if k not in res:
+        day = e["booking_date"][:10]
+        k = next((label for (lo, hi), label in edges if lo.isoformat() <= day <= hi.isoformat()), None)
+        if k is None:
             continue
         if e["amount_cents"] > 0:
             res[k]["income_cents"] += e["amount_cents"]
@@ -518,9 +520,10 @@ def month_review(db: Database, month: str) -> dict:
 
     Verglichen wird mit dem Schnitt der drei Monate davor, soweit es dafür Buchungen gibt."""
     y, m = (int(x) for x in month.split("-"))
-    start = date(y, m, 1)
+    first = date(y, m, 1)
+    start, end = periods.bounds(db, month)
     stats = month_stats(db, month)
-    earlier = [month_stats(db, add_months(start, -i).strftime("%Y-%m")) for i in (1, 2, 3)]
+    earlier = [month_stats(db, add_months(first, -i).strftime("%Y-%m")) for i in (1, 2, 3)]
     earlier = [s for s in earlier if s["income_cents"] or s["expense_cents"]]
     usual_expense = int(sum(s["expense_cents"] for s in earlier) / len(earlier)) if earlier else None
     usual_by_cat: dict = defaultdict(int)
@@ -536,7 +539,7 @@ def month_review(db: Database, month: str) -> dict:
     notable = sorted((c for c in categories if c["change_cents"] is not None and c["change_cents"] >= 3000
                       and c["change_cents"] * 4 >= (c["usual_cents"] or 0)), key=lambda c: -c["change_cents"])
     biggest = None
-    for e in sharing.spending(db, start.isoformat(), month_end(start).isoformat()):
+    for e in sharing.spending(db, start.isoformat(), end.isoformat()):
         if e["is_transfer"] or e["amount_cents"] >= 0 or e["contract_key"]:
             continue
         if biggest is None or e["amount_cents"] < biggest["amount_cents"]:
@@ -546,9 +549,10 @@ def month_review(db: Database, month: str) -> dict:
     return {
         "month": month,
         "label": f"{MONTH_NAMES[m - 1]} {y}",
+        "basis": stats["basis"], "start": stats["start"], "end": stats["end"],
         "has_data": bool(income or expense),
         # Ein laufender Monat lässt sich noch nicht mit ganzen Monaten vergleichen.
-        "complete": month < date.today().strftime("%Y-%m"),
+        "complete": end < date.today(),
         "income_cents": income,
         "expense_cents": expense,
         "saved_cents": income - expense,

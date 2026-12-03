@@ -2,6 +2,10 @@
 
 ## 0.3.96
 
+- Kalendermonat oder Gehaltsmonat: Neuer Schalter unter *Einstellungen → Monat rechnen nach*. Im Gehaltsmonat läuft
+  ein Monat von Gehaltseingang zu Gehaltseingang; das Gehalt vom 30. November zählt mit den Ausgaben bis zum nächsten
+  Gehalt zum Dezember. Gilt für Auswertung, Budgets (auch der Plan-Strich), Monatsabschluss und Monatsbericht, in
+  Home Assistant und in der App. Standard bleibt der Kalendermonat.
 - Gehalt zum Monatsende: Kommt ein Eingang meist in den letzten Tagen des Monats, erwartet Kassensturz den nächsten
   am letzten Bankarbeitstag des Folgemonats (Wochenende, Feiertage, Heiligabend und Silvester ausgenommen). Bisher
   rückte der Termin von Monat zu Monat vor: nach dem 27. Februar (Freitag) wurde der 27. März erwartet. Das gilt für

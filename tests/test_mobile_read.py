@@ -283,6 +283,7 @@ def test_stats_group_spending_by_top_category_without_transfers(db):
 
     assert stats["month"] == {
         "month": month, "income_cents": 200000, "expense_cents": 10000, "balance_cents": 190000,
+        "basis": "calendar", "start": f"{month}-01", "end": stats["month"]["end"],
     }
     assert [(item["name"], item["cents"], item["share"]) for item in stats["categories"]] == [
         ("Lebensmittel", 7500, 0.75),
@@ -309,7 +310,8 @@ def test_stats_for_another_month_and_invalid_month(db):
 
     _stats_fixture(db)
     empty = get_stats(db, month="2020-01")
-    assert empty["month"] == {"month": "2020-01", "income_cents": 0, "expense_cents": 0, "balance_cents": 0}
+    assert empty["month"] == {"month": "2020-01", "income_cents": 0, "expense_cents": 0, "balance_cents": 0,
+                              "basis": "calendar", "start": "2020-01-01", "end": "2020-01-31"}
     assert empty["categories"] == []
     with pytest.raises(MobileQueryError):
         get_stats(db, month="2026-13")
