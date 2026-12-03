@@ -1,5 +1,14 @@
 # Änderungen der Mobile-App
 
+## 0.3.53
+
+- Planung: Eine Budgetzeile nennt nur noch „ausgegeben von Budget“; die Zeile „… übrig“ darunter entfällt, nur ein
+  überzogenes Budget bekommt weiter seinen Hinweis. Neue Budgets legst du über *Anlegen* neben der Überschrift
+  *Budgets* (bzw. *Nur für dich*) an, wie bei den Sparzielen, statt über zwei breite Knöpfe.
+- Übersicht: *Geplant und erwartet* nennt in jeder Zeile nur noch Art und Datum, nicht mehr das Konto.
+- Konten: Depot, Festgeld und Kredit zeigen das Datum des Stands nicht mehr zusätzlich zur Veränderung, und bei einem
+  Kredit steht das Laufzeitende nur noch im Tilgungsplan. Die Unterzeile passt so meist in eine Zeile.
+
 ## 0.3.52
 
 - Privatmodus: Das Auge oben neben den Einstellungen (oder *Einstellungen → Privatmodus*) zeigt alle Beträge als
