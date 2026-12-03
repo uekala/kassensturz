@@ -1,5 +1,5 @@
 name: Kassensturz
-version: "0.3.94"
+version: "0.3.95"
 slug: kassensturz
 description: Haushaltsbuch mit Bankabruf per FinTS und Open Banking, Eingangsordner, Vertragserkennung, Budgets und Prognose
 url: https://github.com/uekala/kassensturz
@@ -46,6 +46,7 @@ options:
   trusted_proxies: ""
   mobile_client_networks: ""
   mobile_server_url: ""
+  web_pin_reset: false
 schema:
   fints_product_id: str?
   sync_time: match(^([01]\d|2[0-3]):[0-5]\d$)
@@ -61,3 +62,4 @@ schema:
   trusted_proxies: str
   mobile_client_networks: str
   mobile_server_url: str
+  web_pin_reset: bool

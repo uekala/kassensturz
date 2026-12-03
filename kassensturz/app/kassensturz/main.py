@@ -26,10 +26,12 @@ from . import (
     routes_categories,
     routes_contracts,
     routes_import,
+    routes_lock,
     routes_overview,
     routes_settings,
     routes_transactions,
     services,
+    web_lock,
 )
 from .db import close_db, get_db
 from .mobile_api import router as mobile_api_router
@@ -194,6 +196,8 @@ async def lifespan(_app):
     if moved:
         logging.getLogger("kassensturz").info("Neue Zuordnungsregeln: %d Buchungen neu zugeordnet", moved)
     inbox.ensure_folder()
+    if options.load().get("web_pin_reset") and web_lock.reset(db):
+        log.warning("PIN der Weboberfläche zurückgesetzt (Option web_pin_reset). Bitte die Option wieder ausschalten.")
     if not os.environ.get("KASSENSTURZ_NO_BACKGROUND"):
         services.start_background()
         services.schedule_refresh()
@@ -228,6 +232,23 @@ class _Static(StaticFiles):
 app.mount("/static", _Static(directory=STATIC), name="static")
 app.include_router(mobile_api_router)
 
+
+
+@app.middleware("http")
+async def pin_lock(request: Request, call_next):
+    """PIN-Sperre der Weboberfläche (web_lock): Ohne Entsperren gibt es keine Daten, nur 423."""
+    if not web_lock.needs_unlock(request.url.path):
+        return await call_next(request)
+    db = get_db()
+    if web_lock.enabled(db) and not web_lock.session_valid(db, unlock_token(request)):
+        return JSONResponse({"detail": "Kassensturz ist gesperrt.", "locked": True}, status_code=423,
+                            headers=_NO_STORE)
+    return await call_next(request)
+
+
+def unlock_token(request: Request) -> str | None:
+    """Das Sitzungszeichen aus der Kopfzeile der Oberfläche oder, für Links und Downloads, aus dem Cookie."""
+    return request.headers.get("x-kassensturz-unlock") or request.cookies.get(web_lock.COOKIE)
 
 
 @app.middleware("http")
@@ -449,6 +470,7 @@ def index():
 
 
 # --- Routen der Bereiche, in der Reihenfolge, in der sie früher hier standen -----------------
+app.include_router(routes_lock.router)
 app.include_router(routes_overview.router)
 app.include_router(routes_transactions.router)
 app.include_router(routes_categories.router)

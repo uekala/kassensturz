@@ -71,6 +71,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/transactions/{tx_id}/share"): "Teilen einer Ausgabe aufgehoben",
     ("POST", "/api/household/settlements"): "Ausgleichszahlung eingetragen",
     ("DELETE", "/api/household/settlements/{sid}"): "Ausgleichszahlung entfernt",
+    ("PUT", "/api/lock"): "PIN-Sperre der Weboberfläche geändert",
     ("POST", "/api/accounts"): "Konto angelegt",
     ("POST", "/api/accounts/{aid}/balance-check/reset"): "Hinweis zum Kontostand ausgeblendet",
     ("PATCH", "/api/accounts/{aid}"): "Konto geändert",
@@ -159,7 +160,7 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/inbox/analyze"), ("POST", "/api/inbox/scan"), ("POST", "/api/health/backup-check"), ("POST", "/api/health/restore-rehearsal"), ("POST", "/api/import/finanzguru/compare"),
     ("POST", "/api/contracts/{key:path}/cancellation-research"),
     ("POST", "/api/contracts/{key:path}/cancellation-source-check"),
-    ("POST", "/api/letter"), ("POST", "/api/eb/auth"), ("POST", "/api/v1/banks/renew"),
+    ("POST", "/api/letter"), ("POST", "/api/eb/auth"), ("POST", "/api/lock/unlock"), ("POST", "/api/lock/lock"), ("POST", "/api/v1/banks/renew"),
 })
 
 _REQUEST: ContextVar[dict | None] = ContextVar("kassensturz_audit", default=None)

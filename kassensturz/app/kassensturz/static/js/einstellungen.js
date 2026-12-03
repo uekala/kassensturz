@@ -2,6 +2,7 @@
 
 import { $, $$, api, confirmButton, dFull, dShort, fieldError, html, money, on, openSheet, parseMoney, personName, raw, relDay, sheetHead, store, toInput, toast, topCats } from "./core.js";
 import { go, renderSeq, rerender } from "./router.js";
+import { drawLockSettings, refreshLock } from "./schutz.js";
 import { bindCategoryPicker, categoryPicker, drawHealth, drawTax, drawWarranties } from "./umsaetze.js";
 
 /* ------------------------------------------------------------------ Einstellungen */
@@ -97,6 +98,10 @@ export async function renderSettings(view, _params, seq) {
         <label class="check"><input type="checkbox" id="s-reserve" ${s.deduct_reserve ? raw("checked") : ""}><span>Rücklage für viertel-, halb- und jährliche Kosten von „frei verfügbar“ abziehen
           <span class="muted small">Lass das aus, wenn du dafür schon Geld auf einem Tagesgeld- oder Sparkonto zurücklegst.</span></span></label>
         <div class="actions"><button class="btn primary" id="s-save">Speichern</button></div>
+      </section>
+      <section class="section">
+        <div class="section-head"><h2>PIN-Sperre und Privatmodus</h2></div>
+        <div id="lock-box"></div>
       </section>
       <section class="section">
         <div class="section-head"><h2>Haushalt</h2><button class="link-btn" id="p-add">Person hinzufügen</button></div>
@@ -211,6 +216,8 @@ export async function renderSettings(view, _params, seq) {
     if (b.dataset.jump === active) b.setAttribute("aria-current", "page");
     b.onclick = () => go("einstellungen", { bereich: b.dataset.jump });
   });
+  drawLockSettings($("#lock-box"));
+  refreshLock().then(() => { if ($("#lock-box")) drawLockSettings($("#lock-box")); });
   drawTax($("#tax-box"));
   drawWarranties($("#warranty-box"));
   drawHealth($("#health-box"));

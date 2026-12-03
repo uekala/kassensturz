@@ -42,6 +42,8 @@ export async function route() {
     await (routes[path] || renderOverview)(view, params, seq);
   } catch (err) {
     if (seq !== renderSeq) return;
+    // Gesperrt: Der Sperrbildschirm steht schon, dahinter bleibt die Seite leer.
+    if ($("#lock-screen")) { view.innerHTML = ""; return; }
     view.innerHTML = html`<div class="empty"><h2>Das hat nicht geklappt</h2><p class="muted">${err.message}</p><button class="btn" id="retry">Neu laden</button></div>`.s;
     $("#retry").onclick = route;
   }

@@ -1,7 +1,7 @@
 // Kassensturz – Oberfläche, uebersicht. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
 import { affordHtml, budgetSheet } from "./budgets.js";
-import { $, D, ICON, NF0, VALUE_KINDS, api, dFull, dShort, esc, fieldError, fmtMonth, fmtShort, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
+import { $, D, ICON, VALUE_KINDS, api, dFull, dShort, esc, fieldError, fmtMonth, fmtShort, heroMoney, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
 import { accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
 import { pickImportFile } from "./import.js";
 import { go, renderSeq, rerender } from "./router.js";
@@ -73,9 +73,6 @@ export async function renderOverview(view, _params, seq) {
   if (seq !== renderSeq) return;
   const fc = o.forecast;
   const free = fc.free_cents;
-  const freeAbs = Math.abs(free);
-  const euros = NF0.format(Math.floor(freeAbs / 100));
-  const cents = String(freeAbs % 100).padStart(2, "0");
   const periodText = fc.period_label === "bis zum nächsten Gehalt"
     ? `frei bis zum Gehalt am ${dShort(new Date(D(fc.period_end).getTime() + 86400000).toISOString().slice(0, 10))}`
     : `frei bis Monatsende`;
@@ -111,7 +108,7 @@ export async function renderOverview(view, _params, seq) {
             ${fc.reserve_deducted && fc.reserve_cents ? html`<li><span class="op">−</span><span>Rücklage für Jahreskosten</span><span class="amount">${money(fc.reserve_cents)}</span></li>` : ""}
           </ul>
           <div class="tally-sum">
-            <span class="hero-number ${free < 0 ? "negative" : ""}">${free < 0 ? "−" : ""}${euros}<span class="cur">,${cents} €</span></span>
+            <span class="hero-number ${free < 0 ? "negative" : ""}">${heroMoney(free)}</span>
             <p class="hero-caption">${(periodText + perDay).replace(/\.$/, "")}. Für den Alltag gibst du sonst rund ${moneyRound(fc.variable_daily_cents * 30)} im Monat aus.${fc.variable_daily_cents > 0 || ev.one_off_count || ev.excluded_count ? html` <button class="link-btn" id="ov-everyday">So setzt sich das zusammen</button>` : ""}</p>
           </div>
         </section>

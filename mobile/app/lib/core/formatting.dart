@@ -1,4 +1,7 @@
+import 'privacy.dart';
+
 String formatEuro(double value) {
+  if (PrivacyMode.hidden.value) return PrivacyMode.hiddenAmount;
   final parts = value.abs().toStringAsFixed(2).split('.');
   final whole = parts[0].replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
@@ -9,6 +12,7 @@ String formatEuro(double value) {
 }
 
 String formatSignedEuro(double value) {
+  if (PrivacyMode.hidden.value) return PrivacyMode.hiddenAmount;
   final sign = value < 0 ? '−' : '+';
   return '$sign${formatEuro(value.abs())}';
 }

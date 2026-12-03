@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
+import '../../core/privacy.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'afford_sheet.dart';
@@ -412,7 +413,7 @@ class _AlertRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final level = alert['level']?.toString() ?? 'info';
     final urgent = level == 'critical' || level == 'warning';
-    final message = alert['message']?.toString() ?? '';
+    final message = PrivacyMode.mask(alert['message']?.toString() ?? '');
     final actions = alert['actions'] is List
         ? (alert['actions'] as List).whereType<String>().toList()
         : const <String>[];
@@ -437,7 +438,7 @@ class _AlertRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    alert['title']?.toString() ?? 'Hinweis',
+                    PrivacyMode.mask(alert['title']?.toString() ?? 'Hinweis'),
                     style: textTheme.titleMedium,
                   ),
                   if (message.isNotEmpty) ...[

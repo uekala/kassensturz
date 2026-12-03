@@ -41,3 +41,6 @@ configuration:
   mobile_server_url:
     name: Server address for the mobile app
     description: HTTPS address without a path that is put into the pairing QR code, e.g. https://kassensturz-prod.example.ts.net. Leave empty to disable the QR code.
+  web_pin_reset:
+    name: Reset the web interface PIN
+    description: Only if the PIN is forgotten. Turn on and restart the app to remove the PIN; turn it off again afterwards, otherwise no new PIN can be set.
