@@ -1,7 +1,7 @@
 """Sparrate für Depot und VL – nur erfundene Daten."""
 from datetime import date, timedelta
 
-from kassensturz.util import add_months
+from kassensturz.util import add_months, month_end
 
 from kassensturz import analytics, ledger, services, sparrate
 
@@ -15,10 +15,27 @@ def _vl(client, **extra):
     return made.json()
 
 
-def test_rate_without_a_date_starts_on_the_first_of_next_month(client, db):
+def test_vl_without_a_date_starts_at_month_end(client, db):
+    """VL zieht der Arbeitgeber vom Gehalt ab, und das kommt zum Monatsende."""
     acc = _vl(client, saving_cents=4000)
-    assert (acc["saving_cents"], acc["saving_next"], acc["in_forecast"]) == (4000, NEXT_FIRST.isoformat(), 0)
+    end = month_end(TODAY)
+    expected = end if end > TODAY else month_end(add_months(end.replace(day=1), 1))
+    assert (acc["saving_cents"], acc["saving_next"], acc["in_forecast"]) == (4000, expected.isoformat(), 0)
     assert sparrate.apply(db, TODAY) == 0                       # noch nicht fällig
+
+
+def test_depot_without_a_date_starts_on_the_first_of_next_month(client):
+    acc = client.post("/api/accounts", json={"name": "Testdepot", "kind": "depot", "saving_cents": 27500}).json()
+    assert acc["saving_next"] == NEXT_FIRST.isoformat()
+
+
+def test_a_rate_at_month_end_stays_at_month_end(client, db):
+    aid = _vl(client, saving_cents=4000)["id"]
+    db.update("accounts", "id", aid, {"saving_next": "2026-11-30", "balance_cents": 100000, "balance_date": "2026-11-01"})
+
+    assert sparrate.apply(db, date(2027, 3, 1)) == 4
+    assert [v["on_date"] for v in ledger.valuations(db, aid)] == ["2026-11-30", "2026-12-31", "2027-01-31", "2027-02-28"]
+    assert db.scalar("SELECT saving_next FROM accounts WHERE id = ?", (aid,)) == "2027-03-31"
 
 
 def test_due_rate_raises_the_value_and_is_kept_in_the_history(client, db):

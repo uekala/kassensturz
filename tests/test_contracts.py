@@ -1,7 +1,8 @@
 from datetime import date, timedelta
 
-from kassensturz.contracts import deadline_for, detect
+from kassensturz.contracts import deadline_for, detect, next_after, paid_at_month_end, upcoming
 from kassensturz.db import now_iso
+from kassensturz.util import add_months, last_bank_day
 
 
 def _add_account(db):
@@ -141,3 +142,37 @@ def test_a_raise_becomes_the_salary_once_it_stays(db):
     _salaries(db, account_id, [245000] * 4 + [330000, 330000])   # großer Sprung, der bleibt
     detect(db)
     assert db.scalar("SELECT amount_cents FROM contracts WHERE key = 'name:musterstadt verwaltung:in'") == 330000
+
+
+def test_month_end_salary_is_expected_on_the_last_bank_day():
+    """Gehalt zum Monatsende: Der Termin rückt nicht von Monat zu Monat vor."""
+    monthly = "monatlich"
+    assert next_after(date(2026, 2, 27), monthly, True) == date(2026, 3, 31)      # Freitag vor dem 28.: wieder Monatsende
+    assert next_after(date(2026, 11, 30), monthly, True) == date(2026, 12, 30)    # Silvester buchen die Banken nicht
+    assert next_after(date(2026, 12, 30), monthly, True) == date(2027, 1, 29)     # 31.01.2027 ist ein Sonntag
+    assert next_after(date(2027, 2, 26), monthly, True) == date(2027, 3, 31)
+    assert next_after(date(2027, 12, 23), monthly, True) == date(2028, 1, 31)     # einmal früher: weiter Monatsende
+    assert next_after(date(2026, 2, 27), monthly) == date(2026, 3, 27)            # ohne Monatsende wie bisher
+
+    assert paid_at_month_end([date(2026, 9, 30), date(2026, 10, 30), date(2026, 11, 30)])
+    assert paid_at_month_end([date(2026, 10, 30), date(2026, 11, 30), date(2026, 12, 18)])
+    assert not paid_at_month_end([date(2026, 9, 15), date(2026, 10, 15), date(2026, 11, 16)])
+    assert not paid_at_month_end([date(2026, 9, 1), date(2026, 10, 1), date(2026, 11, 2)])
+
+
+def test_detected_month_end_salary_is_forecast_at_month_end(db):
+    """Gehalt kommt am Monatsletzten oder am Werktag davor; erwartet wird es zum nächsten Monatsende, nie am 1."""
+    account_id = _add_account(db)
+    today = date.today()
+    first = date(today.year, today.month, 1)
+    for day in (last_bank_day(add_months(first, -back)) for back in range(6, 0, -1)):
+        db.insert("transactions", {"account_id": account_id, "booking_date": day.isoformat(), "amount_cents": 358633,
+                                   "counterparty": "Musterstadt Verwaltung", "purpose": "Bezuege", "created": now_iso()})
+
+    detect(db)
+
+    salary = db.one("SELECT * FROM contracts WHERE key = 'name:musterstadt verwaltung:in'")
+    assert salary["next_due"] == last_bank_day(first).isoformat()
+    coming = [u["date"] for u in upcoming(db, today, today + timedelta(days=95)) if u["key"] == salary["key"] and not u["overdue"]]
+    assert coming and all(date.fromisoformat(d) == last_bank_day(date.fromisoformat(d)) for d in coming)
+    assert not any(d.endswith("-01") for d in coming)

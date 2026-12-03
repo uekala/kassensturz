@@ -127,6 +127,44 @@ def month_start(d: date) -> date:
     return date(d.year, d.month, 1)
 
 
+def _easter(year: int) -> date:
+    """Ostersonntag nach der Gaußschen Osterformel (gregorianisch)."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    m = (32 + 2 * e + 2 * i - h - k) % 7
+    n = (a + 11 * h + 22 * m) // 451
+    month = (h + m - 7 * n + 114) // 31
+    day = (h + m - 7 * n + 114) % 31 + 1
+    return date(year, month, day)
+
+
+def is_bank_day(d: date) -> bool:
+    """Ob Banken in Deutschland an diesem Tag Überweisungen gutschreiben.
+
+    Wochenende, Neujahr, Karfreitag, Ostermontag, 1. Mai, Heiligabend, beide Weihnachtstage und Silvester nicht."""
+    if d.weekday() >= 5 or (d.month, d.day) in ((1, 1), (5, 1), (12, 24), (12, 25), (12, 26), (12, 31)):
+        return False
+    easter = _easter(d.year)
+    return d not in (easter - timedelta(days=2), easter + timedelta(days=1))
+
+
+def last_bank_day(d: date) -> date:
+    """Der letzte Bankarbeitstag im Monat von ``d``: Dann kommt ein Gehalt, das „zum Monatsende“ gezahlt wird."""
+    day = month_end(d)
+    while not is_bank_day(day):
+        day -= timedelta(days=1)
+    return day
+
+
+def at_month_end(d: date) -> bool:
+    """Ob ``d`` der letzte Bankarbeitstag oder der letzte Kalendertag seines Monats ist."""
+    return d >= last_bank_day(d)
+
+
 def daterange(a: date, b: date):
     d = a
     while d <= b:
