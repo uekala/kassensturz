@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.97
+
+- Zwei Adressen für die Handy-App: Neue Option `mobile_server_url_intern` für eine HTTPS-Adresse im Heimnetz. Sie
+  steht zusätzlich im QR-Code zum Koppeln. Die App nimmt im WLAN die interne und über mobile Daten die externe
+  Adresse und wechselt selbst, wenn eine nicht antwortet. In der App lässt sie sich unter *Mehr* auch von Hand
+  eintragen.
+
 ## 0.3.96
 
 - Kalendermonat oder Gehaltsmonat: Neuer Schalter unter *Einstellungen → Monat rechnen nach*. Im Gehaltsmonat läuft

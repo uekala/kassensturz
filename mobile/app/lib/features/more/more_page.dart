@@ -32,6 +32,9 @@ class MorePage extends StatefulWidget {
 class _MorePageState extends State<MorePage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _server;
+
+  /// Interne Adresse aus dem gescannten Kopplungscode.
+  String? _scannedInternal;
   late final TextEditingController _secret;
   late final TextEditingController _device;
   bool _updateCheck = true;
@@ -106,6 +109,7 @@ class _MorePageState extends State<MorePage> {
       final payload = MobilePairingPayload.fromRawValue(rawValue);
       _server.text = payload.serverUrl;
       _secret.text = payload.pairingSecret;
+      _scannedInternal = payload.internalUrl;
       FocusScope.of(context).unfocus();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -127,11 +131,56 @@ class _MorePageState extends State<MorePage> {
       serverUrl: _server.text,
       pairingSecret: _secret.text,
       deviceName: _device.text,
+      internalUrl: _scannedInternal,
     );
     if (result && mounted) {
       _secret.clear();
       FocusScope.of(context).unfocus();
     }
+  }
+
+  Future<void> _editInternal() async {
+    final controller = TextEditingController(
+      text: widget.controller.session?.internalUrl ?? '',
+    );
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Interne Adresse'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'HTTPS-Adresse, unter der Kassensturz im Heimnetz erreichbar ist, '
+              'z. B. über deinen Reverse-Proxy. Im WLAN nimmt die App diese, '
+              'über mobile Daten die externe. Ist eine nicht erreichbar, '
+              'wechselt sie von selbst. Leer lassen zum Entfernen.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'https://…'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    await widget.controller.setInternalUrl(value);
   }
 
   Future<void> _disconnect() async {
@@ -196,6 +245,21 @@ class _MorePageState extends State<MorePage> {
                   : null,
               onLogout: connected && !state.isBusy ? _disconnect : null,
             ),
+            if (connected) ...[
+              const SizedBox(height: 10),
+              _InfoTile(
+                icon: Icons.home_outlined,
+                title: 'Interne Adresse (Heimnetz)',
+                subtitle: session?.internalUrl == null
+                    ? 'Nicht eingetragen – tippen zum Eintragen. Die Adresse oben gilt für unterwegs.'
+                    : [
+                        session!.internalUrl!,
+                        if (state.activeAddressLabel.isNotEmpty)
+                          'Gerade aktiv: ${state.activeAddressLabel}',
+                      ].join('\n'),
+                onTap: state.isBusy ? null : _editInternal,
+              ),
+            ],
             if (!connected) ...[
               const SizedBox(height: 22),
               _sectionTitle(context, 'MIT DEINEM SERVER VERBINDEN'),

@@ -141,9 +141,12 @@ def _auth_service() -> MobileAuthService:
     return MobileAuthService(get_db())
 
 
-def _configured_mobile_server_url() -> str | None:
-    """Return a strict HTTPS origin configured for mobile pairing QR codes."""
-    value = options.load().get("mobile_server_url", "")
+def _configured_mobile_server_url(key: str = "mobile_server_url") -> str | None:
+    """Return a strict HTTPS origin configured for mobile pairing QR codes.
+
+    With ``key="mobile_server_url_intern"`` the optional address on the home network.
+    """
+    value = options.load().get(key, "") or ""
     if not isinstance(value, str):
         raise ValueError("Mobile server URL must be a string.")
     value = value.strip()
@@ -337,15 +340,27 @@ async def create_pairing(request: Request):
             headers={"Retry-After": "300"},
         )
 
+    # Eine ungültige interne Adresse verhindert das Koppeln nicht; sie fehlt dann im Code.
+    try:
+        internal_url = _configured_mobile_server_url("mobile_server_url_intern")
+    except ValueError:
+        internal_url = None
+    if internal_url == server_url:
+        internal_url = None
+
     response = {**pairing, "server_url": server_url, "person_id": person_id}
     if server_url is not None:
+        qr_content = {
+            "type": "kassensturz-pairing",
+            "version": 1,
+            "server_url": server_url,
+            "pairing_secret": pairing["pairing_secret"],
+        }
+        if internal_url is not None:
+            qr_content["server_url_intern"] = internal_url
+            response["server_url_intern"] = internal_url
         qr_payload = json.dumps(
-            {
-                "type": "kassensturz-pairing",
-                "version": 1,
-                "server_url": server_url,
-                "pairing_secret": pairing["pairing_secret"],
-            },
+            qr_content,
             ensure_ascii=False,
             separators=(",", ":"),
         )

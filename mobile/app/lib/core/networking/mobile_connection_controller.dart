@@ -112,6 +112,34 @@ class MobileConnectionController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String? get statusMessage => _statusMessage;
   bool get isConnected => _session != null;
+
+  /// „Heimnetz“ oder „Unterwegs“, sobald mit zwei Adressen eine geantwortet hat.
+  String get activeAddressLabel {
+    final internal = _session?.internalUrl;
+    final active = _apiClient.addresses.active;
+    if (internal == null || active == null) return '';
+    return active == internal ? 'Heimnetz' : 'Unterwegs';
+  }
+
+  /// Trägt die interne Adresse im Heimnetz ein; leer entfernt sie.
+  Future<bool> setInternalUrl(String value) async {
+    _errorMessage = null;
+    _statusMessage = null;
+    try {
+      _session = await _apiClient.setInternalUrl(value);
+      _statusMessage = _session?.internalUrl == null
+          ? 'Interne Adresse entfernt.'
+          : 'Interne Adresse gespeichert.';
+      _notifyIfMounted();
+      await _synchronize();
+      return true;
+    } catch (error) {
+      _errorMessage = describeMobileError(error);
+      return false;
+    } finally {
+      _notifyIfMounted();
+    }
+  }
   Map<String, dynamic>? get overviewData => _overview;
   List<Map<String, dynamic>> get transactionItems {
     final items = _transactionPage?['items'];
@@ -559,6 +587,7 @@ class MobileConnectionController extends ChangeNotifier {
     required String serverUrl,
     required String pairingSecret,
     required String deviceName,
+    String? internalUrl,
   }) async {
     _isBusy = true;
     _errorMessage = null;
@@ -569,6 +598,7 @@ class MobileConnectionController extends ChangeNotifier {
         serverUrl: serverUrl,
         pairingSecret: pairingSecret,
         deviceName: deviceName,
+        internalUrl: internalUrl,
       );
       _unreachable = false;
       _statusMessage = 'Gerät wurde sicher mit Kassensturz gekoppelt.';

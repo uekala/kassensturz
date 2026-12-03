@@ -473,6 +473,57 @@ def test_mobile_pairing_returns_svg_qr_for_configured_https_origin(
     assert result["pairing_secret"] not in result["server_url"]
 
 
+def test_pairing_qr_carries_internal_address_when_configured(db, monkeypatch):
+    import json
+
+    from kassensturz import mobile_api
+
+    reset_mobile_guards(monkeypatch)
+    monkeypatch.setattr(
+        mobile_api.options,
+        "load",
+        lambda: {
+            "mobile_server_url": "https://green.example.ts.net",
+            "mobile_server_url_intern": "https://kassensturz.lan:8443/",
+        },
+    )
+    captured = {}
+    original_generator = mobile_api._pairing_qr_svg_base64
+
+    def capture_payload(payload):
+        captured["payload"] = payload
+        return original_generator(payload)
+
+    monkeypatch.setattr(mobile_api, "_pairing_qr_svg_base64", capture_payload)
+    with https_client() as client:
+        response = client.post("/api/mobile/pairings")
+
+    assert response.status_code == 201
+    assert response.json()["server_url_intern"] == "https://kassensturz.lan:8443"
+    qr_payload = json.loads(captured["payload"])
+    assert qr_payload["server_url_intern"] == "https://kassensturz.lan:8443"
+    assert qr_payload["server_url"] == "https://green.example.ts.net"
+
+
+def test_pairing_qr_skips_invalid_internal_address(db, monkeypatch):
+    from kassensturz import mobile_api
+
+    reset_mobile_guards(monkeypatch)
+    monkeypatch.setattr(
+        mobile_api.options,
+        "load",
+        lambda: {
+            "mobile_server_url": "https://green.example.ts.net",
+            "mobile_server_url_intern": "http://192.168.1.5:8099",
+        },
+    )
+    with https_client() as client:
+        response = client.post("/api/mobile/pairings")
+
+    assert response.status_code == 201
+    assert "server_url_intern" not in response.json()
+
+
 def test_pairing_qr_is_omitted_when_mobile_server_url_is_unconfigured(
     db, monkeypatch
 ):
