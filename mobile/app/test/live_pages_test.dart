@@ -330,7 +330,7 @@ void main() {
     put = transport.requests.lastWhere((r) => r.method == 'PUT');
     expect(jsonDecode(put.body!), {'limit_cents': null});
 
-    await tester.tap(find.text('Budget anlegen'));
+    await tester.tap(find.text('Anlegen').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
