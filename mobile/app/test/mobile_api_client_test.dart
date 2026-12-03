@@ -47,7 +47,9 @@ Map<String, dynamic> tokenResponse({String? access, String? refresh}) => {
 
 MobileSession session() => MobileSession.fromPairResponse(
   serverUrl: 'https://kassensturz.example.ts.net',
-  now: DateTime.utc(2026, 11, 3, 12),
+  // Gestern gekoppelt: Der Zugangstoken ist abgelaufen, der Erneuerungstoken (30 Tage) noch gültig.
+  // Ein festes Datum lief am 03.12.2026 ab und ließ die Erneuerung scheitern.
+  now: DateTime.now().toUtc().subtract(const Duration(days: 1)),
   response: {
     'device': {'id': 'device-1', 'name': 'Testgerät'},
     ...tokenResponse(),
