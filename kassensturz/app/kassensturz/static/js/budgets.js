@@ -33,17 +33,19 @@ export function reviewHtml(r) {
 }
 
 export async function renderBudgets(view, params, seq) {
-  const month = params.month || todayIso().slice(0, 7);
+  // Ohne Monat entscheidet der Server, welcher läuft: Im Gehaltsmonat beginnt er schon mit dem Gehaltseingang.
+  const asked = params.month || "";
   // Haushalt (gemeinsame Konten) oder die eigenen Budgets einer Person auf ihren eigenen Konten
   const person = store.persons.find((p) => String(p.id) === params.person) || null;
   const split = store.accounts.some((a) => a.owner_person_id);
-  const [data, stats, plan, projects] = await Promise.all([api("budgets?month=" + month + (person ? "&person=" + person.id : "")), api("stats?month=" + month), api("goals"), api("projects")]);
+  const [data, stats, plan, projects] = await Promise.all([api("budgets?month=" + asked + (person ? "&person=" + person.id : "")), api("stats?month=" + asked), api("goals"), api("projects")]);
   if (seq !== renderSeq) return;
+  const month = data.stats.month;
   const here = (extra) => ({ month, ...(person ? { person: String(person.id) } : {}), ...extra });
   const [y, m] = month.split("-").map(Number);
   const prev = new Date(y, m - 2, 1), next = new Date(y, m, 1);
   const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const isCurrent = month === todayIso().slice(0, 7);
+  const isCurrent = month === (stats.history.at(-1) || {}).month;
   const st = data.stats;
   const maxCat = Math.max(1, ...st.breakdown.map((b) => b.cents));
   const withBudget = new Set(data.budgets.map((b) => b.category_id));
@@ -55,7 +57,7 @@ export async function renderBudgets(view, params, seq) {
     toast(items.length === 1 ? "Budget gespeichert" : `${items.length} Budgets gespeichert`); rerender();
   };
   view.innerHTML = html`
-    <div class="page-head"><h1>${fmtMonth.format(new Date(y, m - 1, 1))}</h1>
+    <div class="page-head"><h1>${fmtMonth.format(new Date(y, m - 1, 1))}${st.basis === "salary" ? html` <span class="small muted" style="font-weight:400">Gehaltsmonat ${dShort(st.start)} bis ${dShort(st.end)}</span>` : ""}</h1>
       <div class="segmented"><button id="b-prev"><span aria-hidden="true">‹ </span>${fmtMonth.format(prev).split(" ")[0]}<span class="sr-only"> (Vormonat)</span></button>
       ${!isCurrent ? html`<button id="b-next">${fmtMonth.format(next).split(" ")[0]}<span class="sr-only"> (Folgemonat)</span><span aria-hidden="true"> ›</span></button>` : ""}</div>
       <span><button class="link-btn" id="b-year">Jahresrückblick ${y}</button>

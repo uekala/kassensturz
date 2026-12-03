@@ -19,7 +19,7 @@ from datetime import date
 
 from . import ledger
 from .db import Database
-from .util import add_months
+from .util import add_months, month_end
 
 KINDS = ("depot", "vl")
 MAX_CENTS = 1_000_000  # 10.000 € im Monat
@@ -31,8 +31,21 @@ class SavingError(ValueError):
     """Die Angaben zur Sparrate passen nicht."""
 
 
-def _first_of_next_month(today: date) -> date:
+def _default_next(kind: str, today: date) -> date:
+    """Ohne Datum: VL zum Monatsende, denn der Arbeitgeber zieht sie vom Gehalt ab, das zum Monatsende kommt.
+    Ein Depot-Sparplan zum Ersten des nächsten Monats."""
+    if kind == "vl":
+        end = month_end(today)
+        return end if today < end else month_end(add_months(end.replace(day=1), 1))
     return add_months(today.replace(day=1), 1)
+
+
+def _step(first: date, months: int) -> date:
+    """Der Termin ``months`` Monate nach ``first``. Liegt ``first`` auf dem Monatsletzten, bleibt es beim
+    Monatsletzten: auf den 30. November folgt der 31. Dezember, nicht der 30."""
+    if first == month_end(first):
+        return month_end(add_months(first.replace(day=1), months))
+    return add_months(first, months)
 
 
 def rules(existing: dict | None, data: dict, today: date | None = None) -> dict:
@@ -55,7 +68,7 @@ def rules(existing: dict | None, data: dict, today: date | None = None) -> dict:
         return data
     wanted = (data["saving_next"] or "").strip() if "saving_next" in data else (existing.get("saving_next") or "")
     if not wanted:
-        day = _first_of_next_month(today)
+        day = _default_next(kind, today)
     else:
         try:
             day = date.fromisoformat(wanted)
@@ -97,6 +110,6 @@ def apply(db: Database, today: date | None = None) -> int:
                     ledger.record_valuation(db, found["id"], value, iso)
                     added += 1
                 step += 1
-                day = add_months(first, step)
+                day = _step(first, step)
             db.update("accounts", "id", found["id"], {"balance_cents": value, "balance_date": anchor, "saving_next": day.isoformat()})
     return added
