@@ -287,16 +287,19 @@ class _AccountPanel extends StatelessWidget {
     final previous = account['previous_value_cents'];
     final previousDate = _string(account['previous_value_date'], '');
     final due = _string(account['matures_on'], '');
+    final change = previous is int && previousDate.isNotEmpty;
+    // Bei Depot, Festgeld und Kredit sagt die Veränderung schon, wie alt der
+    // Wert ist; das Laufzeitende eines Kredits steht in seinem Tilgungsplan.
     final detail = [
       _typeLabels[type] ?? 'Konto',
       if (showOwnership) _ownershipLabel(account['ownership']),
-      if (date.isNotEmpty && !_isFresh(date)) 'Stand ${formatShortDate(date)}',
-      if (previous is int && previousDate.isNotEmpty)
+      if (date.isNotEmpty && !_isFresh(date) && !change)
+        'Stand ${formatShortDate(date)}',
+      if (change)
         '${formatSignedEuro((balance - previous) / 100)} seit '
             '${formatShortDate(previousDate)}',
-      if (due.isNotEmpty)
-        '${type == 'kredit' ? 'läuft bis' : 'fällig am'} '
-            '${formatShortDate(due)}',
+      if (due.isNotEmpty && type != 'kredit')
+        'fällig am ${formatShortDate(due)}',
       if (!known)
         type == 'kredit'
             ? 'Restschuld fehlt'
@@ -465,9 +468,19 @@ class ServerBudgetPage extends StatelessWidget {
               message: controller.financeError,
               onRetry: controller.loadFinancialData,
             )
-          else if (budgets.isEmpty)
+          else ...[
+            SectionTitle(
+              'Budgets',
+              action: controller.canEditBudgets ? 'Anlegen' : null,
+              onAction: controller.canEditBudgets
+                  ? () => showBudgetEditor(context, controller: controller)
+                  : null,
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (data != null && budgets.isEmpty)
             const QuietMessage('Noch keine Budgets.')
-          else
+          else if (data != null)
             for (final budget in budgets)
               _BudgetBlock(
                 budget: budget,
@@ -481,18 +494,14 @@ class ServerBudgetPage extends StatelessWidget {
                       )
                     : null,
               ),
-          if (controller.canEditBudgets && data != null) ...[
-            const SizedBox(height: 4),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  showBudgetEditor(context, controller: controller),
-              icon: const Icon(Icons.add),
-              label: const Text('Budget anlegen'),
-            ),
-          ],
           if (split && controller.canEditOwnBudgets && data != null) ...[
             const SizedBox(height: 22),
-            Text('Nur für dich', style: textTheme.titleMedium),
+            SectionTitle(
+              'Nur für dich',
+              action: 'Anlegen',
+              onAction: () =>
+                  showBudgetEditor(context, controller: controller, own: true),
+            ),
             const SizedBox(height: 4),
             Text(
               'Diese Budgets zählen nur Ausgaben von deinen eigenen Konten.',
@@ -511,13 +520,6 @@ class ServerBudgetPage extends StatelessWidget {
                   own: true,
                 ),
               ),
-            const SizedBox(height: 4),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  showBudgetEditor(context, controller: controller, own: true),
-              icon: const Icon(Icons.add),
-              label: const Text('Eigenes Budget anlegen'),
-            ),
           ],
           if (controller.financeError != null && data != null) ...[
             const SizedBox(height: 8),
@@ -577,16 +579,17 @@ class _BudgetBlock extends StatelessWidget {
             ),
             const SizedBox(height: 7),
             ThickBar(value: progress, over: over),
-            const SizedBox(height: 6),
-            Text(
-              over
-                  ? '${formatEuro(left.abs() / 100)} über dem Budget'
-                  : '${formatEuro(left / 100)} übrig',
-              style: textTheme.bodySmall?.copyWith(
-                color: over ? klar.warn : klar.mutedInk,
-                fontWeight: over ? FontWeight.w600 : FontWeight.w400,
+            // Der Rest ergibt sich aus „von“; nur das Überziehen bekommt eine Zeile.
+            if (over) ...[
+              const SizedBox(height: 6),
+              Text(
+                '${formatEuro(left.abs() / 100)} über dem Budget',
+                style: textTheme.bodySmall?.copyWith(
+                  color: klar.warn,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
