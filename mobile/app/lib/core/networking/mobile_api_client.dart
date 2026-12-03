@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'address_choice.dart';
 import 'mobile_session.dart';
 import 'mobile_session_store.dart';
 
@@ -64,15 +65,18 @@ class IoMobileTransport implements MobileTransport, MobileBinaryTransport {
   IoMobileTransport({
     Duration timeout = const Duration(seconds: 15),
     Duration fileTimeout = const Duration(seconds: 60),
+    Duration? connectTimeout,
     int maximumResponseBytes = 1024 * 1024,
   }) : _timeout = timeout,
+       _connectTimeout = connectTimeout ?? timeout,
        _fileTimeout = fileTimeout,
        _maximumResponseBytes = maximumResponseBytes {
-    _client.connectionTimeout = timeout;
+    _client.connectionTimeout = _connectTimeout;
   }
 
   final HttpClient _client = HttpClient();
   final Duration _timeout;
+  final Duration _connectTimeout;
   final Duration _fileTimeout;
   final int _maximumResponseBytes;
 
@@ -138,7 +142,7 @@ class IoMobileTransport implements MobileTransport, MobileBinaryTransport {
 
     late final HttpClientRequest request;
     try {
-      request = await _client.openUrl(method, uri).timeout(_timeout);
+      request = await _client.openUrl(method, uri).timeout(_connectTimeout);
     } on Object catch (error) {
       throw _networkFailure(error, requestSent: false);
     }
@@ -193,6 +197,89 @@ class IoMobileTransport implements MobileTransport, MobileBinaryTransport {
   void close() => _client.close(force: true);
 }
 
+/// Schickt Anfragen an die interne Adresse im Heimnetz oder an die externe
+/// für unterwegs, je nachdem, was [AddressChoice] für das aktuelle Netz
+/// vorschlägt. Gewechselt wird nur, wenn keine Verbindung zustande kam, der
+/// Server die Anfrage also nicht bekommen haben kann.
+class FailoverMobileTransport implements MobileTransport, MobileBinaryTransport {
+  FailoverMobileTransport(
+    this._inner, {
+    required this.addresses,
+    MobileTransport? internalTransport,
+  }) : _internalTransport = internalTransport ?? _inner;
+
+  final MobileTransport _inner;
+  final MobileTransport _internalTransport;
+  final AddressChoice addresses;
+
+  Future<T> _each<T>(
+    Uri uri,
+    Future<T> Function(MobileTransport transport, Uri uri) attempt,
+  ) async {
+    final origins = await addresses.order(uri.origin);
+    MobileNetworkException? last;
+    for (final origin in origins) {
+      final internal = addresses.isInternal(origin);
+      try {
+        final result = await attempt(
+          internal ? _internalTransport : _inner,
+          withOrigin(uri, origin),
+        );
+        addresses.succeeded(origin);
+        return result;
+      } on MobileNetworkException catch (error) {
+        if (error.requestSent) rethrow;
+        addresses.failed(origin);
+        last = error;
+      }
+    }
+    throw last!;
+  }
+
+  @override
+  Future<MobileHttpResponse> send({
+    required String method,
+    required Uri uri,
+    required Map<String, String> headers,
+    String? body,
+  }) => _each(
+    uri,
+    (transport, target) => transport.send(
+      method: method,
+      uri: target,
+      headers: headers,
+      body: body,
+    ),
+  );
+
+  @override
+  Future<MobileBinaryResponse> sendBinary({
+    required String method,
+    required Uri uri,
+    required Map<String, String> headers,
+    required int maximumResponseBytes,
+    Uint8List? body,
+  }) => _each(uri, (transport, target) {
+    final Object binary = transport;
+    if (binary is! MobileBinaryTransport) {
+      throw const FormatException('Diese Verbindung überträgt keine Dateien.');
+    }
+    return binary.sendBinary(
+      method: method,
+      uri: target,
+      headers: headers,
+      maximumResponseBytes: maximumResponseBytes,
+      body: body,
+    );
+  });
+
+  @override
+  void close() {
+    _inner.close();
+    if (!identical(_internalTransport, _inner)) _internalTransport.close();
+  }
+}
+
 class MobileApiException implements Exception {
   const MobileApiException({
     required this.statusCode,
@@ -221,17 +308,60 @@ class MobileApiClient {
   MobileApiClient({
     required MobileSessionStore sessionStore,
     MobileTransport? transport,
+    MobileTransport? internalTransport,
+    AddressChoice? addresses,
     Duration refreshRetryDelay = const Duration(seconds: 2),
+  }) : this._(
+         sessionStore: _AddressTrackingStore(
+           sessionStore,
+           addresses ?? AddressChoice(),
+         ),
+         transport: transport,
+         internalTransport: internalTransport,
+         refreshRetryDelay: refreshRetryDelay,
+       );
+
+  MobileApiClient._({
+    required _AddressTrackingStore sessionStore,
+    MobileTransport? transport,
+    MobileTransport? internalTransport,
+    required Duration refreshRetryDelay,
   }) : _sessionStore = sessionStore,
-       _transport = transport ?? IoMobileTransport(),
+       _transport = FailoverMobileTransport(
+         transport ?? IoMobileTransport(),
+         addresses: sessionStore.addresses,
+         internalTransport:
+             internalTransport ??
+             (transport == null
+                 ? IoMobileTransport(connectTimeout: _internalConnectTimeout)
+                 : null),
+       ),
        _refreshRetryDelay = refreshRetryDelay;
 
-  final MobileSessionStore _sessionStore;
+  /// Im Heimnetz antwortet der Server sofort; wer länger wartet, ist woanders.
+  static const _internalConnectTimeout = Duration(seconds: 4);
+
+  final _AddressTrackingStore _sessionStore;
   final MobileTransport _transport;
   final Duration _refreshRetryDelay;
   Future<MobileSession>? _refreshInFlight;
 
+  /// Interne und externe Adresse und welche gerade benutzt wird.
+  AddressChoice get addresses => _sessionStore.addresses;
+
   Future<MobileSession?> loadSession() => _sessionStore.read();
+
+  /// Trägt die interne Adresse im Heimnetz ein; leer entfernt sie.
+  Future<MobileSession> setInternalUrl(String value) async {
+    final current = await _sessionStore.read();
+    if (current == null) throw const MobileSessionExpiredException();
+    final clean = value.trim().isEmpty
+        ? null
+        : MobileSession.normalizeServerUrl(value);
+    final updated = current.withInternalUrl(clean);
+    await _sessionStore.write(updated);
+    return updated;
+  }
 
   /// Entfernt eine gespeicherte Sitzung, die sich nicht mehr lesen oder nutzen lässt.
   Future<void> discardSession() => _sessionStore.clear();
@@ -240,6 +370,7 @@ class MobileApiClient {
     required String serverUrl,
     required String pairingSecret,
     required String deviceName,
+    String? internalUrl,
   }) async {
     final baseUrl = MobileSession.normalizeServerUrl(serverUrl);
     final secret = pairingSecret.trim();
@@ -256,6 +387,7 @@ class MobileApiClient {
     final session = MobileSession.fromPairResponse(
       serverUrl: baseUrl,
       response: response,
+      internalUrl: internalUrl,
     );
     await _sessionStore.write(session);
     return session;
@@ -1126,4 +1258,36 @@ class MobileApiClient {
   }
 
   void close() => _transport.close();
+}
+
+/// Hält [AddressChoice] auf dem Stand der gespeicherten Sitzung.
+class _AddressTrackingStore implements MobileSessionStore {
+  _AddressTrackingStore(this._inner, this.addresses);
+
+  final MobileSessionStore _inner;
+  final AddressChoice addresses;
+
+  void _track(MobileSession? session) => addresses.use(
+    external: session?.serverUrl,
+    internal: session?.internalUrl,
+  );
+
+  @override
+  Future<MobileSession?> read() async {
+    final session = await _inner.read();
+    _track(session);
+    return session;
+  }
+
+  @override
+  Future<void> write(MobileSession session) async {
+    await _inner.write(session);
+    _track(session);
+  }
+
+  @override
+  Future<void> clear() async {
+    await _inner.clear();
+    _track(null);
+  }
 }

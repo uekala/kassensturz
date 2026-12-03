@@ -1,5 +1,13 @@
 # Änderungen der Mobile-App
 
+## 0.3.54
+
+- Zwei Adressen: Neben der externen Adresse für unterwegs lässt sich unter *Mehr* eine interne Adresse fürs Heimnetz
+  eintragen. Steht sie im QR-Code des Servers, übernimmt die App sie beim Koppeln.
+- Die App erkennt selbst, welche passt: im WLAN zuerst die interne, über mobile Daten die externe. Antwortet eine nicht,
+  nimmt sie die andere; gewechselt wird nur, solange die Anfrage den Server noch nicht erreicht hat. Unter *Mehr* steht,
+  welche gerade aktiv ist.
+
 ## 0.3.53
 
 - Planung: Eine Budgetzeile nennt nur noch „ausgegeben von Budget“; die Zeile „… übrig“ darunter entfällt, nur ein

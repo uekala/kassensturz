@@ -10,9 +10,14 @@ class MobileSession {
     required this.refreshToken,
     required this.accessExpiresAt,
     required this.refreshExpiresAt,
+    this.internalUrl,
   });
 
+  /// Externe Adresse, über die gekoppelt wurde (unterwegs, z. B. Tailscale).
   final String serverUrl;
+
+  /// Optionale interne Adresse im Heimnetz, ebenfalls HTTPS.
+  final String? internalUrl;
   final String deviceId;
   final String deviceName;
   final String accessToken;
@@ -41,6 +46,7 @@ class MobileSession {
   factory MobileSession.fromPairResponse({
     required String serverUrl,
     required Map<String, dynamic> response,
+    String? internalUrl,
     DateTime? now,
   }) {
     final device = response['device'];
@@ -78,6 +84,9 @@ class MobileSession {
       refreshToken: refreshToken,
       accessExpiresAt: issuedAt.add(Duration(seconds: accessSeconds)),
       refreshExpiresAt: issuedAt.add(Duration(seconds: refreshSeconds)),
+      internalUrl: internalUrl == null || internalUrl.isEmpty
+          ? null
+          : normalizeServerUrl(internalUrl),
     );
   }
 
@@ -94,6 +103,7 @@ class MobileSession {
     final refreshToken = value['refresh_token'];
     final accessExpiry = value['access_expires_at'];
     final refreshExpiry = value['refresh_expires_at'];
+    final internal = value['internal_url'];
     if (serverUrl is! String ||
         deviceId is! String ||
         deviceName is! String ||
@@ -111,6 +121,9 @@ class MobileSession {
       refreshToken: refreshToken,
       accessExpiresAt: DateTime.parse(accessExpiry).toUtc(),
       refreshExpiresAt: DateTime.parse(refreshExpiry).toUtc(),
+      internalUrl: internal is String && internal.isNotEmpty
+          ? normalizeServerUrl(internal)
+          : null,
     );
   }
 
@@ -122,7 +135,19 @@ class MobileSession {
     'refresh_token': refreshToken,
     'access_expires_at': accessExpiresAt.toUtc().toIso8601String(),
     'refresh_expires_at': refreshExpiresAt.toUtc().toIso8601String(),
+    'internal_url': ?internalUrl,
   });
+
+  MobileSession withInternalUrl(String? value) => MobileSession(
+    serverUrl: serverUrl,
+    deviceId: deviceId,
+    deviceName: deviceName,
+    accessToken: accessToken,
+    refreshToken: refreshToken,
+    accessExpiresAt: accessExpiresAt,
+    refreshExpiresAt: refreshExpiresAt,
+    internalUrl: value == null || value.isEmpty ? null : value,
+  );
 
   MobileSession withRotatedTokens({
     required String accessToken,
@@ -146,6 +171,7 @@ class MobileSession {
       refreshToken: refreshToken,
       accessExpiresAt: issuedAt.add(Duration(seconds: accessExpiresIn)),
       refreshExpiresAt: issuedAt.add(Duration(seconds: refreshExpiresIn)),
+      internalUrl: internalUrl,
     );
   }
 }

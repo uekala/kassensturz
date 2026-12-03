@@ -41,6 +41,9 @@ configuration:
   mobile_server_url:
     name: Server address for the mobile app
     description: HTTPS address without a path that is put into the pairing QR code, e.g. https://kassensturz-prod.example.ts.net. Leave empty to disable the QR code.
+  mobile_server_url_intern:
+    name: Internal server address for the mobile app
+    description: Optional. HTTPS address without a path under which the phone reaches Kassensturz on the home network, e.g. via a reverse proxy on the LAN. It is added to the QR code; on Wi-Fi the app uses this one, on mobile data the external address, and switches by itself if one does not answer. The proxy or client network must be allowed above.
   web_pin_reset:
     name: Reset the web interface PIN
     description: Only if the PIN is forgotten. Turn on and restart the app to remove the PIN; turn it off again afterwards, otherwise no new PIN can be set.

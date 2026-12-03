@@ -7,6 +7,7 @@ class MobilePairingPayload {
   const MobilePairingPayload({
     required this.serverUrl,
     required this.pairingSecret,
+    this.internalUrl,
   });
 
   static const type = 'kassensturz-pairing';
@@ -14,6 +15,9 @@ class MobilePairingPayload {
 
   final String serverUrl;
   final String pairingSecret;
+
+  /// Interne Adresse im Heimnetz, wenn der Server eine kennt.
+  final String? internalUrl;
 
   factory MobilePairingPayload.fromRawValue(String rawValue) {
     dynamic decoded;
@@ -43,9 +47,13 @@ class MobilePairingPayload {
       );
     }
 
+    final internal = decoded['server_url_intern'];
     return MobilePairingPayload(
       serverUrl: MobileSession.normalizeServerUrl(serverUrl),
       pairingSecret: pairingSecret,
+      internalUrl: internal is String && internal.trim().isNotEmpty
+          ? MobileSession.normalizeServerUrl(internal)
+          : null,
     );
   }
 }
