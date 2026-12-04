@@ -161,6 +161,7 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/contracts/{key:path}/cancellation-research"),
     ("POST", "/api/contracts/{key:path}/cancellation-source-check"),
     ("POST", "/api/letter"), ("POST", "/api/eb/auth"), ("POST", "/api/lock/unlock"), ("POST", "/api/lock/lock"), ("POST", "/api/v1/banks/renew"),
+    ("POST", "/api/v1/receipts/scan"),
 })
 
 _REQUEST: ContextVar[dict | None] = ContextVar("kassensturz_audit", default=None)

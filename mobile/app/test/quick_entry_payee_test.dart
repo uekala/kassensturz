@@ -171,6 +171,7 @@ void main() {
     expect(actions.items.map((i) => i.localizedTitle), [
       'Ausgabe eintragen',
       'Kontoauszug importieren',
+      'Kassenbon fotografieren',
       'Umsätze',
     ]);
 

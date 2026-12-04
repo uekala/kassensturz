@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
+import 'receipts_section.dart';
 
 /// Was nach dem Schließen des Schnell-Eintrags passieren soll.
-enum QuickEntryResult { saved, fullEditor }
+enum QuickEntryResult { saved, fullEditor, scan }
 
 /// Höchstens so viele Kategorien stehen als Knopf da; der Rest im Editor.
 const quickEntryCategoryCount = 8;
@@ -43,20 +44,47 @@ List<ServerCategory> quickEntryCategories(
 /// „Alle Angaben“ im vollständigen Editor.
 Future<QuickEntryResult?> showQuickEntrySheet(
   BuildContext context,
-  MobileConnectionController controller,
-) {
+  MobileConnectionController controller, {
+  int? amountCents,
+  String? where,
+  String? date,
+  PickedReceipt? receipt,
+}) {
   return showModalBottomSheet<QuickEntryResult>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => QuickEntrySheet(controller: controller),
+    builder: (_) => QuickEntrySheet(
+      controller: controller,
+      amountCents: amountCents,
+      where: where,
+      date: date,
+      receipt: receipt,
+    ),
   );
 }
 
 class QuickEntrySheet extends StatefulWidget {
-  const QuickEntrySheet({required this.controller, super.key});
+  const QuickEntrySheet({
+    required this.controller,
+    this.amountCents,
+    this.where,
+    this.date,
+    this.receipt,
+    super.key,
+  });
 
   final MobileConnectionController controller;
+
+  /// Vorgaben aus einem gelesenen Kassenbon.
+  final int? amountCents;
+  final String? where;
+
+  /// Tag im Format JJJJ-MM-TT; ohne Angabe heute.
+  final String? date;
+
+  /// Das Foto des Bons; es wird nach dem Speichern als Beleg angehängt.
+  final PickedReceipt? receipt;
 
   @override
   State<QuickEntrySheet> createState() => _QuickEntrySheetState();
@@ -78,6 +106,12 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
   @override
   void initState() {
     super.initState();
+    final cents = widget.amountCents;
+    if (cents != null && cents > 0) {
+      _amount.text =
+          '${cents ~/ 100},${(cents % 100).toString().padLeft(2, '0')}';
+    }
+    _where.text = widget.where ?? '';
     final accounts = widget.controller.manualAccounts;
     // Bargeld zuerst, weil es der häufigste Fall ist.
     final cash = accounts.where((a) => a.type == 'cash');
@@ -117,14 +151,33 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
       _saving = true;
       _error = null;
     });
-    final failure = await widget.controller.createTransaction({
+    final day = DateTime.tryParse(widget.date ?? '') ?? DateTime.now();
+    final created = await widget.controller.createTransactionWithId({
       'client_request_id': _requestId,
       'account_id': accountId,
-      'booking_date': formatIsoDate(DateTime.now()),
+      'booking_date': formatIsoDate(day),
       'amount_cents': -cents,
       'counterparty': where.isEmpty ? category.name : where,
       'category_id': category.id,
     });
+    final failure = created.error;
+    final receipt = widget.receipt;
+    if (failure == null && receipt != null && created.id != null) {
+      final attached = await widget.controller.addReceipt(
+        created.id!,
+        receipt.name,
+        receipt.bytes,
+      );
+      if (attached != null) {
+        if (!mounted) return;
+        // Der Umsatz ist gespeichert; nur der Beleg fehlt.
+        Navigator.of(context).pop(QuickEntryResult.saved);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('Beleg nicht angehängt: $attached')),
+        );
+        return;
+      }
+    }
     if (!mounted) return;
     if (failure == null) {
       Navigator.of(context).pop(QuickEntryResult.saved);
@@ -166,7 +219,27 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Ausgabe eintragen', style: textTheme.titleLarge),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Ausgabe eintragen', style: textTheme.titleLarge),
+                ),
+                if (widget.receipt == null && controller.canScanReceipts)
+                  IconButton(
+                    tooltip: 'Kassenbon fotografieren',
+                    onPressed: _saving
+                        ? null
+                        : () =>
+                              Navigator.of(context).pop(QuickEntryResult.scan),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                  ),
+              ],
+            ),
+            if (widget.receipt != null)
+              Text(
+                'Mit Foto vom Bon; es wird als Beleg angehängt.',
+                style: textTheme.bodySmall,
+              ),
             const SizedBox(height: 12),
             Center(child: Text('Betrag in Euro', style: textTheme.bodyMedium)),
             TextField(

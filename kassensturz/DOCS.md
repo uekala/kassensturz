@@ -647,6 +647,14 @@ Dafür einmal unter *Einstellungen* Name und Anschrift eintragen. Die Schreiben 
 
 In jeder Buchung gibt es den Abschnitt „Steuer und Belege“.
 
+**Kassenbon fotografieren** (Handy-App: Plus-Knopf → Kamera-Symbol, oder lange auf das App-Symbol drücken): Kassensturz
+liest Betrag, Datum und Geschäft vom Bon und sucht Buchungen über genau diesen Betrag zwei Tage vor bis sechs Tage nach dem
+Datum des Bons (Kartenzahlungen bucht die Bank oft später). Ein Tipp hängt das Foto als Beleg an. Gibt es keine passende
+Buchung, trägt *Als Bar-Ausgabe eintragen* den Bon mit Betrag, Datum und Geschäft auf ein Konto ohne Bankabruf ein, mit
+dem Foto als Beleg. Die Texterkennung (Tesseract, deutsch) läuft auf deinem Server; das Foto wird nur gespeichert, wenn du
+es anhängst. Gelesen wird die Endsumme (*Summe*, *Zu zahlen*, *Gesamt* …); bei einem unscharfen oder schiefen Foto
+lieber neu fotografieren.
+
 **Für die Steuererklärung** markiert die Buchung mit einer Art: Handwerkerleistung, haushaltsnahe Dienstleistung,
 Arbeitsmittel und Werbungskosten, Spende, Versicherung und Vorsorge, Krankheitskosten, Kinderbetreuung oder Sonstiges.
 Unter *Einstellungen → Steuer* sammelt Kassensturz die markierten Buchungen je Jahr, zeigt die Summe je Art und wie
