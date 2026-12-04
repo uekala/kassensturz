@@ -377,6 +377,43 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     }
 
 
+def spend_cents(e: dict) -> int | None:
+    """Was ein Eintrag zu den Ausgaben beiträgt: positiv für eine Ausgabe, negativ für eine Erstattung.
+
+    Eine Gutschrift in einer Ausgaben-Kategorie ist eine Erstattung, etwa eine Retoure unter „Kleidung“: Sie mindert
+    die Ausgaben dieser Kategorie, statt als Einnahme zu zählen. ``None`` heißt Einnahme (oder gar nichts)."""
+    cents = e["amount_cents"]
+    if cents < 0:
+        return -cents
+    if cents > 0 and e.get("cat_kind") == "expense":
+        return -cents
+    return None
+
+
+def flows(es) -> tuple[int, dict]:
+    """Einnahmen und Ausgaben je Kategorie, ohne Umbuchungen.
+
+    Erstattungen mindern ihre Kategorie höchstens bis auf null; was darüber hinausgeht, etwa weil der Kauf im Monat
+    davor lag, zählt als Einnahme. So bleiben Ausgaben und Kategorien nie negativ."""
+    income = 0
+    by_cat: dict = defaultdict(int)
+    for e in es:
+        if e["is_transfer"]:
+            continue
+        spent = spend_cents(e)
+        if spent is None:
+            income += max(e["amount_cents"], 0)
+        else:
+            by_cat[e["category_id"]] += spent
+    for cid, cents in list(by_cat.items()):
+        if cents < 0:
+            income += -cents
+            del by_cat[cid]
+        elif cents == 0:
+            del by_cat[cid]
+    return income, dict(by_cat)
+
+
 def category_tree(db: Database) -> tuple[dict, dict]:
     cats = {c["id"]: c for c in db.query("SELECT * FROM categories")}
     top = {}
@@ -396,11 +433,12 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
     cats, top = category_tree(db)
     spent = defaultdict(int)
     for e in sharing.spending(db, start.isoformat(), end.isoformat()):
-        if e["is_transfer"] or e["amount_cents"] >= 0 or not e["category_id"]:
+        cents = spend_cents(e)
+        if e["is_transfer"] or cents is None or not e["category_id"]:
             continue
-        spent[e["category_id"]] += -e["amount_cents"]
+        spent[e["category_id"]] += cents
         if top.get(e["category_id"]) != e["category_id"]:
-            spent[("top", top.get(e["category_id"]))] += -e["amount_cents"]
+            spent[("top", top.get(e["category_id"]))] += cents
     days = (end - start).days + 1
     pace = min(max((on - start).days + 1, 0), days) / days
     out = []
@@ -408,7 +446,8 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
         b = c["budget_cents"] if limits is None else limits.get(cid)
         if not b:
             continue
-        s = spent.get(cid, 0) + (spent.get(("top", cid), 0) if top.get(cid) == cid else 0)
+        # Eine Erstattung kann den Verbrauch senken, aber nicht unter null.
+        s = max(0, spent.get(cid, 0) + (spent.get(("top", cid), 0) if top.get(cid) == cid else 0))
         ratio = s / b if b else 0
         state = "over" if ratio > 1 else ("warn" if ratio > max(0.8, pace + 0.1) else "ok")
         out.append({"category_id": cid, "name": c["name"], "budget_cents": b, "spent_cents": s, "left_cents": b - s,
@@ -421,20 +460,11 @@ def month_stats(db: Database, month: str) -> dict:
     """Einnahmen und Ausgaben eines Auswertungsmonats (Kalender- oder Gehaltsmonat, siehe ``periods``)."""
     start, end = periods.bounds(db, month)
     cats, top = category_tree(db)
-    inc = exp = 0
+    inc, by_cat = flows(sharing.spending(db, start.isoformat(), end.isoformat()))
+    exp = sum(by_cat.values())
     by_top = defaultdict(int)
-    by_cat = defaultdict(int)
-    for e in sharing.spending(db, start.isoformat(), end.isoformat()):
-        if e["is_transfer"]:
-            continue
-        if e["amount_cents"] > 0:
-            inc += e["amount_cents"]
-        else:
-            exp += -e["amount_cents"]
-            t = top.get(e["category_id"]) if e["category_id"] else None
-            by_top[t] += -e["amount_cents"]
-            by_cat[e["category_id"]] += -e["amount_cents"]
-    # Erstattungen mindern die Ausgaben ihrer Kategorie nicht – sie zählen als Einnahmen
+    for cid, cents in by_cat.items():
+        by_top[top.get(cid) if cid else None] += cents
     breakdown = []
     for t, cents in sorted(by_top.items(), key=lambda x: -x[1]):
         children = [{"category_id": cid, "name": cats[cid]["name"] if cid in cats else "Ohne Kategorie", "cents": v}
@@ -453,17 +483,16 @@ def monthly_totals(db: Database, months: int = 12) -> list[dict]:
     # Die Grenzen jedes Monats einmal bestimmen; im Gehaltsmonat hängen sie am Gehaltseingang.
     edges = [(periods.bounds(db, k), k) for k in labels]
     start = edges[0][0][0]
+    per_month: dict = defaultdict(list)
     for e in sharing.spending(db, start.isoformat(), today.isoformat()):
-        if e["is_transfer"]:
-            continue
         day = e["booking_date"][:10]
         k = next((label for (lo, hi), label in edges if lo.isoformat() <= day <= hi.isoformat()), None)
-        if k is None:
-            continue
-        if e["amount_cents"] > 0:
-            res[k]["income_cents"] += e["amount_cents"]
-        else:
-            res[k]["expense_cents"] += -e["amount_cents"]
+        if k is not None:
+            per_month[k].append(e)
+    for k, es in per_month.items():
+        inc, by_cat = flows(es)
+        res[k]["income_cents"] = inc
+        res[k]["expense_cents"] = sum(by_cat.values())
     return list(res.values())
 
 
@@ -593,15 +622,17 @@ def category_reasons(db: Database, month: str, top_ids: list, earlier: int = 3) 
     for label in labels:
         lo, hi = periods.bounds(db, label)
         for e in sharing.spending(db, lo.isoformat(), hi.isoformat()):
-            if e["is_transfer"] or e["amount_cents"] >= 0:
+            cents = spend_cents(e)
+            if e["is_transfer"] or cents is None:
                 continue
-            active.add(label)
+            if cents > 0:
+                active.add(label)
             t = top.get(e["category_id"]) if e["category_id"] else None
             if t not in wanted:
                 continue
             name = (e.get("counterparty") or "").strip() or "Ohne Empfänger"
             key = counterparty_key(name) or name.lower()
-            sums[t][key][label] += -e["amount_cents"]
+            sums[t][key][label] += cents
             if label == month:
                 # Angezeigt wird der Name, wie er in diesem Monat gebucht ist.
                 names[key][name[:60]] += 1
@@ -637,14 +668,12 @@ def week_review(db: Database, today: date | None = None) -> dict:
     start = today - timedelta(days=today.weekday())
 
     def spent(lo: date, hi: date) -> tuple[int, dict]:
-        total = 0
+        _inc, by_cat = flows(e for e in sharing.spending(db, lo.isoformat(), hi.isoformat())
+                             if not e.get("contract_key"))
         by_top: dict = defaultdict(int)
-        for e in sharing.spending(db, lo.isoformat(), hi.isoformat()):
-            if e["is_transfer"] or e["amount_cents"] >= 0 or e.get("contract_key"):
-                continue
-            total += -e["amount_cents"]
-            by_top[top.get(e["category_id"]) if e["category_id"] else None] += -e["amount_cents"]
-        return total, by_top
+        for cid, cents in by_cat.items():
+            by_top[top.get(cid) if cid else None] += cents
+        return sum(by_cat.values()), by_top
 
     cats, top = category_tree(db)
     first_day = db.scalar("SELECT MIN(booking_date) FROM transactions")
@@ -742,12 +771,13 @@ def budget_suggestions(db: Database, today: date | None = None) -> dict:
     once = one_offs(db, today)
     skipped = set()
     for e in sharing.spending(db, months[-1].isoformat(), end.isoformat()):
-        if e["is_transfer"] or e["amount_cents"] >= 0 or not e["category_id"]:
+        cents = spend_cents(e)
+        if e["is_transfer"] or cents is None or not e["category_id"]:
             continue
         if e["id"] in once:
             skipped.add(e["id"])
             continue
-        spent[top.get(e["category_id"], e["category_id"])] += -e["amount_cents"]
+        spent[top.get(e["category_id"], e["category_id"])] += cents
     items = []
     for cid, c in cats.items():
         if c["kind"] != "expense" or c["parent_id"] or c.get("builtin_key") == "sonstiges":
@@ -769,27 +799,27 @@ def budget_suggestions(db: Database, today: date | None = None) -> dict:
 def _year_period(db: Database, start: date, end: date) -> dict:
     """Summen eines Zeitraums für den Jahresrückblick, ohne Umbuchungen."""
     _cats, top = category_tree(db)
-    inc = exp = fixed = count = 0
-    by_top: dict = defaultdict(int)
-    months: dict = defaultdict(lambda: [0, 0])
+    fixed = count = 0
+    by_month: dict = defaultdict(list)
     singles = []
-    for e in sharing.spending(db, start.isoformat(), end.isoformat()):
-        if e["is_transfer"]:
-            continue
+    es = [e for e in sharing.spending(db, start.isoformat(), end.isoformat()) if not e["is_transfer"]]
+    for e in es:
         count += 1
-        cents = e["amount_cents"]
-        k = e["booking_date"][:7]
-        if cents > 0:
-            inc += cents
-            months[k][0] += cents
-            continue
-        exp += -cents
-        months[k][1] += -cents
-        by_top[top.get(e["category_id"]) if e["category_id"] else None] += -cents
-        if e["contract_key"]:
-            fixed += -cents
-        else:
-            singles.append(e)
+        by_month[e["booking_date"][:7]].append(e)
+        if e["amount_cents"] < 0:
+            if e["contract_key"]:
+                fixed += -e["amount_cents"]
+            else:
+                singles.append(e)
+    inc, by_cat = flows(es)
+    exp = sum(by_cat.values())
+    by_top: dict = defaultdict(int)
+    for cid, cents in by_cat.items():
+        by_top[top.get(cid) if cid else None] += cents
+    months: dict = defaultdict(lambda: [0, 0])
+    for k, group in by_month.items():
+        m_inc, m_cat = flows(group)
+        months[k] = [m_inc, sum(m_cat.values())]
     singles.sort(key=lambda e: e["amount_cents"])
     return {"income_cents": inc, "expense_cents": exp, "fixed_cents": fixed, "count": count, "by_top": by_top,
             "months": months, "singles": singles[:5]}
