@@ -97,6 +97,10 @@ void main() {
     expect(parseAmountToCents('0,29 €'), 29);
     expect(parseAmountToCents('19.99'), 1999);
     expect(parseAmountToCents('0,07'), 7);
+    // Ein Punkt vor genau drei Ziffern ist ein Tausenderpunkt.
+    expect(parseAmountToCents('1.200'), 120000);
+    expect(parseAmountToCents('12.000'), 1200000);
+    expect(parseAmountToCents('1.200.000'), 120000000);
   });
 
   test('invalid, zero and negative amounts are rejected', () {

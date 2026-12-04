@@ -44,7 +44,14 @@ const _transactions = <Map<String, dynamic>>[
   },
 ];
 
+/// Das Lebensmittel-Budget, wie der Testserver es gerade gespeichert hat.
+int _foodLimit = 45000;
+
 MobileHttpResponse _answer(RecordedRequest request) {
+  if (request.method == 'PUT' && request.uri.path == '/api/v1/budgets/6') {
+    final limit = (jsonDecode(request.body!) as Map)['limit_cents'] as int?;
+    _foodLimit = limit ?? 0;
+  }
   if (request.uri.path == '/api/v1/overview') {
     return jsonResponse(200, {
       'goals': [
@@ -100,9 +107,9 @@ MobileHttpResponse _answer(RecordedRequest request) {
         {
           'category_id': 6,
           'name': 'Lebensmittel',
-          'limit_cents': 45000,
+          'limit_cents': _foodLimit,
           'spent_cents': 31200,
-          'remaining_cents': 13800,
+          'remaining_cents': _foodLimit - 31200,
           'state': 'ok',
         },
         {
@@ -312,9 +319,12 @@ void main() {
   testWidgets('budgets can be changed, removed and created in the app', (
     tester,
   ) async {
+    _foodLimit = 45000;
+    addTearDown(() => _foodLimit = 45000);
     final transport = await _pumpConnectedApp(tester);
     await tester.tap(find.text('Planung').last);
     await tester.pumpAndSettle();
+    expect(_inBudgets('312,00 € von 450,00 €'), findsOneWidget);
 
     await tester.tap(_inBudgets('Lebensmittel'));
     await tester.pumpAndSettle();
@@ -327,6 +337,9 @@ void main() {
     expect(put.uri.path, '/api/v1/budgets/6');
     expect(jsonDecode(put.body!), {'limit_cents': 50050});
     expect(find.text('Budget gespeichert'), findsOneWidget);
+    // Die Seite zeigt gleich den neuen Betrag, ohne den Tab zu wechseln.
+    expect(_inBudgets('312,00 € von 500,50 €'), findsOneWidget);
+    expect(_inBudgets('312,00 € von 450,00 €'), findsNothing);
 
     await tester.tap(_inBudgets('Lebensmittel'));
     await tester.pumpAndSettle();
