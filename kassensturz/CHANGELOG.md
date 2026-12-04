@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.101
+
+- Eingangsordner: Liest jetzt auch die Advanzia-Abrechnung als PDF. Sie landet auf dem Konto, dessen Name oder
+  Abrechnungstext „Advanzia“ enthält, und wird wie beim Hochladen gegen die Salden der Abrechnung geprüft.
+
 ## 0.3.100
 
 - Wochenrückblick: Sonntags ab 18 Uhr eine Benachrichtigung mit den Ausgaben der Woche ohne feste Zahlungen, dem

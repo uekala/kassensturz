@@ -90,3 +90,20 @@ def test_bad_file_reported_and_deletable(client, db, folder):
     assert client.delete("/api/inbox/kaputt.csv").status_code == 200
     assert not bad.exists()
     assert client.post("/api/inbox/analyze", json={"filename": "../secrets.json"}).status_code == 404
+
+
+def test_advanzia_pdf_in_the_folder_goes_to_the_card(client, db, folder):
+    from test_advanzia_pdf import LINES, statement
+
+    from kassensturz import inbox
+
+    client.post("/api/accounts", json={"name": "Advanzia Kreditkarte", "kind": "kreditkarte"})
+    client.post("/api/accounts", json={"name": "Girokonto", "kind": "giro"})
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / "Rechnung_November.pdf"
+    target.write_bytes(statement(LINES))
+    old = time.time() - 60
+    os.utime(target, (old, old))
+    res = inbox.scan(db)
+    assert res["imported"] and res["imported"][0]["account"] == "Advanzia Kreditkarte"
+    assert res["imported"][0]["added"] == 3 and not target.exists()
