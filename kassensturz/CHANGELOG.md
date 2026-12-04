@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.103
+
+- Sensoren nach einem Neustart von Home Assistant: Kassensturz prüft jede Minute, ob `sensor.kassensturz_kontostand`
+  noch da ist, und schreibt alle Sensoren sofort neu, wenn Home Assistant ihn nicht mehr kennt. Bisher fehlten sie bis
+  zum nächsten Abgleich, bis zu 15 Minuten lang, und Dashboards zeigten so lange „nicht verfügbar“. Ist Home Assistant
+  nicht erreichbar, wartet Kassensturz wie bisher.
+
 ## 0.3.102
 
 - Kassenbon lesen: Neue Adresse `POST /api/v1/receipts/scan` für die App (Fähigkeit `receipts.scan`). Liest Endsumme,
