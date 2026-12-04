@@ -2,6 +2,9 @@
 
 ## 0.3.55
 
+- Budget ändern: Die Budgetseite zeigt den neuen Betrag gleich nach dem Speichern. Bisher blieb der alte stehen, bis
+  man den Tab wechselte, und es sah aus, als wäre die Änderung nicht übernommen. Dasselbe galt für die Kontenseite
+  nach dem Ändern eines Kontos.
 - Tausenderpunkt in Beträgen: „1.200“ wird als 1.200 € gelesen statt als ungültiger Betrag abgelehnt, etwa beim
   Budget.
 
