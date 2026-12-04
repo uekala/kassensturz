@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.55
+
+- Tausenderpunkt in Beträgen: „1.200“ wird als 1.200 € gelesen statt als ungültiger Betrag abgelehnt, etwa beim
+  Budget.
+
 ## 0.3.54
 
 - Zwei Adressen: Neben der externen Adresse für unterwegs lässt sich unter *Mehr* eine interne Adresse fürs Heimnetz

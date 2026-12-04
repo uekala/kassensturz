@@ -711,6 +711,10 @@ int? parseAmountToCents(String input) {
   if (text.isEmpty) return null;
   if (text.contains(',')) {
     text = text.replaceAll('.', '').replaceAll(',', '.');
+  } else if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(text)) {
+    // Ohne Komma ist ein Punkt vor genau drei Ziffern ein Tausenderpunkt:
+    // „1.200“ sind 1.200 €.
+    text = text.replaceAll('.', '');
   }
   if (!RegExp(r'^\d{1,9}(\.\d{1,2})?$').hasMatch(text)) return null;
   final parts = text.split('.');
