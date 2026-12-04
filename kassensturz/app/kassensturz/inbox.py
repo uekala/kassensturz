@@ -17,7 +17,7 @@ from .db import Database, now_iso
 
 log = logging.getLogger("kassensturz.inbox")
 
-SUFFIXES = {".csv", ".txt", ".xml", ".zip", ".sta", ".mt940", ".940", ".xlsx"}
+SUFFIXES = {".csv", ".txt", ".xml", ".zip", ".sta", ".mt940", ".940", ".xlsx", ".pdf"}
 DONE_DIR = "importiert"
 
 
@@ -41,7 +41,7 @@ def ensure_folder() -> Path | None:
         readme = p / "LIESMICH.md"
         if not readme.exists():
             readme.write_text(
-                "Kontoauszug-Dateien (CSV, CAMT, MT940) hier ablegen.\n"
+                "Kontoauszug-Dateien (CSV, CAMT, MT940, Advanzia-Abrechnung als PDF) hier ablegen.\n"
                 "Kassensturz importiert sie innerhalb einer Minute und verschiebt sie danach in den Ordner „importiert“.\n"
                 "Dateien, deren Konto Kassensturz nicht erkennt, bleiben liegen und lassen sich unter Konten zuordnen.\n",
                 "utf-8")

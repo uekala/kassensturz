@@ -4,6 +4,7 @@ import 'package:quick_actions/quick_actions.dart';
 import '../core/design/app_theme.dart';
 import '../core/networking/mobile_connection_controller.dart';
 import '../core/privacy.dart';
+import '../core/share/shared_files.dart';
 import '../core/security/app_lock.dart';
 import '../core/update/update_check.dart';
 import 'kassensturz_shell.dart';
@@ -15,7 +16,11 @@ class KassensturzApp extends StatelessWidget {
     this.updateChecker,
     this.appLock,
     this.quickActions,
+    this.sharedFiles,
   });
+
+  /// Dateien über „Teilen“; Tests geben ihre eigene Quelle.
+  final SharedFileSource? sharedFiles;
 
   /// Kürzel am App-Symbol; Tests geben ihre eigenen.
   final QuickActions? quickActions;
@@ -46,6 +51,7 @@ class KassensturzApp extends StatelessWidget {
         updateChecker: updateChecker,
         appLock: lock,
         quickActions: quickActions,
+        sharedFiles: sharedFiles,
       ),
     );
   }

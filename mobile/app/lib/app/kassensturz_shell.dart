@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/app_theme.dart';
@@ -11,6 +14,7 @@ import 'package:quick_actions/quick_actions.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/privacy.dart';
+import '../core/share/shared_files.dart';
 import '../core/security/app_lock.dart';
 import '../core/update/update_check.dart';
 import '../features/dashboard/live_dashboard_page.dart';
@@ -32,6 +36,7 @@ class KassensturzShell extends StatefulWidget {
     this.updateChecker,
     this.appLock,
     this.quickActions,
+    this.sharedFiles,
   });
 
   final AppLock? appLock;
@@ -40,6 +45,10 @@ class KassensturzShell extends StatefulWidget {
 
   /// Kürzel am App-Symbol; Tests geben ihre eigenen.
   final QuickActions? quickActions;
+
+  /// Dateien, die über „Teilen“ ankommen. Ohne Angabe die echte Quelle,
+  /// außer in Widget-Tests, wo es das Android-Plugin nicht gibt.
+  final SharedFileSource? sharedFiles;
 
   /// Die App zeigt nur Serverdaten. Ohne Verbindung bittet sie den Nutzer,
   /// sich zu verbinden; es gibt keine Beispiel- oder Gerätedaten.
@@ -65,6 +74,76 @@ class _KassensturzShellState extends State<KassensturzShell>
     _restored = _mobileConnectionController.restore();
     _checkForUpdate();
     _setUpShortcuts();
+    _setUpSharing();
+  }
+
+  StreamSubscription<List<String>>? _shared;
+
+  /// Eine geteilte Datei (PDF oder CSV aus der Bank-App oder den Downloads)
+  /// geht direkt in den Kontoauszug-Import, wie über die Dateiauswahl.
+  Future<void> _setUpSharing() async {
+    final source =
+        widget.sharedFiles ??
+        (Platform.isAndroid && !Platform.environment.containsKey('FLUTTER_TEST')
+            ? PluginSharedFileSource()
+            : null);
+    if (source == null) return;
+    try {
+      _shared = source.updates.listen(
+        (paths) => _importShared(source, paths),
+        onError: (Object _) {},
+      );
+      _importShared(source, await source.initial());
+    } on Object {
+      // Ohne Teilen geht alles andere weiter.
+    }
+  }
+
+  Future<void> _importShared(
+    SharedFileSource source,
+    List<String> paths,
+  ) async {
+    if (paths.isEmpty) return;
+    try {
+      await source.done();
+    } on Object {
+      // Nichts zu tun.
+    }
+    await _restored;
+    if (!mounted) return;
+    // Eine Datei je Teilen; weitere Kopien werden nur weggeräumt.
+    for (final path in paths.skip(1)) {
+      await _discard(source, path);
+    }
+    if (!mounted) return;
+    final controller = _mobileConnectionController;
+    if (!controller.isConnected) {
+      _showMessage('Verbinde die App zuerst mit deinem Kassensturz-Server.');
+      await _discard(source, paths.first);
+      return;
+    }
+    if (!controller.canImportStatements) {
+      _showMessage(
+        'Bitte aktualisiere Kassensturz in Home Assistant, um '
+        'Kontoauszüge vom Handy zu importieren.',
+      );
+      await _discard(source, paths.first);
+      return;
+    }
+    setState(() => _selectedIndex = 3);
+    await importStatement(
+      context,
+      controller,
+      picker: () => source.read(paths.first),
+    );
+  }
+
+  Future<void> _discard(SharedFileSource source, String path) async {
+    try {
+      await source.read(path);
+    } on Object {
+      // Der Cache wird von Android ohnehin geleert.
+    }
   }
 
   late final Future<void> _restored;
@@ -173,6 +252,7 @@ class _KassensturzShellState extends State<KassensturzShell>
 
   @override
   void dispose() {
+    _shared?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _mobileConnectionController.dispose();
     super.dispose();

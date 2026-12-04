@@ -231,11 +231,14 @@ Eingangsordner* mit dem Knopf *Zuordnen*, der denselben Dialog öffnet.
 
 Damit Dateien nicht von Hand hochgeladen werden müssen, überwacht Kassensturz den Ordner `/share/kassensturz`
 (Option `import_folder`). Was dort landet, wird innerhalb einer Minute importiert und danach nach `importiert/` verschoben.
+Das gilt für CSV, CAMT, MT940 und die Monatsabrechnung der Advanzia-Kreditkarte als PDF.
 
 - **iPhone:** Export in der Bank-App teilen → *In Dateien sichern* → Server `homeassistant.local`, Freigabe `share`, Ordner
   `kassensturz`. Den Server fügst du einmal in der Dateien-App unter *Mit Server verbinden* hinzu (Samba-App in Home
   Assistant nötig).
-- **Android:** mit einer Datei-App, die SMB kann, oder einer Sync-App, die in die Freigabe schreibt.
+- **Android:** am einfachsten über die Kassensturz-App: In der Bank-App oder unter *Downloads* die Datei *Teilen* →
+  *Kassensturz*. Die App schickt sie direkt an den Server, wie *Konten → Kontoauszug importieren*. Sonst mit einer
+  Datei-App, die SMB kann, oder einer Sync-App, die in die Freigabe schreibt.
 - **Rechner:** per Samba nach `\\homeassistant.local\share\kassensturz` kopieren.
 
 Das Konto erkennt Kassensturz an der IBAN in der Datei, an einer früheren Zuordnung desselben Dateiformats oder am Format
