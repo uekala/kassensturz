@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.106
+
+- Erinnerung an die Advanzia-Rechnung: Beim Import der Monatsabrechnung als PDF (Weboberfläche, App, Eingangsordner)
+  merkt sich Kassensturz den neuen Saldo als Rechnungsbetrag und die Frist aus der Abrechnung; steht keine darin,
+  rechnet es mit drei Wochen nach dem Rechnungsdatum und sagt das dazu. Fünf Tage vorher, am Tag davor und am Tag
+  selbst kommt ein Hinweis, danach einer als überfällig, in der App und als Benachrichtigung. Erledigt ist die
+  Rechnung, sobald genug Geld angekommen ist: Gutschriften auf dem Kartenkonto oder Überweisungen von einem anderen
+  Konto an Advanzia oder gebührenfrei.de. Eine neue Abrechnung löst die vorige ab. Neue Tabelle `card_bills`
+  (Datenbank-Version 16).
+
 ## 0.3.105
 
 - Eigene Regeln in der App: Neue Adressen `GET/POST /api/v1/rules`, `PATCH /api/v1/rules/{id}` (an- und ausschalten)

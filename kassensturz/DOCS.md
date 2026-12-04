@@ -168,6 +168,13 @@ Gut zu wissen: Andere PDFs liest Kassensturz nicht. Eine gescannte Abrechnung oh
 Passwort. Im Abgleich mit Finanzguru gilt ein so gepflegtes Konto als „per Datei gepflegt“; verglichen wird bis zur
 letzten importierten Abrechnung.
 
+**Erinnerung an die Rechnung:** Advanzia bucht den Rechnungsbetrag nicht ab; wer ihn nicht bis zur Frist überweist,
+zahlt Zinsen. Beim Import merkt sich Kassensturz den neuen Saldo und die Frist aus der Abrechnung (steht keine darin,
+rechnet es mit drei Wochen nach dem Rechnungsdatum und schreibt „geschätzt“ dazu). Fünf Tage vorher, am Tag davor und
+am Tag selbst kommt ein Hinweis, danach einer als überfällig. Erledigt ist die Rechnung, sobald genug Geld angekommen
+ist: eine Gutschrift auf dem Kartenkonto oder eine Überweisung von einem anderen Konto, in deren Empfänger oder
+Verwendungszweck Advanzia oder gebührenfrei.de steht. Teilzahlungen zählen mit, der Hinweis nennt dann den Rest.
+
 ## Umstieg von Finanzguru
 
 Der Export aus Finanzguru bringt deine Historie und deine bisherigen Kategorien mit. Finanzguru schreibt alle Buchungen in

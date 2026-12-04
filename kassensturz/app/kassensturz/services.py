@@ -12,6 +12,7 @@ from . import (
     anomalies,
     audit,
     backup,
+    card_bills,
     charging,
     contracts,
     expected,
@@ -258,6 +259,7 @@ def alerts(db: Database, summary: dict) -> list[dict]:
     out += anomalies.alerts(db, today)
     out += expected.alerts(db, today)
     out += planned.alerts(db, today)
+    out += card_bills.alerts(db, today)
     pending = db.scalar("SELECT COUNT(*) FROM inbox")
     if pending:
         out.append({"key": f"inbox:{pending}", "level": "info", "inbox": True,

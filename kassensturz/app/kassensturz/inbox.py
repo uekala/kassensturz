@@ -12,7 +12,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import charging, importers, ledger, options
+from . import card_bills, charging, importers, ledger, options
 from .db import Database, now_iso
 
 log = logging.getLogger("kassensturz.inbox")
@@ -155,6 +155,7 @@ def scan(db: Database) -> dict:
             _remember(db, f, st, "pending", "Konto nicht eindeutig – bitte zuordnen.", res.get("format"), res.get("count"))
             continue
         r = ledger.import_rows(db, account_id, res["rows"], "ordner", f.name, res.get("meta"))
+        card_bills.record(db, account_id, res.get("card_bill"))
         move_done(f)
         db.execute("DELETE FROM inbox WHERE filename = ?", (f.name,))
         acc = db.one("SELECT name FROM accounts WHERE id = ?", (account_id,))
