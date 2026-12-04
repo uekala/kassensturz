@@ -6,6 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
+# Texterkennung für Kassenbons (deutsch), lokal ohne Dienst im Netz
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu \
+    && rm -rf /var/lib/apt/lists/*
 COPY app/requirements.txt /app/requirements.txt
 RUN pip install -r /app/requirements.txt
 

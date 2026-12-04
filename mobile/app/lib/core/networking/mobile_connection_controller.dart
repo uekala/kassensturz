@@ -61,6 +61,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const accountsManageCapability = 'accounts.manage';
   static const manageCapability = 'manage';
   static const payeeCapability = 'payee';
+  static const scanCapability = 'receipts.scan';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -450,6 +451,11 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob der Server alle Buchungen bei einem Empfänger zusammenfasst.
   bool get canShowPayee => _capabilities.contains(payeeCapability);
+
+  /// Ob der Server Kassenbons lesen kann (Betrag, Datum, Geschäft).
+  bool get canScanReceipts =>
+      _capabilities.contains(scanCapability) &&
+      _capabilities.contains(receiptsCapability);
 
   /// Ob der Server Ladungen aus Ladecockpit kennt.
   bool get canShowCharging => _capabilities.contains(chargingCapability);
@@ -983,8 +989,25 @@ class MobileConnectionController extends ChangeNotifier {
     capability: accountsManageCapability,
   );
 
-  Future<String?> createTransaction(Map<String, dynamic> fields) =>
-      _write(() => _apiClient.createTransaction(fields));
+  Future<String?> createTransaction(Map<String, dynamic> fields) async =>
+      (await createTransactionWithId(fields)).error;
+
+  /// Wie [createTransaction], gibt aber auch die Nummer des neuen Umsatzes
+  /// zurück, etwa um gleich einen Beleg anzuhängen.
+  Future<({int? id, String? error})> createTransactionWithId(
+    Map<String, dynamic> fields,
+  ) async {
+    int? id;
+    final error = await _write(() async {
+      final response = await _apiClient.createTransaction(fields);
+      final transaction = response['transaction'];
+      if (transaction is Map && transaction['id'] is int) {
+        id = transaction['id'] as int;
+      }
+      return response;
+    });
+    return (id: error == null ? id : null, error: error);
+  }
 
   /// Nach einer Kategorieänderung wendet der Server sie auf ähnliche Umsätze an;
   /// [lastAlsoChanged] sagt, wie viele der letzten Änderung gefolgt sind.

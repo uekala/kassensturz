@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.102
+
+- Kassenbon lesen: Neue Adresse `POST /api/v1/receipts/scan` für die App (Fähigkeit `receipts.scan`). Liest Endsumme,
+  Datum und Geschäft aus einem Foto oder PDF und nennt Buchungen über genau diesen Betrag nahe dem Datum, ohne Beleg
+  zuerst. Die Texterkennung läuft lokal mit Tesseract (deutsch), das Foto wird dabei nicht gespeichert. Das Image
+  enthält dafür `tesseract-ocr` und `tesseract-ocr-deu`; das Update dauert deshalb einmalig etwas länger.
+
 ## 0.3.101
 
 - Eingangsordner: Liest jetzt auch die Advanzia-Abrechnung als PDF. Sie landet auf dem Konto, dessen Name oder
