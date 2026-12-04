@@ -13,9 +13,11 @@ from __future__ import annotations
 import contextlib
 import io
 import re
-from datetime import date
+from datetime import date, timedelta
 
 MAX_PAGES = 40
+# Steht keine Frist in der Abrechnung, rechnet Kassensturz mit so vielen Tagen nach dem Rechnungsdatum.
+DEFAULT_DUE_DAYS = 21
 
 _MARKERS = ("advanzia", "gebührenfrei", "gebuhrenfrei", "gebuehrenfrei")
 _DATE = r"(\d{2})\.(\d{2})\.(\d{4}|\d{2})?"
@@ -31,6 +33,12 @@ _BALANCE = re.compile(
     r"(?P<sign>[-+])?\s?(?P<amount>\d{1,3}(?:\.\d{3})*,\d{2})\s*(?:EUR|€)?\s*(?P<mark>-|\+|CR|Cr|H|S)?", re.I)
 _STATEMENT_DATE = re.compile(r"(?:rechnungsdatum|abrechnungsdatum|datum der rechnung|stichtag)\D{0,20}"
                              r"(\d{2})\.(\d{2})\.(\d{4})", re.I)
+
+
+# Bis wann der Rechnungsbetrag da sein soll. Die Wörter davor sind großzügig gewählt, das Datum muss vollständig sein.
+_DUE = re.compile(r"(?:zahlungsziel|zahlbar bis|zahlungsfrist|fälligkeitsdatum|fälligkeit|fällig am|fällig|"
+                  r"faellig(?:keit)?(?: am)?|spätestens(?: am| bis)?|spaetestens(?: am| bis)?|zahlungseingang bis|"
+                  r"bis zum)\D{0,40}?(\d{2})\.(\d{2})\.(\d{4})", re.I)
 
 
 def is_pdf(data: bytes) -> bool:
@@ -122,7 +130,33 @@ def parse(text: str, today: date | None = None) -> dict:
             continue
         cents = _cents(m.group("amount"))
         balances[key] = -cents if _negative(m.group("sign"), m.group("mark")) else cents
-    return {"lines": raw, "skipped": skipped, "balances": balances, "statement_date": ref.isoformat()}
+    due = None
+    if found:
+        for m in _DUE.finditer(text):
+            try:
+                day = date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+            except ValueError:
+                continue
+            # Eine Frist liegt nach dem Rechnungsdatum und nicht ewig danach.
+            if ref < day <= ref + timedelta(days=60):
+                due = day.isoformat()
+                break
+    return {"lines": raw, "skipped": skipped, "balances": balances, "statement_date": ref.isoformat(),
+            "statement_date_found": found is not None, "due_date": due}
+
+
+def bill_from(parsed: dict) -> dict | None:
+    """Was zu zahlen ist und bis wann: der neue Saldo als offene Schuld, die Frist aus der Abrechnung.
+
+    Ohne Rechnungsdatum oder ohne offenen Betrag gibt es nichts zu erinnern. Fehlt die Frist, gilt sie als
+    geschätzt: drei Wochen nach dem Rechnungsdatum."""
+    cents = parsed["balances"].get("new")
+    if not parsed.get("statement_date_found") or not cents or cents <= 0:
+        return None
+    statement = date.fromisoformat(parsed["statement_date"])
+    due = parsed.get("due_date")
+    return {"statement_date": statement.isoformat(), "cents": cents,
+            "due_date": due or (statement + timedelta(days=DEFAULT_DUE_DAYS)).isoformat(), "due_estimated": due is None}
 
 
 def _signed(lines: list[dict], plain_is_expense: bool) -> list[int]:
