@@ -8,6 +8,7 @@ import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../../core/widgets/part_filter.dart';
+import '../analysis/category_transactions_page.dart' show monthLabel;
 import 'transaction_editor_page.dart';
 
 class TransactionsPage extends StatefulWidget {
@@ -287,8 +288,31 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
   Future<void> _resetFilters(MobileConnectionController controller) async {
     await controller.setTransactionKind(null);
+    await controller.setTransactionMonth(null);
     await controller.setTransactionFilter();
     if (controller.canFilterParts) await controller.setViewPart(null);
+  }
+
+  Future<void> _chooseMonthFilter(MobileConnectionController controller) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Monat'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(dialogContext).pop(''),
+            child: const Text('Alle Monate'),
+          ),
+          for (final month in recentMonths(DateTime.now()))
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(month),
+              child: Text(monthLabel(month)),
+            ),
+        ],
+      ),
+    );
+    if (picked == null) return;
+    await controller.setTransactionMonth(picked.isEmpty ? null : picked);
   }
 
   /// Alle Filter in einem Fenster, damit die Liste oben beginnt.
@@ -339,8 +363,16 @@ class _TransactionsPageState extends State<TransactionsPage> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 12),
+                  _FilterButton(
+                    label: controller.filterMonth == null
+                        ? 'Alle Monate'
+                        : monthLabel(controller.filterMonth!),
+                    active: controller.filterMonth != null,
+                    onPressed: () => _chooseMonthFilter(controller),
+                  ),
                   if (controller.canWriteTransactions) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     _FilterButton(
                       label: _nameOf(
                         accountNames,
@@ -695,3 +727,12 @@ class _EmptyState extends StatelessWidget {
     );
   }
 }
+
+/// Die letzten zwei Jahre als 'YYYY-MM', der laufende Monat zuerst.
+List<String> recentMonths(DateTime now, {int count = 24}) => [
+  for (var i = 0; i < count; i++)
+    () {
+      final month = DateTime(now.year, now.month - i);
+      return '${month.year}-${month.month.toString().padLeft(2, '0')}';
+    }(),
+];

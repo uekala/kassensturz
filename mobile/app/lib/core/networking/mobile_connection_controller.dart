@@ -100,6 +100,7 @@ class MobileConnectionController extends ChangeNotifier {
   int? _filterCategoryId;
   String _filterSearch = '';
   String? _filterKind;
+  String? _filterMonth;
   String? _viewPart;
   String? _statsMonth;
   Map<String, dynamic>? _stats;
@@ -554,6 +555,9 @@ class MobileConnectionController extends ChangeNotifier {
   /// 'in' für Einnahmen, 'out' für Ausgaben, null für beides.
   String? get filterKind => _filterKind;
 
+  /// Der Monat der Auswertung als 'YYYY-MM', null für alle Monate.
+  String? get filterMonth => _filterMonth;
+
   /// 'own' zeigt nur die Konten dieser Person, 'shared' nur die gemeinsamen,
   /// null beides. Gilt für die Umsätze und die Auswertung.
   String? get viewPart => _viewPart;
@@ -580,7 +584,8 @@ class MobileConnectionController extends ChangeNotifier {
       _filterAccountId != null ||
       _filterCategoryId != null ||
       _filterSearch.isNotEmpty ||
-      _filterKind != null;
+      _filterKind != null ||
+      _filterMonth != null;
 
   Future<void> restore() async {
     _isLoading = true;
@@ -817,6 +822,7 @@ class MobileConnectionController extends ChangeNotifier {
   Future<Map<String, dynamic>> _loadTransactionPage({int offset = 0}) {
     return _apiClient.transactions(
       offset: offset,
+      month: _filterMonth,
       accountId: _filterAccountId,
       categoryId: _filterCategoryId,
       search: canSearchTransactions ? _filterSearch : null,
@@ -909,6 +915,14 @@ class MobileConnectionController extends ChangeNotifier {
     final search = text.trim();
     if (search == _filterSearch) return;
     _filterSearch = search;
+    await refreshTransactions();
+  }
+
+  /// Zeigt nur einen Monat ('YYYY-MM'), im Gehaltsmonat von Gehalt zu Gehalt;
+  /// null zeigt alle.
+  Future<void> setTransactionMonth(String? month) async {
+    if (month == _filterMonth) return;
+    _filterMonth = month;
     await refreshTransactions();
   }
 
@@ -1411,6 +1425,7 @@ class MobileConnectionController extends ChangeNotifier {
     _filterCategoryId = null;
     _filterSearch = '';
     _filterKind = null;
+    _filterMonth = null;
     _viewPart = null;
     _statsMonth = null;
     _stats = null;
