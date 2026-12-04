@@ -376,6 +376,22 @@ def get_stats(db: Database, *, month: str | None = None) -> dict:
             "expense_change_cents": review["expense_change_cents"],
             "compared_months": int(review["compared_months"]),
             "notable": [str(name) for name in review["notable"]],
+            # Warum eine Kategorie mehr kostet als sonst: die Empfänger mit dem größten Mehr.
+            "why": [
+                {
+                    "name": str(c["name"]),
+                    "cents": int(c["cents"]),
+                    "usual_cents": int(c["usual_cents"] or 0),
+                    "change_cents": int(c["change_cents"]),
+                    "reasons": [
+                        {"name": _text(r["name"], MAX_COUNTERPARTY_LENGTH), "cents": int(r["cents"]),
+                         "usual_cents": int(r["usual_cents"]), "count": int(r["count"]), "new": bool(r["new"])}
+                        for r in c.get("reasons") or []
+                    ],
+                }
+                for c in review["categories"]
+                if c.get("reasons")
+            ],
         },
         "month": {
             "month": selected,

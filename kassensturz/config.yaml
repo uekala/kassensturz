@@ -1,5 +1,5 @@
 name: Kassensturz
-version: "0.3.99"
+version: "0.3.100"
 slug: kassensturz
 description: Haushaltsbuch mit Bankabruf per FinTS und Open Banking, Eingangsordner, Vertragserkennung, Budgets und Prognose
 url: https://github.com/uekala/kassensturz
@@ -38,6 +38,7 @@ options:
   notify_service: ""
   notify_new_transactions: true
   notify_month_review: true
+  notify_week_review: true
   events: true
   large_transaction: 500
   warn_threshold: 200
@@ -55,6 +56,7 @@ schema:
   notify_service: str?
   notify_new_transactions: bool
   notify_month_review: bool
+  notify_week_review: bool
   events: bool
   large_transaction: int(0,1000000)
   warn_threshold: int

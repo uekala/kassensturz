@@ -9,6 +9,7 @@ import '../../core/widgets/klar_widgets.dart';
 import '../../core/widgets/part_filter.dart';
 import '../charging/charging_widgets.dart';
 import '../reports/report_page.dart';
+import 'why_more_section.dart';
 import 'year_review_page.dart';
 
 const _monthNames = [
@@ -170,6 +171,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   const SizedBox(height: 12),
                   Text(review, style: textTheme.bodyMedium),
                 ],
+                WhyMoreSection(review: stats?['review']),
                 if (controller.canShowYear || controller.canShowReport) ...[
                   const SizedBox(height: 6),
                   Wrap(

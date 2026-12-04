@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.57
+
+- Auswertung: Neuer Abschnitt *Warum mehr als sonst?* Je Kategorie, die mindestens 30 € über dem Schnitt der Monate
+  davor liegt, stehen die Empfänger mit dem größten Mehr, etwa „Neuer Markt 150,00 €, 3 Zahlungen · neu“. Braucht
+  Kassensturz 0.3.100.
+
 ## 0.3.56
 
 - Händler-Ansicht: Im Umsatz führt *Alle Buchungen bei diesem Empfänger* zu einer eigenen Seite mit der Summe in

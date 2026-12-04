@@ -17,6 +17,9 @@ configuration:
   notify_month_review:
     name: Monatsabschluss melden
     description: Schickt in der ersten Woche des Monats eine Zusammenfassung des Vormonats mit Einnahmen, Ausgaben und Sparquote.
+  notify_week_review:
+    name: Wochenrückblick melden
+    description: Schickt sonntags ab 18 Uhr, was du in der Woche ausgegeben hast, verglichen mit deinem Schnitt der letzten acht Wochen.
   events:
     name: Ereignisse für Automationen senden
     description: Feuert kassensturz_*-Ereignisse in Home Assistant, etwa bei Gehaltseingang, großer Abbuchung oder fast verbrauchtem Budget.
