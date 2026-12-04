@@ -101,6 +101,10 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", t).strip("_")[:40] or "x"
 
 
+# So viele kommende Abbuchungen stehen im Attribut naechste von sensor.kassensturz_naechste_zahlung.
+NEXT_PAYMENTS = 5
+
+
 def _euro(cents: int | None):
     return None if cents is None else round(cents / 100, 2)
 
@@ -140,8 +144,11 @@ def push_sensors(summary: dict) -> int:
     n += _sensor("ausgaben_monat", summary["month"]["expense_cents"], "Kassensturz Ausgaben diesen Monat", "mdi:cart-outline",
                  {"einnahmen": _euro(summary["month"]["income_cents"])})
     nxt = summary.get("next_payment")
+    # Die nächsten Abbuchungen als Liste, etwa für eine Markdown-Karte.
+    coming = [{"empfaenger": u["name"], "datum": u["date"], "betrag": _euro(-u["amount_cents"])}
+              for u in fc.get("upcoming") or [] if u["amount_cents"] < 0][:NEXT_PAYMENTS]
     n += _sensor("naechste_zahlung", nxt["amount_cents"] if nxt else None, "Kassensturz nächste Zahlung", "mdi:calendar-clock",
-                 {"empfaenger": nxt["name"], "datum": nxt["date"]} if nxt else {})
+                 {"empfaenger": nxt["name"], "datum": nxt["date"], "naechste": coming} if nxt else {"naechste": coming})
     for a in summary["accounts"]:
         n += _sensor(f"konto_{slug(a['name'])}", a["balance_now"], f"Kassensturz {a['name']}", "mdi:credit-card-outline",
                      {"iban": a.get("iban") or "", "stand": a.get("last_date") or ""}, stats=True)
