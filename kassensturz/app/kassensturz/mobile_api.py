@@ -45,7 +45,7 @@ from . import (
     services,
     sharing,
 )
-from .db import get_db
+from .db import get_db, now_iso
 from .mobile_auth import (
     InvalidCredential,
     MobileAuthService,
@@ -117,6 +117,8 @@ CAPABILITIES = (
     "receipts.scan",
     # Mehrere Buchungen auf einmal einer Kategorie oder einem Projekt zuordnen
     "transactions.bulk",
+    # Eigene Regeln ansehen, anlegen, an- und ausschalten und löschen
+    "rules",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -1644,6 +1646,118 @@ def forget_learned(learned_id: str, request: Request):
     categorize.forget(db, parsed)
     changed = categorize.recategorize(db)
     audit.subject(row["label"])
+    services.schedule_refresh()
+    return {"ok": True, "recategorized": changed}
+
+
+RULE_FIELDS = ("any", "counterparty", "purpose")
+RULE_SIGNS = ("any", "out", "in")
+MAX_RULE_PATTERN = 80
+
+
+def _rule_item(row: dict) -> dict:
+    transfer = bool(row["mark_transfer"])
+    return {"id": int(row["id"]), "pattern": row["pattern"], "field": row["field"], "sign": row["sign"],
+            "enabled": bool(row["enabled"]), "transfer": transfer,
+            "category": None if row["category_id"] is None else {"id": int(row["category_id"]),
+                                                                 "name": row["category_name"]}}
+
+
+def _rules_device(request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    if household.is_child(get_db(), device.person_id):
+        return _error(403, "read_only", "Mit diesem Handy lässt sich nichts ändern.")
+    return device
+
+
+def _rule_row(db, rule_id: int) -> dict | None:
+    return db.one("SELECT r.*, c.name AS category_name FROM rules r LEFT JOIN categories c ON c.id = r.category_id "
+                  "WHERE r.id = ?", (rule_id,))
+
+
+@router.get("/api/v1/rules")
+def list_rules(request: Request):
+    """Die eigenen Regeln, wie unter Einstellungen in der Weboberfläche: die zuerst geprüften oben."""
+    device = _rules_device(request)
+    if isinstance(device, Response):
+        return device
+    rows = get_db().query("SELECT r.*, c.name AS category_name FROM rules r LEFT JOIN categories c "
+                          "ON c.id = r.category_id ORDER BY r.priority, r.id LIMIT 500")
+    return {"items": [_rule_item(r) for r in rows]}
+
+
+@router.post("/api/v1/rules")
+async def create_rule(request: Request):
+    """Eine Regel anlegen: Suchbegriff, Kategorie, wo gesucht wird und für welche Richtung."""
+    device = _rules_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None or not set(payload) <= {"pattern", "category_id", "field", "sign"}:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    pattern = payload.get("pattern")
+    pattern = " ".join(pattern.split()) if isinstance(pattern, str) else ""
+    if not pattern or len(pattern) > MAX_RULE_PATTERN:
+        return _error(400, "invalid_request", f"Bitte einen Suchbegriff mit 1 bis {MAX_RULE_PATTERN} Zeichen.")
+    field = payload.get("field", "any")
+    sign = payload.get("sign", "any")
+    if field not in RULE_FIELDS or sign not in RULE_SIGNS:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    db = get_db()
+    try:
+        category = mobile_write._category(db, payload.get("category_id"))
+    except mobile_write.MobileWriteError as error:
+        return _write_error(error)
+    transfer = category["kind"] == "transfer"
+    name = db.scalar("SELECT name FROM categories WHERE id = ?", (category["id"],))
+    rule_id = db.insert("rules", {"pattern": pattern, "field": field, "sign": sign, "category_id": category["id"],
+                                  "mark_transfer": 1 if transfer else 0, "priority": 100, "enabled": 1,
+                                  "created": now_iso()})
+    changed = categorize.recategorize(db)
+    audit.subject(f"„{pattern[:40]}“ → {'Umbuchung' if transfer else name}")
+    services.schedule_refresh()
+    return JSONResponse({"rule": _rule_item(_rule_row(db, rule_id)), "recategorized": changed}, status_code=201)
+
+
+@router.patch("/api/v1/rules/{rule_id}")
+async def update_rule(rule_id: str, request: Request):
+    """Eine Regel an- oder ausschalten."""
+    device = _rules_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(rule_id)
+    db = get_db()
+    row = _rule_row(db, parsed) if parsed else None
+    if row is None:
+        return _not_found("Regel")
+    payload = await _json_object(request)
+    if payload is None or set(payload) != {"enabled"} or not isinstance(payload["enabled"], bool):
+        return _error(400, "invalid_request", "Erwartet wird genau das Feld enabled.")
+    if bool(row["enabled"]) == payload["enabled"]:
+        audit.skip()
+        return {"rule": _rule_item(row), "recategorized": 0}
+    db.update("rules", "id", parsed, {"enabled": 1 if payload["enabled"] else 0})
+    changed = categorize.recategorize(db)
+    audit.subject(f"„{row['pattern'][:40]}“ " + ("eingeschaltet" if payload["enabled"] else "ausgeschaltet"))
+    services.schedule_refresh()
+    return {"rule": _rule_item(_rule_row(db, parsed)), "recategorized": changed}
+
+
+@router.delete("/api/v1/rules/{rule_id}")
+def delete_rule(rule_id: str, request: Request):
+    device = _rules_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(rule_id)
+    db = get_db()
+    row = _rule_row(db, parsed) if parsed else None
+    if row is None:
+        return _not_found("Regel")
+    db.execute("DELETE FROM rules WHERE id = ?", (parsed,))
+    changed = categorize.recategorize(db)
+    audit.subject(f"„{row['pattern'][:40]}“")
     services.schedule_refresh()
     return {"ok": True, "recategorized": changed}
 
