@@ -676,7 +676,8 @@ Kündigungsfristen von Verträgen meldet Kassensturz schon länger, siehe Vertr�
 
 ## Home Assistant
 
-Mit `sensors: true` legt Kassensturz diese Sensoren an und aktualisiert sie alle 15 Minuten sowie nach jedem Import:
+Mit `sensors: true` legt Kassensturz diese Sensoren an und aktualisiert sie alle 15 Minuten sowie nach jedem Import.
+Nach einem Neustart von Home Assistant sind sie spätestens nach einer Minute wieder da:
 
 | Sensor | Inhalt |
 |---|---|

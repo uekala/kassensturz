@@ -513,6 +513,9 @@ def _refresh_loop() -> None:
             log.exception("Neuberechnung fehlgeschlagen")
 
 
+# Wie oft geprüft wird, ob Home Assistant die Sensoren nach einem Neustart verloren hat
+SENSOR_PROBE_SECONDS = 60
+
 # Zeitpunkt des letzten Durchlaufs; /healthz meldet, wenn der Zeitplan steht.
 _last_tick = time.monotonic()
 
@@ -525,6 +528,7 @@ def _scheduler_loop() -> None:
     global _last_tick
     last_sync_day = None
     last_push = 0.0
+    last_probe = 0.0
     backup_retry_at = 0.0
     while True:
         _last_tick = time.monotonic()
@@ -548,6 +552,13 @@ def _scheduler_loop() -> None:
             if time.time() - last_push > 900:
                 last_push = time.time()
                 schedule_refresh()
+            elif opts.get("sensors", True) and time.time() - last_probe > SENSOR_PROBE_SECONDS:
+                # Nach einem Neustart von Home Assistant fehlen die Sensoren, bis Kassensturz sie wieder schreibt.
+                last_probe = time.time()
+                if ha.missing():
+                    log.info("Sensoren fehlen in Home Assistant, werden neu geschrieben")
+                    last_push = time.time()
+                    schedule_refresh()
         except Exception:
             log.exception("Zeitplan-Fehler")
         time.sleep(30)
