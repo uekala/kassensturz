@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:quick_actions/quick_actions.dart';
 
 import '../core/design/app_theme.dart';
 import '../core/networking/mobile_connection_controller.dart';
@@ -13,7 +14,11 @@ class KassensturzApp extends StatelessWidget {
     this.mobileConnectionController,
     this.updateChecker,
     this.appLock,
+    this.quickActions,
   });
+
+  /// Kürzel am App-Symbol; Tests geben ihre eigenen.
+  final QuickActions? quickActions;
 
   /// Fingerprint lock; tests pass their own.
   final AppLock? appLock;
@@ -40,6 +45,7 @@ class KassensturzApp extends StatelessWidget {
         mobileConnectionController: mobileConnectionController,
         updateChecker: updateChecker,
         appLock: lock,
+        quickActions: quickActions,
       ),
     );
   }

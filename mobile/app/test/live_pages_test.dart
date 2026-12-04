@@ -288,6 +288,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Umsatz anlegen'));
     await tester.pumpAndSettle();
+    expect(find.text('Ausgabe eintragen'), findsOneWidget);
+    await tester.tap(find.textContaining('Alle Angaben'));
+    await tester.pumpAndSettle();
     expect(find.text('Neuer Umsatz'), findsOneWidget);
   });
 

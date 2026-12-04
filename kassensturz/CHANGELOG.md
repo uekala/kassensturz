@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.99
+
+- Für die Handy-App: Neue Leseadresse `GET /api/v1/payee?name=…` mit allem bei einem Empfänger: Summe im Monat, im
+  Jahr und im Vorjahr (auch bis zum selben Tag), zwölf Monate, Schnitt je Monat und je Zahlung, die letzten 30
+  Buchungen. Namensvarianten wie „REWE Markt GmbH“ und „Rewe Markt“ gelten als derselbe Empfänger; Umbuchungen
+  zwischen eigenen Konten zählen nicht. Neue Fähigkeit `payee`, auch für Kinderhandys (nur das eigene Konto).
+
 ## 0.3.98
 
 - Tausenderpunkt in Beträgen: „1.200“ in einem Eingabefeld sind jetzt 1.200 €. Bisher wurden daraus 1,20 €, ein so

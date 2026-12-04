@@ -5,6 +5,7 @@ import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../dashboard/plans.dart';
 import '../charging/charging_widgets.dart';
+import '../payee/payee_page.dart';
 import '../projects/project_section.dart';
 import 'receipts_section.dart';
 import 'share_section.dart';
@@ -528,6 +529,24 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
                     : null;
               },
             ),
+            if (existing != null &&
+                (existing.counterparty ?? '').trim().length > 1 &&
+                controller.canShowPayee)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => PayeePage(
+                        controller: controller,
+                        name: existing.counterparty!.trim(),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.storefront_outlined, size: 18),
+                  label: const Text('Alle Buchungen bei diesem Empfänger'),
+                ),
+              ),
             const SizedBox(height: 14),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

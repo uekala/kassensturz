@@ -473,6 +473,17 @@ class MobileApiClient {
         },
       );
 
+  /// Alle Buchungen bei einem Empfänger mit Summen im Monat und im Jahr.
+  Future<Map<String, dynamic>> payee(String name, {String? part}) =>
+      _authenticatedJson(
+        method: 'GET',
+        path: '/api/v1/payee',
+        query: {
+          'name': name,
+          if (part != null && part.isNotEmpty) 'part': part,
+        },
+      );
+
   /// Was ein Kauf über [amountCents] heute bis zum nächsten Gehalt bedeutet.
   Future<Map<String, dynamic>> afford(int amountCents) {
     if (amountCents <= 0) {

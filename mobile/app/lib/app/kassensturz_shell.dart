@@ -4,8 +4,10 @@ import '../core/design/app_theme.dart';
 import '../core/networking/mobile_connection_controller.dart';
 import '../features/accounts/cash_account_dialog.dart';
 import '../features/accounts/server_finance_pages.dart';
+import '../features/accounts/statement_import.dart';
 import '../features/analysis/analysis_page.dart';
 import '../features/budget/planning_page.dart';
+import 'package:quick_actions/quick_actions.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/privacy.dart';
@@ -14,8 +16,14 @@ import '../core/update/update_check.dart';
 import '../features/dashboard/live_dashboard_page.dart';
 import '../features/more/connect_required_page.dart';
 import '../features/more/more_page.dart';
+import '../features/transactions/quick_entry_sheet.dart';
 import '../features/transactions/transaction_editor_page.dart';
 import '../features/transactions/transactions_page.dart';
+
+/// Die Kennungen der Kürzel am App-Symbol.
+const shortcutExpense = 'ausgabe';
+const shortcutStatement = 'kontoauszug';
+const shortcutTransactions = 'umsaetze';
 
 class KassensturzShell extends StatefulWidget {
   const KassensturzShell({
@@ -23,11 +31,15 @@ class KassensturzShell extends StatefulWidget {
     this.mobileConnectionController,
     this.updateChecker,
     this.appLock,
+    this.quickActions,
   });
 
   final AppLock? appLock;
 
   final UpdateChecker? updateChecker;
+
+  /// Kürzel am App-Symbol; Tests geben ihre eigenen.
+  final QuickActions? quickActions;
 
   /// Die App zeigt nur Serverdaten. Ohne Verbindung bittet sie den Nutzer,
   /// sich zu verbinden; es gibt keine Beispiel- oder Gerätedaten.
@@ -50,8 +62,68 @@ class _KassensturzShellState extends State<KassensturzShell>
     _mobileConnectionController =
         widget.mobileConnectionController ??
         MobileConnectionController.preview();
-    _mobileConnectionController.restore();
+    _restored = _mobileConnectionController.restore();
     _checkForUpdate();
+    _setUpShortcuts();
+  }
+
+  late final Future<void> _restored;
+
+  /// Kürzel am App-Symbol (lange drücken). Sie zeigen keine Zahlen und
+  /// speichern nichts; die App-Sperre gilt wie bei jedem Start.
+  Future<void> _setUpShortcuts() async {
+    final actions = widget.quickActions ?? const QuickActions();
+    try {
+      await actions.initialize(_onShortcut);
+      await actions.setShortcutItems(const [
+        ShortcutItem(
+          type: shortcutExpense,
+          localizedTitle: 'Ausgabe eintragen',
+          icon: 'ic_launcher',
+        ),
+        ShortcutItem(
+          type: shortcutStatement,
+          localizedTitle: 'Kontoauszug importieren',
+          icon: 'ic_launcher',
+        ),
+        ShortcutItem(
+          type: shortcutTransactions,
+          localizedTitle: 'Umsätze',
+          icon: 'ic_launcher',
+        ),
+      ]);
+    } on Object {
+      // Ohne Kürzel (etwa in Tests oder auf älteren Geräten) geht alles andere weiter.
+    }
+  }
+
+  /// Führt ein Kürzel aus, sobald die gespeicherte Verbindung geladen ist.
+  Future<void> _onShortcut(String type) async {
+    await _restored;
+    if (!mounted) return;
+    switch (type) {
+      case shortcutExpense:
+        await _addTransaction();
+      case shortcutStatement:
+        setState(() => _selectedIndex = 3);
+        final controller = _mobileConnectionController;
+        if (!controller.isConnected) {
+          _showMessage(
+            'Verbinde die App zuerst mit deinem Kassensturz-Server.',
+          );
+          return;
+        }
+        if (!controller.canImportStatements) {
+          _showMessage(
+            'Bitte aktualisiere Kassensturz in Home Assistant, um '
+            'Kontoauszüge vom Handy zu importieren.',
+          );
+          return;
+        }
+        await importStatement(context, controller);
+      case shortcutTransactions:
+        setState(() => _selectedIndex = 1);
+    }
   }
 
   Future<void> _checkForUpdate() async {
@@ -143,8 +215,9 @@ class _KassensturzShellState extends State<KassensturzShell>
   }
 
   /// Der Plus-Knopf funktioniert auf jedem Tab; er erklärt, was fehlt,
-  /// statt ausgeblendet zu werden.
-  Future<void> _addTransaction() async {
+  /// statt ausgeblendet zu werden. Er öffnet den Schnell-Eintrag für eine
+  /// Ausgabe; [full] öffnet gleich den vollständigen Editor.
+  Future<void> _addTransaction({bool full = false}) async {
     final controller = _mobileConnectionController;
     if (!controller.isConnected) {
       _showMessage('Verbinde die App zuerst mit deinem Kassensturz-Server.');
@@ -167,6 +240,15 @@ class _KassensturzShellState extends State<KassensturzShell>
       }
       final created = await showCashAccountDialog(context, controller);
       if (!created || !mounted || controller.manualAccounts.isEmpty) return;
+    }
+    if (!full) {
+      final result = await showQuickEntrySheet(context, controller);
+      if (!mounted) return;
+      if (result == QuickEntryResult.saved) {
+        _showMessage('Auf dem Server gespeichert.');
+        return;
+      }
+      if (result != QuickEntryResult.fullEditor) return;
     }
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
