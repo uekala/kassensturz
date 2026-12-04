@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.100
+
+- Wochenrückblick: Sonntags ab 18 Uhr eine Benachrichtigung mit den Ausgaben der Woche ohne feste Zahlungen, dem
+  Vergleich zum Schnitt der acht Wochen davor, den größten Kategorien und Budgets ab 80 %. Neue Option
+  `notify_week_review` (Standard: an).
+- Warum mehr als sonst? Der Monatsabschluss nennt je auffälliger Kategorie die Empfänger mit dem größten Mehr (neu
+  oder „sonst …“), auf der Budgetseite und in der App (`review.why` in `/api/v1/stats`).
+
 ## 0.3.99
 
 - Für die Handy-App: Neue Leseadresse `GET /api/v1/payee?name=…` mit allem bei einem Empfänger: Summe im Monat, im

@@ -14,6 +14,7 @@ DEFAULTS = {
     "notify_service": "",
     "notify_new_transactions": True,
     "notify_month_review": True,
+    "notify_week_review": True,
     "events": True,
     "large_transaction": 500,
     "warn_threshold": 200,
@@ -26,7 +27,7 @@ DEFAULTS = {
     "web_pin_reset": False,
 }
 
-VERSION = "0.3.99"
+VERSION = "0.3.100"
 
 
 def load() -> dict:

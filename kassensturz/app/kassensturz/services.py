@@ -421,6 +421,18 @@ def month_review_notice(db: Database, today: date | None = None) -> dict | None:
             "message": analytics.review_message(review)}
 
 
+def week_review_notice(db: Database, summary: dict, now: datetime | None = None) -> dict | None:
+    """Wochenrückblick am Sonntag ab 18 Uhr, einmal je Woche (der Schlüssel trägt die Kalenderwoche)."""
+    now = now or datetime.now()
+    if now.weekday() != 6 or now.hour < analytics.WEEK_NOTICE_HOUR:
+        return None
+    review = analytics.week_review(db, now.date())
+    if not review["spent_cents"] and not review["compared_weeks"]:
+        return None
+    return {"key": f"week:{review['week']}", "title": "Kassensturz: Deine Woche",
+            "message": analytics.week_message(review, summary.get("budgets"))}
+
+
 def _alert_service(db: Database, alert: dict, default: str | None) -> str | None:
     """Wohin ein Hinweis geht: zu einem eigenen Konto an die Person, der es gehört, sonst an alle."""
     owner = alert.get("owner_person_id")
@@ -461,6 +473,9 @@ def refresh(db: Database | None = None, notify: bool = True) -> dict:
         review = month_review_notice(db)
         if review and opts.get("notify_month_review", True):
             ha.notify(db, review["key"], review["title"], review["message"], opts.get("notify_service"))
+        week = week_review_notice(db, summary) if opts.get("notify_week_review", True) else None
+        if week:
+            ha.notify(db, week["key"], week["title"], week["message"], opts.get("notify_service"))
         rows = new_auto_transactions(db)
         if opts.get("notify_new_transactions", True):
             # Je Empfänger eine Meldung mit dem, was er sehen darf.
