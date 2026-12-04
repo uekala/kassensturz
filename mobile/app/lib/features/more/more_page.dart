@@ -396,8 +396,12 @@ class _MorePageState extends State<MorePage> {
                 const SizedBox(height: 8),
                 _InfoTile(
                   icon: Icons.category_outlined,
-                  title: 'Kategorien und Gelerntes',
-                  subtitle: 'Anlegen, umbenennen, Zuordnungen vergessen',
+                  title: widget.controller.canManageRules
+                      ? 'Kategorien, Regeln, Gelerntes'
+                      : 'Kategorien und Gelerntes',
+                  subtitle: widget.controller.canManageRules
+                      ? 'Anlegen, umbenennen, Regeln, Zuordnungen vergessen'
+                      : 'Anlegen, umbenennen, Zuordnungen vergessen',
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(
                       builder: (_) =>

@@ -63,6 +63,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const payeeCapability = 'payee';
   static const scanCapability = 'receipts.scan';
   static const bulkCapability = 'transactions.bulk';
+  static const rulesCapability = 'rules';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -457,6 +458,10 @@ class MobileConnectionController extends ChangeNotifier {
   bool get canScanReceipts =>
       _capabilities.contains(scanCapability) &&
       _capabilities.contains(receiptsCapability);
+
+  /// Ob dieses Handy die eigenen Regeln ansehen und ändern kann.
+  bool get canManageRules =>
+      _capabilities.contains(rulesCapability) && !isReadOnly;
 
   /// Ob dieses Handy mehrere Buchungen auf einmal zuordnen kann.
   bool get canBulkEdit => _capabilities.contains(bulkCapability) && !isReadOnly;
@@ -1269,6 +1274,22 @@ class MobileConnectionController extends ChangeNotifier {
     ),
     capability: bulkCapability,
   );
+
+  /// Legt eine Regel an, schaltet sie um oder löscht sie. Gibt die Meldung
+  /// bei einem Fehler zurück und sonst, wie viele Buchungen der Server danach
+  /// neu zugeordnet hat.
+  Future<({String? error, int recategorized})> changeRule(
+    Future<Map<String, dynamic>> Function(MobileApiClient api) call,
+  ) async {
+    var count = 0;
+    final error = await _write(() async {
+      final response = await call(_apiClient);
+      final value = response['recategorized'];
+      count = value is int ? value : 0;
+      return response;
+    }, capability: rulesCapability);
+    return (error: error, recategorized: error == null ? count : 0);
+  }
 
   /// Blendet eine geprüfte Auffälligkeit aus. Null, wenn es geklappt hat, sonst die Meldung.
   Future<String?> acknowledgeAlert(String key) => _write(
