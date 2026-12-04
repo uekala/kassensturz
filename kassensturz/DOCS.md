@@ -642,6 +642,10 @@ die Kategorie änderst, schlägt Kassensturz eine Regel vor („Auch künftig so
 Buchungen sie betrifft. Eigene Regeln gehen den eingebauten vor und stehen unter *Einstellungen*. Buchungen lassen sich auf
 mehrere Kategorien aufteilen.
 
+In der App stehen die eigenen Regeln unter *Mehr → Kategorien, Regeln, Gelerntes*: anlegen (Suchbegriff, Kategorie,
+für alle Buchungen, nur Ausgaben oder nur Einnahmen), mit dem Schalter aus- und wieder einschalten oder löschen. Nach
+jeder Änderung ordnet Kassensturz neu zu und sagt, wie viele Buchungen sich geändert haben.
+
 ## Verträge und Kündigungen
 
 Wiederkehrende Zahlungen werden über Gläubiger-ID und Mandatsreferenz erkannt, sonst über Name und Rhythmus (wöchentlich bis

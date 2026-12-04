@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.61
+
+- Eigene Regeln am Handy: Unter *Mehr → Kategorien, Regeln, Gelerntes* stehen die Regeln aus der Weboberfläche. *Regel
+  anlegen* fragt Suchbegriff, Kategorie und ob sie für alle Buchungen, nur Ausgaben oder nur Einnahmen gilt. Ein
+  Schalter je Regel schaltet sie aus, ohne sie zu löschen. Nach jeder Änderung steht da, wie viele Buchungen neu
+  zugeordnet wurden. Braucht Kassensturz 0.3.105.
+
 ## 0.3.60
 
 - Mehrere Umsätze auf einmal: Lange auf einen Umsatz drücken wählt ihn aus, weitere Tipps wählen dazu oder ab. Oben

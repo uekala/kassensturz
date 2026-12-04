@@ -928,6 +928,43 @@ class MobileApiClient {
   Future<Map<String, dynamic>> forgetLearned(int id) =>
       _authenticatedJson(method: 'DELETE', path: '/api/v1/learned/$id');
 
+  /// Die eigenen Regeln, die zuerst geprüften oben.
+  Future<Map<String, dynamic>> rules() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/rules');
+
+  /// Legt eine Regel an: [sign] ist any, out oder in; [field] any,
+  /// counterparty oder purpose.
+  Future<Map<String, dynamic>> createRule({
+    required String pattern,
+    required int categoryId,
+    String sign = 'any',
+    String field = 'any',
+  }) {
+    if (pattern.trim().isEmpty || categoryId <= 0) {
+      throw const FormatException('Bitte Suchbegriff und Kategorie angeben.');
+    }
+    return _authenticatedJson(
+      method: 'POST',
+      path: '/api/v1/rules',
+      body: {
+        'pattern': pattern.trim(),
+        'category_id': categoryId,
+        'sign': sign,
+        'field': field,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> setRuleEnabled(int id, bool enabled) =>
+      _authenticatedJson(
+        method: 'PATCH',
+        path: '/api/v1/rules/$id',
+        body: {'enabled': enabled},
+      );
+
+  Future<Map<String, dynamic>> deleteRule(int id) =>
+      _authenticatedJson(method: 'DELETE', path: '/api/v1/rules/$id');
+
   /// Ein Projekt mit Kosten nach Kategorie und Monat und seinen Buchungen.
   Future<Map<String, dynamic>> project(int id) {
     if (id <= 0) throw const FormatException('Das Projekt ist ungültig.');
