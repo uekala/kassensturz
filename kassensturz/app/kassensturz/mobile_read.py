@@ -21,7 +21,7 @@ from . import (
     services,
 )
 from .db import Database
-from .util import counterparty_key
+from .util import counterparty_key, search_amount
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 100
@@ -560,7 +560,7 @@ def list_transactions(
 ) -> dict:
     """Seitenweise Umsatz-DTOs ohne interne oder Bank-Metadaten zurückgeben.
 
-    ``q`` durchsucht Gegenpartei, Verwendungszweck und Notiz; ``kind`` beschränkt die Liste auf
+    ``q`` durchsucht Gegenpartei, Verwendungszweck, Notiz und, wenn es ein Betrag ist, den Betrag; ``kind`` beschränkt die Liste auf
     Einnahmen ("in") oder Ausgaben ("out"), beide ohne Umbuchungen zwischen eigenen
     Konten, wie in der Weboberfläche.
     """
@@ -596,11 +596,17 @@ def list_transactions(
         where.append("t.category_id = ?")
         params.append(selected_category)
     if search is not None:
-        where.append(
-            "(t.counterparty LIKE ? ESCAPE '\\' OR t.purpose LIKE ? ESCAPE '\\' "
-            "OR t.note LIKE ? ESCAPE '\\')"
+        text_match = (
+            "t.counterparty LIKE ? ESCAPE '\\' OR t.purpose LIKE ? ESCAPE '\\' "
+            "OR t.note LIKE ? ESCAPE '\\'"
         )
         params.extend([_like_pattern(search)] * 3)
+        # „12,99“ findet auch den Betrag, ob Ausgabe oder Einnahme.
+        amount = search_amount(search)
+        if amount is not None:
+            text_match += " OR ABS(t.amount_cents) BETWEEN ? AND ?"
+            params.extend(amount)
+        where.append(f"({text_match})")
     if selected_kind == "in":
         where.append("t.amount_cents > 0 AND t.is_transfer = 0")
     elif selected_kind == "out":

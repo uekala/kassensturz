@@ -85,6 +85,28 @@ _DATE_PATTERNS = [
 ]
 
 
+_SEARCH_AMOUNT = re.compile(r"^(\d{1,3}(?:\.\d{3})+|\d{1,7})(?:[.,](\d{1,2}))?$")
+
+
+def search_amount(text: str | None) -> tuple[int, int] | None:
+    """Einen eingetippten Betrag als Spanne in Cent lesen, ohne Vorzeichen.
+
+    „12,99“ trifft genau 12,99 €, „12“ alles von 12,00 bis 12,99 €, „1.299“ den Tausenderpunkt.
+    Text ohne Betrag gibt None.
+    """
+    if not text:
+        return None
+    raw = text.replace("€", "").replace("EUR", "").replace(" ", "").lstrip("+-")
+    m = _SEARCH_AMOUNT.match(raw)
+    if not m:
+        return None
+    euros = int(m.group(1).replace(".", ""))
+    if m.group(2) is None:
+        return euros * 100, euros * 100 + 99
+    cents = euros * 100 + int(m.group(2).ljust(2, "0"))
+    return cents, cents
+
+
 def parse_date(value) -> date | None:
     if value is None:
         return None

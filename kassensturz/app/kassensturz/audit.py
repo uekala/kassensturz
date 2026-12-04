@@ -135,6 +135,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/transactions"): "Buchung angelegt",
     ("PATCH", "/api/v1/transactions/{tx_id}"): "Buchung geändert",
     ("DELETE", "/api/v1/transactions/{tx_id}"): "Buchung gelöscht",
+    ("POST", "/api/v1/transactions/bulk"): "Mehrere Buchungen geändert",
     ("POST", "/api/v1/transactions/{tx_id}/receipts"): "Beleg hinzugefügt",
     ("DELETE", "/api/v1/receipts/{receipt_id}"): "Beleg gelöscht",
     ("PUT", "/api/v1/transactions/{tx_id}/share"): "Ausgabe mit dem Haushalt geteilt",

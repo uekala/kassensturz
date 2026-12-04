@@ -115,6 +115,8 @@ CAPABILITIES = (
     "payee",
     # Kassenbon lesen: Betrag, Datum, Geschäft und passende Buchungen
     "receipts.scan",
+    # Mehrere Buchungen auf einmal einer Kategorie oder einem Projekt zuordnen
+    "transactions.bulk",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -931,6 +933,71 @@ async def update_transaction(tx_id: str, request: Request):
         "also_changed": transaction.pop("also_changed", 0),
         "transaction": transaction,
     }
+
+
+MAX_BULK_IDS = 200
+
+
+@router.post("/api/v1/transactions/bulk")
+async def bulk_update_transactions(request: Request):
+    """Mehrere Buchungen, die die Person sieht, auf einmal einer Kategorie oder einem Projekt zuordnen.
+
+    Erwartet ids und genau eines der Felder category_id oder project_id (null nimmt aus dem Projekt).
+    """
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    fields = set(payload or {}) - {"ids"}
+    if payload is None or fields not in ({"category_id"}, {"project_id"}):
+        return _error(400, "invalid_request", "Erwartet werden ids und genau eines von category_id oder project_id.")
+    raw_ids = payload.get("ids")
+    if (not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > MAX_BULK_IDS
+            or any(isinstance(i, bool) or not isinstance(i, int) or i <= 0 for i in raw_ids)):
+        return _error(400, "invalid_request", f"ids muss eine Liste von 1 bis {MAX_BULK_IDS} Buchungen sein.")
+    ids = list(dict.fromkeys(raw_ids))
+    db = get_db()
+    if not all(household.sees_transaction(db, device.person_id, i) for i in ids):
+        return _not_found("Buchung")
+    rows = {r["id"]: r for r in db.query(
+        f"SELECT * FROM transactions WHERE id IN ({','.join('?' * len(ids))})", tuple(ids))}
+    if len(rows) != len(ids):
+        return _not_found("Buchung")
+    changed = 0
+    if "category_id" in payload:
+        if payload["category_id"] is None:
+            return _error(400, "invalid_request", "Bitte eine Kategorie wählen.")
+        try:
+            category = mobile_write._category(db, payload["category_id"])
+        except mobile_write.MobileWriteError as error:
+            return _write_error(error)
+        for tx_id in ids:
+            if rows[tx_id].get("category_id") == category["id"] and rows[tx_id].get("rule_ref") == "manual":
+                continue
+            try:
+                mobile_write.update_transaction(db, tx_id, {"category_id": category["id"]})
+            except mobile_write.MobileWriteError as error:
+                return _write_error(error)
+            changed += 1
+        what = f"Kategorie „{db.scalar('SELECT name FROM categories WHERE id = ?', (category['id'],))}“"
+    else:
+        project_id = payload["project_id"]
+        try:
+            if project_id is None:
+                projects.unassign(db, ids)
+            else:
+                projects.assign(db, project_id, ids)
+        except projects.ProjectError as error:
+            return _plan_error(error)
+        changed = len(ids)
+        name = db.scalar("SELECT name FROM projects WHERE id = ?", (project_id,)) if project_id else None
+        what = f"Projekt „{name}“" if name else "aus dem Projekt genommen"
+    if changed:
+        audit.note(f"{changed} Buchungen auf einmal: {what}")
+        services.schedule_refresh()
+    else:
+        audit.skip()
+    return {"changed": changed}
 
 
 @router.delete("/api/v1/transactions/{tx_id}")
