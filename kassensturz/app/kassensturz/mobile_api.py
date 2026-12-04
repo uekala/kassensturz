@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 import qrcode
 from fastapi import APIRouter, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from qrcode.image.svg import SvgPathImage
 
@@ -38,6 +39,7 @@ from . import (
     papers,
     planned,
     projects,
+    receipt_scan,
     report,
     savings,
     services,
@@ -111,6 +113,8 @@ CAPABILITIES = (
     "manage",
     # Alle Buchungen bei einem Empfänger mit Summen im Monat und im Jahr
     "payee",
+    # Kassenbon lesen: Betrag, Datum, Geschäft und passende Buchungen
+    "receipts.scan",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -1036,6 +1040,34 @@ async def add_receipt(tx_id: str, request: Request, filename: str = Query(defaul
     except mobile_write.MobileWriteError as error:
         return _write_error(error)
     return JSONResponse({"receipt": receipt}, status_code=201)
+
+
+@router.post("/api/v1/receipts/scan")
+async def scan_receipt(request: Request):
+    """Einen Kassenbon lesen: Betrag, Datum, Geschäft und passende Buchungen. Gespeichert wird nichts."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > papers.MAX_RECEIPT_BYTES:
+        return _error(413, "too_large", "Die Datei ist größer als 10 MB.")
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > papers.MAX_RECEIPT_BYTES:
+            return _error(413, "too_large", "Die Datei ist größer als 10 MB.")
+    try:
+        # Die Texterkennung dauert ein paar Sekunden; sie läuft neben der Ereignisschleife.
+        text = await run_in_threadpool(receipt_scan.read_text, bytes(data))
+    except receipt_scan.ScanError as error:
+        return _error(error.status, "scan_failed", error.message)
+    view = _view(device)
+    found = receipt_scan.result(view, text)
+    ids = found.pop("match_ids")
+    items = mobile_read.list_transactions(view, limit=mobile_read.MAX_PAGE_SIZE, ids=ids)["items"] if ids else []
+    order = {i: n for n, i in enumerate(ids)}
+    found["matches"] = sorted(items, key=lambda t: order.get(t["id"], 0))
+    return found
 
 
 @router.get("/api/v1/receipts/{receipt_id}")
