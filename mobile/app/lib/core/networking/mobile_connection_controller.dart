@@ -60,6 +60,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const importCapability = 'import';
   static const accountsManageCapability = 'accounts.manage';
   static const manageCapability = 'manage';
+  static const payeeCapability = 'payee';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -446,6 +447,9 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob der Server den Jahresrückblick anbietet.
   bool get canShowYear => _capabilities.contains(yearCapability);
+
+  /// Ob der Server alle Buchungen bei einem Empfänger zusammenfasst.
+  bool get canShowPayee => _capabilities.contains(payeeCapability);
 
   /// Ob der Server Ladungen aus Ladecockpit kennt.
   bool get canShowCharging => _capabilities.contains(chargingCapability);
