@@ -371,6 +371,18 @@ Die Budgetseite fasst jeden Monat in Worten zusammen: wie viel du gespart hast, 
 unter dem Schnitt der letzten drei Monate lagen, welche Kategorien auffallen und was die größte Einzelausgabe war. In der
 ersten Woche des neuen Monats kommt der Abschluss des Vormonats als Benachrichtigung.
 
+**Warum mehr als sonst?** Kostet eine Kategorie mindestens 30 € mehr als im Schnitt der drei Monate davor, nennt
+Kassensturz die Empfänger, bei denen es am meisten mehr war (höchstens drei), mit Betrag und „sonst“ oder „neu“. In der
+App steht das unter *Auswertung* als eigener Abschnitt, im laufenden Monat schon, sobald eine Kategorie über dem
+üblichen ganzen Monat liegt.
+
+## Wochenrückblick
+
+Sonntags ab 18 Uhr kommt eine kurze Benachrichtigung: was du seit Montag ausgegeben hast (ohne Umbuchungen und ohne
+Verträge, also der Alltag), verglichen mit dem Schnitt der acht Wochen davor, die zwei größten Kategorien und Budgets,
+die bei 80 % oder mehr stehen. Sie geht an `notify_service` und kommt einmal je Woche. Abschalten mit
+`notify_week_review: false`.
+
 ## Jahresrückblick
 
 „Jahresrückblick“ oben auf der Budgetseite zeigt ein ganzes Jahr: Einnahmen, Ausgaben, Überschuss und Sparquote, den
@@ -760,6 +772,7 @@ actions:
 | `notify_service` | z. B. `notify.mobile_app_pixel`, leer für persistente Benachrichtigungen |
 | `notify_new_transactions` | Meldung bei neuen Buchungen aus dem automatischen Abruf und dem Eingangsordner (Standard: an) |
 | `notify_month_review` | Monatsabschluss des Vormonats in der ersten Woche des Monats (Standard: an) |
+| `notify_week_review` | Wochenrückblick sonntags ab 18 Uhr: Ausgaben der Woche ohne feste Zahlungen, verglichen mit dem Schnitt der acht Wochen davor, dazu die größten Kategorien und Budgets ab 80 % (Standard: an) |
 | `events` | Ereignisse für Automationen senden (Standard: an) |
 | `large_transaction` | Betrag in Euro, ab dem eine Abbuchung als groß gilt (Standard: 500, 0 schaltet ab) |
 | `warn_threshold` | Warnung, wenn die Prognose unter diesen Betrag in Euro fällt |

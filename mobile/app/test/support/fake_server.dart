@@ -239,6 +239,30 @@ MobileHttpResponse serverAnswer(
         'expense_change_cents': 21000,
         'compared_months': 3,
         'notable': ['Lebensmittel'],
+        'why': [
+          {
+            'name': 'Lebensmittel',
+            'cents': 52000,
+            'usual_cents': 31000,
+            'change_cents': 21000,
+            'reasons': [
+              {
+                'name': 'Neuer Markt',
+                'cents': 15000,
+                'usual_cents': 0,
+                'count': 3,
+                'new': true,
+              },
+              {
+                'name': 'Supermarkt',
+                'cents': 30000,
+                'usual_cents': 24000,
+                'count': 1,
+                'new': false,
+              },
+            ],
+          },
+        ],
       },
       'month': {
         'month': month,
