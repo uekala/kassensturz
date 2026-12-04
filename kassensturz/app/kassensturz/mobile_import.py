@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 
-from . import charging, contracts, household, importers, inbox, ledger
+from . import card_bills, charging, contracts, household, importers, inbox, ledger
 from .db import Database, now_iso
 
 log = logging.getLogger("kassensturz")
@@ -83,6 +83,7 @@ def import_file(db: Database, person_id: int | None, data: bytes, filename: str,
         db.execute("INSERT INTO csv_profiles(signature, mapping, account_id, updated) VALUES(?, ?, ?, ?) "
                    "ON CONFLICT(signature) DO UPDATE SET account_id = excluded.account_id, updated = excluded.updated",
                    (res["signature"], json.dumps(res["mapping"]), acc["id"], now_iso()))
+    card_bills.record(db, acc["id"], res.get("card_bill"))
     contracts.detect(db)
     check = res.get("pdf_check") or {}
     return {"status": "imported", **summary, "added": result["added"], "skipped": result["skipped"],

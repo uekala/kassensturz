@@ -609,6 +609,8 @@ def _advanzia_pdf(data: bytes) -> dict:
     preset = next(p for p in PRESETS if p["id"] == "advanzia")
     res = _result("advanzia_pdf", "Advanzia-Abrechnung (PDF)", rows, {}, preset)
     res["pdf_check"] = check
+    # Was bis wann zu zahlen ist; beim Import wird daraus eine Erinnerung (card_bills).
+    res["card_bill"] = advanzia_pdf.bill_from(parsed)
     if not rows:
         res["error"] = ("In der Abrechnung hat Kassensturz keine Umsätze gefunden. Schick einen Hinweis mit dem Aufbau "
                         "einer Zeile (ohne echte Beträge), dann passe ich den Leser an.")

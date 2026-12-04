@@ -291,6 +291,21 @@ CREATE TABLE IF NOT EXISTS notices(
 );
 
 -- Geld, das zurückkommen soll: Retouren, Erstattungen, Auslagen. Offen, bis der Eingang da ist.
+-- Kreditkartenrechnungen zum Selbstüberweisen (Advanzia): Erinnerung vor der Frist, bis die Zahlung da ist.
+CREATE TABLE IF NOT EXISTS card_bills(
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL,
+  statement_date TEXT NOT NULL,
+  due_date TEXT NOT NULL,
+  due_estimated INTEGER NOT NULL DEFAULT 0,
+  cents INTEGER NOT NULL,
+  paid_cents INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'open',
+  closed_on TEXT,
+  created TEXT,
+  UNIQUE(account_id, statement_date)
+);
+
 CREATE TABLE IF NOT EXISTS expected_incomes(
   id INTEGER PRIMARY KEY,
   label TEXT NOT NULL,
@@ -469,7 +484,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {
