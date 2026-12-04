@@ -4,6 +4,8 @@
 
 - Umsatzliste der App: Der Filter nach Kategorie findet auch Unterkategorien und aufgeteilte Teile anderer Buchungen,
   wie in der Weboberfläche. Der Monatsfilter folgt der Einstellung Kalender- oder Gehaltsmonat.
+- Abhängigkeit `opentelemetry-api` auf 1.45.3 festgehalten: Die neue 1.46 passt nicht zu FastAPI 0.165, und das
+  Add-on startete damit nicht mehr sauber.
 
 ## 0.3.109
 
