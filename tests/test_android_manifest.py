@@ -112,3 +112,18 @@ def test_bootstrap_script_runs_the_manifest_hardening():
     bootstrap = (TOOL / "bootstrap-platforms.sh").read_text(encoding="utf-8")
     assert "configure-android-manifest.py" in bootstrap
     assert bootstrap.index("flutter create") < bootstrap.index("configure-android-manifest.py")
+
+
+def test_statements_can_be_shared_to_the_app():
+    hardened = manifest_tool.harden(FLUTTER_TEMPLATE)
+    _, _, application = parsed(hardened)
+    activity = application.find("activity")
+    filters = activity.findall("intent-filter")
+    share = [f for f in filters if f.find("action").get(f"{ANDROID}name") == "android.intent.action.SEND"]
+    assert len(share) == 1
+    types = {d.get(f"{ANDROID}mimeType") for d in share[0].findall("data")}
+    assert {"application/pdf", "text/csv", "application/octet-stream"} <= types
+    assert "image/*" not in types and "*/*" not in types
+    # Der Starter-Eintrag bleibt, und ein zweiter Lauf fügt nichts doppelt ein.
+    assert any(f.find("action").get(f"{ANDROID}name") == "android.intent.action.MAIN" for f in filters)
+    assert manifest_tool.harden(hardened).count("android.intent.action.SEND") == 1

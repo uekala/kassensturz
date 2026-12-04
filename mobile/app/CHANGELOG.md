@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.58
+
+- Teilen an Kassensturz: In der Bank-App, im Mail-Anhang oder unter *Downloads* eine PDF- oder CSV-Datei *Teilen* →
+  *Kassensturz*. Die App öffnet sich und importiert die Datei wie *Konten → Kontoauszug importieren*, mit Rückfrage
+  nach dem Konto, wenn der Server es nicht erkennt. Die Kopie, die Android dafür im App-Speicher anlegt, löscht die
+  App gleich nach dem Lesen. Eine Datei je Teilen.
+
 ## 0.3.57
 
 - Auswertung: Neuer Abschnitt *Warum mehr als sonst?* Je Kategorie, die mindestens 30 € über dem Schnitt der Monate

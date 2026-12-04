@@ -12,6 +12,10 @@
   Android 12 und neuer, wo ``allowBackup`` allein den Umzug auf ein neues
   Handy nicht mehr abdeckt.
 
+* Nimmt Kontoauszüge über „Teilen“ an (PDF, CSV, Text, Excel, ZIP, MT940). Die App
+  liest die geteilte Datei in den Speicher, schickt sie an den Server und löscht die
+  Kopie, die Android in ihren Cache legt.
+
 Das Skript ist idempotent und scheitert laut, wenn sich die Vorlage auf eine Weise
 geändert hat, die es nicht versteht.
 """
@@ -42,6 +46,30 @@ RULES_XML = """<?xml version="1.0" encoding="utf-8"?>
     </device-transfer>
 </data-extraction-rules>
 """
+
+
+SHARE_MIME_TYPES = (
+    "application/pdf",
+    "text/csv",
+    "text/comma-separated-values",
+    "text/plain",
+    "application/csv",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/zip",
+    "application/xml",
+    "text/xml",
+    "application/octet-stream",
+)
+SHARE_MARK = "<!-- kassensturz:teilen -->"
+SHARE_FILTER = (
+    f"            {SHARE_MARK}\n"
+    "            <intent-filter>\n"
+    '                <action android:name="android.intent.action.SEND"/>\n'
+    '                <category android:name="android.intent.category.DEFAULT"/>\n'
+    + "".join(f'                <data android:mimeType="{m}"/>\n' for m in SHARE_MIME_TYPES)
+    + "            </intent-filter>\n"
+)
 
 
 class ManifestError(RuntimeError):
@@ -104,6 +132,15 @@ def harden(manifest: str) -> str:
             f'<application\n        android:dataExtractionRules="@xml/{RULES_NAME}"',
             1,
         )
+    if SHARE_MARK not in manifest:
+        activity = re.search(r'<activity\b[^>]*android:name="\.MainActivity"[^>]*>', manifest, re.DOTALL)
+        if activity is None:
+            raise ManifestError("Keine MainActivity gefunden.")
+        end = manifest.find("</activity>", activity.end())
+        if end < 0:
+            raise ManifestError("MainActivity ist nicht geschlossen.")
+        line_start = manifest.rfind("\n", 0, end) + 1
+        manifest = manifest[:line_start] + SHARE_FILTER + manifest[line_start:]
     return manifest
 
 
