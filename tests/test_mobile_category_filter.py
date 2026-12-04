@@ -42,7 +42,7 @@ def test_month_follows_the_salary_month(db):
                                    "hash": f"gehalt{day}"})
     assert list_transactions(db, month="2026-06")["total"] == 5
     periods.set_basis(db, periods.SALARY)
-    start, end = periods.bounds(db, "2026-06")
+    start, _end = periods.bounds(db, "2026-06")
     assert start.isoformat() == "2026-05-29"
     days = {i["booking_date"] for i in list_transactions(db, month="2026-06", limit=100)["items"]}
     assert "2026-05-29" in days and "2026-06-29" not in days
