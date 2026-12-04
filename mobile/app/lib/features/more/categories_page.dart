@@ -5,9 +5,10 @@ import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'manage_sheets.dart';
+import 'rules_section.dart';
 
-/// Kategorien anlegen und umbenennen; ansehen und vergessen, was Kassensturz
-/// aus Korrekturen gelernt hat.
+/// Kategorien anlegen und umbenennen; eigene Regeln pflegen; ansehen und
+/// vergessen, was Kassensturz aus Korrekturen gelernt hat.
 class CategoriesPage extends StatefulWidget {
   const CategoriesPage({required this.controller, super.key});
 
@@ -127,6 +128,10 @@ class _CategoriesPageState extends State<CategoriesPage> {
                     onTap: () => _edit(category: child),
                   ),
                 const Divider(height: 1),
+              ],
+              if (widget.controller.canManageRules) ...[
+                const SizedBox(height: 22),
+                RulesSection(controller: widget.controller),
               ],
               const SizedBox(height: 22),
               const SectionTitle('Gelernt'),

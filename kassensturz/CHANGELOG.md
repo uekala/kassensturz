@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.105
+
+- Eigene Regeln in der App: Neue Adressen `GET/POST /api/v1/rules`, `PATCH /api/v1/rules/{id}` (an- und ausschalten)
+  und `DELETE /api/v1/rules/{id}` (Fähigkeit `rules`). Eine Regel hat Suchbegriff (bis 80 Zeichen), Kategorie, wo
+  gesucht wird (überall, nur Empfänger, nur Verwendungszweck) und für welche Richtung (alle, Ausgaben, Einnahmen); eine
+  Umbuchungs-Kategorie macht sie zur Umbuchungsregel. Nach jeder Änderung ordnet Kassensturz neu zu und sagt, wie viele
+  Buchungen sich geändert haben. Das Handy eines Kindes sieht und ändert keine Regeln.
+
 ## 0.3.104
 
 - Suche nach Betrag: In der App und in der Weboberfläche findet „12,99“ Buchungen über genau 12,99 €, Ausgaben wie
