@@ -7,7 +7,18 @@ import uuid
 
 from fastapi import APIRouter, Body, File, UploadFile
 
-from . import audit, categorize, charging, contracts, finanzguru, importers, inbox, ledger, services
+from . import (
+    audit,
+    card_bills,
+    categorize,
+    charging,
+    contracts,
+    finanzguru,
+    importers,
+    inbox,
+    ledger,
+    services,
+)
 from .db import get_db, now_iso
 from .web import _err, _imports
 
@@ -157,6 +168,7 @@ def import_commit(body: dict = Body(...)):
         db.execute("INSERT INTO csv_profiles(signature, mapping, account_id, updated) VALUES(?, ?, ?, ?) "
                    "ON CONFLICT(signature) DO UPDATE SET mapping = excluded.mapping, account_id = excluded.account_id, updated = excluded.updated",
                    (res["signature"], json.dumps(res["mapping"]), int(account_id), now_iso()))
+    card_bills.record(db, int(account_id), res.get("card_bill"))
     _imports.pop(body["token"], None)
     if item.get("inbox_file"):
         try:
