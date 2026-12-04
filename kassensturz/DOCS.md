@@ -707,7 +707,7 @@ Nach einem Neustart von Home Assistant sind sie spätestens nach einer Minute wi
 | `sensor.kassensturz_tiefster_stand` | tiefster erwarteter Stand der nächsten 45 Tage, Attribut `datum` |
 | `sensor.kassensturz_fixkosten_monat` | Summe aller laufenden Verträge pro Monat |
 | `sensor.kassensturz_ausgaben_monat` | Ausgaben im laufenden Monat |
-| `sensor.kassensturz_naechste_zahlung` | nächste feste Abbuchung, Attribute `empfaenger` und `datum` |
+| `sensor.kassensturz_naechste_zahlung` | nächste feste Abbuchung, Attribute `empfaenger`, `datum` und `naechste` (die nächsten fünf) |
 | `sensor.kassensturz_konto_*` | ein Sensor je Konto |
 | `sensor.kassensturz_budget_*` | Restbudget je Kategorie mit Budget |
 | `sensor.kassensturz_vermoegen` | alles zusammen, Kredite abgezogen; Attribute `alltag`, `ruecklagen`, `depots`, `immobilien`, `kredite` |
@@ -733,24 +733,87 @@ ein Budget überschritten ist, der tägliche Abruf eine TAN braucht, eine Bank s
 (abschaltbar mit `notify_new_transactions`). Ohne `notify_service` landen sie als persistente
 Benachrichtigung in Home Assistant, mit zum Beispiel `notify.mobile_app_pixel` direkt auf dem Handy.
 
-Beispiel für eine Dashboard-Karte:
+### Fertige Karte fürs Dashboard
+
+Eine Karte mit allem Wichtigen: frei verfügbar, Kontostand, Prognose und Ausgaben des Monats, die Budgets mit Ampel,
+die nächsten fünf Abbuchungen, ob alle Konten aktuell sind, und der Kontostand der letzten 90 Tage. Sie braucht nur die
+Sensoren oben, keine Zusatzkarten. Zum Einfügen: Dashboard bearbeiten → *Karte hinzufügen* → *Manuell* → den Text
+einfügen → *Speichern*. Dieselbe Datei liegt im Repository unter `kassensturz/dashboard/finanzen-karte.yaml`.
 
 ```yaml
-type: entities
-title: Finanzen
-entities:
-  - entity: sensor.kassensturz_frei_verfuegbar
-    name: Frei bis zum Gehalt
-  - entity: sensor.kassensturz_kontostand
-    name: Kontostand
-  - entity: sensor.kassensturz_prognose_monatsende
-    name: Prognose Monatsende
-  - entity: sensor.kassensturz_naechste_zahlung
-    name: Nächste Abbuchung
+# Kassensturz: fertige Karte für ein Dashboard in Home Assistant.
+# Einfügen: Dashboard bearbeiten → Karte hinzufügen → „Manuell“ → diesen Text einfügen → Speichern.
+# Braucht nur die Sensoren, die Kassensturz mit `sensors: true` anlegt; keine Zusatzkarten aus HACS.
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Finanzen
+    icon: mdi:wallet-outline
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.kassensturz_frei_verfuegbar
+        name: Frei bis zum Gehalt
+      - type: tile
+        entity: sensor.kassensturz_kontostand
+        name: Kontostand
+      - type: tile
+        entity: sensor.kassensturz_prognose_monatsende
+        name: Prognose Monatsende
+      - type: tile
+        entity: sensor.kassensturz_ausgaben_monat
+        name: Ausgaben diesen Monat
+  - type: markdown
+    title: Budgets
+    content: |
+      {%- set ns = namespace(rows=[]) %}
+      {%- for s in states.sensor if s.entity_id.startswith('sensor.kassensturz_budget_') %}{% set ns.rows = ns.rows + [s] %}{% endfor %}
+      {%- for s in ns.rows | sort(attribute='attributes.prozent', reverse=true) %}
+      {%- set rest = s.state | float(0) %}
+      - {{ '🔴' if rest < 0 else '🟠' if (s.attributes.prozent | int(0)) >= 80 else '🟢' }} **{{ s.name | replace('Kassensturz Budget ', '') }}**: {{ 'über' if rest < 0 else 'noch' }} {{ '%.2f' | format(rest | abs) | replace('.', ',') }} € von {{ '%.2f' | format(s.attributes.budget | float(0)) | replace('.', ',') }} € ({{ s.attributes.prozent }} %)
+      {% else %}
+      Noch keine Budgets angelegt.
+      {% endfor %}
+  - type: markdown
+    title: Nächste Abbuchungen
+    content: |
+      {%- set coming = state_attr('sensor.kassensturz_naechste_zahlung', 'naechste') or [] %}
+      {%- for p in coming %}
+      - {{ as_timestamp(p.datum) | timestamp_custom('%d.%m.') }} · **{{ p.empfaenger }}** · {{ '%.2f' | format(p.betrag | float(0)) | replace('.', ',') }} €
+      {% else %}
+      In den nächsten Wochen steht keine feste Abbuchung an.
+      {% endfor %}
+  - type: markdown
+    title: Bankabruf
+    content: |
+      {%- set stale = state_attr('sensor.kassensturz_kontostand', 'veraltete_konten') or [] %}
+      {%- set oldest = state_attr('sensor.kassensturz_kontostand', 'aeltester_stand') %}
+      {%- if states('sensor.kassensturz_kontostand') in ['unknown', 'unavailable'] %}
+      ⚪ Kassensturz hat noch keine Zahlen geschickt.
+      {%- elif stale | count == 0 %}
+      🟢 Alle Konten sind aktuell{% if oldest %}, ältester Stand vom {{ as_timestamp(oldest) | timestamp_custom('%d.%m.%Y') }}{% endif %}.
+      {%- else %}
+      🟠 Lange nichts Neues: {{ stale | join(', ') }}. Abruf oder Import in Kassensturz prüfen.
+      {%- endif %}
+  - type: statistics-graph
+    title: Kontostand, 90 Tage
+    entities:
+      - entity: sensor.kassensturz_kontostand
+        name: Kontostand
+    stat_types:
+      - state
+    period: day
+    days_to_show: 90
+    chart_type: line
 ```
 
+Die nächsten Abbuchungen stehen als Liste im Attribut `naechste` von `sensor.kassensturz_naechste_zahlung`, jede mit
+`empfaenger`, `datum` und `betrag`.
+
 Die Sensoren werden über die API gesetzt und haben deshalb keine eindeutige ID; Name und Symbol lassen sich in der
-Oberfläche nicht ändern. Nach einem Neustart von Home Assistant sind sie spätestens nach 15 Minuten wieder da.
+Oberfläche nicht ändern. Nach einem Neustart von Home Assistant sind sie spätestens nach einer Minute wieder da.
 
 ### Ereignisse für Automationen
 
