@@ -21,6 +21,8 @@ import '../features/dashboard/live_dashboard_page.dart';
 import '../features/more/connect_required_page.dart';
 import '../features/more/more_page.dart';
 import '../features/transactions/quick_entry_sheet.dart';
+import '../features/transactions/receipt_scan_page.dart';
+import '../features/transactions/receipts_section.dart';
 import '../features/transactions/transaction_editor_page.dart';
 import '../features/transactions/transactions_page.dart';
 
@@ -28,6 +30,7 @@ import '../features/transactions/transactions_page.dart';
 const shortcutExpense = 'ausgabe';
 const shortcutStatement = 'kontoauszug';
 const shortcutTransactions = 'umsaetze';
+const shortcutReceipt = 'kassenbon';
 
 class KassensturzShell extends StatefulWidget {
   const KassensturzShell({
@@ -37,6 +40,7 @@ class KassensturzShell extends StatefulWidget {
     this.appLock,
     this.quickActions,
     this.sharedFiles,
+    this.receiptPicker,
   });
 
   final AppLock? appLock;
@@ -45,6 +49,9 @@ class KassensturzShell extends StatefulWidget {
 
   /// Kürzel am App-Symbol; Tests geben ihre eigenen.
   final QuickActions? quickActions;
+
+  /// Woher das Foto eines Kassenbons kommt; Tests geben ihre eigene Quelle.
+  final ReceiptPicker? receiptPicker;
 
   /// Dateien, die über „Teilen“ ankommen. Ohne Angabe die echte Quelle,
   /// außer in Widget-Tests, wo es das Android-Plugin nicht gibt.
@@ -166,6 +173,11 @@ class _KassensturzShellState extends State<KassensturzShell>
           icon: 'ic_launcher',
         ),
         ShortcutItem(
+          type: shortcutReceipt,
+          localizedTitle: 'Kassenbon fotografieren',
+          icon: 'ic_launcher',
+        ),
+        ShortcutItem(
           type: shortcutTransactions,
           localizedTitle: 'Umsätze',
           icon: 'ic_launcher',
@@ -200,6 +212,8 @@ class _KassensturzShellState extends State<KassensturzShell>
           return;
         }
         await importStatement(context, controller);
+      case shortcutReceipt:
+        await _scanReceipt();
       case shortcutTransactions:
         setState(() => _selectedIndex = 1);
     }
@@ -328,6 +342,10 @@ class _KassensturzShellState extends State<KassensturzShell>
         _showMessage('Auf dem Server gespeichert.');
         return;
       }
+      if (result == QuickEntryResult.scan) {
+        await _scanReceipt();
+        return;
+      }
       if (result != QuickEntryResult.fullEditor) return;
     }
     final saved = await Navigator.of(context).push<bool>(
@@ -336,6 +354,30 @@ class _KassensturzShellState extends State<KassensturzShell>
       ),
     );
     if (saved == true) _showMessage('Auf dem Server gespeichert.');
+  }
+
+  /// Kassenbon fotografieren und an eine Buchung hängen oder eintragen.
+  Future<void> _scanReceipt() async {
+    final controller = _mobileConnectionController;
+    if (!controller.isConnected) {
+      _showMessage('Verbinde die App zuerst mit deinem Kassensturz-Server.');
+      return;
+    }
+    if (!controller.canScanReceipts) {
+      _showMessage(
+        'Bitte aktualisiere Kassensturz in Home Assistant, um Kassenbons '
+        'zu lesen.',
+      );
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ReceiptScanPage(
+          controller: controller,
+          picker: widget.receiptPicker ?? pickReceiptPhoto,
+        ),
+      ),
+    );
   }
 
   /// The four data tabs need a server connection.

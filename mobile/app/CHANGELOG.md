@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.59
+
+- Kassenbon fotografieren: Im Schnell-Eintrag (Kamera-Symbol oben rechts) oder über das Kürzel am App-Symbol. Die App
+  zeigt, was Kassensturz gelesen hat (Betrag, Datum, Geschäft), und die passenden Buchungen; ein Tipp hängt das Foto
+  als Beleg an. Ohne passende Buchung trägt *Als Bar-Ausgabe eintragen* den Bon vorausgefüllt ein, mit Foto als Beleg.
+  Braucht Kassensturz 0.3.102.
+
 ## 0.3.58
 
 - Teilen an Kassensturz: In der Bank-App, im Mail-Anhang oder unter *Downloads* eine PDF- oder CSV-Datei *Teilen* →
