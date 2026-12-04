@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.110
+
+- Umsatzliste der App: Der Filter nach Kategorie findet auch Unterkategorien und aufgeteilte Teile anderer Buchungen,
+  wie in der Weboberfläche. Der Monatsfilter folgt der Einstellung Kalender- oder Gehaltsmonat.
+
 ## 0.3.109
 
 - Buchungen lassen sich jetzt auch in der App auf mehrere Kategorien aufteilen (`GET` und `PUT

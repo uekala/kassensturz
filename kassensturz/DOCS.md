@@ -642,6 +642,10 @@ In der App wählt langes Drücken auf einen Umsatz ihn aus; weitere Tipps nehmen
 stehen dann *Kategorie* und *Projekt*, um alle ausgewählten auf einmal zuzuordnen. Als Umbuchung markierst du sie mit
 der Kategorie „Umbuchung“. Eine Kategorie lernt Kassensturz dabei wie beim einzelnen Ändern.
 
+Unter *Filter* wählst du in der App einen Monat, ein Konto oder eine Kategorie. Der Monat folgt der Einstellung
+Kalender- oder Gehaltsmonat, wie die Auswertung. Eine Kategorie umfasst ihre Unterkategorien und aufgeteilte Teile
+anderer Buchungen. In der *Auswertung* öffnet ein Tipp auf eine Kategorie direkt ihre Buchungen in diesem Monat.
+
 ## Kategorien und Regeln
 
 Gut 500 Suchbegriffe für deutsche Händler, Versicherer, Energie- und Telefonanbieter sind eingebaut. Wenn du bei einer Buchung

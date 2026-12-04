@@ -587,14 +587,21 @@ def list_transactions(
     where = ["a.archived = 0"]
     params: list[Any] = []
     if selected_month:
-        where.append("substr(t.booking_date, 1, 7) = ?")
-        params.append(selected_month)
+        # Der Monat der Auswertung: Kalendermonat oder Gehaltsmonat, wie eingestellt.
+        start, end = periods.bounds(db, selected_month)
+        where.append("t.booking_date BETWEEN ? AND ?")
+        params.extend([start.isoformat(), end.isoformat() + "~"])
     if selected_account is not None:
         where.append("t.account_id = ?")
         params.append(selected_account)
     if selected_category is not None:
-        where.append("t.category_id = ?")
-        params.append(selected_category)
+        # Eine Kategorie umfasst ihre Unterkategorien und die aufgeteilten Teile anderer Buchungen.
+        where.append(
+            "(t.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?) "
+            "OR t.id IN (SELECT tx_id FROM splits WHERE category_id IN "
+            "(SELECT id FROM categories WHERE id = ? OR parent_id = ?)))"
+        )
+        params.extend([selected_category] * 4)
     if search is not None:
         text_match = (
             "t.counterparty LIKE ? ESCAPE '\\' OR t.purpose LIKE ? ESCAPE '\\' "
