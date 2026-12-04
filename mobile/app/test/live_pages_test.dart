@@ -412,6 +412,13 @@ void _affordTests() {
       findsOneWidget,
     );
     expect(find.textContaining('Auffällig: Lebensmittel.'), findsOneWidget);
+    expect(find.text('Warum mehr als sonst?'), findsOneWidget);
+    expect(find.text('Lebensmittel: +210,00 €'), findsOneWidget);
+    expect(
+      find.text('• Neuer Markt 150,00 €, 3 Zahlungen · neu'),
+      findsOneWidget,
+    );
+    expect(find.text('• Supermarkt 300,00 € · sonst 240,00 €'), findsOneWidget);
   });
 }
 

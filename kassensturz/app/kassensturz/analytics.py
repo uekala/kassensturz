@@ -535,6 +535,10 @@ def month_review(db: Database, month: str) -> dict:
         usual = int(usual_by_cat[item["category_id"]] / len(earlier)) if earlier else None
         categories.append({"category_id": item["category_id"], "name": item["name"], "cents": item["cents"],
                            "usual_cents": usual, "change_cents": None if usual is None else item["cents"] - usual})
+    reasons = category_reasons(db, month, [c["category_id"] for c in categories
+                                           if c["change_cents"] is not None and c["change_cents"] >= REASON_MIN_CENTS])
+    for c in categories:
+        c["reasons"] = reasons.get(c["category_id"], [])
     # Auffällig: mindestens 30 € und ein Viertel über dem Üblichen, die größte Abweichung zuerst.
     notable = sorted((c for c in categories if c["change_cents"] is not None and c["change_cents"] >= 3000
                       and c["change_cents"] * 4 >= (c["usual_cents"] or 0)), key=lambda c: -c["change_cents"])
@@ -564,6 +568,126 @@ def month_review(db: Database, month: str) -> dict:
         "notable": [c["name"] for c in notable[:3]],
         "biggest_expense": biggest,
     }
+
+
+REASON_MIN_CENTS = 3000
+REASON_COUNT = 3
+
+
+def category_reasons(db: Database, month: str, top_ids: list, earlier: int = 3) -> dict:
+    """Warum eine Kategorie mehr kostet als sonst: die Empfänger, bei denen es am meisten mehr war.
+
+    Je Oberkategorie in ``top_ids`` die Empfänger dieses Monats mit Betrag, Schnitt der ``earlier`` Monate davor
+    (nur Monate mit Buchungen zählen) und Unterschied; nur Empfänger mit mehr als sonst, der größte Unterschied
+    zuerst. Ein Empfänger, der sonst nie vorkam, hat den Schnitt 0 und gilt als neu."""
+    wanted = set(top_ids)
+    if not wanted:
+        return {}
+    _, top = category_tree(db)
+    first = date.fromisoformat(month + "-01")
+    labels = [month] + [add_months(first, -i).strftime("%Y-%m") for i in range(1, earlier + 1)]
+    sums: dict = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))  # top -> key -> month -> cents
+    names: dict = defaultdict(lambda: defaultdict(int))
+    counts: dict = defaultdict(int)
+    active: set[str] = set()
+    for label in labels:
+        lo, hi = periods.bounds(db, label)
+        for e in sharing.spending(db, lo.isoformat(), hi.isoformat()):
+            if e["is_transfer"] or e["amount_cents"] >= 0:
+                continue
+            active.add(label)
+            t = top.get(e["category_id"]) if e["category_id"] else None
+            if t not in wanted:
+                continue
+            name = (e.get("counterparty") or "").strip() or "Ohne Empfänger"
+            key = counterparty_key(name) or name.lower()
+            sums[t][key][label] += -e["amount_cents"]
+            if label == month:
+                # Angezeigt wird der Name, wie er in diesem Monat gebucht ist.
+                names[key][name[:60]] += 1
+                counts[(t, key)] += 1
+    compared = [label for label in labels[1:] if label in active]
+    out: dict = {}
+    for t in wanted:
+        items = []
+        for key, by_month in sums[t].items():
+            cents = by_month.get(month, 0)
+            usual = int(sum(by_month.get(label, 0) for label in compared) / len(compared)) if compared else 0
+            change = cents - usual
+            if change <= 0:
+                continue
+            shown = max(names[key].items(), key=lambda kv: kv[1])[0]
+            items.append({"name": shown, "cents": cents, "usual_cents": usual, "change_cents": change,
+                          "count": counts[(t, key)], "new": usual == 0})
+        items.sort(key=lambda i: -i["change_cents"])
+        out[t] = items[:REASON_COUNT]
+    return out
+
+
+WEEK_HISTORY = 8
+WEEK_NOTICE_HOUR = 18
+
+
+def week_review(db: Database, today: date | None = None) -> dict:
+    """Die laufende Woche (Montag bis heute) im Vergleich zum Schnitt der acht Wochen davor.
+
+    Gezählt werden Ausgaben ohne Umbuchungen und ohne Verträge, also der Alltag, den man in der Woche steuern
+    kann. Wochen vor der ersten Buchung zählen nicht zum Schnitt."""
+    today = today or date.today()
+    start = today - timedelta(days=today.weekday())
+
+    def spent(lo: date, hi: date) -> tuple[int, dict]:
+        total = 0
+        by_top: dict = defaultdict(int)
+        for e in sharing.spending(db, lo.isoformat(), hi.isoformat()):
+            if e["is_transfer"] or e["amount_cents"] >= 0 or e.get("contract_key"):
+                continue
+            total += -e["amount_cents"]
+            by_top[top.get(e["category_id"]) if e["category_id"] else None] += -e["amount_cents"]
+        return total, by_top
+
+    cats, top = category_tree(db)
+    first_day = db.scalar("SELECT MIN(booking_date) FROM transactions")
+    total, by_top = spent(start, today)
+    weeks = []
+    for i in range(1, WEEK_HISTORY + 1):
+        lo = start - timedelta(days=7 * i)
+        if first_day and lo.isoformat() < first_day[:10]:
+            break
+        weeks.append(spent(lo, lo + timedelta(days=6))[0])
+    usual = int(sum(weeks) / len(weeks)) if weeks else None
+    top_items = sorted(((cid, cents) for cid, cents in by_top.items()), key=lambda kv: -kv[1])[:3]
+    return {
+        "start": start.isoformat(),
+        "end": today.isoformat(),
+        "week": f"{start.isocalendar()[0]}-W{start.isocalendar()[1]:02d}",
+        "spent_cents": total,
+        "usual_cents": usual,
+        "compared_weeks": len(weeks),
+        "change_cents": None if usual is None else total - usual,
+        "categories": [{"category_id": cid, "name": cats[cid]["name"] if cid in cats else "Ohne Kategorie",
+                        "cents": cents} for cid, cents in top_items],
+    }
+
+
+def week_message(review: dict, budgets: list[dict] | None = None) -> str:
+    """Der Wochenrückblick in zwei, drei Sätzen für die Benachrichtigung."""
+    parts = [f"Diese Woche {euro(review['spent_cents'])} ausgegeben, ohne feste Zahlungen."]
+    change = review["change_cents"]
+    if change is not None and review["compared_weeks"] >= 2:
+        if abs(change) < 1000:
+            parts.append("Etwa wie in einer üblichen Woche.")
+        else:
+            parts.append(f"{euro(abs(change))} {'über' if change > 0 else 'unter'} deinem Schnitt "
+                         f"von {euro(review['usual_cents'])}.")
+    if review["categories"]:
+        parts.append("Am meisten: " + ", ".join(f"{c['name']} {euro(c['cents'])}" for c in review["categories"][:2])
+                     + ".")
+    tight = sorted((b for b in budgets or [] if b.get("budget_cents") and b.get("ratio", 0) >= 0.8),
+                   key=lambda b: -b["ratio"])
+    if tight:
+        parts.append("Budget " + ", ".join(f"{b['name']} bei {round(b['ratio'] * 100)} %" for b in tight[:2]) + ".")
+    return " ".join(parts)
 
 
 def review_message(review: dict) -> str:

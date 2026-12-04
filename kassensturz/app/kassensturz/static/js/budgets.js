@@ -28,6 +28,10 @@ export function reviewHtml(r) {
   else if (r.saved_cents < 0) lines.push(`${money(-r.saved_cents)} mehr ausgegeben als eingenommen.`);
   if (r.expense_change_cents !== null && Math.abs(r.expense_change_cents) >= 5000) lines.push(`Ausgaben ${money(Math.abs(r.expense_change_cents))} ${r.expense_change_cents > 0 ? "höher" : "niedriger"} als ${r.compared_months === 1 ? "im Vormonat" : `im Schnitt der letzten ${r.compared_months} Monate`}.`);
   if (r.notable.length) lines.push(`Auffällig: ${r.notable.join(", ")}.`);
+  // Warum mehr als sonst: je Kategorie die Empfänger mit dem größten Mehr.
+  for (const c of (r.categories || []).filter((c) => r.notable.includes(c.name) && (c.reasons || []).length)) {
+    lines.push(`Mehr bei ${c.name} wegen ${c.reasons.map((x) => `${x.name} ${money(x.cents)} (${x.new ? "neu" : `sonst ${money(x.usual_cents)}`})`).join(", ")}.`);
+  }
   if (r.biggest_expense) lines.push(`Größte Einzelausgabe: ${r.biggest_expense.name}, ${money(-r.biggest_expense.amount_cents)}.`);
   return lines.length ? html`<p class="review">${lines.join(" ")}</p>`.s : "";
 }
