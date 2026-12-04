@@ -10,6 +10,7 @@ import '../../core/widgets/part_filter.dart';
 import '../charging/charging_widgets.dart';
 import '../reports/report_page.dart';
 import 'why_more_section.dart';
+import 'category_transactions_page.dart';
 import 'year_review_page.dart';
 
 const _monthNames = [
@@ -224,7 +225,24 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   )
                 else
                   for (final category in categories)
-                    _CategoryRow(category: category),
+                    _CategoryRow(
+                      category: category,
+                      onTap: category['category_id'] is int
+                          ? () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => CategoryTransactionsPage(
+                                  controller: controller,
+                                  categoryId: category['category_id'] as int,
+                                  name:
+                                      category['name']?.toString() ??
+                                      'Kategorie',
+                                  month: _key(_month),
+                                  cents: _int(category['cents']),
+                                ),
+                              ),
+                            )
+                          : null,
+                    ),
                 const SizedBox(height: 14),
                 const SectionTitle('Letzte 12 Monate'),
                 const SizedBox(height: 12),
@@ -269,40 +287,46 @@ int _int(dynamic value) => value is int ? value : 0;
 double _double(dynamic value) => value is num ? value.toDouble() : 0.0;
 
 class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.category});
+  const _CategoryRow({required this.category, this.onTap});
 
   final Map<String, dynamic> category;
+
+  /// Öffnet die Buchungen hinter der Kategorie.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final share = _double(category['share']).clamp(0.0, 1.0).toDouble();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  category['name']?.toString() ?? 'Ohne Kategorie',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    category['name']?.toString() ?? 'Ohne Kategorie',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '${formatEuro(_int(category['cents']) / 100)} · '
-                '${(share * 100).round()} %',
-                style: textTheme.bodyMedium,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ThickBar(value: share),
-        ],
+                const SizedBox(width: 10),
+                Text(
+                  '${formatEuro(_int(category['cents']) / 100)} · '
+                  '${(share * 100).round()} %',
+                  style: textTheme.bodyMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ThickBar(value: share),
+          ],
+        ),
       ),
     );
   }

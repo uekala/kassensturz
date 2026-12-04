@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.63
+
+- Von der Auswertung zu den Buchungen: Ein Tipp auf eine Kategorie zeigt die Buchungen dahinter für den gewählten
+  Monat, samt Unterkategorien und aufgeteilten Teilen. Eine Buchung daraus öffnet sich wie gewohnt.
+- Monat in der Umsatzliste: Unter *Filter* wählst du einen der letzten 24 Monate, statt zu scrollen. Im Gehaltsmonat
+  geht er von Gehalt zu Gehalt. Braucht für Unterkategorien und Gehaltsmonat Kassensturz 0.3.110.
+
 ## 0.3.62
 
 - Buchung aufteilen: In einer Buchung steht unter der Kategorie *Auf mehrere Kategorien aufteilen*. Je Teil wählst du
