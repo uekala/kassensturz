@@ -127,3 +127,37 @@ def test_statements_can_be_shared_to_the_app():
     # Der Starter-Eintrag bleibt, und ein zweiter Lauf fügt nichts doppelt ein.
     assert any(f.find("action").get(f"{ANDROID}name") == "android.intent.action.MAIN" for f in filters)
     assert manifest_tool.harden(hardened).count("android.intent.action.SEND") == 1
+
+
+GRADLE_TEMPLATE = """android {
+    namespace = "de.uekala.kassensturz.kassensturz_mobile"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+    defaultConfig {
+        minSdk = flutter.minSdkVersion
+        targetSdk = flutter.targetSdkVersion
+    }
+}
+"""
+
+
+def test_app_compiles_against_the_sdk_the_share_plugin_needs():
+    raised = manifest_tool.compile_sdk(GRADLE_TEMPLATE)
+    assert "compileSdk = maxOf(flutter.compileSdkVersion, 37)" in raised
+    assert "targetSdk = flutter.targetSdkVersion" in raised
+    assert manifest_tool.compile_sdk(raised) == raised
+    with pytest.raises(manifest_tool.ManifestError):
+        manifest_tool.compile_sdk("android {}")
+
+
+def test_script_raises_compile_sdk_in_the_generated_project(tmp_path):
+    main = tmp_path / "android" / "app" / "src" / "main"
+    main.mkdir(parents=True)
+    (main / "AndroidManifest.xml").write_text(FLUTTER_TEMPLATE, encoding="utf-8")
+    gradle = tmp_path / "android" / "app" / "build.gradle.kts"
+    gradle.write_text(GRADLE_TEMPLATE, encoding="utf-8")
+    script = TOOL / "configure-android-manifest.py"
+    done = subprocess.run([sys.executable, str(script), str(main / "AndroidManifest.xml")],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert "maxOf(flutter.compileSdkVersion, 37)" in gradle.read_text(encoding="utf-8")
