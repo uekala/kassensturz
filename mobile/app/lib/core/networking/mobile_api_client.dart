@@ -975,6 +975,31 @@ class MobileApiClient {
     );
   }
 
+  /// Ordnet mehrere Buchungen auf einmal einer Kategorie oder einem Projekt
+  /// zu. Genau eines von [categoryId] oder [project] ist gesetzt; ein
+  /// Projekt von null nimmt die Buchungen aus ihrem Projekt.
+  Future<Map<String, dynamic>> bulkUpdateTransactions(
+    List<int> ids, {
+    int? categoryId,
+    ({int? id})? project,
+  }) {
+    if (ids.isEmpty || ids.any((id) => id <= 0)) {
+      throw const FormatException('Keine Buchungen gewählt.');
+    }
+    if ((categoryId == null) == (project == null)) {
+      throw const FormatException('Bitte Kategorie oder Projekt wählen.');
+    }
+    return _authenticatedJson(
+      method: 'POST',
+      path: '/api/v1/transactions/bulk',
+      body: {
+        'ids': ids,
+        'category_id': ?categoryId,
+        if (project != null) 'project_id': project.id,
+      },
+    );
+  }
+
   /// Tilgungsplan eines Kredits; mit [extraCents] die Wirkung, heute so viel
   /// zu tilgen.
   Future<Map<String, dynamic>> loanPlan(int accountId, {int extraCents = 0}) {

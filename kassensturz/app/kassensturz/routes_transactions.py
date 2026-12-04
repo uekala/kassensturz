@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, Response
 
 from . import audit, categorize, charging, mobile_read, papers, projects
 from .db import get_db, now_iso
+from .util import search_amount
 from .web import _changed, _err
 
 router = APIRouter()
@@ -44,10 +45,14 @@ def _tx_filter(q: str = "", account: int | None = None, category: int | None = N
     where = ["a.archived = 0"]
     params: list = []
     if q:
-        where.append("(t.counterparty LIKE ? OR t.purpose LIKE ? OR t.note LIKE ? OR CAST(t.amount_cents AS TEXT) LIKE ?)")
         like = f"%{q}%"
-        cents_like = q.replace(",", "").replace(".", "").replace("€", "").strip()
-        params += [like, like, like, f"%{cents_like}%"]
+        params += [like, like, like]
+        amount = search_amount(q.strip())
+        if amount is None:
+            where.append("(t.counterparty LIKE ? OR t.purpose LIKE ? OR t.note LIKE ?)")
+        else:
+            where.append("(t.counterparty LIKE ? OR t.purpose LIKE ? OR t.note LIKE ? OR ABS(t.amount_cents) BETWEEN ? AND ?)")
+            params += list(amount)
     if account:
         where.append("t.account_id = ?")
         params.append(account)

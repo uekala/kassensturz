@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.60
+
+- Mehrere Umsätze auf einmal: Lange auf einen Umsatz drücken wählt ihn aus, weitere Tipps wählen dazu oder ab. Oben
+  stehen dann *Kategorie* und *Projekt*; eine Umbuchung ist die Kategorie „Umbuchung“. Zurück oder das Kreuz heben die
+  Auswahl auf. Braucht Kassensturz 0.3.104; mit älteren Servern bleibt lange Drücken ohne Wirkung.
+- Die Suche findet auch Beträge: „12,99“ zeigt die Buchungen über 12,99 € (mit Kassensturz 0.3.104).
+
 ## 0.3.59
 
 - Kassenbon fotografieren: Im Schnell-Eintrag (Kamera-Symbol oben rechts) oder über das Kürzel am App-Symbol. Die App
