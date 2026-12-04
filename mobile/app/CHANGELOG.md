@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.62
+
+- Buchung aufteilen: In einer Buchung steht unter der Kategorie *Auf mehrere Kategorien aufteilen*. Je Teil wählst du
+  Kategorie und Betrag, etwa 12 € Drogerie aus einem Supermarkt-Einkauf; was übrig bleibt, behält die Kategorie der
+  Buchung. Die Teile stehen danach in der Buchung und lassen sich ändern oder entfernen. Braucht Kassensturz 0.3.109.
+
 ## 0.3.61
 
 - Eigene Regeln am Handy: Unter *Mehr → Kategorien, Regeln, Gelerntes* stehen die Regeln aus der Weboberfläche. *Regel
