@@ -177,11 +177,15 @@ class _KassensturzShellState extends State<KassensturzShell>
   }
 
   /// The four data tabs need a server connection.
-  Widget _serverData(Widget page) {
+  /// Baut die Seite bei jeder Änderung des Controllers neu. Die Seite muss im
+  /// Builder entstehen: Ein fertiges Widget, das hier nur durchgereicht wird,
+  /// baut Flutter nicht neu, und eine Seite ohne eigenen Listener zeigte nach dem
+  /// Speichern weiter den alten Stand (etwa ein geändertes Budget).
+  Widget _serverData(Widget Function() page) {
     return AnimatedBuilder(
       animation: _mobileConnectionController,
       builder: (context, _) => _mobileConnectionController.isConnected
-          ? page
+          ? page()
           : ConnectRequiredPage(onOpenSettings: _openSettings),
     );
   }
@@ -233,20 +237,20 @@ class _KassensturzShellState extends State<KassensturzShell>
     final controller = _mobileConnectionController;
     final pages = [
       _serverData(
-        LiveDashboardPage(
+        () => LiveDashboardPage(
           controller: controller,
           onOpenTransactions: _openTransactions,
           onOpenAnalysis: _openAnalysis,
         ),
       ),
-      _serverData(TransactionsPage(controller: controller)),
+      _serverData(() => TransactionsPage(controller: controller)),
       _serverData(
-        PlanningPage(
+        () => PlanningPage(
           controller: controller,
           budgets: ServerBudgetPage(controller: controller),
         ),
       ),
-      _serverData(ServerAccountsPage(controller: controller)),
+      _serverData(() => ServerAccountsPage(controller: controller)),
     ];
 
     // Zurück-Taste: erst zur Übersicht, dann wie gewohnt aus der App.

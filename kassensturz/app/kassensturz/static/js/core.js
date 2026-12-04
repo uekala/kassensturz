@@ -85,6 +85,8 @@ export function parseMoney(text) {
   let s = String(text || "").trim().replace(/[€\s]/g, "").replace("−", "-");
   if (!s) return null;
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  // Ohne Komma ist ein Punkt vor genau drei Ziffern ein Tausenderpunkt: „1.200“ sind 1.200 €, nicht 1,20 €.
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
   const v = Number(s);
   return Number.isFinite(v) ? Math.round(v * 100) : null;
 }
