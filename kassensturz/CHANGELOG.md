@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.108
+
+- Erstattungen mindern die Ausgabe: Eine Gutschrift in einer Ausgaben-Kategorie, etwa eine Retoure unter „Kleidung“,
+  zählt nicht mehr als Einnahme, sondern zieht die Ausgaben dieser Kategorie ab, in Auswertung, Budgets und den
+  Rückblicken. Eine Kategorie fällt höchstens auf null, ein Rest zählt als Einnahme. Gutschriften unter „Erstattungen“
+  bleiben Einnahmen.
+
 ## 0.3.107
 
 - Fertige Karte fürs Dashboard in Home Assistant: frei verfügbar, Kontostand, Prognose und Ausgaben des Monats, Budgets

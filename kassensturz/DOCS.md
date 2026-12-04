@@ -653,6 +653,13 @@ In der App stehen die eigenen Regeln unter *Mehr → Kategorien, Regeln, Gelernt
 für alle Buchungen, nur Ausgaben oder nur Einnahmen), mit dem Schalter aus- und wieder einschalten oder löschen. Nach
 jeder Änderung ordnet Kassensturz neu zu und sagt, wie viele Buchungen sich geändert haben.
 
+**Erstattungen.** Ordnest du eine Gutschrift einer Ausgaben-Kategorie zu, etwa die Retoure beim Modehändler unter
+*Kleidung*, mindert sie die Ausgaben dieser Kategorie, statt als Einnahme zu zählen. Das gilt für Auswertung, Budgets,
+Wochen-, Monats- und Jahresrückblick. Eine Kategorie fällt dabei höchstens auf null; lag der Kauf im Monat davor, zählt
+der Rest als Einnahme. Bleibt die Gutschrift in *Erstattungen* oder einer anderen Einnahmen-Kategorie, ist sie wie
+bisher eine Einnahme. Kassensturz merkt sich die Zuordnung für Gutschriften getrennt von Ausgaben: Die nächste Retoure
+beim selben Händler landet von selbst in derselben Kategorie.
+
 ## Verträge und Kündigungen
 
 Wiederkehrende Zahlungen werden über Gläubiger-ID und Mandatsreferenz erkannt, sonst über Name und Rhythmus (wöchentlich bis
