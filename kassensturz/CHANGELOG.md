@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.107
+
+- Fertige Karte fürs Dashboard in Home Assistant: frei verfügbar, Kontostand, Prognose und Ausgaben des Monats, Budgets
+  mit Ampel, die nächsten fünf Abbuchungen, ob alle Konten aktuell sind, und der Kontostand der letzten 90 Tage. Nur
+  eingebaute Karten, keine aus HACS. Steht in der Dokumentation zum Einfügen und unter
+  `kassensturz/dashboard/finanzen-karte.yaml`.
+- `sensor.kassensturz_naechste_zahlung` hat das neue Attribut `naechste`: die nächsten fünf festen Abbuchungen mit
+  `empfaenger`, `datum` und `betrag`.
+- Dokumentation: Nach einem Neustart von Home Assistant sind die Sensoren spätestens nach einer Minute wieder da (stand
+  an einer Stelle noch mit 15 Minuten).
+
 ## 0.3.106
 
 - Erinnerung an die Advanzia-Rechnung: Beim Import der Monatsabrechnung als PDF (Weboberfläche, App, Eingangsordner)
