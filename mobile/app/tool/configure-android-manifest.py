@@ -27,6 +27,9 @@ from pathlib import Path
 
 INTERNET = '<uses-permission android:name="android.permission.INTERNET"/>'
 DEFAULT_MANIFEST = Path("android/app/src/main/AndroidManifest.xml")
+# Das Plugin fürs Teilen (receive_sharing_intent) baut gegen Android 37;
+# die App muss mindestens dagegen kompilieren. Das Mindest- und Ziel-SDK bleiben.
+MIN_COMPILE_SDK = 37
 RULES_NAME = "kassensturz_data_extraction_rules"
 RULES_XML = """<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
@@ -144,6 +147,17 @@ def harden(manifest: str) -> str:
     return manifest
 
 
+def compile_sdk(gradle: str) -> str:
+    """Return app/build.gradle.kts compiling against at least MIN_COMPILE_SDK."""
+    wanted = f"compileSdk = maxOf(flutter.compileSdkVersion, {MIN_COMPILE_SDK})"
+    if wanted in gradle:
+        return gradle
+    gradle, count = re.subn(r"compileSdk = flutter\.compileSdkVersion\b", wanted, gradle)
+    if count != 1:
+        raise ManifestError(f"build.gradle.kts hat eine unerwartete Form ({count} compileSdk).")
+    return gradle
+
+
 def main(argv: list[str]) -> int:
     path = Path(argv[1]) if len(argv) > 1 else DEFAULT_MANIFEST
     if not path.is_file():
@@ -154,7 +168,15 @@ def main(argv: list[str]) -> int:
     except ManifestError as error:
         print(f"Manifest nicht angepasst: {error}", file=sys.stderr)
         return 1
+    gradle_path = path.parents[2] / "build.gradle.kts"
+    try:
+        gradle = compile_sdk(gradle_path.read_text(encoding="utf-8")) if gradle_path.is_file() else None
+    except ManifestError as error:
+        print(f"Manifest nicht angepasst: {error}", file=sys.stderr)
+        return 1
     path.write_text(hardened, encoding="utf-8")
+    if gradle is not None:
+        gradle_path.write_text(gradle, encoding="utf-8")
     rules = path.parent / "res" / "xml" / f"{RULES_NAME}.xml"
     rules.parent.mkdir(parents=True, exist_ok=True)
     rules.write_text(RULES_XML, encoding="utf-8")
