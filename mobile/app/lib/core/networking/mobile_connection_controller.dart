@@ -62,6 +62,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const manageCapability = 'manage';
   static const payeeCapability = 'payee';
   static const scanCapability = 'receipts.scan';
+  static const bulkCapability = 'transactions.bulk';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -456,6 +457,9 @@ class MobileConnectionController extends ChangeNotifier {
   bool get canScanReceipts =>
       _capabilities.contains(scanCapability) &&
       _capabilities.contains(receiptsCapability);
+
+  /// Ob dieses Handy mehrere Buchungen auf einmal zuordnen kann.
+  bool get canBulkEdit => _capabilities.contains(bulkCapability) && !isReadOnly;
 
   /// Ob der Server Ladungen aus Ladecockpit kennt.
   bool get canShowCharging => _capabilities.contains(chargingCapability);
@@ -1250,6 +1254,21 @@ class MobileConnectionController extends ChangeNotifier {
         () => _apiClient.setTransactionProject(transactionId, projectId),
         capability: projectsCapability,
       );
+
+  /// Ordnet mehrere Buchungen einer Kategorie oder einem Projekt zu (siehe
+  /// [MobileApiClient.bulkUpdateTransactions]). Null bei Erfolg, sonst die Meldung.
+  Future<String?> bulkUpdateTransactions(
+    List<int> ids, {
+    int? categoryId,
+    ({int? id})? project,
+  }) => _write(
+    () => _apiClient.bulkUpdateTransactions(
+      ids,
+      categoryId: categoryId,
+      project: project,
+    ),
+    capability: bulkCapability,
+  );
 
   /// Blendet eine geprüfte Auffälligkeit aus. Null, wenn es geklappt hat, sonst die Meldung.
   Future<String?> acknowledgeAlert(String key) => _write(

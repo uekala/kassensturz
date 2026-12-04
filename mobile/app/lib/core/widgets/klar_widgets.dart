@@ -145,6 +145,8 @@ class EntryRow extends StatelessWidget {
     this.positive = false,
     this.badge,
     this.onTap,
+    this.onLongPress,
+    this.selected = false,
     super.key,
   });
 
@@ -154,6 +156,10 @@ class EntryRow extends StatelessWidget {
   final bool positive;
   final String? badge;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  /// Ausgewählt, etwa zum gemeinsamen Zuordnen: Haken statt Initiale.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +170,7 @@ class EntryRow extends StatelessWidget {
         : title.trim().substring(0, 1).toUpperCase();
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
@@ -175,17 +182,19 @@ class EntryRow extends StatelessWidget {
                 height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: positive ? klar.brand : klar.softBrand,
+                  color: selected || positive ? klar.brand : klar.softBrand,
                   shape: BoxShape.circle,
                 ),
-                child: Text(
-                  initial,
-                  style: TextStyle(
-                    color: positive ? klar.onBrand : klar.brand,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                child: selected
+                    ? Icon(Icons.check_rounded, size: 20, color: klar.onBrand)
+                    : Text(
+                        initial,
+                        style: TextStyle(
+                          color: positive ? klar.onBrand : klar.brand,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
               ),
               const SizedBox(width: 12),
               Expanded(
