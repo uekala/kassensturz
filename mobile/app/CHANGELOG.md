@@ -1,5 +1,17 @@
 # Änderungen der Mobile-App
 
+## 0.3.56
+
+- Händler-Ansicht: Im Umsatz führt *Alle Buchungen bei diesem Empfänger* zu einer eigenen Seite mit der Summe in
+  diesem Jahr und Monat, dem Vorjahr, zwölf Monatsbalken, dem Schnitt je Monat und je Zahlung und den letzten
+  Buchungen dort. Braucht Kassensturz 0.3.99.
+- Schnell eintragen: Der Plus-Knopf öffnet ein kleines Blatt für eine Ausgabe: Betrag, Kategorie antippen,
+  *Eintragen*. Zuerst stehen die Kategorien, die du zuletzt von Hand benutzt hast. Datum ist heute, Konto ist
+  Bargeld (bei mehreren Konten ohne Bankabruf zur Wahl), der Empfänger ist optional. Einnahmen, anderes Datum und
+  Notiz gehen weiter über *Alle Angaben*.
+- Kürzel am App-Symbol: Lange auf das Symbol drücken zeigt *Ausgabe eintragen*, *Kontoauszug importieren* und
+  *Umsätze*. Die Kürzel zeigen keine Zahlen; die App-Sperre gilt wie bei jedem Start.
+
 ## 0.3.55
 
 - Budget ändern: Die Budgetseite zeigt den neuen Betrag gleich nach dem Speichern. Bisher blieb der alte stehen, bis
