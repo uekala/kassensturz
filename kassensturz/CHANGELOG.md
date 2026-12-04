@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.104
+
+- Suche nach Betrag: In der App und in der Weboberfläche findet „12,99“ Buchungen über genau 12,99 €, Ausgaben wie
+  Einnahmen; „12“ findet alles von 12,00 bis 12,99 €, „1.299“ versteht den Tausenderpunkt. Die Textsuche bleibt, wie
+  sie war. Die Weboberfläche fand bisher nur Ziffernfolgen im Centbetrag, also auch 212,99 € bei „12,99“.
+- Mehrere Buchungen auf einmal zuordnen: Neue Adresse `POST /api/v1/transactions/bulk` für die App (Fähigkeit
+  `transactions.bulk`). Nimmt bis zu 200 Buchungen, die die Person sieht, und genau eines von `category_id` oder
+  `project_id` (null nimmt aus dem Projekt). Eine Kategorie wird gelernt wie beim einzelnen Ändern. Im
+  Änderungsprotokoll steht ein Eintrag mit der Anzahl.
+
 ## 0.3.103
 
 - Sensoren nach einem Neustart von Home Assistant: Kassensturz prüft jede Minute, ob `sensor.kassensturz_kontostand`

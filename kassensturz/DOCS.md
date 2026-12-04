@@ -626,6 +626,15 @@ andere Karten gehört dort hinein, was die Bank bei der Abbuchung in den Text sc
 „Kreditkartenabrechnung“. Bleibt das Feld leer, zählt die Zahlung an die Karte als Ausgabe und die Einkäufe mit der Karte
 zählen noch einmal.
 
+## Suchen und mehrere Buchungen zuordnen
+
+Die Suche in der App und in der Weboberfläche findet Empfänger, Verwendungszweck und Notiz, und auch Beträge: „12,99“
+zeigt alle Buchungen über genau 12,99 €, Ausgaben wie Einnahmen, „12“ alles von 12,00 bis 12,99 €.
+
+In der App wählt langes Drücken auf einen Umsatz ihn aus; weitere Tipps nehmen Umsätze dazu oder wieder heraus. Oben
+stehen dann *Kategorie* und *Projekt*, um alle ausgewählten auf einmal zuzuordnen. Als Umbuchung markierst du sie mit
+der Kategorie „Umbuchung“. Eine Kategorie lernt Kassensturz dabei wie beim einzelnen Ändern.
+
 ## Kategorien und Regeln
 
 Gut 500 Suchbegriffe für deutsche Händler, Versicherer, Energie- und Telefonanbieter sind eingebaut. Wenn du bei einer Buchung
