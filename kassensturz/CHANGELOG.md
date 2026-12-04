@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.98
+
+- Tausenderpunkt in Beträgen: „1.200“ in einem Eingabefeld sind jetzt 1.200 €. Bisher wurden daraus 1,20 €, ein so
+  geändertes Budget stand danach als „1 €“ da und sah aus, als wäre die Änderung nicht gespeichert. Gilt für alle
+  Betragsfelder der Weboberfläche.
+
 ## 0.3.97
 
 - Zwei Adressen für die Handy-App: Neue Option `mobile_server_url_intern` für eine HTTPS-Adresse im Heimnetz. Sie
