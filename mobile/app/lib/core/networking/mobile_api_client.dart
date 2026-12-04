@@ -843,6 +843,38 @@ class MobileApiClient {
     );
   }
 
+  /// Wie eine Buchung auf Kategorien verteilt ist.
+  Future<Map<String, dynamic>> transactionSplits(int transactionId) {
+    if (transactionId <= 0) {
+      throw const FormatException('Die Buchung ist ungültig.');
+    }
+    return _authenticatedJson(
+      method: 'GET',
+      path: '/api/v1/transactions/$transactionId/splits',
+    );
+  }
+
+  /// Verteilt eine Buchung auf Kategorien; eine leere Liste hebt das auf.
+  /// Die Beträge haben das Vorzeichen der Buchung.
+  Future<Map<String, dynamic>> setTransactionSplits(
+    int transactionId,
+    List<({int categoryId, int amountCents})> parts,
+  ) {
+    if (transactionId <= 0) {
+      throw const FormatException('Die Buchung ist ungültig.');
+    }
+    return _authenticatedJson(
+      method: 'PUT',
+      path: '/api/v1/transactions/$transactionId/splits',
+      body: {
+        'splits': [
+          for (final part in parts)
+            {'category_id': part.categoryId, 'amount_cents': part.amountCents},
+        ],
+      },
+    );
+  }
+
   /// Geteilte Ausgaben dieser Person, was offen ist, und die Zahlungen.
   Future<Map<String, dynamic>> householdSharing() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/household/sharing');

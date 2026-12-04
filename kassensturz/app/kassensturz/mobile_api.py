@@ -119,6 +119,8 @@ CAPABILITIES = (
     "transactions.bulk",
     # Eigene Regeln ansehen, anlegen, an- und ausschalten und löschen
     "rules",
+    # Eine Buchung auf mehrere Kategorien aufteilen
+    "transactions.split",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -1255,6 +1257,41 @@ def unshare_transaction(tx_id: str, request: Request):
     _note_tx(parsed_id, "Teilen aufgehoben")
     return result
 
+
+@router.get("/api/v1/transactions/{tx_id}/splits")
+def transaction_splits(tx_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed_id = _transaction_id(tx_id)
+    if parsed_id is None or not household.sees_transaction(get_db(), device.person_id, parsed_id):
+        return _not_found("Buchung")
+    try:
+        return mobile_write.get_splits(get_db(), parsed_id)
+    except mobile_write.MobileWriteError as error:
+        return _write_error(error)
+
+
+@router.put("/api/v1/transactions/{tx_id}/splits")
+async def split_transaction(tx_id: str, request: Request):
+    """Eine Buchung auf mehrere Kategorien verteilen, etwa einen Einkauf auf Lebensmittel und Drogerie."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed_id = _transaction_id(tx_id)
+    if parsed_id is None or not household.sees_transaction(get_db(), device.person_id, parsed_id):
+        return _not_found("Buchung")
+    payload = await _json_object(request)
+    if payload is None or set(payload) != {"splits"}:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    try:
+        result = mobile_write.set_splits(get_db(), parsed_id, payload["splits"])
+    except mobile_write.MobileWriteError as error:
+        return _write_error(error)
+    count = len(result["splits"])
+    _note_tx(parsed_id, f"aufgeteilt in {count} Teile" if count else "Aufteilung entfernt")
+    services.schedule_refresh()
+    return result
 
 @router.post("/api/v1/household/settlements")
 async def add_settlement(request: Request):

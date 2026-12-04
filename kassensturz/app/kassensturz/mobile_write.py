@@ -363,6 +363,66 @@ def delete_transaction(db: Database, tx_id: int) -> None:
         )
 
 
+MAX_SPLITS = 10
+MAX_SPLIT_NOTE = 120
+
+
+def get_splits(db: Database, tx_id: int) -> dict:
+    """Wie eine Buchung auf Kategorien verteilt ist. Was keinem Teil gehört, bleibt bei der Kategorie der Buchung."""
+    row = _require_transaction(db, tx_id)
+    parts = db.query(
+        "SELECT s.id, s.amount_cents, s.category_id, s.note, c.name AS category_name FROM splits AS s "
+        "LEFT JOIN categories AS c ON c.id = s.category_id WHERE s.tx_id = ? ORDER BY s.id",
+        (tx_id,),
+    )
+    items = [
+        {
+            "id": int(p["id"]),
+            "amount_cents": int(p["amount_cents"]),
+            "category": ({"id": int(p["category_id"]), "name": p["category_name"]}
+                         if p["category_id"] is not None else None),
+            "note": p["note"],
+        }
+        for p in parts
+    ]
+    amount = int(row["amount_cents"])
+    return {
+        "amount_cents": amount,
+        "category": ({"id": int(row["category_id"]), "name": row.get("category_name")}
+                     if row.get("category_id") is not None else None),
+        "splits": items,
+        "rest_cents": amount - sum(i["amount_cents"] for i in items),
+    }
+
+
+def set_splits(db: Database, tx_id: int, parts: Any) -> dict:
+    """Verteilt eine Buchung auf Kategorien; eine leere Liste hebt die Aufteilung auf.
+
+    Jeder Teil hat das Vorzeichen der Buchung, zusammen höchstens ihren Betrag. Den Rest behält die Kategorie der
+    Buchung selbst."""
+    if not isinstance(parts, list) or len(parts) > MAX_SPLITS:
+        raise _invalid(f"Höchstens {MAX_SPLITS} Teile.")
+    with db.tx(immediate=True):
+        row = _require_transaction(db, tx_id)
+        amount = int(row["amount_cents"])
+        clean = []
+        for part in parts:
+            if not isinstance(part, dict) or set(part) - {"amount_cents", "category_id", "note"}:
+                raise _invalid("Ein Teil ist ungültig.")
+            cents = _amount(part.get("amount_cents"))
+            if (cents > 0) != (amount > 0):
+                raise _invalid("Ein Teil muss dasselbe Vorzeichen haben wie die Buchung.")
+            category = _category(db, part.get("category_id"))
+            note = _clean_text(part.get("note"), MAX_SPLIT_NOTE, "Die Notiz")
+            clean.append((cents, int(category["id"]), note))
+        if abs(sum(c for c, _, _ in clean)) > abs(amount):
+            raise _invalid("Die Teile sind zusammen größer als die Buchung.")
+        db.execute("DELETE FROM splits WHERE tx_id = ?", (tx_id,))
+        for cents, category_id, note in clean:
+            db.insert("splits", {"tx_id": tx_id, "amount_cents": cents, "category_id": category_id, "note": note})
+    return get_splits(db, tx_id)
+
+
 CASH_KIND = "bargeld"
 MAX_MANUAL_ACCOUNTS = 20
 

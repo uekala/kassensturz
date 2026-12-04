@@ -192,6 +192,7 @@ def test_adults_see_pocket_money_and_the_child_sees_only_its_own(family):
             client.post("/api/v1/transactions/bulk", headers=mia, json={"ids": [tx], "category_id": 1}),
             client.get("/api/v1/rules", headers=mia),
             client.post("/api/v1/rules", headers=mia, json={"pattern": "Kiosk", "category_id": 1}),
+            client.put(f"/api/v1/transactions/{tx}/splits", headers=mia, json={"splits": []}),
         ]
         assert [r.status_code for r in denied] == [403] * len(denied)
         assert denied[0].json()["error"]["code"] == "read_only"

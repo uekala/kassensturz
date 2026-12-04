@@ -64,6 +64,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const scanCapability = 'receipts.scan';
   static const bulkCapability = 'transactions.bulk';
   static const rulesCapability = 'rules';
+  static const splitCapability = 'transactions.split';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -462,6 +463,9 @@ class MobileConnectionController extends ChangeNotifier {
   /// Ob dieses Handy die eigenen Regeln ansehen und ändern kann.
   bool get canManageRules =>
       _capabilities.contains(rulesCapability) && !isReadOnly;
+
+  /// Ob dieses Handy eine Buchung auf mehrere Kategorien aufteilen kann.
+  bool get canSplit => _capabilities.contains(splitCapability) && !isReadOnly;
 
   /// Ob dieses Handy mehrere Buchungen auf einmal zuordnen kann.
   bool get canBulkEdit => _capabilities.contains(bulkCapability) && !isReadOnly;
@@ -1289,6 +1293,31 @@ class MobileConnectionController extends ChangeNotifier {
       return response;
     }, capability: rulesCapability);
     return (error: error, recategorized: error == null ? count : 0);
+  }
+
+  /// Wie eine Buchung auf Kategorien verteilt ist.
+  Future<({Map<String, dynamic>? data, String? error})> loadSplits(
+    int id,
+  ) async {
+    try {
+      return (data: await _apiClient.transactionSplits(id), error: null);
+    } catch (error) {
+      return (data: null, error: await _describeFailure(error));
+    }
+  }
+
+  /// Verteilt eine Buchung auf Kategorien. Gibt die neue Aufteilung zurück
+  /// oder die Meldung, warum es nicht ging.
+  Future<({Map<String, dynamic>? data, String? error})> saveSplits(
+    int id,
+    List<({int categoryId, int amountCents})> parts,
+  ) async {
+    Map<String, dynamic>? data;
+    final error = await _write(() async {
+      data = await _apiClient.setTransactionSplits(id, parts);
+      return data;
+    }, capability: splitCapability);
+    return (data: error == null ? data : null, error: error);
   }
 
   /// Blendet eine geprüfte Auffälligkeit aus. Null, wenn es geklappt hat, sonst die Meldung.
