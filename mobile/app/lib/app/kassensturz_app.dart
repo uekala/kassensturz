@@ -7,6 +7,7 @@ import '../core/privacy.dart';
 import '../core/share/shared_files.dart';
 import '../core/security/app_lock.dart';
 import '../core/update/update_check.dart';
+import '../features/accounts/statement_import.dart';
 import '../features/transactions/receipts_section.dart';
 import 'kassensturz_shell.dart';
 
@@ -19,7 +20,11 @@ class KassensturzApp extends StatelessWidget {
     this.quickActions,
     this.sharedFiles,
     this.receiptPicker,
+    this.statementPicker = pickStatementFile,
   });
+
+  /// Woher ein Kontoauszug kommt; Tests geben ihre eigene Quelle.
+  final StatementPicker statementPicker;
 
   /// Woher das Foto eines Kassenbons kommt; Tests geben ihre eigene Quelle.
   final ReceiptPicker? receiptPicker;
@@ -58,6 +63,7 @@ class KassensturzApp extends StatelessWidget {
         quickActions: quickActions,
         sharedFiles: sharedFiles,
         receiptPicker: receiptPicker,
+        statementPicker: statementPicker,
       ),
     );
   }
