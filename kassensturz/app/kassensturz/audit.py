@@ -141,6 +141,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/v1/rules/{rule_id}"): "Regel gelöscht",
     ("POST", "/api/v1/transactions/{tx_id}/receipts"): "Beleg hinzugefügt",
     ("DELETE", "/api/v1/receipts/{receipt_id}"): "Beleg gelöscht",
+    ("PUT", "/api/v1/transactions/{tx_id}/splits"): "Aufteilung einer Buchung geändert",
     ("PUT", "/api/v1/transactions/{tx_id}/share"): "Ausgabe mit dem Haushalt geteilt",
     ("DELETE", "/api/v1/transactions/{tx_id}/share"): "Teilen einer Ausgabe aufgehoben",
     ("POST", "/api/v1/household/settlements"): "Ausgleichszahlung eingetragen",
