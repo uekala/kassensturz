@@ -77,6 +77,23 @@ def state(entity_id: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+SENSOR_PROBE = "sensor.kassensturz_kontostand"
+
+
+def missing(entity_id: str = SENSOR_PROBE) -> bool:
+    """True nur, wenn Home Assistant antwortet und die Entität nicht kennt, etwa nach einem Neustart.
+
+    Ist Home Assistant nicht erreichbar, heißt das nicht „fehlt“: Dann wartet Kassensturz, statt zu schreiben."""
+    token = _token()
+    if not token or time.time() < _down_until:
+        return False
+    try:
+        r = requests.get(f"{API}/states/{entity_id}", timeout=8, headers={"Authorization": f"Bearer {token}"})
+    except requests.RequestException:
+        return False
+    return r.status_code == 404
+
+
 def slug(text: str) -> str:
     t = (text or "").lower()
     for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
