@@ -1,0 +1,66 @@
+# Kassensturz: fertige Karte für ein Dashboard in Home Assistant.
+# Einfügen: Dashboard bearbeiten → Karte hinzufügen → „Manuell“ → diesen Text einfügen → Speichern.
+# Braucht nur die Sensoren, die Kassensturz mit `sensors: true` anlegt; keine Zusatzkarten aus HACS.
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Finanzen
+    icon: mdi:wallet-outline
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.kassensturz_frei_verfuegbar
+        name: Frei bis zum Gehalt
+      - type: tile
+        entity: sensor.kassensturz_kontostand
+        name: Kontostand
+      - type: tile
+        entity: sensor.kassensturz_prognose_monatsende
+        name: Prognose Monatsende
+      - type: tile
+        entity: sensor.kassensturz_ausgaben_monat
+        name: Ausgaben diesen Monat
+  - type: markdown
+    title: Budgets
+    content: |
+      {%- set ns = namespace(rows=[]) %}
+      {%- for s in states.sensor if s.entity_id.startswith('sensor.kassensturz_budget_') %}{% set ns.rows = ns.rows + [s] %}{% endfor %}
+      {%- for s in ns.rows | sort(attribute='attributes.prozent', reverse=true) %}
+      {%- set rest = s.state | float(0) %}
+      - {{ '🔴' if rest < 0 else '🟠' if (s.attributes.prozent | int(0)) >= 80 else '🟢' }} **{{ s.name | replace('Kassensturz Budget ', '') }}**: {{ 'über' if rest < 0 else 'noch' }} {{ '%.2f' | format(rest | abs) | replace('.', ',') }} € von {{ '%.2f' | format(s.attributes.budget | float(0)) | replace('.', ',') }} € ({{ s.attributes.prozent }} %)
+      {% else %}
+      Noch keine Budgets angelegt.
+      {% endfor %}
+  - type: markdown
+    title: Nächste Abbuchungen
+    content: |
+      {%- set coming = state_attr('sensor.kassensturz_naechste_zahlung', 'naechste') or [] %}
+      {%- for p in coming %}
+      - {{ as_timestamp(p.datum) | timestamp_custom('%d.%m.') }} · **{{ p.empfaenger }}** · {{ '%.2f' | format(p.betrag | float(0)) | replace('.', ',') }} €
+      {% else %}
+      In den nächsten Wochen steht keine feste Abbuchung an.
+      {% endfor %}
+  - type: markdown
+    title: Bankabruf
+    content: |
+      {%- set stale = state_attr('sensor.kassensturz_kontostand', 'veraltete_konten') or [] %}
+      {%- set oldest = state_attr('sensor.kassensturz_kontostand', 'aeltester_stand') %}
+      {%- if states('sensor.kassensturz_kontostand') in ['unknown', 'unavailable'] %}
+      ⚪ Kassensturz hat noch keine Zahlen geschickt.
+      {%- elif stale | count == 0 %}
+      🟢 Alle Konten sind aktuell{% if oldest %}, ältester Stand vom {{ as_timestamp(oldest) | timestamp_custom('%d.%m.%Y') }}{% endif %}.
+      {%- else %}
+      🟠 Lange nichts Neues: {{ stale | join(', ') }}. Abruf oder Import in Kassensturz prüfen.
+      {%- endif %}
+  - type: statistics-graph
+    title: Kontostand, 90 Tage
+    entities:
+      - entity: sensor.kassensturz_kontostand
+        name: Kontostand
+    stat_types:
+      - state
+    period: day
+    days_to_show: 90
+    chart_type: line
