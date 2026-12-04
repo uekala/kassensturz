@@ -647,7 +647,9 @@ der Kategorie „Umbuchung“. Eine Kategorie lernt Kassensturz dabei wie beim e
 Gut 500 Suchbegriffe für deutsche Händler, Versicherer, Energie- und Telefonanbieter sind eingebaut. Wenn du bei einer Buchung
 die Kategorie änderst, schlägt Kassensturz eine Regel vor („Auch künftig so zuordnen, wenn … vorkommt“) und zeigt, wie viele
 Buchungen sie betrifft. Eigene Regeln gehen den eingebauten vor und stehen unter *Einstellungen*. Buchungen lassen sich auf
-mehrere Kategorien aufteilen.
+mehrere Kategorien aufteilen, in der Weboberfläche und in der App: In der App öffnest du die Buchung und tippst unter der
+Kategorie auf *Auf mehrere Kategorien aufteilen*. Je Teil wählst du Kategorie und Betrag; was übrig bleibt, behält die
+Kategorie der Buchung. Auswertung und Budgets rechnen mit den Teilen.
 
 In der App stehen die eigenen Regeln unter *Mehr → Kategorien, Regeln, Gelerntes*: anlegen (Suchbegriff, Kategorie,
 für alle Buchungen, nur Ausgaben oder nur Einnahmen), mit dem Schalter aus- und wieder einschalten oder löschen. Nach

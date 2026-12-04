@@ -9,6 +9,7 @@ import '../payee/payee_page.dart';
 import '../projects/project_section.dart';
 import 'receipts_section.dart';
 import 'share_section.dart';
+import 'split_section.dart';
 
 /// Legt einen manuellen Umsatz an oder ändert einen vorhandenen. Alles wird
 /// auf dem Server gespeichert; die Seite behält keine Kopie auf dem Gerät.
@@ -574,6 +575,8 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
               value: _categoryLabel(),
               onTap: _saving ? null : _pickCategory,
             ),
+            if (existing != null && controller.canSplit)
+              SplitSection(controller: controller, transactionId: existing.id),
             if (_purposeOnTop) ...[const SizedBox(height: 16), purposeField],
             const SizedBox(height: 14),
             TextFormField(

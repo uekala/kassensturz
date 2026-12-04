@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.109
+
+- Buchungen lassen sich jetzt auch in der App auf mehrere Kategorien aufteilen (`GET` und `PUT
+  /api/v1/transactions/{id}/splits`, Fähigkeit `transactions.split`). Das Handy eines Kindes darf nicht aufteilen.
+
 ## 0.3.108
 
 - Erstattungen mindern die Ausgabe: Eine Gutschrift in einer Ausgaben-Kategorie, etwa eine Retoure unter „Kleidung“,
