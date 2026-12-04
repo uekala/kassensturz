@@ -21,6 +21,7 @@ from . import (
     services,
 )
 from .db import Database
+from .util import counterparty_key
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 100
@@ -443,6 +444,81 @@ def get_year(db: Database, year: Any) -> dict:
     }
 
 
+PAYEE_RECENT = 30
+PAYEE_MONTHS = 12
+
+
+def get_payee(db: Database, name: Any, *, today: date | None = None) -> dict:
+    """Alles bei einem Empfänger: Summen im Monat und im Jahr, zwölf Monate, die letzten Buchungen.
+
+    Erkannt wird der Empfänger am normierten Namen wie beim Gruppieren der Prognose: „REWE Markt
+    GmbH“ und „Rewe Markt“ sind derselbe. Umbuchungen zwischen eigenen Konten zählen nicht. Die
+    Summen sind Ausgaben (positiv) abzüglich Gutschriften desselben Empfängers, etwa Erstattungen."""
+    if not isinstance(name, str) or not name.strip() or len(name) > MAX_COUNTERPARTY_LENGTH:
+        raise MobileQueryError("name")
+    key = counterparty_key(name)
+    if len(key) < 2:
+        raise MobileQueryError("name")
+    today = today or date.today()
+    rows = [
+        r for r in db.query(
+            "SELECT t.id, t.counterparty, t.booking_date, t.amount_cents FROM transactions AS t "
+            "JOIN accounts AS a ON a.id = t.account_id "
+            "WHERE a.archived = 0 AND t.is_transfer = 0 AND t.counterparty IS NOT NULL "
+            "ORDER BY t.booking_date DESC, t.id DESC"
+        )
+        if counterparty_key(r["counterparty"]) == key
+    ]
+    this_month = today.strftime("%Y-%m")
+    this_year = str(today.year)
+    last_year = str(today.year - 1)
+    last_year_until = date(today.year - 1, today.month, min(today.day, 28)).isoformat()
+    months: list[str] = []
+    y, m = today.year, today.month
+    for _ in range(PAYEE_MONTHS):
+        months.insert(0, f"{y:04d}-{m:02d}")
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    per_month = dict.fromkeys(months, 0)
+    month_cents = year_cents = last_year_cents = last_year_same_cents = 0
+    for r in rows:
+        spent = -int(r["amount_cents"])
+        day = r["booking_date"] or ""
+        if day[:7] in per_month:
+            per_month[day[:7]] += spent
+        if day[:7] == this_month:
+            month_cents += spent
+        if day[:4] == this_year:
+            year_cents += spent
+        elif day[:4] == last_year:
+            last_year_cents += spent
+            if day <= last_year_until:
+                last_year_same_cents += spent
+    spending = [r for r in rows if int(r["amount_cents"]) < 0]
+    count_12 = sum(1 for r in spending if (r["booking_date"] or "")[:7] >= months[0])
+    ids = [int(r["id"]) for r in rows[:PAYEE_RECENT]]
+    recent = []
+    if ids:
+        # Dieselbe Form wie die Umsatzliste, damit die App die Buchung direkt öffnen kann.
+        by_id = {item["id"]: item for item in list_transactions(db, limit=MAX_PAGE_SIZE, ids=ids)["items"]}
+        recent = [by_id[i] for i in ids if i in by_id]
+    names = [r["counterparty"] for r in rows]
+    shown = max(set(names), key=names.count) if names else name.strip()
+    return {
+        "name": _text(shown, MAX_COUNTERPARTY_LENGTH),
+        "count": len(rows),
+        "first_date": rows[-1]["booking_date"] if rows else None,
+        "month_cents": month_cents,
+        "year_cents": year_cents,
+        "last_year_cents": last_year_cents,
+        "last_year_same_cents": last_year_same_cents,
+        "average_cents": (sum(per_month.values()) // PAYEE_MONTHS) if rows else 0,
+        "average_ticket_cents": (-sum(int(r["amount_cents"]) for r in spending) // len(spending)) if spending else 0,
+        "count_12": count_12,
+        "months": [{"month": k, "cents": v} for k, v in per_month.items()],
+        "recent": recent,
+    }
+
+
 def get_afford(db: Database, amount_cents: Any) -> dict:
     """Was ein Kauf in dieser Höhe heute für den Rest des Zeitraums bedeutet."""
     if isinstance(amount_cents, bool) or not isinstance(amount_cents, int):
@@ -464,6 +540,7 @@ def list_transactions(
     q: str | None = None,
     kind: str | None = None,
     triage: bool = False,
+    ids: list[int] | None = None,
 ) -> dict:
     """Seitenweise Umsatz-DTOs ohne interne oder Bank-Metadaten zurückgeben.
 
@@ -512,6 +589,11 @@ def list_transactions(
         where.append("t.amount_cents > 0 AND t.is_transfer = 0")
     elif selected_kind == "out":
         where.append("t.amount_cents < 0 AND t.is_transfer = 0")
+
+    if ids is not None:
+        # Nur diese Buchungen, etwa die letzten bei einem Empfänger; die Liste stellt der Server selbst auf.
+        where.append(f"t.id IN ({','.join('?' * len(ids))})" if ids else "0")
+        params.extend(int(i) for i in ids)
 
     if triage:
         # Was noch niemand zugeordnet hat: ohne Kategorie oder im Auffangbecken.

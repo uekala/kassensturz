@@ -109,10 +109,12 @@ CAPABILITIES = (
     "accounts.manage",
     # Projekte, Sparziele und Kategorien anlegen und ändern; Gelerntes ansehen und vergessen
     "manage",
+    # Alle Buchungen bei einem Empfänger mit Summen im Monat und im Jahr
+    "payee",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
-                      "news", "networth", "household")
+                      "news", "networth", "household", "payee")
 INGRESS_IP = "172.30.32.2"
 # Was auch das Handy eines Kindes darf, obwohl es sonst nur liest
 READ_ONLY_ALLOWED = ("/api/v1/auth/logout", "/api/v1/news/seen")
@@ -583,6 +585,22 @@ def year_review(request: Request, year: str | None = Query(default=None), part: 
         return mobile_read.get_year(view, year)
     except mobile_read.MobileQueryError:
         return _error(400, "invalid_query", "Für dieses Jahr gibt es keinen Rückblick.")
+
+
+@router.get("/api/v1/payee")
+def payee(request: Request, name: str | None = Query(default=None, max_length=200),
+          part: str | None = Query(default=None)):
+    """Alles bei einem Empfänger: Summen, zwölf Monate und die letzten Buchungen."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    view = _part_view(device, part)
+    if view is None:
+        return _error(400, "invalid_query", "Ungültiger Empfänger oder Teil.")
+    try:
+        return mobile_read.get_payee(view, name)
+    except mobile_read.MobileQueryError:
+        return _error(400, "invalid_query", "Ungültiger Empfänger.")
 
 
 @router.get("/api/v1/report/{kind}")

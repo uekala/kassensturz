@@ -105,6 +105,7 @@ def test_pairing_returns_secret_once_and_me_endpoint_authenticates_device(
             "import",
             "accounts.manage",
             "manage",
+            "payee",
         ]
 
         replay = client.post(
