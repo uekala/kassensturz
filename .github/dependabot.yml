@@ -14,6 +14,10 @@ updates:
       python:
         patterns:
           - "*"
+    ignore:
+      # fints verlangt enum-tools~=0.12.0; eine neuere Unterversion steigt erst mit fints.
+      - dependency-name: "enum-tools"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: "pub"
     directory: "/mobile/app"
     schedule:
