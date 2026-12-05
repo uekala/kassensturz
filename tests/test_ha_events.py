@@ -164,3 +164,21 @@ def test_other_errors_do_not_block_the_next_sensor(monkeypatch):
     assert ha._post("/states/sensor.kassensturz_kaputt", {"state": "x"}) is False
     assert ha._post("/states/sensor.kassensturz_gut", {"state": 1}) is True
     assert len(calls) == 2
+
+
+def test_failing_review_does_not_stop_transaction_events(db, monkeypatch):
+    """Ein Fehler im Monats- oder Wochenrückblick hielt die übrige Neuberechnung samt Ereignissen auf."""
+    acc = db.insert("accounts", {"name": "Testgiro", "kind": "giro"})
+    sent = _capture(monkeypatch)
+    services.refresh(db)
+
+    def broken(*_args, **_kwargs):
+        raise ValueError("erfundener Fehler")
+
+    monkeypatch.setattr(services, "month_review_notice", broken)
+    monkeypatch.setattr(services, "week_review_notice", broken)
+    ledger.import_rows(db, acc, [_row("2026-11-03", -1299, "Erfundenes Abo")], "fints")
+
+    services.refresh(db)
+
+    assert _events(sent, "neue_buchungen") == [{"anzahl": 1, "konten": ["Testgiro"], "summe": -12.99}]

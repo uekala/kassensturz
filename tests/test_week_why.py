@@ -29,6 +29,23 @@ def test_reasons_name_the_payees_behind_a_higher_category(db):
         ("Neuer Laden", 9000, True, 2), ("Erster Laden GmbH", 2000, False, 1)]
 
 
+def test_reasons_skip_payees_only_refunded_earlier(db):
+    """Eine Erstattung in einem früheren Monat ohne Buchung in diesem ließ die Neuberechnung abstürzen."""
+    acc = _acc(db)
+    shop = db.insert("categories", {"name": "Testkleidung", "kind": "expense"})
+    for key, sign in (("laden eins", "out"), ("versand zwei", "in"), ("versand zwei", "out")):
+        db.execute("INSERT INTO learned_categories(key, sign, label, category_id) VALUES(?, ?, 'x', ?)", (key, sign, shop))
+    rows = [{"booking_date": "2026-07-05", "amount_cents": -5000, "counterparty": "Laden Eins", "purpose": "a"},
+            {"booking_date": "2026-08-05", "amount_cents": -5000, "counterparty": "Laden Eins", "purpose": "b"},
+            {"booking_date": "2026-09-05", "amount_cents": -5000, "counterparty": "Laden Eins", "purpose": "c"},
+            {"booking_date": "2026-09-10", "amount_cents": 4000, "counterparty": "Versand Zwei", "purpose": "Retoure"},
+            {"booking_date": "2026-10-05", "amount_cents": -12000, "counterparty": "Laden Eins", "purpose": "d"}]
+    ledger.import_rows(db, acc, rows, "datei")
+    review = analytics.month_review(db, "2026-10")
+    cat = next(c for c in review["categories"] if c["name"] == "Testkleidung")
+    assert [r["name"] for r in cat["reasons"]] == ["Laden Eins"]
+
+
 def test_week_review_compares_with_earlier_weeks(db):
     acc = _acc(db)
     rows = [{"booking_date": "2026-10-05", "amount_cents": -100, "counterparty": "Erster Eintrag", "purpose": "x"}]

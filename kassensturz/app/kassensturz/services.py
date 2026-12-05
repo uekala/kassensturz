@@ -472,12 +472,19 @@ def refresh(db: Database | None = None, notify: bool = True) -> dict:
         for arrival in expected.arrivals(db):
             ha.notify(db, arrival["key"], f"Kassensturz: {arrival['title']}", arrival["text"],
                       _alert_service(db, arrival, opts.get("notify_service")))
-        review = month_review_notice(db)
-        if review and opts.get("notify_month_review", True):
-            ha.notify(db, review["key"], review["title"], review["message"], opts.get("notify_service"))
-        week = week_review_notice(db, summary) if opts.get("notify_week_review", True) else None
-        if week:
-            ha.notify(db, week["key"], week["title"], week["message"], opts.get("notify_service"))
+        # Ein Fehler in einem Rückblick darf Meldungen zu neuen Buchungen und Ereignisse nicht aufhalten.
+        try:
+            review = month_review_notice(db)
+            if review and opts.get("notify_month_review", True):
+                ha.notify(db, review["key"], review["title"], review["message"], opts.get("notify_service"))
+        except Exception:
+            log.exception("Monatsabschluss nicht erstellt")
+        try:
+            week = week_review_notice(db, summary) if opts.get("notify_week_review", True) else None
+            if week:
+                ha.notify(db, week["key"], week["title"], week["message"], opts.get("notify_service"))
+        except Exception:
+            log.exception("Wochenrückblick nicht erstellt")
         rows = new_auto_transactions(db)
         if opts.get("notify_new_transactions", True):
             # Je Empfänger eine Meldung mit dem, was er sehen darf.
