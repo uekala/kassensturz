@@ -41,9 +41,13 @@ class KassensturzShell extends StatefulWidget {
     this.quickActions,
     this.sharedFiles,
     this.receiptPicker,
+    this.statementPicker = pickStatementFile,
   });
 
   final AppLock? appLock;
+
+  /// Woher ein Kontoauszug auf der Konten-Seite kommt; Tests geben ihre eigene Quelle.
+  final StatementPicker statementPicker;
 
   final UpdateChecker? updateChecker;
 
@@ -211,7 +215,11 @@ class _KassensturzShellState extends State<KassensturzShell>
           );
           return;
         }
-        await importStatement(context, controller);
+        await importStatement(
+          context,
+          controller,
+          picker: widget.statementPicker,
+        );
       case shortcutReceipt:
         await _scanReceipt();
       case shortcutTransactions:
@@ -454,7 +462,12 @@ class _KassensturzShellState extends State<KassensturzShell>
           budgets: ServerBudgetPage(controller: controller),
         ),
       ),
-      _serverData(() => ServerAccountsPage(controller: controller)),
+      _serverData(
+        () => ServerAccountsPage(
+          controller: controller,
+          statementPicker: widget.statementPicker,
+        ),
+      ),
     ];
 
     // Zurück-Taste: erst zur Übersicht, dann wie gewohnt aus der App.
