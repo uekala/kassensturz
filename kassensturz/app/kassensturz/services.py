@@ -152,7 +152,7 @@ def alerts(db: Database, summary: dict) -> list[dict]:
             since = date.fromisoformat(drift["since"]).strftime("%d.%m.")
             what = ("Die Bank zeigt {} mehr, als die abgerufenen Buchungen erklären" if drift["cents"] > 0
                     else "Die Bank zeigt {} weniger, als die abgerufenen Buchungen erklären").format(euro(abs(drift["cents"])))
-            out.append({"key": f"drift:{a['id']}:{drift['cents']}", "level": "warning",
+            out.append({"key": f"drift:{a['id']}:{drift['cents']}", "level": "warning", "drift": a["id"],
                         "title": f"Kontostand {a['name']} passt nicht",
                         "text": f"{what} (seit {since}). Vermutlich fehlt eine Buchung oder ist doppelt."})
     for a in db.query("SELECT id, name, kind, matures_on FROM accounts WHERE archived = 0 AND matures_on IS NOT NULL"):
