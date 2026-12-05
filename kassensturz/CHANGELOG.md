@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.111
+
+- Behoben: In der ersten Woche eines Monats brach die Neuberechnung seit 0.3.108 alle 15 Minuten ab („max()
+  iterable argument is empty“), sobald ein Empfänger in den Vergleichsmonaten nur eine Erstattung hatte und im
+  Rückblicksmonat nichts. Dadurch fehlten Meldungen zu neuen Buchungen sowie Budget- und Auffälligkeits-Ereignisse,
+  und der Monatsrückblick in Web und App lieferte einen Fehler. „Warum mehr als sonst?“ nennt jetzt nur Empfänger
+  mit Buchungen im Monat.
+- Ein Fehler im Monats- oder Wochenrückblick hält die übrige Neuberechnung nicht mehr auf.
+
 ## 0.3.110
 
 - Umsatzliste der App: Der Filter nach Kategorie findet auch Unterkategorien und aufgeteilte Teile anderer Buchungen,
