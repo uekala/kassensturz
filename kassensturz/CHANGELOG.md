@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.115
+
+- Behoben: Kartenzahlungen landeten in einer fremden Kategorie (z. B. „Mobilität“). Beim Umsortieren merkt sich
+  Kassensturz neben dem Namen auch IBAN und Gläubiger-ID. Kartenzahlungen kommen aber oft alle von derselben IBAN des
+  Kartenabwicklers, und so galt eine Korrektur an der Tankstelle für jede Kartenzahlung ohne eigenen Treffer. IBANs und
+  Gläubiger-IDs, unter denen mindestens drei verschiedene Händler buchen, werden jetzt nicht mehr gelernt und bereits
+  Gelerntes dazu nicht mehr angewendet. Beim Start werden die Buchungen einmal neu zugeordnet; von Hand gesetzte
+  Kategorien bleiben.
+
 ## 0.3.114
 
 - PayPal-Ratenzahlung und „Bezahlung nach 30 Tagen“: Die Raten stehen im PayPal-Konto mit PayPal (Europe) als
