@@ -21,6 +21,7 @@ const _valueKinds = {
 String planActionLabel(String action, {required bool expense}) =>
     switch (action) {
       'ack' => 'Geprüft',
+      'reset_drift' => 'Abweichung zurücksetzen',
       'paid' => 'Bezahlt',
       'received' => 'Ist angekommen',
       'drop' => expense ? 'Entfällt' : 'Kommt nicht mehr',
@@ -35,6 +36,13 @@ String planActionLabel(String action, {required bool expense}) =>
   return (kind: match.group(1)!, id: int.parse(match.group(2)!));
 }
 
+/// Das Konto eines Hinweises zum Kontostand (`drift:<Konto>:<Cent>`), oder null.
+int? driftAccountOfAlert(Map<String, dynamic> alert) {
+  final key = alert['key']?.toString() ?? '';
+  final match = RegExp(r'^drift:(\d+):').firstMatch(key);
+  return match == null ? null : int.parse(match.group(1)!);
+}
+
 /// Führt eine Aktion eines Hinweises aus und sagt der Person, wie es lief.
 Future<void> runAlertAction(
   BuildContext context,
@@ -45,8 +53,11 @@ Future<void> runAlertAction(
   final messenger = ScaffoldMessenger.of(context);
   final plan = planOfAlert(alert);
   final String? error;
+  final driftAccount = driftAccountOfAlert(alert);
   if (action == 'ack') {
     error = await controller.acknowledgeAlert(alert['key']?.toString() ?? '');
+  } else if (action == 'reset_drift' && driftAccount != null) {
+    error = await controller.resetBalanceCheck(driftAccount);
   } else if (plan != null) {
     error = await controller.settlePlan(plan.kind, plan.id, action);
   } else {

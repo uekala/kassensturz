@@ -153,6 +153,10 @@ def net_worth_history(db: Database, months: int = 12, today: date | None = None)
 DRIFT_DAYS = 3
 DRIFT_KEEP = 60
 
+def outside_balance(kind: str | None, tx: dict) -> bool:
+    """Ob eine Buchung den Kontostand bei der Bank gar nicht berührt, etwa eine PayPal-Rate."""
+    return kind == "paypal" and (tx.get("amount_cents") or 0) < 0 and categorize.is_paypal_credit(tx)
+
 
 def check_balance(db: Database, account_id: int, bank_cents: int, today: date | None = None) -> int:
     """Selbsttest nach einem Bankabruf; gibt die Abweichung dieses Abrufs in Cent zurück.
@@ -160,14 +164,17 @@ def check_balance(db: Database, account_id: int, bank_cents: int, today: date | 
     Der Bankstand darf sich seit dem letzten Abruf nur um die Summe der neu dazugekommenen
     Buchungen ändern. Was übrig bleibt, ist eine fehlende oder doppelte Buchung – oder ein
     vorgemerkter Umsatz, der sich beim nächsten Abruf wieder ausgleicht. Der erste Abruf
-    eines Kontos legt nur den Ausgangspunkt fest."""
+    eines Kontos legt nur den Ausgangspunkt fest. Buchungen, die den Bankstand gar nicht
+    berühren (PayPal-Raten, siehe ``outside_balance``), zählen nicht mit."""
     last_tx = int(db.scalar("SELECT COALESCE(MAX(id), 0) FROM transactions WHERE account_id = ?", (account_id,)) or 0)
     prev = db.one("SELECT bank_cents, last_tx_id, backfill_cents FROM balance_checks WHERE account_id = ? "
                   "ORDER BY id DESC LIMIT 1", (account_id,))
     diff = 0
     if prev:
-        booked = db.scalar("SELECT COALESCE(SUM(amount_cents), 0) FROM transactions WHERE account_id = ? AND id > ?",
-                           (account_id, prev["last_tx_id"]))
+        kind = db.scalar("SELECT kind FROM accounts WHERE id = ?", (account_id,))
+        rows = db.query("SELECT amount_cents, counterparty, purpose, booking_text FROM transactions "
+                        "WHERE account_id = ? AND id > ?", (account_id, prev["last_tx_id"]))
+        booked = sum(r["amount_cents"] for r in rows if not outside_balance(kind, r))
         # Nachgetragene alte Buchungen haben den Bankstand seit dem letzten Abruf nicht verändert.
         diff = (int(bank_cents) - prev["bank_cents"]) - (int(booked) - int(prev["backfill_cents"] or 0))
     db.insert("balance_checks", {"account_id": account_id, "checked_on": (today or date.today()).isoformat(),

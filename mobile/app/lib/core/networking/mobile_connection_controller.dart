@@ -65,6 +65,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const bulkCapability = 'transactions.bulk';
   static const rulesCapability = 'rules';
   static const splitCapability = 'transactions.split';
+  static const driftCapability = 'accounts.drift';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -1338,6 +1339,12 @@ class MobileConnectionController extends ChangeNotifier {
   Future<String?> acknowledgeAlert(String key) => _write(
     () => _apiClient.acknowledgeAlert(key),
     capability: plansCapability,
+  );
+
+  /// Setzt die Abweichung des Kontostands eines Kontos zurück. Null, wenn es geklappt hat.
+  Future<String?> resetBalanceCheck(int accountId) => _write(
+    () => _apiClient.resetBalanceCheck(accountId),
+    capability: driftCapability,
   );
 
   /// Plant eine einmalige Ausgabe auf einem Konto, das diese Person sieht.

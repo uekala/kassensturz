@@ -1092,6 +1092,16 @@ class MobileApiClient {
     );
   }
 
+  /// Verwirft eine geprüfte Abweichung des Kontostands; der nächste Abruf ist
+  /// der neue Ausgangspunkt.
+  Future<Map<String, dynamic>> resetBalanceCheck(int accountId) {
+    if (accountId <= 0) throw const FormatException('Das Konto fehlt.');
+    return _authenticatedJson(
+      method: 'POST',
+      path: '/api/v1/accounts/$accountId/balance-check/reset',
+    );
+  }
+
   /// Plant eine einmalige Ausgabe, die dann in der Prognose zählt.
   Future<Map<String, dynamic>> createPlanned({
     required String label,

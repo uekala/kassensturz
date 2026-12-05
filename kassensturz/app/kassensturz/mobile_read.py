@@ -272,6 +272,8 @@ def alert_actions(item: dict) -> list[str]:
         return ["received", "drop"]
     if item.get("planned"):
         return ["paid", "drop"]
+    if item.get("drift"):
+        return ["reset_drift"]
     return []
 
 

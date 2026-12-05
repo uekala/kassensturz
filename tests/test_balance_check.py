@@ -78,3 +78,33 @@ def test_checks_are_trimmed_and_removed_with_the_account(db):
     assert db.scalar("SELECT COUNT(*) FROM balance_checks") == ledger.DRIFT_KEEP
     ledger.delete_account(db, acc)
     assert db.scalar("SELECT COUNT(*) FROM balance_checks") == 0
+
+
+def test_paypal_pay_later_does_not_count_as_drift(db):
+    """PayPal-Raten zieht PayPal direkt vom Girokonto ein; der PayPal-Kontostand bleibt bei 0."""
+    pp = db.insert("accounts", {"name": "Test-PayPal", "kind": "paypal"})
+    ledger.check_balance(db, pp, 0, date(2026, 12, 1))
+    _add(db, pp, "2026-12-01", -15872, "PayPal (Europe) S.à r.l. et Cie, S.C.A.")
+    _add(db, pp, "2026-12-02", -31976, "Bezahlung nach 30 Tagen")
+    _add(db, pp, "2026-12-02", 9000, "Erfundene Person")
+    _add(db, pp, "2026-12-02", -6277, "Erfundener Marktplatz")
+    _add(db, pp, "2026-12-02", -2723, "Erfundene Bank")              # Rest aufs Bankkonto
+    assert ledger.check_balance(db, pp, 0, date(2026, 12, 2)) == 0
+    assert ledger.balance_drift(db, pp, date(2026, 12, 10)) is None
+
+
+def test_pay_later_words_still_count_on_other_accounts(db):
+    acc = _account(db)
+    ledger.check_balance(db, acc, 100000, date(2026, 12, 1))
+    _add(db, acc, "2026-12-02", -15872, "PayPal Ratenzahlung")
+    assert ledger.check_balance(db, acc, 84128, date(2026, 12, 2)) == 0
+
+
+def test_paypal_installment_is_a_transfer(db):
+    """Die Rate tilgt einen Kauf, der schon als Ausgabe zählt – sie selbst ist keine zweite Ausgabe."""
+    pp = db.insert("accounts", {"name": "Test-PayPal", "kind": "paypal"})
+    _add(db, pp, "2026-12-01", -15872, "PayPal (Europe) S.à r.l. et Cie, S.C.A.")
+    _add(db, pp, "2026-12-01", -6277, "Erfundener Marktplatz")
+    rows = {r["counterparty"]: r for r in db.query("SELECT counterparty, is_transfer FROM transactions")}
+    assert rows["PayPal (Europe) S.à r.l. et Cie, S.C.A."]["is_transfer"] == 1
+    assert rows["Erfundener Marktplatz"]["is_transfer"] == 0
