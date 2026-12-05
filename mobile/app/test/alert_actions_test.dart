@@ -7,6 +7,9 @@ void main() {
     expect(driftAccountOfAlert({'key': 'drift:7:-500'}), 7);
     expect(driftAccountOfAlert({'key': 'planned-due:3:2026-12-01'}), isNull);
     expect(driftAccountOfAlert({}), isNull);
-    expect(planActionLabel('reset_drift', expense: true), 'Abweichung zurücksetzen');
+    expect(
+      planActionLabel('reset_drift', expense: true),
+      'Abweichung zurücksetzen',
+    );
   });
 }
