@@ -62,6 +62,21 @@ def test_refund_frees_budget_but_not_below_zero(db):
     assert item["spent_cents"] == 0
 
 
+
+def test_budget_counts_refunds_like_the_analysis(db):
+    """Eine Retoure in einer Unterkategorie ohne Kauf dort senkt das Budget der Oberkategorie nicht."""
+    account, clothes, _salary, _refunds = _setup(db)
+    db.execute("UPDATE categories SET budget_cents = 20000 WHERE id = ?", (clothes,))
+    shoes = db.insert("categories", {"name": "Erfundene Schuhe", "kind": "expense", "parent_id": clothes})
+    trousers = db.insert("categories", {"name": "Erfundene Hosen", "kind": "expense", "parent_id": clothes})
+    _tx(db, account, "2026-10-03", -10000, trousers)
+    _tx(db, account, "2026-10-10", 5000, shoes)  # Retoure eines Kaufs aus dem Vormonat
+    item = next(b for b in analytics.budgets(db, date(2026, 10, 20)) if b["category_id"] == clothes)
+    stats = analytics.month_stats(db, "2026-10")
+    shown = next(t for t in stats["breakdown"] if t["category_id"] == clothes)
+    assert item["spent_cents"] == shown["cents"] == 10000
+
+
 def test_spend_cents():
     assert analytics.spend_cents({"amount_cents": -500, "cat_kind": "expense"}) == 500
     assert analytics.spend_cents({"amount_cents": 500, "cat_kind": "expense"}) == -500

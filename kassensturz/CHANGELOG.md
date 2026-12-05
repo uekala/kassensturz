@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.113
+
+- Budgets rechnen Erstattungen wie die Auswertung: Eine Erstattung mindert nur ihre eigene Kategorie, höchstens bis
+  auf null. Eine Retoure unter „Schuhe“ ohne Schuhkauf im selben Monat senkt also nicht mehr den Verbrauch des
+  Budgets „Kleidung“, sondern zählt wie in der Auswertung als Einnahme.
+
 ## 0.3.112
 
 - Alle Python-Abhängigkeiten stehen jetzt mit fester Version in `requirements.txt`, auch die indirekten wie Starlette
