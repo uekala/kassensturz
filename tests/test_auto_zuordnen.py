@@ -143,3 +143,36 @@ def test_new_rules_are_applied_once_and_keep_manual_choices(client, db, acc):
     assert categorize.upgrade(db) == 1
     assert (_key_of(db, auto), _key_of(db, manual)) == ("bildung", "hobby")
     assert categorize.upgrade(db) == 0
+
+
+ACQUIRER = "DE02120300000000202051"   # erfundene IBAN eines Kartenabwicklers, unter der alle Kartenzahlungen laufen
+
+
+def test_card_acquirer_iban_shared_by_many_merchants_is_not_learned(client, db, acc):
+    """Wer eine Kartenzahlung umsortiert, meint den Händler, nicht jede Kartenzahlung derselben Abwickler-IBAN."""
+    for n, who in enumerate(("Erfundene Tankstelle Ost", "Erfundener Kiosk Süd", "Erfundene Bäckerei West")):
+        _book(db, acc, who, cents=-1000 - n, iban=ACQUIRER)
+    station = db.scalar("SELECT id FROM transactions WHERE counterparty = 'Erfundene Tankstelle Ost'")
+    client.patch(f"/api/transactions/{station}", json={"category_id": _cat(db, "hobby")})
+    assert not db.scalar("SELECT COUNT(*) FROM learned_categories WHERE key = ?", (f"iban:{ACQUIRER}",))
+    other = _book(db, acc, "Erfundener Softwareladen", iban=ACQUIRER, day="2026-11-03")
+    assert _key_of(db, other) != "hobby"
+    again = _book(db, acc, "Erfundene Tankstelle Ost", iban=ACQUIRER, day="2026-11-04")
+    assert _key_of(db, again) == "hobby"
+
+
+def test_already_learned_shared_iban_is_ignored(db, acc):
+    for n, who in enumerate(("Erfundene Tankstelle Ost", "Erfundener Kiosk Süd", "Erfundene Bäckerei West")):
+        _book(db, acc, who, cents=-1000 - n, iban=ACQUIRER)
+    db.execute("INSERT INTO learned_categories(key, sign, label, category_id, updated) VALUES(?, 'out', 'alt', ?, '')",
+               (f"iban:{ACQUIRER}", _cat(db, "hobby")))
+    categorize.recategorize(db)
+    assert not db.scalar("SELECT COUNT(*) FROM transactions t JOIN categories c ON c.id = t.category_id "
+                         "WHERE c.builtin_key = 'hobby'")
+
+
+def test_iban_of_a_single_company_is_still_learned(client, db, acc):
+    first = _book(db, acc, "Erfundene Stadtwerke", iban="DE89370400440532013000")
+    client.patch(f"/api/transactions/{first}", json={"category_id": _cat(db, "hobby")})
+    renamed = _book(db, acc, "Erfundenes Versorgungsunternehmen", iban="DE89370400440532013000", day="2026-11-05")
+    assert _key_of(db, renamed) == "hobby"
