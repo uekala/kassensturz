@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.112
+
+- Alle Python-Abhängigkeiten stehen jetzt mit fester Version in `requirements.txt`, auch die indirekten wie Starlette
+  und Pydantic. Home Assistant baut das Add-on aus dem Dockerfile; bisher konnte jede neue Unterversion beim nächsten
+  Bau hereinrutschen, wie am 04.12.2026 bei `opentelemetry-api`. Ein Test prüft, dass nichts ungepinnt bleibt, und
+  Dependabot hebt die Python-Pakete gemeinsam in einem PR an.
+
 ## 0.3.111
 
 - Behoben: In der ersten Woche eines Monats brach die Neuberechnung seit 0.3.108 alle 15 Minuten ab („max()
