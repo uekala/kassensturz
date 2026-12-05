@@ -432,13 +432,15 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
     start, end = periods.bounds(db, periods.month_of(db, on))
     cats, top = category_tree(db)
     spent = defaultdict(int)
-    for e in sharing.spending(db, start.isoformat(), end.isoformat()):
-        cents = spend_cents(e)
-        if e["is_transfer"] or cents is None or not e["category_id"]:
+    # Wie in der Auswertung: Eine Erstattung mindert nur ihre eigene Kategorie, höchstens bis auf null. Eine Retoure
+    # unter „Schuhe“ ohne Schuhkauf im Monat senkt also nicht den Verbrauch von „Kleidung“.
+    _inc, by_cat = flows(sharing.spending(db, start.isoformat(), end.isoformat()))
+    for cid, cents in by_cat.items():
+        if not cid:
             continue
-        spent[e["category_id"]] += cents
-        if top.get(e["category_id"]) != e["category_id"]:
-            spent[("top", top.get(e["category_id"]))] += cents
+        spent[cid] += cents
+        if top.get(cid) != cid:
+            spent[("top", top.get(cid))] += cents
     days = (end - start).days + 1
     pace = min(max((on - start).days + 1, 0), days) / days
     out = []
@@ -446,7 +448,6 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
         b = c["budget_cents"] if limits is None else limits.get(cid)
         if not b:
             continue
-        # Eine Erstattung kann den Verbrauch senken, aber nicht unter null.
         s = max(0, spent.get(cid, 0) + (spent.get(("top", cid), 0) if top.get(cid) == cid else 0))
         ratio = s / b if b else 0
         state = "over" if ratio > 1 else ("warn" if ratio > max(0.8, pace + 0.1) else "ok")
