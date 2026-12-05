@@ -192,6 +192,31 @@ class Context:
     account_kind: dict
     user_rules: list
     learned: dict
+    shared: frozenset = frozenset()
+
+
+# Ab so vielen verschiedenen Händlern gilt eine IBAN oder Gläubiger-ID als geteilt.
+SHARED_MIN_PAYEES = 3
+
+
+def shared_ids(db: Database, keys: list[str] | None = None) -> frozenset:
+    """IBANs und Gläubiger-IDs (als ``iban:``/``cid:``-Schlüssel), unter denen verschiedene Händler buchen.
+
+    Kartenzahlungen kommen oft alle von derselben IBAN des Kartenabwicklers. Wer eine davon auf
+    „Mobilität“ korrigiert, meint die Tankstelle, nicht jede Kartenzahlung. Solche Kennungen sagen
+    nichts über die Kategorie; gelernt zählt dann nur der Name."""
+    names: dict[str, set] = {}
+    for r in db.query("SELECT counterparty, counterparty_iban, creditor_id FROM transactions "
+                      "WHERE counterparty_iban IS NOT NULL OR creditor_id IS NOT NULL"):
+        name = counterparty_key(r["counterparty"])
+        if not name:
+            continue
+        iban = re.sub(r"[^A-Z0-9]", "", (r["counterparty_iban"] or "").upper())
+        creditor = re.sub(r"[^a-z0-9]", "", norm(r["creditor_id"]))
+        for key in ((f"iban:{iban}" if len(iban) >= 15 else None), (f"cid:{creditor}" if len(creditor) >= 8 else None)):
+            if key and (keys is None or key in keys):
+                names.setdefault(key, set()).add(name)
+    return frozenset(k for k, v in names.items() if len(v) >= SHARED_MIN_PAYEES)
 
 
 def build_context(db: Database) -> Context:
@@ -221,6 +246,7 @@ def build_context(db: Database) -> Context:
         account_kind={a["id"]: a["kind"] for a in accounts},
         user_rules=rules,
         learned={(r["key"], r["sign"]): r["category_id"] for r in db.query("SELECT key, sign, category_id FROM learned_categories")},
+        shared=shared_ids(db),
     )
 
 
@@ -252,6 +278,8 @@ def classify(tx: dict, ctx: Context) -> tuple[int | None, int, str | None]:
         return (transfer_id, 1, "own-iban")
 
     for key in learn_keys(tx):
+        if key in ctx.shared:
+            continue
         learned = ctx.learned.get((key, _sign_of(amount)))
         if learned in ctx.cat_kind:
             return (learned, 1 if ctx.cat_kind[learned] == "transfer" else 0, "learned")
@@ -355,6 +383,8 @@ def learn(db: Database, tx: dict, category_id: int) -> str | None:
     keys = learn_keys(tx)
     if not keys:
         return None
+    shared = shared_ids(db, keys[1:])
+    keys = [keys[0]] + [k for k in keys[1:] if k not in shared]
     label = " ".join((tx.get("counterparty") or "").split())[:60]
     if keys[0].startswith("via:"):
         label = f"{label}: {keys[0][4:]}"[:60]
@@ -432,7 +462,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 6
+RULES_VERSION = 7
 RULES_VERSION_KEY = "rules_version"
 
 
