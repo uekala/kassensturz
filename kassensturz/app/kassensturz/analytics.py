@@ -642,10 +642,15 @@ def category_reasons(db: Database, month: str, top_ids: list, earlier: int = 3) 
     for t in wanted:
         items = []
         for key, by_month in sums[t].items():
+            if not names.get(key):
+                # Nur Empfänger, bei denen in diesem Monat gebucht wurde. Eine frühere Erstattung allein
+                # (Schnitt unter null) ist kein Grund für mehr Ausgaben.
+                continue
             cents = by_month.get(month, 0)
             usual = int(sum(by_month.get(label, 0) for label in compared) / len(compared)) if compared else 0
             change = cents - usual
-            if change <= 0:
+            # Wer im Monat unterm Strich nur erstattet hat, erklärt keine höheren Ausgaben.
+            if cents <= 0 or change <= 0:
                 continue
             shown = max(names[key].items(), key=lambda kv: kv[1])[0]
             items.append({"name": shown, "cents": cents, "usual_cents": usual, "change_cents": change,
