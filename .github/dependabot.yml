@@ -9,6 +9,11 @@ updates:
       time: "05:00"
       timezone: "Europe/Berlin"
     open-pull-requests-limit: 5
+    # Alle Python-Pakete in einem PR, damit festgehaltene Unterabhängigkeiten zusammen mit FastAPI & Co. steigen.
+    groups:
+      python:
+        patterns:
+          - "*"
   - package-ecosystem: "pub"
     directory: "/mobile/app"
     schedule:
