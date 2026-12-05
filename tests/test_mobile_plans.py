@@ -118,3 +118,25 @@ def test_anomaly_alert_can_be_acknowledged_from_the_phone(db, monkeypatch):
         assert client.post("/api/v1/alerts/ack", headers=anna, json={"key": double["key"]}).status_code == 200
         keys = {a.get("key") for a in client.get("/api/v1/overview", headers=anna).json()["alerts"]}
         assert double["key"] not in keys
+
+
+def test_balance_drift_can_be_reset_from_the_phone(db, monkeypatch):
+    h = home(db, monkeypatch)
+    ledger.check_balance(db, h["shared"], 100000, TODAY - timedelta(days=10))
+    ledger.check_balance(db, h["shared"], 110000, TODAY - timedelta(days=9))
+    ledger.check_balance(db, h["bens"], 100000, TODAY - timedelta(days=10))
+    ledger.check_balance(db, h["bens"], 90000, TODAY - timedelta(days=9))
+    with https_client() as client:
+        anna = pair(client, h["anna"], "Annas Handy")
+        mia = pair(client, h["mia"], "Mias Handy")
+        drift = next(a for a in client.get("/api/v1/overview", headers=anna).json()["alerts"]
+                     if a.get("key", "").startswith(f"drift:{h['shared']}:"))
+        assert drift["actions"] == ["reset_drift"]
+        assert "accounts.drift" in client.get("/api/v1/me", headers=anna).json()["capabilities"]
+        assert client.post(f"/api/v1/accounts/{h['bens']}/balance-check/reset", headers=anna).status_code == 404
+        assert client.post(f"/api/v1/accounts/{h['shared']}/balance-check/reset", headers=mia).status_code == 403
+        assert client.post(f"/api/v1/accounts/{h['shared']}/balance-check/reset", headers=anna).status_code == 200
+        keys = {a.get("key", "") for a in client.get("/api/v1/overview", headers=anna).json()["alerts"]}
+        assert not any(k.startswith(f"drift:{h['shared']}:") for k in keys)
+        assert ledger.balance_drift(db, h["shared"]) is None
+        assert ledger.balance_drift(db, h["bens"]) is not None

@@ -91,6 +91,13 @@ BUILTIN_RULES: list[tuple[str, str, list[str]]] = [
 
 TRANSFER_WORDS = re.compile(r"(?<![a-z])(umbuchung|eigenuebertrag|kontouebertrag|eigene konten|own account|transfer to own)")
 PAYPAL_FUNDING = re.compile(r"bankgutschrift|bankkonto|abbuchung|einzahlung|aufladung|lastschrift.*paypal|top.?up|guthaben aufladen")
+# PayPal-Ratenzahlung und „Bezahlung nach 30 Tagen“ laufen über einen Kredit von PayPal. Die Rate zieht PayPal
+# direkt vom Bankkonto ein; im PayPal-Konto steht sie mit PayPal selbst als Empfänger und ohne Gegenbuchung,
+# der PayPal-Kontostand bleibt unverändert. Der Kauf selbst zählt schon als Ausgabe, die Rate ist nur die
+# Tilgung – also eine Umbuchung, sonst zählte der Kauf doppelt.
+PAYPAL_CREDIT_PAYEE = re.compile(r"^paypal\s*\(?\s*europe")
+PAYPAL_CREDIT_WORDS = re.compile(r"ratenzahlung|bezahlung nach 30 tagen|spaeter bezahlen|pay ?in ?30|pay ?later"
+                                 r"|paypal credit|in 3 raten|pay in 3")
 CARD_PAYMENT = re.compile(r"(?<![a-z])zahlung(?![a-z])|zahlung erhalten|zahlungseingang|besten dank|ausgleich|lastschrifteinzug|einzug|payment received|abrechnungsausgleich|ueberweisung erhalten|zahlung - danke")
 
 
@@ -255,6 +262,8 @@ def classify(tx: dict, ctx: Context) -> tuple[int | None, int, str | None]:
     kind = ctx.account_kind.get(tx["account_id"])
     if kind == "paypal" and not cp and PAYPAL_FUNDING.search(f"{btext} {purpose}"):
         return (transfer_id, 1, "paypal-funding")
+    if kind == "paypal" and amount < 0 and is_paypal_credit(tx):
+        return (transfer_id, 1, "paypal-credit")
     if kind == "kreditkarte" and amount > 0 and CARD_PAYMENT.search(full):
         return (transfer_id, 1, "card-payment")
     if TRANSFER_WORDS.search(f"{cp} | {purpose}") or btext.startswith("umbuchung"):
@@ -423,7 +432,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 5
+RULES_VERSION = 6
 RULES_VERSION_KEY = "rules_version"
 
 
@@ -470,3 +479,9 @@ def suggest_pattern(tx: dict) -> str:
     purpose = norm(tx.get("purpose"))
     words = [w for w in re.split(r"[^a-z0-9&+.\-]+", purpose) if len(w) > 2 and not any(ch.isdigit() for ch in w)]
     return " ".join(words[:2])
+
+
+def is_paypal_credit(tx: dict) -> bool:
+    """Eine Rate an PayPal selbst (Ratenzahlung, „Bezahlung nach 30 Tagen“) im PayPal-Konto."""
+    cp, purpose, btext = norm(tx.get("counterparty")), norm(tx.get("purpose")), norm(tx.get("booking_text"))
+    return bool(PAYPAL_CREDIT_PAYEE.search(cp) or PAYPAL_CREDIT_WORDS.search(f"{cp} | {purpose} | {btext}"))

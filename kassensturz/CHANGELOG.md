@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.114
+
+- PayPal-Ratenzahlung und „Bezahlung nach 30 Tagen“: Die Raten stehen im PayPal-Konto mit PayPal (Europe) als
+  Empfänger. PayPal zieht sie direkt vom Bankkonto ein, der PayPal-Kontostand ändert sich dabei nicht. Bisher meldete
+  der Selbsttest deshalb „Kontostand PayPal passt nicht“, und die Rate zählte zusätzlich zum Kauf als Ausgabe. Jetzt
+  sind Raten an PayPal selbst eine Umbuchung (der Kauf zählt einmal) und bleiben aus dem Kontostand-Abgleich heraus.
+  Bestehende Buchungen werden beim Start einmal neu zugeordnet; von Hand gesetzte Kategorien bleiben.
+- App: Ein Hinweis zum Kontostand lässt sich in der App zurücksetzen (`POST /api/v1/accounts/{id}/balance-check/reset`,
+  Fähigkeit `accounts.drift`).
+
 ## 0.3.113
 
 - Budgets rechnen Erstattungen wie die Auswertung: Eine Erstattung mindert nur ihre eigene Kategorie, höchstens bis

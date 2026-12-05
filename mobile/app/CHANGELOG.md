@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.64
+
+- Hinweis „Kontostand … passt nicht“: Nach dem Prüfen setzt *Abweichung zurücksetzen* direkt im Hinweis die
+  Abweichung zurück; der nächste Abruf ist dann der neue Ausgangspunkt. Bisher ging das nur im Browser. Braucht
+  Kassensturz 0.3.114.
+
 ## 0.3.63
 
 - Von der Auswertung zu den Buchungen: Ein Tipp auf eine Kategorie zeigt die Buchungen dahinter für den gewählten

@@ -121,6 +121,8 @@ CAPABILITIES = (
     "rules",
     # Eine Buchung auf mehrere Kategorien aufteilen
     "transactions.split",
+    # Eine geprüfte Abweichung des Kontostands zurücksetzen
+    "accounts.drift",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -856,6 +858,21 @@ async def set_account_value(account_id: str, request: Request):
     services.schedule_refresh()
     account = next((a for a in mobile_write.list_accounts(_view(device))["items"] if a["id"] == parsed), None)
     return {"account": account}
+
+
+@router.post("/api/v1/accounts/{account_id}/balance-check/reset")
+def reset_balance_check(account_id: str, request: Request):
+    """Eine geprüfte Abweichung des Kontostands verwerfen; der nächste Abruf ist der neue Ausgangspunkt."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(account_id)
+    db = get_db()
+    if parsed is None or not household.sees_account(db, device.person_id, parsed):
+        return _not_found("Konto")
+    ledger.reset_balance_checks(db, parsed)
+    services.schedule_refresh()
+    return {"ok": True}
 
 
 @router.get("/api/v1/categories")
