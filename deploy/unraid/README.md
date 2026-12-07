@@ -46,8 +46,8 @@ anwenden. `KASSENSTURZ_HOST` (erweiterte Ansicht) bleibt `127.0.0.1`.
 3. Im Browser `https://<server>.<tailnet>.ts.net:8443` öffnen und mit Benutzername (Standard `kassensturz`)
    und Passwort anmelden.
 
-**Nie Tailscale Serve oder einen anderen Proxy ohne Passwort davorschalten.** Ohne Passwort gilt jede
-Verbindung über 127.0.0.1 als lokal, über den Proxy wäre dann alles offen.
+**Ohne Passwort funktioniert der Zugriff über Tailscale Serve nicht:** Kassensturz lehnt weitergeleitete
+Anfragen dann mit „403“ ab, damit über den Proxy nichts offen steht.
 
 Proxys in eigenen Containern im Bridge-Netz (Nginx Proxy Manager, SWAG, Traefik) werden nicht unterstützt:
 Sie erreichen `127.0.0.1` des Servers nicht.

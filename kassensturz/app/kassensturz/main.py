@@ -73,6 +73,8 @@ def _web_password_from_env(environ=os.environ) -> str:
 
 WEB_USER = os.environ.get("KASSENSTURZ_WEB_USER", "").strip() or "kassensturz"
 WEB_PASSWORD = _web_password_from_env()
+# Ohne Supervisor gibt es kein Ingress; ein Proxy vor Loopback ist dann nur mit Anmeldung erlaubt.
+STANDALONE = not os.environ.get("SUPERVISOR_TOKEN")
 WEB_LOGIN_LIMIT = 5
 WEB_LOGIN_WINDOW = 300.0
 WEB_LOGIN_FAILURES: dict[str, list[float]] = {}
@@ -90,7 +92,9 @@ def _is_local_peer(request: Request, peer: str) -> bool:
     """
     if peer in ("127.0.0.1", "::1"):
         if not WEB_PASSWORD:
-            return True
+            # Eigenständig ohne Passwort: Ein Proxy auf demselben Rechner (etwa Tailscale Serve)
+            # ist kein lokaler Zugriff. Sonst stünde über ihn alles offen.
+            return not (STANDALONE and calendar_feed.forwarded(request.headers))
         return not (address_in_networks(socket_peer(request), TRUSTED_PROXY_NETWORKS)
                     or calendar_feed.forwarded(request.headers))
     if peer == INGRESS_IP:

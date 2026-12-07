@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.116
+
+- Sicherheit im eigenständigen Betrieb (Docker, Unraid): Ohne `KASSENSTURZ_WEB_PASSWORD` lehnt Kassensturz jetzt
+  Anfragen ab, die über einen Proxy auf demselben Rechner kommen (etwa Tailscale Serve). Bisher galten sie als
+  lokaler Zugriff, und über den Proxy stand ohne Passwort alles offen. Als Home-Assistant-App ändert sich nichts.
+
 ## 0.3.115
 
 - Behoben: Kartenzahlungen landeten in einer fremden Kategorie (z. B. „Mobilität“). Beim Umsortieren merkt sich
