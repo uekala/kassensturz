@@ -79,7 +79,8 @@ Hintergrund: [Mobile-Client](mobile/README.md), [API-Spezifikation](docs/archite
 Neben dem Home-Assistant-Add-on gibt es eine Docker-Variante für Linux-Server, zum Beispiel Unraid. Sie bindet aus
 Sicherheitsgründen nur an `127.0.0.1` und ist von anderen Geräten aus nur über einen HTTPS-Proxy auf demselben
 Server erreichbar, mit Benutzername und Passwort. Die [Anleitung für den eigenständigen Betrieb](deploy/standalone/README.md)
-beschreibt Installation, Zugriff, Datenablage und Backup.
+beschreibt Installation, Zugriff, Datenablage und Backup. Für Unraid gibt es eine fertige
+[Vorlage mit Anleitung](deploy/unraid/README.md) (Tailscale Serve, ein Container je Haushalt).
 
 ## Entwicklung
 
