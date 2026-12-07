@@ -45,6 +45,26 @@ def test_without_password_loopback_and_ingress_stay_local(db, monkeypatch):
         assert client.get("/api/state", headers=LOGIN).status_code == 403
 
 
+def test_without_password_a_proxy_on_loopback_is_not_local(db, monkeypatch):
+    """Eigenständig ohne Passwort: Tailscale Serve o. Ä. vor Loopback öffnet nichts."""
+    monkeypatch.setattr(main, "WEB_PASSWORD", "")
+    monkeypatch.setattr(main, "STANDALONE", True)
+    monkeypatch.setattr(main, "TRUSTED_PROXY_NETWORKS", parse_trusted_proxy_networks(f"{PROXY}/32"))
+    with client_from(PROXY) as client:
+        assert client.get("/api/state", headers=VIA_PROXY).status_code == 403
+        assert client.get("/api/state", headers={"Tailscale-User-Login": "x@example.com"}).status_code == 403
+        assert client.get("/", headers=VIA_PROXY).status_code == 403
+        assert client.get("/api/state").status_code == 200
+        assert client.get("/healthz").status_code == 200
+
+
+def test_without_password_addon_keeps_loopback_behaviour(db, monkeypatch):
+    monkeypatch.setattr(main, "WEB_PASSWORD", "")
+    monkeypatch.setattr(main, "STANDALONE", False)
+    with client_from(PROXY) as client:
+        assert client.get("/api/state", headers=VIA_PROXY).status_code == 200
+
+
 def test_supervisor_token_switches_the_login_off():
     assert main._web_password_from_env({"KASSENSTURZ_WEB_PASSWORD": "geheim"}) == "geheim"
     assert main._web_password_from_env({"KASSENSTURZ_WEB_PASSWORD": "geheim", "SUPERVISOR_TOKEN": "x"}) == ""

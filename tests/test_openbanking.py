@@ -41,7 +41,11 @@ def test_config_validates_key(client, bank):
     assert st["configured"] and st["redirect_url"] == "https://enablebanking.com/"
 
 
-def test_full_flow_connect_sync_renew_expire(client, db, bank):
+def test_full_flow_connect_sync_renew_expire(client, db, bank, monkeypatch):
+    # Als Home-Assistant-App: Ingress reicht die Adresse des Browsers per X-Forwarded-For weiter.
+    from kassensturz import main
+
+    monkeypatch.setattr(main, "STANDALONE", False)
     client.put("/api/eb/config", json={"app_id": eb_mock.APP_ID, "private_key": bank.pem})
     # vorhandenes N26-Konto aus einem früheren CSV-Import wird über die IBAN wiedererkannt
     existing = client.post("/api/accounts", json={"name": "N26", "kind": "giro", "iban": eb_mock.IBAN}).json()

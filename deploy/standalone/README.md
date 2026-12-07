@@ -12,8 +12,8 @@ nichts, und `check-config.sh` prüft es.
   Freigabe am Router.
 - Ohne weitere Einstellungen ist die Weboberfläche nur auf dem Server selbst erreichbar. Kassensturz hält dann
   jede Verbindung über Loopback für einen lokalen Zugriff und fragt nicht nach einer Anmeldung.
-- **Deshalb nie einen Reverse Proxy ohne `KASSENSTURZ_WEB_PASSWORD` davorschalten.** Ohne Passwort wäre über
-  den Proxy alles offen.
+- **Nie einen Reverse Proxy ohne `KASSENSTURZ_WEB_PASSWORD` davorschalten.** Ab Version 0.3.116 lehnt
+  Kassensturz weitergeleitete Anfragen ohne Passwort ab; der Proxy liefert dann nur „403“.
 - Für den Zugriff von anderen Geräten gibt es genau einen vorgesehenen Weg: ein HTTPS-Proxy auf demselben
   Server zusammen mit der Anmeldung, siehe [Zugriff über einen HTTPS-Proxy](#zugriff-über-einen-https-proxy).
 
