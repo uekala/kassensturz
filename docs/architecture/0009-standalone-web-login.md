@@ -52,5 +52,6 @@ ausschließlich über einen **vertrauenswürdigen HTTPS-Proxy auf demselben Serv
 - Abmelden heißt: Browser schließen oder die gespeicherten Zugangsdaten entfernen.
 - Der Zahlungskalender für Home Assistant ist über den Proxy nicht abrufbar. Läuft Home Assistant auf einem
   anderen Rechner, entfällt er im eigenständigen Betrieb.
-- Wer einen Proxy ohne `KASSENSTURZ_WEB_PASSWORD` davorschaltet, öffnet den Dienst weiterhin. Die Anleitung
-  warnt davor.
+- Wer einen Proxy ohne `KASSENSTURZ_WEB_PASSWORD` davorschaltet, bekommt seit 0.3.116 nur „403“: Ohne
+  Supervisor gilt eine Loopback-Anfrage mit Weiterleitungs-Kopfzeilen (`X-Forwarded-*`, `Forwarded`, `X-Real-IP`,
+  `Tailscale-*`) nicht als lokal, auch ohne Passwort.
