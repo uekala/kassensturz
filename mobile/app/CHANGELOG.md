@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.65
+
+- Untere Navigation: Die Sprachausgabe sagt jetzt „Knopf“ und „ausgewählt“ an.
+- Verbindungsstatus, Unterzeilen und Abzeichen mit sehr kleiner Schrift sind größer.
+
 ## 0.3.64
 
 - Hinweis „Kontostand … passt nicht“: Nach dem Prüfen setzt *Abweichung zurücksetzen* direkt im Hinweis die
