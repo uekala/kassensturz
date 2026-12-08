@@ -229,7 +229,7 @@ class EntryRow extends StatelessWidget {
                           badge!,
                           style: TextStyle(
                             color: klar.brand,
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

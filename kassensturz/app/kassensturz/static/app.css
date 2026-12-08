@@ -268,6 +268,8 @@ p { margin: .4em 0; }
 .filters .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .filters .segmented::-webkit-scrollbar { display: none; }
 .search { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 0 12px; }
+/* Das Eingabefeld selbst hat keinen Rahmen; den Tastaturfokus zeigt die Hülle. */
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .search svg { width: 18px; height: 18px; color: var(--muted); }
 .search input { border: 0; background: none; padding: 9px 0; flex: 1; outline: none; min-width: 0; }
 select, .input, textarea {
@@ -923,7 +925,7 @@ select, .input, textarea {
   .tally { padding: 20px 18px; border-radius: 19px; }
   .hero-number { font-size: clamp(2.8rem, 14vw, 3.6rem); }
   .tabs { left: 7px; right: 7px; }
-  .tabs a { font-size: .63rem; }
+  .tabs a { font-size: .7rem; }
 }
 
 

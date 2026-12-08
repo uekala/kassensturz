@@ -363,7 +363,7 @@ class _MorePageState extends State<MorePage> {
                       Text(
                         'Den Einmal-Code erzeugst du in Kassensturz unter Einstellungen → Mobile Geräte. Er ist fünf Minuten gültig und kann nur einmal verwendet werden.',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           height: 1.45,
                           color: colors.onSurfaceVariant,
                         ),
@@ -589,7 +589,7 @@ class _StatusCard extends StatelessWidget {
                     : 'OFFLINE',
                 style: TextStyle(
                   color: foreground,
-                  fontSize: 9,
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.5,
                 ),
@@ -678,7 +678,7 @@ class _InfoTile extends StatelessWidget {
             title,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
-          subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
+          subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
         ),
       ),
     );
