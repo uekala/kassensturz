@@ -226,6 +226,7 @@ String loanMissingText(List<Object?> missing) {
     'rate': 'Sollzins',
     'payment': 'Monatsrate',
     'balance': 'Restschuld',
+    'end': 'Laufzeitende',
   };
   return 'Es fehlt: ${missing.map((m) => needs[m] ?? '$m').join(', ')}';
 }
@@ -260,6 +261,13 @@ class _LoanCard extends StatelessWidget {
       ));
     } else if (ready) {
       lines.add(('Mit dieser Rate in mehr als 60 Jahren fertig.', true));
+    }
+    if (ready && item['balloon_cents'] is int && end is String) {
+      lines.add((
+        'Schlussrate ${formatEuro(_int(item['balloon_cents']) / 100)} '
+            'am ${formatShortDate(end)}',
+        false,
+      ));
     }
     if (!ready && missing.isNotEmpty) {
       lines.add((loanMissingText(missing), true));

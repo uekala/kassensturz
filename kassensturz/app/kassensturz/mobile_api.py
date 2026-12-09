@@ -91,6 +91,8 @@ CAPABILITIES = (
     "loans",
     # Alle Kredite auf einen Blick mit Tilgungsverlauf (GET /api/v1/loans)
     "loans.list",
+    # Kredit mit dem Empfänger seiner Rate verknüpfen (PUT /api/v1/accounts/{id}/loan/payee)
+    "loans.link",
     # Änderungsprotokoll lesen
     "changes",
     # Umsätze und Auswertung nach „Ich“ und „Gemeinsam“ trennen
@@ -1946,6 +1948,41 @@ def loan_summary(request: Request):
     if isinstance(device, Response):
         return device
     return loans.summary(get_db(), _view(device))
+
+
+@router.put("/api/v1/accounts/{account_id}/loan/payee")
+async def link_loan_payee(account_id: str, request: Request):
+    """Verknüpft einen Kredit mit dem Empfänger einer Buchung: Jede Abbuchung an ihn zählt dann als Rate.
+
+    ``{"transaction_id": 123}`` verknüpft, ``{"transaction_id": null}`` löst die Verknüpfung."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(account_id)
+    payload = await _json_object(request)
+    if payload is None or set(payload) != {"transaction_id"}:
+        return _error(400, "invalid_request", "Erwartet wird genau das Feld transaction_id.")
+    db = get_db()
+    if parsed is None or not household.sees_account(db, device.person_id, parsed):
+        return _not_found("Konto")
+    tx_id = payload["transaction_id"]
+    payee = None
+    if tx_id is not None:
+        if isinstance(tx_id, bool) or not isinstance(tx_id, int) or not household.sees_transaction(db, device.person_id, tx_id):
+            return _not_found("Buchung")
+        row = db.one("SELECT amount_cents, counterparty FROM transactions WHERE id = ?", (tx_id,))
+        if row["amount_cents"] >= 0 or not (row["counterparty"] or "").strip():
+            return _error(400, "invalid_request", "Verknüpfen lässt sich nur eine Abbuchung mit Empfänger.")
+        payee = row["counterparty"]
+    try:
+        _name, sentence = loans.link_payee(db, parsed, payee)
+    except loans.LoanError as error:
+        return _plan_error(error)
+    audit.note(sentence, parsed)
+    services.schedule_refresh()
+    plan = loans.overview(db, parsed, payments_db=_view(device))
+    plan.pop("account_id", None)
+    return plan
 
 
 @router.get("/api/v1/accounts/{account_id}/loan")

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
+import '../../core/widgets/klar_widgets.dart';
 
 /// Was sich in der App anlegen lässt; Taschengeld bleibt in der Weboberfläche.
 const accountKindLabels = <String, String>{
@@ -68,6 +69,8 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   late final TextEditingController _name;
   final _rate = TextEditingController();
   final _payment = TextEditingController();
+  final _balloon = TextEditingController();
+  DateTime? _end;
   String _kind = 'giro';
   bool _saving = false;
   String? _error;
@@ -85,6 +88,7 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     _name.dispose();
     _rate.dispose();
     _payment.dispose();
+    _balloon.dispose();
     super.dispose();
   }
 
@@ -149,11 +153,35 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
       }
       changes['loan_payment_cents'] = cents;
     }
+    if (widget.loan && _balloon.text.trim().isNotEmpty) {
+      final text = _balloon.text.trim();
+      final cents = text == '0' ? 0 : parseAmountToCents(text);
+      if (cents == null) {
+        setState(() => _error = 'Bitte gib die Schlussrate als Betrag ein.');
+        return;
+      }
+      changes['loan_balloon_cents'] = cents == 0 ? null : cents;
+    }
+    if (widget.loan && _end != null) {
+      changes['matures_on'] = formatIsoDate(_end!);
+    }
     if (changes.isEmpty) {
       Navigator.of(context).pop();
       return;
     }
     await _finish(widget.controller.updateAccount(id, changes), 'Gespeichert.');
+  }
+
+  Future<void> _pickEnd() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _end ?? DateTime(now.year + 3, now.month, now.day),
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 40),
+      helpText: 'Laufzeitende',
+    );
+    if (picked != null && mounted) setState(() => _end = picked);
   }
 
   Future<void> _hide() async {
@@ -260,6 +288,28 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                 decoration: const InputDecoration(
                   labelText: 'Monatsrate (leer: unverändert)',
                   suffixText: '€',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _balloon,
+                enabled: !_saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Schlussrate bei Ballonkredit (0: keine)',
+                  suffixText: '€',
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _saving ? null : _pickEnd,
+                icon: const Icon(Icons.event_rounded, size: 18),
+                label: Text(
+                  _end == null
+                      ? 'Laufzeitende ändern'
+                      : 'Laufzeitende ${formatShortDate(formatIsoDate(_end!))}',
                 ),
               ),
             ],

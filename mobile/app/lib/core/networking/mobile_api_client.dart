@@ -1086,6 +1086,20 @@ class MobileApiClient {
   Future<Map<String, dynamic>> loans() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/loans');
 
+  /// Verknüpft einen Kredit mit dem Empfänger einer Buchung; null löst die
+  /// Verknüpfung. Gibt den neuen Tilgungsplan zurück.
+  Future<Map<String, dynamic>> linkLoanPayee(
+    int accountId,
+    int? transactionId,
+  ) {
+    if (accountId <= 0) throw const FormatException('Der Kredit ist ungültig.');
+    return _authenticatedJson(
+      method: 'PUT',
+      path: '/api/v1/accounts/$accountId/loan/payee',
+      body: {'transaction_id': transactionId},
+    );
+  }
+
   /// Blendet eine Auffälligkeit aus, die die Person geprüft hat.
   Future<Map<String, dynamic>> acknowledgeAlert(String key) {
     if (key.isEmpty) throw const FormatException('Der Hinweis fehlt.');

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
+import '../../core/widgets/klar_widgets.dart';
 
 /// Öffnet das Formular für einen neuen Kredit. Gibt true zurück, wenn er angelegt ist.
 Future<bool?> showLoanCreateSheet(
@@ -40,6 +41,9 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
   final _rest = TextEditingController();
   final _rate = TextEditingController();
   final _payment = TextEditingController();
+  final _balloon = TextEditingController();
+  bool _isBalloon = false;
+  DateTime? _end;
   bool _saving = false;
   String? _error;
 
@@ -49,6 +53,7 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
     _rest.dispose();
     _rate.dispose();
     _payment.dispose();
+    _balloon.dispose();
     super.dispose();
   }
 
@@ -81,6 +86,18 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
         return;
       }
     }
+    int? balloon;
+    if (_isBalloon) {
+      balloon = parseAmountToCents(_balloon.text.trim());
+      if (balloon == null) {
+        setState(() => _error = 'Bitte gib die Schlussrate als Betrag ein.');
+        return;
+      }
+      if (_end == null) {
+        setState(() => _error = 'Bitte wähle das Laufzeitende.');
+        return;
+      }
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -92,6 +109,8 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
       restCents: rest,
       rateMilli: rate,
       paymentCents: payment,
+      balloonCents: balloon,
+      maturesOn: _isBalloon && _end != null ? formatIsoDate(_end!) : null,
     );
     if (!mounted) return;
     if (error != null) {
@@ -105,6 +124,18 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Kredit angelegt.')));
+  }
+
+  Future<void> _pickEnd() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _end ?? DateTime(now.year + 3, now.month, now.day),
+      firstDate: now,
+      lastDate: DateTime(now.year + 40),
+      helpText: 'Laufzeitende',
+    );
+    if (picked != null && mounted) setState(() => _end = picked);
   }
 
   @override
@@ -168,8 +199,41 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
                 labelText: 'Monatsrate',
                 suffixText: '€',
               ),
-              onSubmitted: (_) => _save(),
             ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _isBalloon,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _isBalloon = value),
+              title: const Text('Ballonkredit'),
+              subtitle: const Text('Am Ende bleibt eine Schlussrate offen.'),
+            ),
+            if (_isBalloon) ...[
+              TextField(
+                controller: _balloon,
+                enabled: !_saving,
+                keyboardType: amount,
+                decoration: const InputDecoration(
+                  labelText: 'Schlussrate laut Vertrag',
+                  suffixText: '€',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickEnd,
+                  icon: const Icon(Icons.event_rounded, size: 18),
+                  label: Text(
+                    _end == null
+                        ? 'Laufzeitende wählen'
+                        : 'Laufzeitende ${formatShortDate(formatIsoDate(_end!))}',
+                  ),
+                ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(_error!, style: TextStyle(color: klar.warn, fontSize: 13)),

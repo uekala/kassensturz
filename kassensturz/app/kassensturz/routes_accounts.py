@@ -17,7 +17,7 @@ router = APIRouter()
 
 ACCOUNT_FIELDS = ("name", "kind", "iban", "bank", "settlement_pattern", "in_forecast", "archived", "sort", "matures_on",
                   "owner_person_id", "allowance_cents", "allowance_interval", "loan_rate_milli", "loan_payment_cents",
-                  "saving_cents", "saving_next")
+                  "loan_balloon_cents", "saving_cents", "saving_next")
 
 
 def _clean_account(data: dict) -> dict:
