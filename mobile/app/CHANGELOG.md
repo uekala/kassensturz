@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.72
+
+- Konten: Die Liste ist nach Alltag, Rücklagen, Depots, Immobilien, Sachwerte und Kredite gegliedert, jede Gruppe
+  mit Anzahl und Summe. Ein Tipp auf die Überschrift klappt die Gruppe zu oder auf. Taschengeld steht am Ende.
+  Läuft mit jeder Kassensturz-Version.
+
 ## 0.3.71
 
 - Tilgungsplan: Ohne eingetragenen Kreditbeginn schlägt die App die erste gefundene Rate vor und übernimmt sie auf
