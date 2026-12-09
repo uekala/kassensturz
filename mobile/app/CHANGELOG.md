@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.71
+
+- Tilgungsplan: Ohne eingetragenen Kreditbeginn schlägt die App die erste gefundene Rate vor und übernimmt sie auf
+  Knopfdruck als Beginn. Reichen deine Buchungen nicht weiter zurück, weist sie darauf hin.
+
 ## 0.3.70
 
 - Sachwert am Kredit: Unter *Konto bearbeiten* wählst du beim Kredit das Fahrzeug oder die Immobilie dahinter. Der

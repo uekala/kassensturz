@@ -138,6 +138,10 @@ def _years(rows: list[dict]) -> list[dict]:
     return list(out.values())
 
 
+# Liegt die erste Rate so wenige Tage nach der ersten Buchung ihres Kontos, läuft der Kredit wohl schon länger.
+START_HINT_SLACK_DAYS = 35
+
+
 def _months_between(first: str | None, last: str | None) -> int | None:
     """Volle Monate von ``first`` bis ``last`` (beides ISO-Daten); None, wenn eins fehlt oder ``last`` davor liegt."""
     if not first or not last or last < first:
@@ -180,6 +184,25 @@ def linked(payments_db: Database, payee: str, start: date, elapsed: int, rest: i
     return {"linked": True, "count": len(items), "expected": elapsed, "counterparty": payee,
             "items": [{"date": r["booking_date"], "cents": -r["amount_cents"]} for r in items][-24:],
             "missing": missing, "rest_cents": booked_rest, "series": series, "other": []}
+
+
+def start_hint(payments_db: Database, payee: str, today: date) -> dict | None:
+    """Vorschlag für den Kreditbeginn: die erste Abbuchung an den verknüpften Empfänger.
+
+    Liegt sie nah am Anfang der Buchungen ihres Kontos, reichen die Daten wohl nicht bis zum echten Beginn zurück
+    (``older``)."""
+    key = _payee_key(payee)
+    rows = payments_db.query(
+        "SELECT t.booking_date, t.counterparty, t.account_id FROM transactions t JOIN accounts a ON a.id = t.account_id "
+        "WHERE a.archived = 0 AND a.kind != 'kredit' AND t.amount_cents < 0 AND t.booking_date <= ? "
+        "ORDER BY t.booking_date, t.id", (today.isoformat(),))
+    first = next((r for r in rows if _payee_key(r["counterparty"]) == key), None)
+    if not first:
+        return None
+    oldest = payments_db.one("SELECT MIN(booking_date) AS d FROM transactions WHERE account_id = ?", (first["account_id"],))
+    older = bool(oldest and oldest["d"] and
+                 (date.fromisoformat(first["booking_date"]) - date.fromisoformat(oldest["d"])).days <= START_HINT_SLACK_DAYS)
+    return {"date": first["booking_date"], "older": older}
 
 
 def booked(payments_db: Database, start: date, elapsed: int, rest: int, rate: int, payment: int, today: date) -> dict:
@@ -271,6 +294,9 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
         if recent:
             payment = -recent[-1]["amount_cents"]
             out.update({"payment_cents": payment, "payment_from_bookings": True})
+    if acc["loan_payee"] and not acc["loan_start"]:
+        # Ohne Beginn laut Vertrag: die erste gefundene Rate als Vorschlag.
+        out["start_hint"] = start_hint(payments_db or db, acc["loan_payee"], today)
     if acc["loan_rate_milli"] is None:
         out["missing"].append("rate")
     if not payment:
