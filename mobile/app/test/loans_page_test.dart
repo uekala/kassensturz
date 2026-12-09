@@ -490,4 +490,20 @@ void main() {
       '4 Jahre, gerade begonnen',
     );
   });
+
+  test('asset behind a loan against the balloon', () {
+    expect(
+      assetText({
+        'asset': {
+          'name': 'Erfundener Kombi',
+          'value_cents': 1950000,
+          'end_value_cents': 1200000,
+        },
+        'balloon_cents': 1382431,
+      }),
+      'Erfundener Kombi, heute 19.500,00 €, am Kreditende geschätzt '
+      '12.000,00 €, deckt die Schlussrate nicht (1.824,31 € fehlen)',
+    );
+    expect(assetText({'asset': null}), isNull);
+  });
 }

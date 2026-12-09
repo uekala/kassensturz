@@ -199,7 +199,16 @@ class ServerAccountsPage extends StatelessWidget {
                         accountId: _integer(account['id']),
                         name: _string(account['name'], ''),
                         loan: account['type'] == 'kredit',
-                        vehicle: account['type'] == 'fahrzeug',
+                        vehicle:
+                            account['type'] == 'fahrzeug' ||
+                            account['type'] == 'immobilie',
+                        assetKind: _string(account['type'], ''),
+                        assetDetails: account['asset_details'] is String
+                            ? account['asset_details'] as String
+                            : null,
+                        loanAssetId: account['loan_asset_id'] is int
+                            ? account['loan_asset_id'] as int
+                            : null,
                         depreciationMilli: account['depreciation_milli'] is int
                             ? account['depreciation_milli'] as int
                             : null,
@@ -336,6 +345,8 @@ class _AccountPanel extends StatelessWidget {
         'fällig am ${formatShortDate(due)}',
       if (account['depreciation_milli'] case final int loss when loss > 0)
         'verliert ${formatPercentMilli(loss)} % im Jahr',
+      if (account['depreciation_milli'] case final int gain when gain < 0)
+        'gewinnt ${formatPercentMilli(-gain)} % im Jahr',
       if (!known)
         type == 'kredit'
             ? 'Restschuld fehlt'

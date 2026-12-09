@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from . import marktwert
 from .db import Database
 from .util import add_months
 
@@ -229,7 +230,7 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
     ``payments_db`` ist die Sicht, in der nach gebuchten Raten gesucht wird (am Handy die der Person)."""
     today = today or date.today()
     acc = db.one("SELECT id, name, kind, matures_on, loan_rate_milli, loan_payment_cents, loan_payee, loan_balloon_cents, "
-                 "loan_amount_cents, loan_start, loan_down_cents FROM accounts WHERE id = ?", (account_id,))
+                 "loan_amount_cents, loan_start, loan_down_cents, loan_asset_id FROM accounts WHERE id = ?", (account_id,))
     if not acc:
         raise LoanError(404, "Konto nicht gefunden.")
     if acc["kind"] != "kredit":
@@ -260,6 +261,8 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
            # Laufzeit laut Vertrag in Monaten (Beginn bis Laufzeitende) und wie viele davon um sind.
            "term_months": _months_between(acc["loan_start"], acc["matures_on"]),
            "elapsed_months": _months_between(acc["loan_start"], today.isoformat()),
+           # Sachwert hinter dem Kredit (Fahrzeug, Immobilie) mit Wert heute und am Kreditende
+           "asset": marktwert.for_loan(db, acc),
            "ready": False, "missing": []}
     payment = acc["loan_payment_cents"]
     if not payment and acc["loan_payee"]:
@@ -344,7 +347,7 @@ def summary(db: Database, payments_db: Database, today: date | None = None) -> d
             "start_cents": start, "start_on": plan["loan_start"] if plan["loan_amount_cents"] else plan["start_on"],
             "loan_amount_cents": plan["loan_amount_cents"], "loan_start": plan["loan_start"],
             "loan_down_cents": plan["loan_down_cents"], "term_months": plan["term_months"],
-            "elapsed_months": plan["elapsed_months"],
+            "elapsed_months": plan["elapsed_months"], "asset": plan["asset"],
             "paid_off_cents": max(0, start - rest) if start is not None and rest is not None else None,
             "rate_milli": plan["rate_milli"], "payment_cents": plan["payment_cents"],
             "covers_interest": plan.get("covers_interest"), "months": plan.get("months"),

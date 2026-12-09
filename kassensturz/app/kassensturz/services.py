@@ -23,6 +23,7 @@ from . import (
     household,
     inbox,
     ledger,
+    marktwert,
     openbanking,
     options,
     papers,
@@ -462,9 +463,15 @@ def refresh(db: Database | None = None, notify: bool = True) -> dict:
     except Exception:
         log.exception("Ladevorgänge aus Ladecockpit nicht gelesen")
     planned.settle(db)  # geplante Ausgaben abhaken, die eindeutig bezahlt sind
+    if ha.available():
+        try:
+            marktwert.pull(getattr(db, "parent", db), ha.state(marktwert.ENTITY))
+        except Exception:
+            log.exception("Marktwert-Schätzung nicht übernommen")
     summary = build_summary(db)
     opts = options.load()
     if opts.get("sensors", True):
+        summary["assets"] = marktwert.describe(db)
         ha.push_sensors(summary)
     if notify:
         for a in alerts(db, summary):

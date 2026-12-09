@@ -463,6 +463,10 @@ MIGRATIONS = {
                  ("depreciation_milli", "INTEGER"),
                  # Kredit laut Vertrag: Kreditbetrag, Beginn (Auszahlung) und Anzahlung beim Kauf
                  ("loan_amount_cents", "INTEGER"), ("loan_start", "TEXT"), ("loan_down_cents", "INTEGER"),
+                 # Kredit: Sachwert dahinter (Fahrzeug, Immobilie)
+                 ("loan_asset_id", "INTEGER"),
+                 # Sachwert: Beschreibung für die Schätzung, Tag der letzten Schätzung, geschätzter Wert am Kreditende
+                 ("asset_details", "TEXT"), ("estimate_on", "TEXT"), ("asset_end_cents", "INTEGER"),
                  # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
                  ("saving_cents", "INTEGER"), ("saving_next", "TEXT")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
@@ -492,7 +496,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

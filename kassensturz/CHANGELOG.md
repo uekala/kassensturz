@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.3.121
+
+- Marktwert-Schätzung für Sachwerte: Fahrzeug und Immobilie bekommen eine Beschreibung für die Schätzung
+  (`asset_details`, etwa Modell, Baujahr, Kilometer), ein Kredit lässt sich mit dem Sachwert dahinter verknüpfen
+  (`loan_asset_id`). Der neue Sensor `sensor.kassensturz_sachwerte` nennt alle Sachwerte mit Beschreibung, Wert und
+  Kredit. Eine geplante Aufgabe außerhalb schreibt ihre Schätzung in `input_text.kassensturz_marktwerte`
+  (`id:wert_heute_cent:wert_kreditende_cent;…`); Kassensturz übernimmt sie beim nächsten Abruf genau einmal als neuen
+  Wert und merkt sich den Wert am Kreditende. Kassensturz selbst liest keine Portale aus.
+- Tilgungsplan: Gegenwert des Kredits mit Wert heute und am Kreditende, beim Ballonkredit verglichen mit der Schlussrate.
+- Immobilien können eine feste Wertentwicklung pro Jahr haben; negativ ist eine Wertsteigerung (bis 20 % im Jahr).
+- Neue Spalten, Datenbank-Version 20.
+
 ## 0.3.120
 
 - Kredite laut Vertrag: Kreditbetrag, Kreditbeginn und Anzahlung lassen sich am Kredit eintragen (`loan_amount_cents`,

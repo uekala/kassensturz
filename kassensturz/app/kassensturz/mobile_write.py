@@ -510,7 +510,8 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
     from . import loans
 
     allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on",
-               "loan_amount_cents", "loan_start", "loan_down_cents", "depreciation_milli"}
+               "loan_amount_cents", "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id",
+               "asset_details"}
     if not payload or set(payload) - allowed:
         raise _invalid("Die Anfrage enthält unbekannte Felder.")
     account = db.one("SELECT * FROM accounts WHERE id = ? AND archived = 0", (account_id,))
@@ -548,11 +549,26 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
                 if data["matures_on"] is None:
                     raise _invalid("Das Laufzeitende ist ungültig.")
         notes.append(f"Zins, Rate oder Laufzeit von „{account['name']}“ geändert")
+    if {"loan_asset_id", "asset_details"} & set(payload):
+        from . import marktwert
+
+        try:
+            if "loan_asset_id" in payload:
+                if account["kind"] != "kredit":
+                    raise marktwert.AssetError("Einen Sachwert dahinter gibt es nur bei einem Kredit.")
+                data["loan_asset_id"] = marktwert.check_asset(db, payload["loan_asset_id"])
+            if "asset_details" in payload:
+                if account["kind"] not in marktwert.KINDS:
+                    raise marktwert.AssetError("Eine Beschreibung gibt es nur bei Fahrzeug und Immobilie.")
+                data["asset_details"] = marktwert.clean_details(payload["asset_details"])
+        except marktwert.AssetError as error:
+            raise _invalid(str(error)) from None
+        notes.append(f"Sachwert-Angaben von „{account['name']}“ geändert")
     if "depreciation_milli" in payload:
         from . import wertverlust
 
         if account["kind"] not in wertverlust.KINDS:
-            raise _invalid("Einen Wertverlust gibt es nur bei einem Fahrzeug.")
+            raise _invalid("Eine Wertentwicklung gibt es nur bei Fahrzeug und Immobilie.")
         try:
             data["depreciation_milli"] = wertverlust.clean(payload["depreciation_milli"])
         except wertverlust.DepreciationError as error:
