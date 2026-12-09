@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../accounts/loan_rate_section.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
@@ -577,6 +578,14 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
             ),
             if (existing != null && controller.canSplit)
               SplitSection(controller: controller, transactionId: existing.id),
+            if (isExpense &&
+                controller.canLinkLoans &&
+                (existing.counterparty ?? '').trim().isNotEmpty)
+              LoanRateSection(
+                controller: controller,
+                transactionId: existing.id,
+                counterparty: existing.counterparty!,
+              ),
             if (_purposeOnTop) ...[const SizedBox(height: 16), purposeField],
             const SizedBox(height: 14),
             TextFormField(

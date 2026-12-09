@@ -1,5 +1,14 @@
 # Änderungen der Mobile-App
 
+## 0.3.67
+
+- Kreditrate verknüpfen: Bei einer Abbuchung wählst du unter *Rate für Kredit* den Kredit. Ab dann zählt jede
+  Abbuchung an diesen Empfänger als Rate, auch wenn der Betrag schwankt, und die Restschuld sinkt mit jeder gebuchten
+  Rate. Im Tilgungsplan steht, wohin die Rate geht; *Lösen* hebt die Verknüpfung auf.
+- Ballonkredite: Beim Anlegen *Ballonkredit* einschalten, Schlussrate und Laufzeitende eintragen (bei bestehenden
+  Krediten unter *Konto bearbeiten*). Tilgungsplan und Kredite-Seite zeigen die Schlussrate mit Fälligkeit, auch nach
+  einer Sondertilgung. Braucht Kassensturz 0.3.118.
+
 ## 0.3.66
 
 - Neu: *Konten → Kredite*. Alle Kredite auf einer Seite: Restschuld gesamt, Raten im Monat und Zinsen bis zum Ende;
