@@ -5,6 +5,8 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'account_edit_sheet.dart';
+import 'loan_curve.dart';
 
 /// Öffnet den Tilgungsplan eines Kredits.
 Future<void> showLoanSheet(
@@ -193,16 +195,24 @@ class _LoanSheetState extends State<LoanSheet> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           children: [
             Text('Tilgungsplan ${widget.name}', style: textTheme.titleLarge),
-            if (widget.onEditValue != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    widget.onEditValue!();
-                  },
-                  child: const Text('Restschuld eintragen'),
-                ),
+            if (widget.onEditValue != null || _canEditTerms)
+              Wrap(
+                spacing: 4,
+                children: [
+                  if (widget.onEditValue != null)
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.onEditValue!();
+                      },
+                      child: const Text('Restschuld eintragen'),
+                    ),
+                  if (_canEditTerms)
+                    TextButton(
+                      onPressed: _editTerms,
+                      child: const Text('Zins und Rate'),
+                    ),
+                ],
               ),
             const SizedBox(height: 12),
             if (plan == null && _error == null)
@@ -219,6 +229,48 @@ class _LoanSheetState extends State<LoanSheet> {
 
   int _int(dynamic value) => value is int ? value : 0;
 
+  bool get _canEditTerms => widget.controller.canManageAccounts;
+
+  /// Schließt den Plan und öffnet Sollzins und Monatsrate des Kredits.
+  void _editTerms() {
+    final navigator = Navigator.of(context);
+    final parent = navigator.context;
+    navigator.pop();
+    showAccountEditSheet(
+      parent,
+      controller: widget.controller,
+      accountId: widget.accountId,
+      name: widget.name,
+      loan: true,
+    );
+  }
+
+  /// Restschuld über die Zeit, sobald es mindestens zwei Punkte gibt.
+  List<Widget> _curve(BuildContext context, Map<String, dynamic> plan) {
+    final points = loanPoints(plan);
+    if (points.length < 2) return const [];
+    final start = plan['start_cents'];
+    final today = plan['today_cents'] ?? plan['entered_cents'];
+    final paid = start is int && today is int ? start - today : 0;
+    return [
+      const SizedBox(height: 18),
+      Text('Verlauf', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      LoanCurve(points: points),
+      if (paid > 0 && start is int) ...[
+        const SizedBox(height: 6),
+        Text(
+          'Seit ${formatShortDate(plan['start_on']?.toString() ?? '')} '
+          '${formatEuro(paid / 100)} getilgt '
+          '(${(paid / start * 100).round()} % von '
+          '${formatEuro(start / 100)}). Durchgezogen: eingetragen und bis '
+          'heute geschätzt, gestrichelt: der Plan.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    ];
+  }
+
   List<Widget> _content(BuildContext context, Map<String, dynamic> plan) {
     final klar = KlarColors.of(context);
     final textTheme = Theme.of(context).textTheme;
@@ -231,12 +283,28 @@ class _LoanSheetState extends State<LoanSheet> {
       final missing = plan['missing'] is List
           ? (plan['missing'] as List).map((item) => needs[item] ?? '$item')
           : const <String>[];
+      final entered = plan['entered_cents'];
+      final where = _canEditTerms || widget.onEditValue != null
+          ? 'Trag es oben ein, dann rechnet Kassensturz Restlaufzeit und '
+                'Restschuld jeden Monat weiter.'
+          : 'Eintragen geht in Kassensturz in Home Assistant am Konto.';
       return [
+        if (entered is int) ...[
+          AmountHeadline(
+            label: 'Restschuld',
+            amount: formatEuro(entered / 100),
+            note:
+                'eingetragen am '
+                '${formatShortDate(plan['entered_on']?.toString() ?? '')}',
+            size: 36,
+          ),
+          const SizedBox(height: 12),
+        ],
         Text(
-          'Für den Tilgungsplan fehlt noch: ${missing.join(', ')}. '
-          'Eintragen geht in Kassensturz in Home Assistant am Konto.',
+          'Für den Tilgungsplan fehlt noch: ${missing.join(', ')}. $where',
           style: textTheme.bodyMedium,
         ),
+        ..._curve(context, plan),
       ];
     }
     final today = _int(plan['today_cents']);
@@ -284,6 +352,7 @@ class _LoanSheetState extends State<LoanSheet> {
           ),
         ),
       ],
+      ..._curve(context, plan),
       const SizedBox(height: 14),
       _Fact('Sollzins', '${_percent(_int(plan['rate_milli']))} % pro Jahr'),
       _Fact(

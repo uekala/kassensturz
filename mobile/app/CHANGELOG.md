@@ -1,5 +1,15 @@
 # Änderungen der Mobile-App
 
+## 0.3.66
+
+- Neu: *Konten → Kredite*. Alle Kredite auf einer Seite: Restschuld gesamt, Raten im Monat und Zinsen bis zum Ende;
+  je Kredit, wie viel schon getilgt ist (mit Balken), wann er fertig ist und wie lange es noch dauert. Fehlen Zins,
+  Rate oder eine gebuchte Rate, steht das dabei.
+- *Kredit anlegen* direkt in der App, mit Restschuld, Sollzins und Monatsrate in einem Schritt.
+- Tilgungsplan: Verlauf der Restschuld als Linie (bisher und Plan), Zins und Rate lassen sich dort ändern, und ohne
+  Zins oder Rate sagt er, was fehlt, statt auf Home Assistant zu verweisen.
+- Braucht Kassensturz 0.3.117.
+
 ## 0.3.65
 
 - Untere Navigation: Die Sprachausgabe sagt jetzt „Knopf“ und „ausgewählt“ an.

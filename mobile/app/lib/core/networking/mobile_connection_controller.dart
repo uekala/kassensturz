@@ -50,6 +50,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const projectsCapability = 'projects';
   static const chargingCapability = 'charging';
   static const loansCapability = 'loans';
+  static const loansListCapability = 'loans.list';
   static const changesCapability = 'changes';
   static const partsCapability = 'parts';
   static const bankRenewCapability = 'banks.renew';
@@ -477,6 +478,36 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob der Server für dieses Handy Tilgungspläne von Krediten berechnet.
   bool get canShowLoans => _capabilities.contains(loansCapability);
+
+  /// Ob der Server alle Kredite auf einer Seite zusammenfasst (Kassensturz 0.3.117).
+  bool get canListLoans => _capabilities.contains(loansListCapability);
+
+  /// Ob sich auf diesem Handy ein Kredit samt Restschuld, Zins und Rate anlegen lässt.
+  bool get canCreateLoans => canManageAccounts && canEditAccountValues;
+
+  /// Legt einen Kredit an und trägt Restschuld, Sollzins und Monatsrate ein.
+  /// Null, wenn es geklappt hat, sonst die anzuzeigende Meldung.
+  Future<String?> createLoan({
+    required String name,
+    required int restCents,
+    int? rateMilli,
+    int? paymentCents,
+  }) => _write(() async {
+    final created = await _apiClient.createAccount(name, 'kredit');
+    final account = created['account'];
+    final id = account is Map ? account['id'] : null;
+    if (id is! int) {
+      throw const FormatException('Der Server hat kein Konto zurückgegeben.');
+    }
+    await _apiClient.setAccountValue(id, restCents);
+    if (rateMilli != null || paymentCents != null) {
+      await _apiClient.updateAccount(id, {
+        'loan_rate_milli': ?rateMilli,
+        'loan_payment_cents': ?paymentCents,
+      });
+    }
+    return created;
+  }, capability: accountsManageCapability);
 
   /// Ob dieses Handy Hinweise abhaken und Ausgaben und Einnahmen planen kann.
   bool get canManagePlans =>
