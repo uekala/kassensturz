@@ -511,6 +511,11 @@ Ohne App trägst du Zins, Rate und Restschuld hier am Konto ein.
 und die Restschuld rechnet mit den wirklich gebuchten Raten statt mit der Schätzung. Ist keine Monatsrate eingetragen,
 gilt die letzte Abbuchung als Rate. *Lösen* im Tilgungsplan hebt die Verknüpfung auf.
 
+**Kredit laut Vertrag** (App 0.3.69, Kassensturz 0.3.120): Trag Kreditbetrag, Kreditbeginn und auf Wunsch die
+Anzahlung und das Laufzeitende ein. Ohne eingetragene Restschuld rechnet Kassensturz dann vom Kreditbeginn bis heute; eine
+eingetragene Restschuld gilt weiter, weil sie genauer ist. Der Balken „getilgt“ misst sich am Kreditbetrag, und der Plan
+nennt die Laufzeit laut Vertrag und wie viel davon um ist.
+
 **Ballonkredit** (App 0.3.67, Kassensturz 0.3.118): Trag am Kredit die Schlussrate laut Vertrag und das Laufzeitende
 ein. Kassensturz rechnet die Monatsraten bis zum Laufzeitende und zeigt, was dann als Schlussrate offen ist; weicht das
 vom Vertrag ab, steht beides da. Eine Sondertilgung senkt die Schlussrate. Ein endfälliger Kredit (Rate deckt nur die

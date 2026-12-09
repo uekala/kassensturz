@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.120
+
+- Kredite laut Vertrag: Kreditbetrag, Kreditbeginn und Anzahlung lassen sich am Kredit eintragen (`loan_amount_cents`,
+  `loan_start`, `loan_down_cents`; Web-Formular und `PATCH /api/v1/accounts/{id}`). Ohne eingetragene Restschuld
+  rechnet der Tilgungsplan dann vom Kreditbeginn bis heute; eine eingetragene Restschuld gilt weiter, weil sie genauer
+  ist. Der Fortschritt („getilgt“) misst sich am Kreditbetrag. Tilgungsplan und `/api/v1/loans` nennen die Laufzeit laut
+  Vertrag (`term_months`) und wie viel davon um ist (`elapsed_months`). Neue Spalten, Datenbank-Version 19.
+
 ## 0.3.119
 
 - Neue Kontoart *Fahrzeug* für Autos und andere Sachwerte: Wert von Hand eintragen, optional mit Wertverlust in % pro

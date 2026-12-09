@@ -1,5 +1,13 @@
 # Änderungen der Mobile-App
 
+## 0.3.69
+
+- Kredit anlegen mit den Zahlen aus dem Vertrag: Kreditbetrag, Kreditbeginn, Anzahlung, Laufzeitende. Die heutige
+  Restschuld ist jetzt optional; ohne sie rechnet Kassensturz vom Kreditbeginn aus. Bei bestehenden Krediten unter
+  *Konto bearbeiten* nachtragen.
+- Tilgungsplan und Kredite-Seite zeigen Kreditbetrag, Beginn, Anzahlung und die Laufzeit mit dem Teil, der schon um ist.
+  Braucht Kassensturz 0.3.120.
+
 ## 0.3.68
 
 - Fahrzeuge und andere Sachwerte: *Konten → Konto anlegen*, Art *Fahrzeug*, mit Wert heute und Wertverlust pro Jahr.

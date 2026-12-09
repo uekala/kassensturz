@@ -510,7 +510,7 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
     from . import loans
 
     allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on",
-               "depreciation_milli"}
+               "loan_amount_cents", "loan_start", "loan_down_cents", "depreciation_milli"}
     if not payload or set(payload) - allowed:
         raise _invalid("Die Anfrage enthält unbekannte Felder.")
     account = db.one("SELECT * FROM accounts WHERE id = ? AND archived = 0", (account_id,))
@@ -528,7 +528,8 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
                 raise MobileWriteError(409, "duplicate", "Ein Konto mit diesem Namen gibt es schon.")
             data["name"] = name
             notes.append(f"„{account['name']}“ heißt jetzt „{name}“")
-    if {"loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on"} & set(payload):
+    if {"loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on", "loan_amount_cents", "loan_start",
+            "loan_down_cents"} & set(payload):
         if account["kind"] != "kredit":
             raise _invalid("Zins, Rate und Laufzeit gibt es nur bei einem Kredit.")
         try:

@@ -136,6 +136,30 @@ int _whole(dynamic value) => value is int ? value : 0;
   );
 }
 
+/// Kreditbetrag mit Beginn und Anzahlung, etwa „24.000,00 € seit 12/2025,
+/// Anzahlung 5.000,00 €“; null ohne Kreditbetrag.
+String? contractText(Map<String, dynamic> plan) {
+  final amount = plan['loan_amount_cents'];
+  if (amount is! int) return null;
+  final start = plan['loan_start'];
+  final down = plan['loan_down_cents'];
+  return [
+    '${formatEuro(amount / 100)}'
+        '${start is String ? ' seit ${_monthYear(start)}' : ''}',
+    if (down is int && down > 0) 'Anzahlung ${formatEuro(down / 100)}',
+  ].join(', ');
+}
+
+/// Laufzeit laut Vertrag und wie viel davon um ist; null ohne Beginn und Ende.
+String? termText(Map<String, dynamic> plan) {
+  final term = plan['term_months'];
+  if (term is! int || term <= 0) return null;
+  final elapsed = _whole(plan['elapsed_months']).clamp(0, term);
+  if (elapsed == 0) return '${_span(term)}, gerade begonnen';
+  return '${_span(term)}, davon ${_span(elapsed)} um '
+      '(${(elapsed / term * 100).round()} %)';
+}
+
 /// Die Schlussrate eines Ballonkredits mit Fälligkeit, dazu der Wert laut
 /// Vertrag, wenn er abweicht.
 String balloonText(Map<String, dynamic> plan) {
@@ -268,6 +292,12 @@ class _LoanSheetState extends State<LoanSheet> {
   int _int(dynamic value) => value is int ? value : 0;
 
   bool get _canEditTerms => widget.controller.canManageAccounts;
+
+  /// Kreditbetrag, Beginn, Anzahlung und Laufzeit laut Vertrag, soweit bekannt.
+  List<Widget> _contractFacts(Map<String, dynamic> plan) => [
+    if (contractText(plan) case final String text) _Fact('Kredit', text),
+    if (termText(plan) case final String text) _Fact('Laufzeit', text),
+  ];
 
   /// Mit wem die Rate verknüpft ist, mit Knopf zum Lösen; ohne Verknüpfung ein Tipp.
   Widget _payeeRow(BuildContext context, Map<String, dynamic> plan) {
@@ -436,6 +466,7 @@ class _LoanSheetState extends State<LoanSheet> {
       ],
       ..._curve(context, plan),
       const SizedBox(height: 14),
+      ..._contractFacts(plan),
       _Fact('Sollzins', '${_percent(_int(plan['rate_milli']))} % pro Jahr'),
       _Fact(
         'Monatsrate',

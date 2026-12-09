@@ -42,8 +42,11 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
   final _rate = TextEditingController();
   final _payment = TextEditingController();
   final _balloon = TextEditingController();
+  final _amount = TextEditingController();
+  final _down = TextEditingController();
   bool _isBalloon = false;
   DateTime? _end;
+  DateTime? _start;
   bool _saving = false;
   String? _error;
 
@@ -54,6 +57,8 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
     _rate.dispose();
     _payment.dispose();
     _balloon.dispose();
+    _amount.dispose();
+    _down.dispose();
     super.dispose();
   }
 
@@ -63,10 +68,23 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
       setState(() => _error = 'Bitte gib dem Kredit einen Namen.');
       return;
     }
-    final rest = parseAmountToCents(_rest.text.trim());
-    if (rest == null) {
+    int? amountOf(TextEditingController field) => field.text.trim().isEmpty
+        ? null
+        : parseAmountToCents(field.text.trim());
+    final rest = amountOf(_rest);
+    final total = amountOf(_amount);
+    final down = amountOf(_down);
+    if ((_rest.text.trim().isNotEmpty && rest == null) ||
+        (_amount.text.trim().isNotEmpty && total == null) ||
+        (_down.text.trim().isNotEmpty && down == null)) {
+      setState(() => _error = 'Bitte gib die Beträge als Zahl ein.');
+      return;
+    }
+    if (rest == null && (total == null || _start == null)) {
       setState(
-        () => _error = 'Bitte gib die heutige Restschuld als Betrag ein.',
+        () => _error =
+            'Gib Kreditbetrag und Kreditbeginn ein oder die heutige '
+            'Restschuld.',
       );
       return;
     }
@@ -110,7 +128,10 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
       rateMilli: rate,
       paymentCents: payment,
       balloonCents: balloon,
-      maturesOn: _isBalloon && _end != null ? formatIsoDate(_end!) : null,
+      maturesOn: _end != null ? formatIsoDate(_end!) : null,
+      amountCents: total,
+      startOn: _start != null ? formatIsoDate(_start!) : null,
+      downCents: down,
     );
     if (!mounted) return;
     if (error != null) {
@@ -125,6 +146,34 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
       ?..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Kredit angelegt.')));
   }
+
+  Future<void> _pickStart() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _start ?? DateTime(now.year - 1, now.month, 1),
+      firstDate: DateTime(now.year - 40),
+      lastDate: now,
+      helpText: 'Kreditbeginn',
+    );
+    if (picked != null && mounted) setState(() => _start = picked);
+  }
+
+  Widget _dateButton(
+    String empty,
+    String label,
+    DateTime? day,
+    VoidCallback pick,
+  ) => Align(
+    alignment: Alignment.centerLeft,
+    child: OutlinedButton.icon(
+      onPressed: _saving ? null : pick,
+      icon: const Icon(Icons.event_rounded, size: 18),
+      label: Text(
+        day == null ? empty : '$label ${formatShortDate(formatIsoDate(day))}',
+      ),
+    ),
+  );
 
   Future<void> _pickEnd() async {
     final now = DateTime.now();
@@ -153,9 +202,9 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
             Text('Kredit anlegen', style: textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
-              'Die Zahlen stehen im Kreditvertrag oder im letzten Auszug der '
-              'Bank. Mit Zins und Rate rechnet Kassensturz Restlaufzeit und '
-              'Restschuld jeden Monat weiter.',
+              'Die Zahlen stehen im Kreditvertrag. Mit Kreditbetrag, Beginn, '
+              'Zins und Rate rechnet Kassensturz Restschuld und Restlaufzeit '
+              'selbst aus; kennst du die heutige Restschuld, trag sie dazu ein.',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: 14),
@@ -172,11 +221,23 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _rest,
+              controller: _amount,
               enabled: !_saving,
               keyboardType: amount,
               decoration: const InputDecoration(
-                labelText: 'Restschuld heute',
+                labelText: 'Kreditbetrag',
+                suffixText: '€',
+              ),
+            ),
+            const SizedBox(height: 8),
+            _dateButton('Kreditbeginn wählen', 'Beginn', _start, _pickStart),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _down,
+              enabled: !_saving,
+              keyboardType: amount,
+              decoration: const InputDecoration(
+                labelText: 'Anzahlung (optional)',
                 suffixText: '€',
               ),
             ),
@@ -201,6 +262,21 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
               ),
             ),
             const SizedBox(height: 8),
+            _dateButton('Laufzeitende wählen', 'Laufzeitende', _end, _pickEnd),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _rest,
+              enabled: !_saving,
+              keyboardType: amount,
+              decoration: const InputDecoration(
+                labelText: 'Restschuld heute (optional)',
+                helperText:
+                    'Aus dem letzten Auszug; sonst rechnet Kassensturz '
+                    'vom Kreditbeginn.',
+                suffixText: '€',
+              ),
+            ),
+            const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _isBalloon,
@@ -218,19 +294,6 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
                 decoration: const InputDecoration(
                   labelText: 'Schlussrate laut Vertrag',
                   suffixText: '€',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: _saving ? null : _pickEnd,
-                  icon: const Icon(Icons.event_rounded, size: 18),
-                  label: Text(
-                    _end == null
-                        ? 'Laufzeitende wählen'
-                        : 'Laufzeitende ${formatShortDate(formatIsoDate(_end!))}',
-                  ),
                 ),
               ),
             ],

@@ -315,7 +315,12 @@ export function accountSheet(a) {
         <label class="field"><span>Sollzins in % pro Jahr</span><input class="input" id="ac-rate" inputmode="decimal" value="${a.loan_rate_milli === null || a.loan_rate_milli === undefined ? "" : PCT.format(a.loan_rate_milli / 1000)}" placeholder="z. B. 3,49"></label>
         <label class="field"><span>Monatsrate</span><input class="input" id="ac-pay" inputmode="decimal" value="${toInput(a.loan_payment_cents)}" placeholder="z. B. 350,00"></label>
       </div>
-      <p class="small muted" style="margin-top:-6px">Mit Zins und Rate rechnet Kassensturz den Tilgungsplan: Restschuld, Enddatum, Zinsen und was eine Sondertilgung bringt.</p>
+      <div class="field-row">
+        <label class="field"><span>Kreditbetrag</span><input class="input" id="ac-amount" inputmode="decimal" value="${toInput(a.loan_amount_cents)}" placeholder="z. B. 24.000,00"></label>
+        <label class="field"><span>Kreditbeginn</span><input class="input" type="date" id="ac-start" value="${a.loan_start || ""}"></label>
+        <label class="field"><span>Anzahlung</span><input class="input" id="ac-down" inputmode="decimal" value="${toInput(a.loan_down_cents)}" placeholder="optional"></label>
+      </div>
+      <p class="small muted" style="margin-top:-6px">Mit Zins und Rate rechnet Kassensturz den Tilgungsplan: Restschuld, Enddatum, Zinsen und was eine Sondertilgung bringt. Mit Kreditbetrag und Beginn reicht das sogar ohne eingetragene Restschuld.</p>
     </div>
     <div id="ac-saving" ${SAVING_KINDS.has(a.kind) ? "" : raw("hidden")}>
       <div class="field-row">
@@ -367,6 +372,9 @@ export function accountSheet(a) {
       if (pct !== null && !(pct >= 0 && pct <= 30)) { toast("Der Sollzins ist keine Zahl zwischen 0 und 30"); return; }
       body.loan_rate_milli = pct === null ? null : Math.round(pct * 1000);
       body.loan_payment_cents = Math.abs(parseMoney($("#ac-pay", sh.el).value) || 0) || null;
+      body.loan_amount_cents = Math.abs(parseMoney($("#ac-amount", sh.el).value) || 0) || null;
+      body.loan_start = $("#ac-start", sh.el).value || null;
+      body.loan_down_cents = Math.abs(parseMoney($("#ac-down", sh.el).value) || 0) || null;
     }
     try {
       if (isNew) await api("accounts", { method: "POST", body }); else await api(`accounts/${a.id}`, { method: "PATCH", body });
