@@ -225,3 +225,16 @@ def test_unreachable_enable_banking_has_a_short_message(db, monkeypatch):
     monkeypatch.setattr(openbanking.requests, "request", slow)
     with pytest.raises(openbanking.EBError, match="nicht rechtzeitig geantwortet"):
         openbanking.call("GET", "/application", db=db, app_id=eb_mock.APP_ID, pem=pem)
+
+
+@pytest.mark.parametrize("account,expected", [
+    ({"cash_account_type": "CACC", "product": "C24 Smartkonto"}, "giro"),
+    ({"cash_account_type": "CACC", "product": "Tagesgeld-Pocket"}, "tagesgeld"),
+    ({"cash_account_type": "CACC", "name": "Sparkonto"}, "tagesgeld"),
+    ({"cash_account_type": "SVGS", "product": "Pocket"}, "tagesgeld"),
+    ({"cash_account_type": "CACC", "product": "Pocket"}, "giro"),
+])
+def test_savings_reported_as_current_account_by_product_name(account, expected):
+    from kassensturz import openbanking
+
+    assert openbanking._kind_for(account, "C24 Bank")[0] == expected
