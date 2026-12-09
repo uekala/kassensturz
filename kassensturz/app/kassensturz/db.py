@@ -457,6 +457,8 @@ MIGRATIONS = {
                  ("loan_rate_milli", "INTEGER"), ("loan_payment_cents", "INTEGER"),
                  # Kredit: Empfänger der Rate; jede Abbuchung an ihn zählt als Rate, egal wie hoch
                  ("loan_payee", "TEXT"),
+                 # Ballonkredit: Schlussrate laut Vertrag; fällig am Laufzeitende (matures_on)
+                 ("loan_balloon_cents", "INTEGER"),
                  # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
                  ("saving_cents", "INTEGER"), ("saving_next", "TEXT")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],

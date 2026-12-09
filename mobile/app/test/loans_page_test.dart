@@ -344,4 +344,71 @@ void main() {
     expect(gap, contains('Für 11/2026 ist keine gebucht'));
     expect(payeeKey(' Erfundene   KREDITBANK '), 'erfundene kreditbank');
   });
+
+  testWidgets('a balloon loan is created with its final payment and end', (
+    tester,
+  ) async {
+    final writes = <RecordedRequest>[];
+    final transport = ScriptedTransport((request) {
+      if (request.method != 'GET' &&
+          request.uri.path.startsWith('/api/v1/accounts')) {
+        writes.add(request);
+        if (request.method == 'POST') {
+          return jsonResponse(201, {
+            'account': {'id': 9},
+          });
+        }
+        return jsonResponse(200, {'account': null});
+      }
+      return serverAnswer(request, capabilities: _capabilities);
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      Scaffold(body: LoanCreateSheet(controller: controller)),
+    );
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Erfundener Ballon');
+    await tester.enterText(fields.at(1), '20000');
+    await tester.enterText(fields.at(2), '3');
+    await tester.enterText(fields.at(3), '300');
+    await tester.tap(find.text('Ballonkredit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(4), '14000');
+    await tester.tap(find.text('Kredit anlegen').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Bitte wähle das Laufzeitende.'), findsOneWidget);
+    await tester.tap(find.text('Laufzeitende wählen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredit anlegen').last);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    final terms = jsonDecode(writes.last.body!) as Map;
+    expect(terms['loan_balloon_cents'], 1400000);
+    expect(terms['loan_payment_cents'], 30000);
+    final now = DateTime.now();
+    expect(DateTime.parse(terms['matures_on'] as String).year, now.year + 3);
+  });
+
+  test('balloon text names the due day and a differing contract', () {
+    expect(
+      balloonText({
+        'balloon_cents': 1382431,
+        'balloon_on': '2028-12-09',
+        'balloon_contract_cents': 1400000,
+      }),
+      '13.824,31 € am 09.12.2028 (laut Vertrag 14.000,00 €)',
+    );
+    expect(
+      balloonText({
+        'balloon_cents': 1400000,
+        'balloon_on': '2028-12-09',
+        'balloon_contract_cents': 1400000,
+      }),
+      '14.000,00 € am 09.12.2028',
+    );
+  });
 }

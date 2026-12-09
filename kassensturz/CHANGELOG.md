@@ -7,6 +7,10 @@
   ihn als Rate, auch wenn der Betrag schwankt, und die Restschuld folgt den wirklich gebuchten Raten statt der
   Schätzung. Ohne eingetragene Monatsrate gilt die letzte Abbuchung als Rate. Neue Spalte `accounts.loan_payee`
   (Datenbank-Version 17).
+- Ballonkredite: Am Kredit lässt sich eine Schlussrate laut Vertrag eintragen (`loan_balloon_cents`, auch über
+  `PATCH /api/v1/accounts/{id}` zusammen mit `matures_on`). Der Tilgungsplan rechnet die Raten bis zum Laufzeitende und
+  nennt, was dann als Schlussrate offen ist (`balloon_cents`, `balloon_on`), auch bei einer Sondertilgung. Deckt die
+  Rate nur die Zinsen (endfällig), ist die ganze Schuld die Schlussrate. Neue Spalte `accounts.loan_balloon_cents`.
 
 ## 0.3.117
 

@@ -136,6 +136,17 @@ int _whole(dynamic value) => value is int ? value : 0;
   );
 }
 
+/// Die Schlussrate eines Ballonkredits mit Fälligkeit, dazu der Wert laut
+/// Vertrag, wenn er abweicht.
+String balloonText(Map<String, dynamic> plan) {
+  final cents = _whole(plan['balloon_cents']);
+  final due = formatShortDate(plan['balloon_on']?.toString() ?? '');
+  final contract = plan['balloon_contract_cents'];
+  final differs = contract is int && (contract - cents).abs() >= 100;
+  return '${formatEuro(cents / 100)} am $due'
+      '${differs ? ' (laut Vertrag ${formatEuro(contract / 100)})' : ''}';
+}
+
 class LoanSheet extends StatefulWidget {
   const LoanSheet({
     required this.controller,
@@ -344,6 +355,7 @@ class _LoanSheetState extends State<LoanSheet> {
         'rate': 'den Sollzins',
         'payment': 'die Monatsrate',
         'balance': 'die Restschuld',
+        'end': 'das Laufzeitende',
       };
       final missing = plan['missing'] is List
           ? (plan['missing'] as List).map((item) => needs[item] ?? '$item')
@@ -434,11 +446,12 @@ class _LoanSheetState extends State<LoanSheet> {
       ),
       _payeeRow(context, plan),
       _Fact(
-        'Fertig',
+        plan['balloon_on'] is String ? 'Raten bis' : 'Fertig',
         end is String
             ? '${_monthYear(end)}, in ${_span(_int(plan['months']))}'
             : 'in mehr als 60 Jahren',
       ),
+      if (plan['balloon_on'] is String) _Fact('Schlussrate', balloonText(plan)),
       _Fact('Noch Zinsen', formatEuro(_int(plan['interest_cents']) / 100)),
       const SizedBox(height: 18),
       Text('Sondertilgung', style: textTheme.titleMedium),
@@ -471,7 +484,13 @@ class _LoanSheetState extends State<LoanSheet> {
         const SizedBox(height: 12),
         OutlinedPanel(
           child: Text(
-            _int(extra['months']) == 0
+            extra['balloon_cents'] is int
+                ? 'Die Schlussrate sinkt auf '
+                      '${formatEuro(_int(extra['balloon_cents']) / 100)}. Du '
+                      'sparst ${formatEuro(_int(extra['interest_saved_cents']) / 100)} '
+                      'Zinsen. Ob du ohne Gebühr sondertilgen darfst, steht im '
+                      'Vertrag.'
+                : _int(extra['months']) == 0
                 ? 'Damit wäre der Kredit sofort getilgt.'
                 : 'Fertig ${_monthYear(extra['end_date']?.toString() ?? '')}, '
                       '${_span(_int(extra['months_saved']))} früher. Du '

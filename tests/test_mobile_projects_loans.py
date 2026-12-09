@@ -172,3 +172,36 @@ def test_loan_linked_to_payee_counts_every_payment(db, monkeypatch):
                           json={"transaction_id": first}).status_code == 409
         loose = client.put(url, headers=anna, json={"transaction_id": None}).json()
         assert loose["payee"] is None and "payment" in loose["missing"]
+
+
+def test_balloon_loan_pays_the_rest_at_the_end(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    today = date.today()
+    end = add_months(today, 24)
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        created = client.post("/api/v1/accounts", headers=anna, json={"name": "KS-Ballon", "kind": "kredit"}).json()
+        loan = created["account"]["id"]
+        assert client.put(f"/api/v1/accounts/{loan}/value", headers=anna, json={"value_cents": 2_000_000}).status_code == 200
+        terms = {"loan_rate_milli": 3000, "loan_payment_cents": 30000, "loan_balloon_cents": 1_400_000}
+        assert client.patch(f"/api/v1/accounts/{loan}", headers=anna, json=terms).status_code == 200
+        # Ohne Laufzeitende fehlt etwas.
+        plan = client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
+        assert plan["ready"] is False and plan["missing"] == ["end"] and plan["balloon"]
+        assert client.patch(f"/api/v1/accounts/{loan}", headers=anna, json={"matures_on": "kein Datum"}).status_code == 400
+        assert client.patch(f"/api/v1/accounts/{loan}", headers=anna, json={"matures_on": end.isoformat()}).status_code == 200
+        plan = client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
+        assert plan["ready"] and plan["months"] == 24 and plan["end_date"] == end.isoformat()
+        assert plan["balloon_on"] == end.isoformat() and plan["balloon_contract_cents"] == 1_400_000
+        # 24 Raten à 300 € bei 3 % tilgen gut 6.100 €; der Rest ist die Schlussrate.
+        assert 1_350_000 < plan["balloon_cents"] < 1_400_000
+        assert plan["years"][-1]["rest_cents"] == 0 and plan["end_differs"] is False
+        extra = client.get(f"/api/v1/accounts/{loan}/loan?extra_cents=100000", headers=anna).json()["extra"]
+        assert extra["months_saved"] == 0 and extra["balloon_cents"] < plan["balloon_cents"] - 99_000
+        listed = client.get("/api/v1/loans", headers=anna).json()["items"][0]
+        assert listed["balloon"] and listed["balloon_cents"] == plan["balloon_cents"]
+        assert client.patch(f"/api/v1/accounts/{loan}", headers=anna, json={"loan_balloon_cents": -1}).status_code == 400
+        # Endfällig: Die Rate deckt nur die Zinsen, die ganze Schuld kommt am Ende.
+        client.patch(f"/api/v1/accounts/{loan}", headers=anna, json={"loan_payment_cents": 5000})
+        plan = client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
+        assert plan["ready"] and plan["covers_interest"] and plan["balloon_cents"] == 2_000_000

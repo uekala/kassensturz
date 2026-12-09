@@ -52,6 +52,14 @@ def clean_terms(data: dict) -> dict:
             raise LoanError(400, "Die Monatsrate ist ungültig.")
         else:
             out["loan_payment_cents"] = value
+    if "loan_balloon_cents" in data:
+        value = data["loan_balloon_cents"]
+        if value in (None, "", 0):
+            out["loan_balloon_cents"] = None
+        elif isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= MAX_CENTS:
+            raise LoanError(400, "Die Schlussrate ist ungültig.")
+        else:
+            out["loan_balloon_cents"] = value
     return out
 
 
@@ -67,21 +75,35 @@ def _step(rest: int, rate_milli: int, payment: int) -> tuple[int, int, int]:
     return interest, paid, rest + interest - paid
 
 
-def schedule(rest: int, start: date, rate_milli: int, payment: int) -> dict:
+def schedule(rest: int, start: date, rate_milli: int, payment: int, balloon_on: date | None = None) -> dict:
     """Tilgt ``rest`` ab dem Monat nach ``start`` mit ``payment`` je Monat.
 
     Gibt Monate, Enddatum, Summe der Zinsen und die Zeilen je Monat zurück. ``done`` ist falsch,
-    wenn der Kredit nach MAX_MONTHS nicht getilgt ist."""
+    wenn der Kredit nach MAX_MONTHS nicht getilgt ist. Mit ``balloon_on`` (Ballonkredit) laufen die Raten
+    bis zu diesem Tag; was dann noch offen ist, ist die Schlussrate (``balloon_cents``)."""
     rows, interest_sum, paid_sum, month = [], 0, 0, 0
     while rest > 0 and month < MAX_MONTHS:
+        if balloon_on and add_months(start, month + 1) > balloon_on:
+            break
         month += 1
         interest, paid, rest = _step(rest, rate_milli, payment)
         interest_sum += interest
         paid_sum += paid
         rows.append({"date": add_months(start, month).isoformat(), "interest_cents": interest,
                      "principal_cents": paid - interest, "paid_cents": paid, "rest_cents": rest})
+    balloon = 0
+    if balloon_on and rest > 0:
+        balloon, rest = rest, 0
+        paid_sum += balloon
+        if rows:
+            last = rows[-1]
+            last.update({"paid_cents": last["paid_cents"] + balloon, "principal_cents": last["principal_cents"] + balloon,
+                         "rest_cents": 0, "balloon_cents": balloon})
+        else:
+            rows.append({"date": balloon_on.isoformat(), "interest_cents": 0, "principal_cents": balloon,
+                         "paid_cents": balloon, "rest_cents": 0, "balloon_cents": balloon})
     return {"months": month, "end_date": rows[-1]["date"] if rows else start.isoformat(), "interest_cents": interest_sum,
-            "paid_cents": paid_sum, "done": rest == 0, "rows": rows}
+            "paid_cents": paid_sum, "done": rest == 0, "rows": rows, "balloon_cents": balloon}
 
 
 def _years(rows: list[dict]) -> list[dict]:
@@ -177,8 +199,8 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
 
     ``payments_db`` ist die Sicht, in der nach gebuchten Raten gesucht wird (am Handy die der Person)."""
     today = today or date.today()
-    acc = db.one("SELECT id, name, kind, matures_on, loan_rate_milli, loan_payment_cents, loan_payee FROM accounts WHERE id = ?",
-                 (account_id,))
+    acc = db.one("SELECT id, name, kind, matures_on, loan_rate_milli, loan_payment_cents, loan_payee, loan_balloon_cents "
+                 "FROM accounts WHERE id = ?", (account_id,))
     if not acc:
         raise LoanError(404, "Konto nicht gefunden.")
     if acc["kind"] != "kredit":
@@ -197,6 +219,8 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
            # Tilgungsverlauf: jede eingetragene Restschuld (die letzten 60).
            "history": [{"date": e["on_date"], "rest_cents": abs(e["value_cents"])} for e in entries[-HISTORY_POINTS:]],
            "payee": acc["loan_payee"], "payment_from_bookings": False,
+           # Ballonkredit: Schlussrate laut Vertrag (balloon_contract_cents), fällig am Laufzeitende.
+           "balloon": bool(acc["loan_balloon_cents"]), "balloon_contract_cents": acc["loan_balloon_cents"],
            "ready": False, "missing": []}
     payment = acc["loan_payment_cents"]
     if not payment and acc["loan_payee"]:
@@ -211,6 +235,8 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
         out["missing"].append("payment")
     if not last:
         out["missing"].append("balance")
+    if acc["loan_balloon_cents"] and not acc["matures_on"]:
+        out["missing"].append("end")
     if out["missing"]:
         return out
     rate = acc["loan_rate_milli"]
@@ -233,22 +259,29 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
                 "since_entry": since[-HISTORY_POINTS:],
                 "first_interest_cents": _interest(rest, rate),
                 "booked": found})
-    if rest and payment <= _interest(rest, rate):
+    balloon_on = date.fromisoformat(acc["matures_on"]) if acc["loan_balloon_cents"] else None
+    if rest and payment <= _interest(rest, rate) and not balloon_on:
         # Die Rate deckt nicht einmal die Zinsen: Die Schuld wächst, es gibt kein Ende.
         out.update({"covers_interest": False, "months": None, "end_date": None, "interest_cents": None, "years": []})
         return out
-    plan = schedule(rest, base, rate, payment)
-    out.update({"covers_interest": True, "months": plan["months"], "end_date": plan["end_date"] if plan["done"] else None,
+    plan = schedule(rest, base, rate, payment, balloon_on)
+    out.update({"covers_interest": payment > _interest(rest, rate) if rest else True,
+                "months": plan["months"], "end_date": plan["end_date"] if plan["done"] else None,
                 "interest_cents": plan["interest_cents"], "total_cents": plan["paid_cents"], "done": plan["done"],
                 "years": _years(plan["rows"]),
-                "end_differs": bool(plan["done"] and acc["matures_on"] and plan["end_date"][:7] != acc["matures_on"][:7])})
+                "end_differs": bool(not balloon_on and plan["done"] and acc["matures_on"]
+                                    and plan["end_date"][:7] != acc["matures_on"][:7])})
+    if balloon_on:
+        out.update({"covers_interest": True, "balloon_cents": plan["balloon_cents"], "balloon_on": balloon_on.isoformat()})
     if extra_cents:
         if extra_cents > rest:
             raise LoanError(400, "Die Sondertilgung ist höher als die Restschuld.")
-        faster = schedule(rest - extra_cents, base, rate, payment)
+        faster = schedule(rest - extra_cents, base, rate, payment, balloon_on)
         out["extra"] = {"cents": extra_cents, "months": faster["months"], "end_date": faster["end_date"],
                         "interest_cents": faster["interest_cents"], "months_saved": plan["months"] - faster["months"],
                         "interest_saved_cents": plan["interest_cents"] - faster["interest_cents"]}
+        if balloon_on:
+            out["extra"]["balloon_cents"] = faster["balloon_cents"]
     return out
 
 
@@ -277,6 +310,8 @@ def summary(db: Database, payments_db: Database, today: date | None = None) -> d
             "first_interest_cents": plan.get("first_interest_cents"),
             "missing_rates": len(booked_info.get("missing") or []) if booked_info.get("count") else 0,
             "payee": plan["payee"],
+            "balloon": plan["balloon"], "balloon_cents": plan.get("balloon_cents"),
+            "balloon_contract_cents": plan["balloon_contract_cents"],
         })
     open_items = [i for i in items if i["rest_cents"]]
     ends = [i["end_date"] for i in open_items if i["end_date"]]

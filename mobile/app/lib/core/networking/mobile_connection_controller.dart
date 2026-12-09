@@ -504,6 +504,8 @@ class MobileConnectionController extends ChangeNotifier {
     required int restCents,
     int? rateMilli,
     int? paymentCents,
+    int? balloonCents,
+    String? maturesOn,
   }) => _write(() async {
     final created = await _apiClient.createAccount(name, 'kredit');
     final account = created['account'];
@@ -512,10 +514,15 @@ class MobileConnectionController extends ChangeNotifier {
       throw const FormatException('Der Server hat kein Konto zurückgegeben.');
     }
     await _apiClient.setAccountValue(id, restCents);
-    if (rateMilli != null || paymentCents != null) {
+    if (rateMilli != null ||
+        paymentCents != null ||
+        balloonCents != null ||
+        maturesOn != null) {
       await _apiClient.updateAccount(id, {
         'loan_rate_milli': ?rateMilli,
         'loan_payment_cents': ?paymentCents,
+        'loan_balloon_cents': ?balloonCents,
+        'matures_on': ?maturesOn,
       });
     }
     return created;
