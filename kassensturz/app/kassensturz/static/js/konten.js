@@ -17,7 +17,7 @@ export async function renderAccounts(view, _params, seq) {
       if (!a.balance_known) return `${label}, ${a.kind === "kredit" ? "Restschuld" : "Wert"} noch nicht eingetragen${due}`;
       const change = a.value_prev_cents !== null ? a.balance_now - a.value_prev_cents : null;
       const saving = a.saving_cents ? `, Sparrate ${money(a.saving_cents)} im Monat` : "";
-      const loss = a.depreciation_milli ? `, verliert ${PCT.format(a.depreciation_milli / 1000)} % im Jahr` : "";
+      const loss = a.depreciation_milli ? (a.depreciation_milli > 0 ? `, verliert ${PCT.format(a.depreciation_milli / 1000)} % im Jahr` : `, gewinnt ${PCT.format(-a.depreciation_milli / 1000)} % im Jahr`) : "";
       return label + (change !== null ? `, ${money(change, { plus: true })} seit ${dShort(a.value_prev_date)}` : "") + saving + loss + due;
     }
     if (a.kind === "taschengeld") return a.allowance_cents ? `${money(a.allowance_cents)} ${a.allowance_interval === "week" ? "jede Woche" : "jeden Monat"}` : "ohne automatische Gutschrift";
@@ -315,6 +315,7 @@ export function accountSheet(a) {
         <label class="field"><span>Sollzins in % pro Jahr</span><input class="input" id="ac-rate" inputmode="decimal" value="${a.loan_rate_milli === null || a.loan_rate_milli === undefined ? "" : PCT.format(a.loan_rate_milli / 1000)}" placeholder="z. B. 3,49"></label>
         <label class="field"><span>Monatsrate</span><input class="input" id="ac-pay" inputmode="decimal" value="${toInput(a.loan_payment_cents)}" placeholder="z. B. 350,00"></label>
       </div>
+      <label class="field" id="ac-asset-row"><span>Sachwert dahinter</span><select id="ac-asset"><option value="">keiner</option>${store.accounts.filter((x) => (x.kind === "fahrzeug" || x.kind === "immobilie") && !x.archived).map((x) => html`<option value="${x.id}" ${x.id === a.loan_asset_id ? raw("selected") : ""}>${x.name}</option>`)}</select></label>
       <div class="field-row">
         <label class="field"><span>Kreditbetrag</span><input class="input" id="ac-amount" inputmode="decimal" value="${toInput(a.loan_amount_cents)}" placeholder="z. B. 24.000,00"></label>
         <label class="field"><span>Kreditbeginn</span><input class="input" type="date" id="ac-start" value="${a.loan_start || ""}"></label>
@@ -329,9 +330,10 @@ export function accountSheet(a) {
       </div>
       <p class="small muted" style="margin-top:-6px">Am Termin wächst der Wert um die Sparrate, danach jeden Monat am selben Tag, vom Monatsletzten aus immer am Monatsletzten. Ohne Datum beginnt VL zum Monatsende (sie kommt mit dem Gehalt), ein Depot am Ersten des nächsten Monats. Kurs, Zinsen und Zulagen kennt Kassensturz nicht: Trag ab und zu den echten Wert ein, die nächste Einzahlung kommt obendrauf. Kontostand und Prognose ändert die Sparrate nicht.</p>
     </div>
-    <div id="ac-loss" ${a.kind === "fahrzeug" ? "" : raw("hidden")}>
-      <label class="field"><span>Wertverlust in % pro Jahr</span><input class="input" id="ac-loss-pct" inputmode="decimal" value="${a.depreciation_milli ? PCT.format(a.depreciation_milli / 1000) : ""}" placeholder="z. B. 15"></label>
-      <p class="small muted" style="margin-top:-6px">Der Wert sinkt jeden Monat um ein Zwölftel davon, gerechnet vom zuletzt eingetragenen Wert. Ein neu eingetragener Wert gilt; leer heißt kein Wertverlust.</p>
+    <div id="ac-loss" ${a.kind === "fahrzeug" || a.kind === "immobilie" ? "" : raw("hidden")}>
+      <label class="field"><span>Beschreibung für die Marktwert-Schätzung</span><input class="input" id="ac-details" value="${a.asset_details || ""}" placeholder="z. B. VW Golf 8, Baujahr 2022, 35.000 km oder Wohnung, 80 m², Krefeld"></label>
+      <label class="field"><span>Wertverlust in % pro Jahr (negativ: Wertsteigerung)</span><input class="input" id="ac-loss-pct" inputmode="decimal" value="${a.depreciation_milli ? PCT.format(a.depreciation_milli / 1000) : ""}" placeholder="z. B. 15"></label>
+      <p class="small muted" style="margin-top:-6px">Der Wert sinkt jeden Monat um ein Zwölftel davon (bei negativem Wert steigt er), gerechnet vom zuletzt eingetragenen Wert. Ein neu eingetragener Wert gilt, auch eine Marktwert-Schätzung; leer heißt keine Änderung von selbst.</p>
     </div>
     <div id="ac-pocket" ${a.kind === "taschengeld" ? "" : raw("hidden")}>
       <div class="field-row">
@@ -359,11 +361,12 @@ export function accountSheet(a) {
       body.saving_cents = Math.abs(parseMoney($("#ac-save-rate", sh.el).value) || 0) || null;
       body.saving_next = $("#ac-save-next", sh.el).value;
     }
-    if (body.kind === "fahrzeug") {
+    if (body.kind === "fahrzeug" || body.kind === "immobilie") {
       const loss = $("#ac-loss-pct", sh.el).value.trim().replace("%", "").trim();
       const pct = loss === "" ? null : Number(loss.replace(",", "."));
-      if (pct !== null && !(pct >= 0 && pct <= 50)) { toast("Der Wertverlust ist keine Zahl zwischen 0 und 50"); return; }
+      if (pct !== null && !(pct >= -20 && pct <= 50)) { toast("Erlaubt sind −20 bis 50 % im Jahr"); return; }
       body.depreciation_milli = pct ? Math.round(pct * 1000) : null;
+      body.asset_details = $("#ac-details", sh.el).value.trim() || null;
     }
     if (!isNew) body.archived = $("#ac-arch", sh.el).checked ? 1 : 0;
     if (body.kind === "kredit") {
@@ -375,6 +378,7 @@ export function accountSheet(a) {
       body.loan_amount_cents = Math.abs(parseMoney($("#ac-amount", sh.el).value) || 0) || null;
       body.loan_start = $("#ac-start", sh.el).value || null;
       body.loan_down_cents = Math.abs(parseMoney($("#ac-down", sh.el).value) || 0) || null;
+      body.loan_asset_id = Number($("#ac-asset", sh.el).value) || null;
     }
     try {
       if (isNew) await api("accounts", { method: "POST", body }); else await api(`accounts/${a.id}`, { method: "PATCH", body });
@@ -387,7 +391,8 @@ export function accountSheet(a) {
     $("#ac-due-field", sh.el).hidden = !MATURING_KINDS.has(kind);
     $("#ac-pocket", sh.el).hidden = kind !== "taschengeld";
     $("#ac-saving", sh.el).hidden = !SAVING_KINDS.has(kind);
-    $("#ac-loss", sh.el).hidden = kind !== "fahrzeug";
+    $("#ac-loss", sh.el).hidden = kind !== "fahrzeug" && kind !== "immobilie";
+    $("#ac-asset-row", sh.el).hidden = kind !== "kredit";
     $("#ac-loan-terms", sh.el).hidden = kind !== "kredit";
     $("#ac-fc-row", sh.el).style.display = kind === "taschengeld" ? "none" : "";
     $("#ac-due-label", sh.el).textContent = kind === "kredit" ? "Läuft bis" : "Fällig am";

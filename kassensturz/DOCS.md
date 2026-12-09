@@ -270,6 +270,12 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
   pro Jahr*, etwa 15 %. Der Wert sinkt dann jeden Monat am Tag des letzten Eintrags um ein Zwölftel davon (nach einem Jahr
   fehlen genau die 15 %), und jeder Schritt steht im Verlauf. Ein neu eingetragener Wert gilt, ab dann geht es von ihm aus
   weiter. In der App legst du ein Fahrzeug unter *Konten → Konto anlegen* mit Wert und Wertverlust an.
+- **Marktwert-Schätzung** (ab 0.3.121): Gib Fahrzeug oder Immobilie eine *Beschreibung für die Marktwert-Schätzung*
+  (etwa „VW Golf 8, Baujahr 2022, 35.000 km“) und verknüpfe den Kredit unter *Sachwert dahinter*. Der Sensor
+  `sensor.kassensturz_sachwerte` nennt dann alle Sachwerte. Eine geplante Aufgabe (etwa Claude, vierteljährlich)
+  recherchiert Vergleichsangebote und schreibt die Schätzung in den Helfer `input_text.kassensturz_marktwerte` im Format
+  `id:wert_heute_cent:wert_kreditende_cent`, mehrere mit Semikolon getrennt. Beim nächsten Abruf trägt Kassensturz den
+  Wert ein; ein fester Wertverlust rechnet von dort weiter. Kassensturz selbst liest keine Portale aus.
 - **Festgeld und Kredit** haben ein Datum für Fälligkeit bzw. Laufzeitende. 30 Tage vorher erscheint ein Hinweis.
 - **Sparkonto** verhält sich wie Tagesgeld und kann Umsätze haben.
 

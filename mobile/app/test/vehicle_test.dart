@@ -132,6 +132,47 @@ void main() {
     expect(jsonDecode(writes.last.body!), {'depreciation_milli': 12500});
   });
 
+  testWidgets('a house gains value and gets a description', (tester) async {
+    final writes = <RecordedRequest>[];
+    final transport = ScriptedTransport((request) {
+      if (request.method == 'PATCH') {
+        writes.add(request);
+        return jsonResponse(200, {'account': null});
+      }
+      return serverAnswer(request, capabilities: _capabilities);
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      AccountEditSheet(
+        controller: controller,
+        accountId: 12,
+        name: 'Erfundene Wohnung',
+        vehicle: true,
+        assetKind: 'immobilie',
+      ),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Wertverlust pro Jahr'),
+      '−2',
+    );
+    await tester.enterText(
+      find.widgetWithText(
+        TextField,
+        'Beschreibung für die Marktwert-Schätzung',
+      ),
+      'Wohnung, 80 m², Krefeld',
+    );
+    await tester.tap(find.text('Speichern'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(writes.last.body!), {
+      'depreciation_milli': -2000,
+      'asset_details': 'Wohnung, 80 m², Krefeld',
+    });
+  });
+
   test('percent from thousandths', () {
     expect(formatPercentMilli(15000), '15');
     expect(formatPercentMilli(3490), '3,49');
