@@ -270,8 +270,8 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
 - **Sparkonto** verhält sich wie Tagesgeld und kann Umsätze haben.
 
 Alle diese Konten zählen zum Vermögen, aber nicht zu „frei verfügbar“ und zur Prognose. Die Kontenseite teilt das Vermögen
-in Alltag, Rücklagen, Depots, Immobilien und Kredite und zeigt den Verlauf der letzten Monate. Einzelne Wertpapiere, Kurse,
-Zinsen und Tilgungspläne kennt Kassensturz nicht.
+in Alltag, Rücklagen, Depots, Immobilien und Kredite und zeigt den Verlauf der letzten Monate. Einzelne Wertpapiere und
+Kurse kennt Kassensturz nicht; für Kredite gibt es einen Tilgungsplan (siehe *Kredite mit Tilgungsplan*).
 
 ## Haushalt: zu zweit oder als Familie
 
@@ -494,7 +494,13 @@ hier nicht vorkommen; verbindlich ist ihr Auszug. Trag deshalb ab und zu die Res
 Deckt die Rate die Zinsen nicht, sagt Kassensturz das, statt ein Enddatum zu nennen.
 
 In der App (ab 0.3.31) öffnet ein Tipp auf den Kredit unter *Konten* den Tilgungsplan, mit Sondertilgung.
-Zins, Rate und Restschuld trägst du hier ein.
+
+Ab App 0.3.66 (mit Kassensturz 0.3.117) gibt es unter *Konten → Kredite* alle Kredite auf einer Seite: Restschuld
+gesamt, Raten im Monat, die Zinsen bis zum Ende und je Kredit, was seit der ersten eingetragenen Restschuld getilgt
+ist, wann er fertig ist und ob eine Rate fehlt. *Kredit anlegen* legt dort einen Kredit mit Restschuld, Sollzins und
+Monatsrate in einem Schritt an; Zins und Rate lassen sich im Tilgungsplan ändern. Der Tilgungsplan zeigt den
+**Verlauf** der Restschuld: eingetragen und bis heute geschätzt durchgezogen, der Plan bis zum Ende gestrichelt.
+Ohne App trägst du Zins, Rate und Restschuld hier am Konto ein.
 
 ## Projekte
 
