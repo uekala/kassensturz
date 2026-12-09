@@ -22,3 +22,12 @@ String formatDate(DateTime date) {
   final month = date.month.toString().padLeft(2, '0');
   return '$day.$month.${date.year}';
 }
+
+/// Prozent aus Tausendsteln, deutsch und ohne überflüssige Nullen: 15000 → „15“, 3490 → „3,49“.
+String formatPercentMilli(int milli) {
+  final text = (milli / 1000)
+      .toStringAsFixed(3)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+  return text.replaceAll('.', ',');
+}

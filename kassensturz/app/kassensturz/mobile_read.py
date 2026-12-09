@@ -208,6 +208,8 @@ def serialize_overview(
                 "in_forecast": bool(account.get("in_forecast", True)),
                 "group": account.get("group") or "alltag",
                 "matures_on": account.get("matures_on"),
+                # Fahrzeug: Wertverlust in Tausendstel Prozent pro Jahr, sonst null
+                "depreciation_milli": account.get("depreciation_milli"),
                 "previous_value_cents": None
                 if account.get("value_prev_cents") is None
                 else int(account["value_prev_cents"]),

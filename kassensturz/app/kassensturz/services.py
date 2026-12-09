@@ -32,6 +32,7 @@ from . import (
     savings,
     secrets_store,
     sparrate,
+    wertverlust,
 )
 from .db import Database, get_db
 from .util import euro
@@ -43,6 +44,7 @@ def build_summary(db: Database) -> dict:
     # Fälliges Taschengeld zuerst, über die ganze Datenbank: Die Sicht einer Person kann nicht schreiben.
     allowance.apply(getattr(db, "parent", db))
     sparrate.apply(getattr(db, "parent", db))
+    wertverlust.apply(getattr(db, "parent", db))
     cons = contracts.list_contracts(db)
     fc = analytics.forecast(db)
     today = date.today()

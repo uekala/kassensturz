@@ -17,7 +17,8 @@ export async function renderAccounts(view, _params, seq) {
       if (!a.balance_known) return `${label}, ${a.kind === "kredit" ? "Restschuld" : "Wert"} noch nicht eingetragen${due}`;
       const change = a.value_prev_cents !== null ? a.balance_now - a.value_prev_cents : null;
       const saving = a.saving_cents ? `, Sparrate ${money(a.saving_cents)} im Monat` : "";
-      return label + (change !== null ? `, ${money(change, { plus: true })} seit ${dShort(a.value_prev_date)}` : "") + saving + due;
+      const loss = a.depreciation_milli ? `, verliert ${PCT.format(a.depreciation_milli / 1000)} % im Jahr` : "";
+      return label + (change !== null ? `, ${money(change, { plus: true })} seit ${dShort(a.value_prev_date)}` : "") + saving + loss + due;
     }
     if (a.kind === "taschengeld") return a.allowance_cents ? `${money(a.allowance_cents)} ${a.allowance_interval === "week" ? "jede Woche" : "jeden Monat"}` : "ohne automatische Gutschrift";
     const range = a.last_date ? `Umsätze bis ${dShort(a.last_date)}` : "noch keine Umsätze";
@@ -323,6 +324,10 @@ export function accountSheet(a) {
       </div>
       <p class="small muted" style="margin-top:-6px">Am Termin wächst der Wert um die Sparrate, danach jeden Monat am selben Tag, vom Monatsletzten aus immer am Monatsletzten. Ohne Datum beginnt VL zum Monatsende (sie kommt mit dem Gehalt), ein Depot am Ersten des nächsten Monats. Kurs, Zinsen und Zulagen kennt Kassensturz nicht: Trag ab und zu den echten Wert ein, die nächste Einzahlung kommt obendrauf. Kontostand und Prognose ändert die Sparrate nicht.</p>
     </div>
+    <div id="ac-loss" ${a.kind === "fahrzeug" ? "" : raw("hidden")}>
+      <label class="field"><span>Wertverlust in % pro Jahr</span><input class="input" id="ac-loss-pct" inputmode="decimal" value="${a.depreciation_milli ? PCT.format(a.depreciation_milli / 1000) : ""}" placeholder="z. B. 15"></label>
+      <p class="small muted" style="margin-top:-6px">Der Wert sinkt jeden Monat um ein Zwölftel davon, gerechnet vom zuletzt eingetragenen Wert. Ein neu eingetragener Wert gilt; leer heißt kein Wertverlust.</p>
+    </div>
     <div id="ac-pocket" ${a.kind === "taschengeld" ? "" : raw("hidden")}>
       <div class="field-row">
         <label class="field"><span>Taschengeld je Termin</span><input class="input" id="ac-allow" inputmode="decimal" value="${toInput(a.allowance_cents)}" placeholder="z. B. 5,00"></label>
@@ -349,6 +354,12 @@ export function accountSheet(a) {
       body.saving_cents = Math.abs(parseMoney($("#ac-save-rate", sh.el).value) || 0) || null;
       body.saving_next = $("#ac-save-next", sh.el).value;
     }
+    if (body.kind === "fahrzeug") {
+      const loss = $("#ac-loss-pct", sh.el).value.trim().replace("%", "").trim();
+      const pct = loss === "" ? null : Number(loss.replace(",", "."));
+      if (pct !== null && !(pct >= 0 && pct <= 50)) { toast("Der Wertverlust ist keine Zahl zwischen 0 und 50"); return; }
+      body.depreciation_milli = pct ? Math.round(pct * 1000) : null;
+    }
     if (!isNew) body.archived = $("#ac-arch", sh.el).checked ? 1 : 0;
     if (body.kind === "kredit") {
       const rate = $("#ac-rate", sh.el).value.trim().replace("%", "").trim();
@@ -368,6 +379,7 @@ export function accountSheet(a) {
     $("#ac-due-field", sh.el).hidden = !MATURING_KINDS.has(kind);
     $("#ac-pocket", sh.el).hidden = kind !== "taschengeld";
     $("#ac-saving", sh.el).hidden = !SAVING_KINDS.has(kind);
+    $("#ac-loss", sh.el).hidden = kind !== "fahrzeug";
     $("#ac-loan-terms", sh.el).hidden = kind !== "kredit";
     $("#ac-fc-row", sh.el).style.display = kind === "taschengeld" ? "none" : "";
     $("#ac-due-label", sh.el).textContent = kind === "kredit" ? "Läuft bis" : "Fällig am";
