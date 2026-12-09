@@ -262,6 +262,16 @@ class _LoanCard extends StatelessWidget {
     } else if (ready) {
       lines.add(('Mit dieser Rate in mehr als 60 Jahren fertig.', true));
     }
+    final term = item['term_months'];
+    if (term is int && term > 0) {
+      final elapsed = _int(item['elapsed_months']).clamp(0, term);
+      lines.add((
+        elapsed == 0
+            ? 'Laufzeit ${loanSpan(term)}, gerade begonnen'
+            : 'Laufzeit ${loanSpan(term)}, davon ${loanSpan(elapsed)} um',
+        false,
+      ));
+    }
     if (ready && item['balloon_cents'] is int && end is String) {
       lines.add((
         'Schlussrate ${formatEuro(_int(item['balloon_cents']) / 100)} '

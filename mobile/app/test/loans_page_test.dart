@@ -93,6 +93,13 @@ const _loans = {
   'debt_free_on': null,
 };
 
+/// Ein Eingabefeld nach dem Anfang seiner Beschriftung.
+Finder _field(String label) => find.byWidgetPredicate(
+  (widget) =>
+      widget is TextField &&
+      (widget.decoration?.labelText?.startsWith(label) ?? false),
+);
+
 void main() {
   testWidgets('the accounts tab leads to the loans', (tester) async {
     final transport = ScriptedTransport((request) {
@@ -200,11 +207,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bitte gib dem Kredit einen Namen.'), findsOneWidget);
 
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'Erfundener Autokredit');
-    await tester.enterText(fields.at(1), '15.000,00');
-    await tester.enterText(fields.at(2), '3,6');
-    await tester.enterText(fields.at(3), '350');
+    await tester.enterText(
+      find.byType(TextField).first,
+      'Erfundener Autokredit',
+    );
+    await tester.tap(find.text('Kredit anlegen').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gib Kreditbetrag und'), findsOneWidget);
+    await tester.enterText(_field('Restschuld heute'), '15.000,00');
+    await tester.enterText(_field('Sollzins'), '3,6');
+    await tester.enterText(_field('Monatsrate'), '350');
     await tester.tap(find.text('Kredit anlegen').last);
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
@@ -368,17 +380,18 @@ void main() {
       tester,
       Scaffold(body: LoanCreateSheet(controller: controller)),
     );
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'Erfundener Ballon');
-    await tester.enterText(fields.at(1), '20000');
-    await tester.enterText(fields.at(2), '3');
-    await tester.enterText(fields.at(3), '300');
+    await tester.enterText(find.byType(TextField).first, 'Erfundener Ballon');
+    await tester.enterText(_field('Restschuld heute'), '20000');
+    await tester.enterText(_field('Sollzins'), '3');
+    await tester.enterText(_field('Monatsrate'), '300');
+    await tester.ensureVisible(find.text('Ballonkredit'));
     await tester.tap(find.text('Ballonkredit'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(4), '14000');
+    await tester.enterText(_field('Schlussrate'), '14000');
     await tester.tap(find.text('Kredit anlegen').last);
     await tester.pumpAndSettle();
     expect(find.text('Bitte wähle das Laufzeitende.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Laufzeitende wählen'));
     await tester.tap(find.text('Laufzeitende wählen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
@@ -409,6 +422,72 @@ void main() {
         'balloon_contract_cents': 1400000,
       }),
       '14.000,00 € am 09.12.2028',
+    );
+  });
+
+  testWidgets('a loan from the contract needs no rest of today', (
+    tester,
+  ) async {
+    final writes = <RecordedRequest>[];
+    final transport = ScriptedTransport((request) {
+      if (request.method != 'GET' &&
+          request.uri.path.startsWith('/api/v1/accounts')) {
+        writes.add(request);
+        if (request.method == 'POST') {
+          return jsonResponse(201, {
+            'account': {'id': 9},
+          });
+        }
+        return jsonResponse(200, {'account': null});
+      }
+      return serverAnswer(request, capabilities: _capabilities);
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      Scaffold(body: LoanCreateSheet(controller: controller)),
+    );
+    await tester.enterText(find.byType(TextField).first, 'Erfundener Kredit');
+    await tester.enterText(_field('Kreditbetrag'), '24000');
+    await tester.enterText(_field('Anzahlung'), '5000');
+    await tester.enterText(_field('Monatsrate'), '500');
+    await tester.tap(find.text('Kreditbeginn wählen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Kredit anlegen').last);
+    await tester.tap(find.text('Kredit anlegen').last);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(
+      [for (final w in writes) '${w.method} ${w.uri.path}'],
+      ['POST /api/v1/accounts', 'PATCH /api/v1/accounts/9'],
+    );
+    final terms = jsonDecode(writes.last.body!) as Map;
+    expect(terms['loan_amount_cents'], 2400000);
+    expect(terms['loan_down_cents'], 500000);
+    expect(terms['loan_payment_cents'], 50000);
+    expect(terms['loan_start'], isA<String>());
+  });
+
+  test('contract and term in words', () {
+    expect(
+      contractText({
+        'loan_amount_cents': 2400000,
+        'loan_start': '2025-12-01',
+        'loan_down_cents': 500000,
+      }),
+      '24.000,00 € seit 12/2025, Anzahlung 5.000,00 €',
+    );
+    expect(contractText({'loan_amount_cents': null}), isNull);
+    expect(
+      termText({'term_months': 48, 'elapsed_months': 12}),
+      '4 Jahre, davon 1 Jahr um (25 %)',
+    );
+    expect(
+      termText({'term_months': 48, 'elapsed_months': 0}),
+      '4 Jahre, gerade begonnen',
     );
   });
 }
