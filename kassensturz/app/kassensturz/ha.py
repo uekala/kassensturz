@@ -123,7 +123,7 @@ def push_assets(assets: list[dict]) -> bool:
     total = sum(round((a["wert"] or 0) * 100) for a in assets)
     return _sensor("sachwerte", total if assets else None, "Kassensturz Sachwerte", "mdi:car-estate",
                    {"objekte": assets, "eingabe": "input_text.kassensturz_marktwerte",
-                    "format": "id:wert_heute_cent:wert_kreditende_cent;…"}, stats=True)
+                    "format": "id:wert_heute_cent:wert_kreditende_cent:wertverlust_tausendstel_prozent;…"}, stats=True)
 
 
 def push_sensors(summary: dict) -> int:
