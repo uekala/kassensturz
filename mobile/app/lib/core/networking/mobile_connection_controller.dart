@@ -501,11 +501,14 @@ class MobileConnectionController extends ChangeNotifier {
   /// Null, wenn es geklappt hat, sonst die anzuzeigende Meldung.
   Future<String?> createLoan({
     required String name,
-    required int restCents,
+    int? restCents,
     int? rateMilli,
     int? paymentCents,
     int? balloonCents,
     String? maturesOn,
+    int? amountCents,
+    String? startOn,
+    int? downCents,
   }) => _write(() async {
     final created = await _apiClient.createAccount(name, 'kredit');
     final account = created['account'];
@@ -513,18 +516,17 @@ class MobileConnectionController extends ChangeNotifier {
     if (id is! int) {
       throw const FormatException('Der Server hat kein Konto zurückgegeben.');
     }
-    await _apiClient.setAccountValue(id, restCents);
-    if (rateMilli != null ||
-        paymentCents != null ||
-        balloonCents != null ||
-        maturesOn != null) {
-      await _apiClient.updateAccount(id, {
-        'loan_rate_milli': ?rateMilli,
-        'loan_payment_cents': ?paymentCents,
-        'loan_balloon_cents': ?balloonCents,
-        'matures_on': ?maturesOn,
-      });
-    }
+    if (restCents != null) await _apiClient.setAccountValue(id, restCents);
+    final terms = <String, dynamic>{
+      'loan_rate_milli': ?rateMilli,
+      'loan_payment_cents': ?paymentCents,
+      'loan_balloon_cents': ?balloonCents,
+      'matures_on': ?maturesOn,
+      'loan_amount_cents': ?amountCents,
+      'loan_start': ?startOn,
+      'loan_down_cents': ?downCents,
+    };
+    if (terms.isNotEmpty) await _apiClient.updateAccount(id, terms);
     return created;
   }, capability: accountsManageCapability);
 

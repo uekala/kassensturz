@@ -83,6 +83,9 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   final _payment = TextEditingController();
   final _balloon = TextEditingController();
   final _value = TextEditingController();
+  final _amount = TextEditingController();
+  final _down = TextEditingController();
+  DateTime? _start;
   late final TextEditingController _loss;
   DateTime? _end;
   String _kind = 'giro';
@@ -108,6 +111,8 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     _payment.dispose();
     _balloon.dispose();
     _value.dispose();
+    _amount.dispose();
+    _down.dispose();
     _loss.dispose();
     super.dispose();
   }
@@ -254,6 +259,22 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     if (widget.loan && _end != null) {
       changes['matures_on'] = formatIsoDate(_end!);
     }
+    for (final (field, key, word) in [
+      (_amount, 'loan_amount_cents', 'den Kreditbetrag'),
+      (_down, 'loan_down_cents', 'die Anzahlung'),
+    ]) {
+      final text = field.text.trim();
+      if (!widget.loan || text.isEmpty) continue;
+      final cents = text == '0' ? 0 : parseAmountToCents(text);
+      if (cents == null) {
+        setState(() => _error = 'Bitte gib $word als Betrag ein.');
+        return;
+      }
+      changes[key] = cents == 0 ? null : cents;
+    }
+    if (widget.loan && _start != null) {
+      changes['loan_start'] = formatIsoDate(_start!);
+    }
     if (changes.isEmpty) {
       Navigator.of(context).pop();
       return;
@@ -271,6 +292,18 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
       suffixText: '%',
     ),
   );
+
+  Future<void> _pickStart() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _start ?? DateTime(now.year - 1, now.month, 1),
+      firstDate: DateTime(now.year - 40),
+      lastDate: now,
+      helpText: 'Kreditbeginn',
+    );
+    if (picked != null && mounted) setState(() => _start = picked);
+  }
 
   Future<void> _pickEnd() async {
     final now = DateTime.now();
@@ -413,6 +446,40 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                 decoration: const InputDecoration(
                   labelText: 'Monatsrate (leer: unverändert)',
                   suffixText: '€',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _amount,
+                enabled: !_saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Kreditbetrag (leer: unverändert)',
+                  suffixText: '€',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _down,
+                enabled: !_saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Anzahlung (leer: unverändert)',
+                  suffixText: '€',
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _saving ? null : _pickStart,
+                icon: const Icon(Icons.event_rounded, size: 18),
+                label: Text(
+                  _start == null
+                      ? 'Kreditbeginn ändern'
+                      : 'Kreditbeginn ${formatShortDate(formatIsoDate(_start!))}',
                 ),
               ),
               const SizedBox(height: 12),

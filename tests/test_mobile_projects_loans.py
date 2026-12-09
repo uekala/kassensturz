@@ -205,3 +205,30 @@ def test_balloon_loan_pays_the_rest_at_the_end(db, monkeypatch):
         client.patch(f"/api/v1/accounts/{loan}", headers=anna, json={"loan_payment_cents": 5000})
         plan = client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
         assert plan["ready"] and plan["covers_interest"] and plan["balloon_cents"] == 2_000_000
+
+
+def test_loan_from_contract_without_entered_rest(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    today = date.today()
+    start = add_months(today, -12)
+    end = add_months(start, 48)
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        loan = client.post("/api/v1/accounts", headers=anna, json={"name": "KS-Auto", "kind": "kredit"}).json()["account"]["id"]
+        terms = {"loan_amount_cents": 2_400_000, "loan_start": start.isoformat(), "loan_down_cents": 500_000,
+                 "matures_on": end.isoformat(), "loan_rate_milli": 0, "loan_payment_cents": 50_000}
+        assert client.patch(f"/api/v1/accounts/{loan}", headers=anna, json=terms).status_code == 200
+        plan = client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
+        # Ohne eingetragene Restschuld rechnet Kassensturz vom Kreditbeginn: 12 Raten à 500 € ohne Zins.
+        assert plan["ready"] and plan["today_cents"] == 1_800_000 and plan["months_since_entry"] == 12
+        assert (plan["term_months"], plan["elapsed_months"]) == (48, 12)
+        assert plan["start_on"] == start.isoformat() and plan["history"][0]["rest_cents"] == 2_400_000
+        assert plan["loan_down_cents"] == 500_000 and plan["months"] == 36
+        item = client.get("/api/v1/loans", headers=anna).json()["items"][0]
+        assert item["paid_off_cents"] == 600_000 and item["start_cents"] == 2_400_000 and item["term_months"] == 48
+        # Eine eingetragene Restschuld gilt; der Fortschritt bleibt am Kreditbetrag gemessen.
+        assert client.put(f"/api/v1/accounts/{loan}/value", headers=anna, json={"value_cents": 1_750_000}).status_code == 200
+        item = client.get("/api/v1/loans", headers=anna).json()["items"][0]
+        assert item["rest_cents"] == 1_750_000 and item["paid_off_cents"] == 650_000
+        for bad in ({"loan_start": "gestern"}, {"loan_amount_cents": -5}, {"loan_down_cents": "viel"}):
+            assert client.patch(f"/api/v1/accounts/{loan}", headers=anna, json=bad).status_code == 400
