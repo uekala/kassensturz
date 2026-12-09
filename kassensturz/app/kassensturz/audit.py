@@ -132,6 +132,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("PATCH", "/api/v1/categories/{category_id}"): "Kategorie umbenannt",
     ("DELETE", "/api/v1/learned/{learned_id}"): "Gelerntes vergessen",
     ("PUT", "/api/v1/accounts/{account_id}/value"): "Wert eingetragen",
+    ("PUT", "/api/v1/accounts/{account_id}/loan/payee"): "Kreditrate verknüpft",
     ("POST", "/api/v1/accounts/{account_id}/balance-check/reset"): "Hinweis zum Kontostand ausgeblendet",
     ("POST", "/api/v1/transactions"): "Buchung angelegt",
     ("PATCH", "/api/v1/transactions/{tx_id}"): "Buchung geändert",

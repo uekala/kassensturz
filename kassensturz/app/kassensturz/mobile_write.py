@@ -509,7 +509,7 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
     """
     from . import loans
 
-    allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents"}
+    allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on"}
     if not payload or set(payload) - allowed:
         raise _invalid("Die Anfrage enthält unbekannte Felder.")
     account = db.one("SELECT * FROM accounts WHERE id = ? AND archived = 0", (account_id,))
@@ -527,14 +527,25 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
                 raise MobileWriteError(409, "duplicate", "Ein Konto mit diesem Namen gibt es schon.")
             data["name"] = name
             notes.append(f"„{account['name']}“ heißt jetzt „{name}“")
-    if {"loan_rate_milli", "loan_payment_cents"} & set(payload):
+    if {"loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on"} & set(payload):
         if account["kind"] != "kredit":
-            raise _invalid("Zins und Rate gibt es nur bei einem Kredit.")
+            raise _invalid("Zins, Rate und Laufzeit gibt es nur bei einem Kredit.")
         try:
             data.update(loans.clean_terms(payload))
         except loans.LoanError as error:
             raise _invalid(error.message) from None
-        notes.append(f"Zins oder Rate von „{account['name']}“ geändert")
+        if "matures_on" in payload:
+            value = payload["matures_on"]
+            if value in (None, ""):
+                data["matures_on"] = None
+            else:
+                try:
+                    data["matures_on"] = date.fromisoformat(value).isoformat() if isinstance(value, str) else None
+                except ValueError:
+                    data["matures_on"] = None
+                if data["matures_on"] is None:
+                    raise _invalid("Das Laufzeitende ist ungültig.")
+        notes.append(f"Zins, Rate oder Laufzeit von „{account['name']}“ geändert")
     if "archived" in payload:
         if payload["archived"] is not True:
             raise _invalid("Einblenden geht in der Weboberfläche.")
