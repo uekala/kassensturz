@@ -5,7 +5,18 @@ from datetime import date
 
 from fastapi import APIRouter, Body
 
-from . import allowance, audit, categorize, household, ledger, loans, sharing, sparrate, wertverlust
+from . import (
+    allowance,
+    audit,
+    categorize,
+    household,
+    ledger,
+    loans,
+    marktwert,
+    sharing,
+    sparrate,
+    wertverlust,
+)
 from .db import get_db, now_iso
 from .routes_transactions import _note_tx
 from .util import euro
@@ -18,7 +29,7 @@ router = APIRouter()
 ACCOUNT_FIELDS = ("name", "kind", "iban", "bank", "settlement_pattern", "in_forecast", "archived", "sort", "matures_on",
                   "owner_person_id", "allowance_cents", "allowance_interval", "loan_rate_milli", "loan_payment_cents",
                   "loan_balloon_cents", "loan_amount_cents",
-                  "loan_start", "loan_down_cents", "depreciation_milli", "saving_cents", "saving_next")
+                  "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id", "asset_details", "saving_cents", "saving_next")
 
 
 def _clean_account(data: dict) -> dict:
@@ -41,6 +52,13 @@ def _clean_account(data: dict) -> dict:
         data.update(loans.clean_terms(data))
     except loans.LoanError as error:
         _err(error.status, error.message)
+    try:
+        if "loan_asset_id" in data:
+            data["loan_asset_id"] = marktwert.check_asset(get_db(), data["loan_asset_id"])
+        if "asset_details" in data:
+            data["asset_details"] = marktwert.clean_details(data["asset_details"])
+    except marktwert.AssetError as error:
+        _err(400, str(error))
     return data
 
 

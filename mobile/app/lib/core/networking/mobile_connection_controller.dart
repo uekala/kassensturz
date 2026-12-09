@@ -537,6 +537,7 @@ class MobileConnectionController extends ChangeNotifier {
     String kind, {
     int? valueCents,
     int? depreciationMilli,
+    String? assetDetails,
   }) => _write(() async {
     final created = await _apiClient.createAccount(name, kind);
     final account = created['account'];
@@ -545,11 +546,12 @@ class MobileConnectionController extends ChangeNotifier {
       throw const FormatException('Der Server hat kein Konto zurückgegeben.');
     }
     if (valueCents != null) await _apiClient.setAccountValue(id, valueCents);
-    if (depreciationMilli != null && depreciationMilli > 0) {
-      await _apiClient.updateAccount(id, {
+    final extra = <String, dynamic>{
+      if (depreciationMilli != null && depreciationMilli != 0)
         'depreciation_milli': depreciationMilli,
-      });
-    }
+      'asset_details': ?assetDetails,
+    };
+    if (extra.isNotEmpty) await _apiClient.updateAccount(id, extra);
     return created;
   }, capability: accountsManageCapability);
 

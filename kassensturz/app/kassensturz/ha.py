@@ -118,6 +118,14 @@ def _sensor(entity: str, cents: int | None, name: str, icon: str, attrs: dict | 
     return _post(f"/states/sensor.kassensturz_{entity}", {"state": state, "attributes": attributes})
 
 
+def push_assets(assets: list[dict]) -> bool:
+    """Sachwerte für eine Schätzung von außen; Zustand ist ihr Wert zusammen (siehe marktwert.py)."""
+    total = sum(round((a["wert"] or 0) * 100) for a in assets)
+    return _sensor("sachwerte", total if assets else None, "Kassensturz Sachwerte", "mdi:car-estate",
+                   {"objekte": assets, "eingabe": "input_text.kassensturz_marktwerte",
+                    "format": "id:wert_heute_cent:wert_kreditende_cent;…"}, stats=True)
+
+
 def push_sensors(summary: dict) -> int:
     """summary stammt aus services.build_summary()."""
     if not available():
@@ -172,6 +180,8 @@ def push_sensors(summary: dict) -> int:
         n += _sensor(f"sparziel_{slug(goal['name'])}", goal["saved_cents"], f"Kassensturz Sparziel {goal['name']}", "mdi:flag-checkered",
                      {"ziel": _euro(goal["target_cents"]), "rest": _euro(goal["rest_cents"]), "prozent": round(goal["progress"] * 100),
                       "bis": goal["due_date"] or "", "pro_monat": _euro(goal["monthly_cents"]), "status": goal["status"]})
+    if summary.get("assets"):
+        n += push_assets(summary["assets"])
     return n
 
 

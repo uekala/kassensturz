@@ -1,4 +1,6 @@
-"""Wertverlust: ein Fahrzeug oder ein anderer Sachwert, dessen Wert jeden Monat ein Stück sinkt.
+"""Wertverlust: ein Fahrzeug oder ein anderer Sachwert, dessen Wert jeden Monat ein Stück sinkt (oder steigt).
+
+Bei einer Immobilie ist ein negativer Wert eine Wertsteigerung: −2 % heißt, sie gewinnt 2 % im Jahr.
 
 Ein Fahrzeug ist ein Konto der Art „Fahrzeug“ mit einem von Hand eingetragenen Wert. Steht am Konto ein
 Wertverlust pro Jahr (etwa 15 %), senkt Kassensturz den Wert jeden Monat um ein Zwölftel davon, gerechnet
@@ -15,9 +17,11 @@ from . import ledger
 from .db import Database
 from .util import add_months
 
-KINDS = ("fahrzeug",)
-# Wertverlust in Tausendstel Prozent pro Jahr: 15 % sind 15000. Höchstens 50 % im Jahr.
+KINDS = ("fahrzeug", "immobilie")
+# Wertverlust in Tausendstel Prozent pro Jahr: 15 % sind 15000. Höchstens 50 % im Jahr. Negativ ist eine
+# Wertsteigerung (etwa −2000 für 2 % im Jahr bei einer Immobilie), höchstens 20 % im Jahr.
 MAX_MILLI = 50_000
+MIN_MILLI = -20_000
 # So viele ausgefallene Monate werden höchstens nachgeholt, etwa nach einer langen Pause des Servers.
 MAX_CATCH_UP = 24
 
@@ -30,8 +34,8 @@ def clean(value) -> int | None:
     """Prüft den Wertverlust; leer oder 0 heißt „keiner“."""
     if value in (None, "", 0):
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= MAX_MILLI:
-        raise DepreciationError("Der Wertverlust muss zwischen 0 und 50 % im Jahr liegen.")
+    if isinstance(value, bool) or not isinstance(value, int) or not MIN_MILLI <= value <= MAX_MILLI:
+        raise DepreciationError("Erlaubt sind 20 % Wertsteigerung bis 50 % Wertverlust im Jahr.")
     return value
 
 
@@ -58,7 +62,7 @@ def apply(db: Database, today: date | None = None) -> int:
     today = today or date.today()
     marks = ",".join("?" * len(KINDS))
     found = db.query(
-        f"SELECT id FROM accounts WHERE kind IN ({marks}) AND archived = 0 AND depreciation_milli > 0 "
+        f"SELECT id FROM accounts WHERE kind IN ({marks}) AND archived = 0 AND depreciation_milli != 0 "
         "AND balance_date IS NOT NULL AND balance_cents > 0", KINDS)
     steps = 0
     for row in found:
