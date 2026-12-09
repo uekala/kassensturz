@@ -155,7 +155,8 @@ String? contractText(Map<String, dynamic> plan) {
 String? startHintText(Map<String, dynamic> plan) {
   final hint = plan['start_hint'];
   if (hint is! Map || hint['date'] is! String) return null;
-  final found = 'Erste Rate am ${_dayMonthYear(hint['date'] as String)} gefunden.';
+  final found =
+      'Erste Rate am ${_dayMonthYear(hint['date'] as String)} gefunden.';
   if (hint['older'] == true) {
     return '$found Deine Buchungen reichen nicht weiter zurück, der Kredit '
         'läuft wahrscheinlich schon länger.';
