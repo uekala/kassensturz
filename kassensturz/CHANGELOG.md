@@ -1,12 +1,19 @@
 # Änderungen
 
-## 0.3.123
+## 0.3.125
 
 - Marktwert-Schätzung: Die geplante Aufgabe kann zusätzlich den recherchierten Wertverlust pro Jahr liefern
   (`id:heute:kreditende:wertverlust`, Tausendstel Prozent, bei Immobilien negativ für eine Wertsteigerung). Kassensturz
   übernimmt ihn am Sachwert; ein Fahrzeug bekommt keine Wertsteigerung. Ein fehlender Wert am Kreditende überschreibt den
   bisherigen nicht mehr. Der Sensor `sensor.kassensturz_sachwerte` nennt den Wertverlust je Sachwert
   (`wertverlust_prozent`).
+
+## 0.3.124
+
+- Open Banking: Konten, die die Bank als Girokonto meldet, deren Bezeichnung aber auf ein Sparkonto zeigt (Tagesgeld,
+  Sparkonto, etwa das Tagesgeld-Pocket der C24 Bank ohne eigene IBAN), werden als Tagesgeld angelegt.
+- Anleitung: C24 Bank hat kein FinTS und läuft über Open Banking; Zugangsdaten und Ablauf stehen jetzt im Abschnitt
+  Open Banking.
 
 ## 0.3.122
 

@@ -14,7 +14,7 @@ Android, die direkt mit deinem Server spricht.
 | | |
 |---|---|
 | 💶 **Frei bis zum Gehalt** | Kontostand minus feste Abbuchungen bis zum nächsten Gehaltseingang, dazu Tagesbudget und Prognose. „Kann ich mir das leisten?“ prüft eine Ausgabe vorab. |
-| 🏦 **Bankabruf** | Open Banking über Enable Banking (auch N26 und Revolut), FinTS für Sparkassen, Volksbanken, ING, DKB, comdirect und viele mehr, dazu Datei-Import und Eingangsordner. |
+| 🏦 **Bankabruf** | Open Banking über Enable Banking (auch C24, N26 und Revolut), FinTS für Sparkassen, Volksbanken, ING, DKB, comdirect und viele mehr, dazu Datei-Import und Eingangsordner. |
 | 📄 **Verträge mit Gedächtnis** | Erkennung über Gläubiger-ID und Mandat, Hinweis bei Preiserhöhungen mit Mehrkosten pro Jahr, Erinnerung vor der Kündigungsfrist, Kündigungsschreiben auf Knopfdruck. |
 | 📊 **Budgets und Auswertung** | Monatsbudgets mit Plan-Strich und Vorschlägen aus deinen Ausgaben, wahlweise im Kalender- oder Gehaltsmonat. Monatsabschluss, Jahresrückblick und PDF-Berichte. |
 | 🎯 **Planen** | Sparziele, Rücklagen für Jahreskosten, Projekte mit Rahmen, geplante Ausgaben, erwartete Eingänge, Kredite mit Tilgungsplan und Sondertilgung. |
@@ -41,7 +41,7 @@ Alles Weitere, vom Bankabruf über den Haushalt bis zu den Sensoren, steht in de
 
 ## Banken und Formate
 
-- **Open Banking:** alle Banken, die Enable Banking anbindet, darunter N26 und Revolut. Für eigene Konten kostenlos.
+- **Open Banking:** alle Banken, die Enable Banking anbindet, darunter C24, N26 und Revolut (ohne FinTS). Für eigene Konten kostenlos.
 - **FinTS:** Sparkassen, Volks- und Raiffeisenbanken, ING, DKB, comdirect und alle weiteren Banken mit
   FinTS-PIN/TAN. Nötig ist eine kostenlose Produkt-ID.
 - **Datei-Import und Eingangsordner:** zusätzlich PayPal, American Express, Revolut, Klarna, Advanzia (auch als PDF)
