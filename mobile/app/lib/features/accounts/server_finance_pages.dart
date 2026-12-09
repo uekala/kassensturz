@@ -199,6 +199,10 @@ class ServerAccountsPage extends StatelessWidget {
                         accountId: _integer(account['id']),
                         name: _string(account['name'], ''),
                         loan: account['type'] == 'kredit',
+                        vehicle: account['type'] == 'fahrzeug',
+                        depreciationMilli: account['depreciation_milli'] is int
+                            ? account['depreciation_milli'] as int
+                            : null,
                       )
                     : null,
               ),
@@ -271,7 +275,8 @@ VoidCallback? _accountTap(
 
 const _valuesInApp =
     'Konten legst du in Kassensturz in Home Assistant an. Tipp auf Depot, '
-    'Festgeld, Immobilie oder Kredit, um den heutigen Wert einzutragen. '
+    'Festgeld, Immobilie, Fahrzeug oder Kredit, um den heutigen Wert '
+    'einzutragen. '
     'Umsätze von Hand gehen nur auf Konten ohne Bankabruf; ein Konto für '
     'Bargeld legt die App über das Plus selbst an.';
 const _valuesInHomeAssistant =
@@ -329,6 +334,8 @@ class _AccountPanel extends StatelessWidget {
             '${formatShortDate(previousDate)}',
       if (due.isNotEmpty && type != 'kredit')
         'fällig am ${formatShortDate(due)}',
+      if (account['depreciation_milli'] case final int loss when loss > 0)
+        'verliert ${formatPercentMilli(loss)} % im Jahr',
       if (!known)
         type == 'kredit'
             ? 'Restschuld fehlt'
@@ -663,6 +670,7 @@ const _typeLabels = {
   'vl': 'VL / Bausparen',
   'depot': 'Depot',
   'immobilie': 'Immobilie',
+  'fahrzeug': 'Fahrzeug',
   'kredit': 'Kredit',
   'kreditkarte': 'Kreditkarte',
   'paypal': 'PayPal',
@@ -679,7 +687,14 @@ String _ownershipLabel(dynamic ownership) => switch (ownership) {
   _ => 'gemeinsam',
 };
 
-const _valueTypes = {'depot', 'festgeld', 'vl', 'immobilie', 'kredit'};
+const _valueTypes = {
+  'depot',
+  'festgeld',
+  'vl',
+  'immobilie',
+  'fahrzeug',
+  'kredit',
+};
 
 /// Teile des Vermögens, in der Reihenfolge, in der sie gezeigt werden.
 const _groupLabels = {
@@ -687,6 +702,7 @@ const _groupLabels = {
   'ruecklagen': 'Rücklagen',
   'depots': 'Depots',
   'immobilien': 'Immobilien',
+  'sachwerte': 'Sachwerte',
   'kredite': 'Kredite',
 };
 

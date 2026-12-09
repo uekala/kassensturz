@@ -464,7 +464,7 @@ def create_cash_account(db: Database, payload: dict, *, today: date | None = Non
 
 # Was sich aus der App anlegen lässt. Taschengeld bleibt in der Weboberfläche, weil dazu Betrag, Rhythmus und Kind gehören.
 APP_ACCOUNT_KINDS = ("giro", "tagesgeld", "sparkonto", "kreditkarte", "paypal", CASH_KIND, "depot", "festgeld", "vl",
-                     "immobilie", "kredit", "sonstiges")
+                     "immobilie", "fahrzeug", "kredit", "sonstiges")
 
 
 def create_account(db: Database, payload: dict, *, today: date | None = None, owner_person_id: int | None = None) -> dict:
@@ -509,7 +509,8 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
     """
     from . import loans
 
-    allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on"}
+    allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on",
+               "depreciation_milli"}
     if not payload or set(payload) - allowed:
         raise _invalid("Die Anfrage enthält unbekannte Felder.")
     account = db.one("SELECT * FROM accounts WHERE id = ? AND archived = 0", (account_id,))
@@ -546,6 +547,16 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
                 if data["matures_on"] is None:
                     raise _invalid("Das Laufzeitende ist ungültig.")
         notes.append(f"Zins, Rate oder Laufzeit von „{account['name']}“ geändert")
+    if "depreciation_milli" in payload:
+        from . import wertverlust
+
+        if account["kind"] not in wertverlust.KINDS:
+            raise _invalid("Einen Wertverlust gibt es nur bei einem Fahrzeug.")
+        try:
+            data["depreciation_milli"] = wertverlust.clean(payload["depreciation_milli"])
+        except wertverlust.DepreciationError as error:
+            raise _invalid(str(error)) from None
+        notes.append(f"Wertverlust von „{account['name']}“ geändert")
     if "archived" in payload:
         if payload["archived"] is not True:
             raise _invalid("Einblenden geht in der Weboberfläche.")

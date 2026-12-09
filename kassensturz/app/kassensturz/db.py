@@ -459,6 +459,8 @@ MIGRATIONS = {
                  ("loan_payee", "TEXT"),
                  # Ballonkredit: Schlussrate laut Vertrag; fällig am Laufzeitende (matures_on)
                  ("loan_balloon_cents", "INTEGER"),
+                 # Fahrzeug: Wertverlust in Tausendstel Prozent pro Jahr; der Wert sinkt jeden Monat ein Stück
+                 ("depreciation_milli", "INTEGER"),
                  # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
                  ("saving_cents", "INTEGER"), ("saving_next", "TEXT")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
@@ -488,7 +490,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
@@ -17,6 +18,7 @@ const accountKindLabels = <String, String>{
   'festgeld': 'Festgeld',
   'vl': 'VL / Bausparen',
   'immobilie': 'Immobilie',
+  'fahrzeug': 'Fahrzeug',
   'kredit': 'Kredit',
   'sonstiges': 'Sonstiges',
 };
@@ -28,6 +30,8 @@ Future<void> showAccountEditSheet(
   int? accountId,
   String name = '',
   bool loan = false,
+  bool vehicle = false,
+  int? depreciationMilli,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -39,6 +43,8 @@ Future<void> showAccountEditSheet(
       accountId: accountId,
       name: name,
       loan: loan,
+      vehicle: vehicle,
+      depreciationMilli: depreciationMilli,
     ),
   ),
 );
@@ -49,6 +55,8 @@ class AccountEditSheet extends StatefulWidget {
     this.accountId,
     this.name = '',
     this.loan = false,
+    this.vehicle = false,
+    this.depreciationMilli,
     super.key,
   });
 
@@ -61,6 +69,10 @@ class AccountEditSheet extends StatefulWidget {
   /// Ein Kredit hat zusätzlich Sollzins und Monatsrate.
   final bool loan;
 
+  /// Ein Fahrzeug hat einen Wertverlust pro Jahr ([depreciationMilli]).
+  final bool vehicle;
+  final int? depreciationMilli;
+
   @override
   State<AccountEditSheet> createState() => _AccountEditSheetState();
 }
@@ -70,6 +82,8 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   final _rate = TextEditingController();
   final _payment = TextEditingController();
   final _balloon = TextEditingController();
+  final _value = TextEditingController();
+  late final TextEditingController _loss;
   DateTime? _end;
   String _kind = 'giro';
   bool _saving = false;
@@ -81,6 +95,10 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.name);
+    final loss = widget.depreciationMilli;
+    _loss = TextEditingController(
+      text: loss == null ? '' : formatPercentMilli(loss),
+    );
   }
 
   @override
@@ -89,8 +107,27 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     _rate.dispose();
     _payment.dispose();
     _balloon.dispose();
+    _value.dispose();
+    _loss.dispose();
     super.dispose();
   }
+
+  /// Wertverlust in Prozent als Tausendstel; null bei Unsinn. 0 heißt keiner.
+  static int? _lossMilli(String text) {
+    final value = double.tryParse(
+      text.trim().replaceAll('%', '').trim().replaceAll(',', '.'),
+    );
+    if (value == null || value < 0 || value > 50) return null;
+    return (value * 1000).round();
+  }
+
+  static const _valueKinds = {
+    'depot',
+    'festgeld',
+    'vl',
+    'immobilie',
+    'fahrzeug',
+  };
 
   /// Prozent mit bis zu drei Nachkommastellen als Tausendstel; null bei Unsinn.
   static int? _rateMilli(String text) {
@@ -129,11 +166,63 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     }
     final id = widget.accountId;
     if (id == null) {
+      int? value;
+      int? loss;
+      if (_valueKinds.contains(_kind) && _value.text.trim().isNotEmpty) {
+        value = parseAmountToCents(_value.text.trim());
+        if (value == null) {
+          setState(() => _error = 'Bitte gib den Wert als Betrag ein.');
+          return;
+        }
+      }
+      if (_kind == 'fahrzeug' && _loss.text.trim().isNotEmpty) {
+        loss = _lossMilli(_loss.text);
+        if (loss == null) {
+          setState(
+            () => _error = 'Der Wertverlust muss zwischen 0 und 50 liegen.',
+          );
+          return;
+        }
+      }
       await _finish(
-        widget.controller.createAccount(name, _kind),
+        value == null && loss == null
+            ? widget.controller.createAccount(name, _kind)
+            : widget.controller.createAccountWithValue(
+                name,
+                _kind,
+                valueCents: value,
+                depreciationMilli: loss,
+              ),
         'Konto angelegt.',
       );
       return;
+    }
+    if (widget.vehicle) {
+      final text = _loss.text.trim();
+      final before = widget.depreciationMilli;
+      final loss = text.isEmpty ? 0 : _lossMilli(text);
+      if (loss == null) {
+        setState(
+          () => _error = 'Der Wertverlust muss zwischen 0 und 50 liegen.',
+        );
+        return;
+      }
+      if (loss != (before ?? 0)) {
+        final error = await widget.controller.updateAccount(id, {
+          'depreciation_milli': loss == 0 ? null : loss,
+          if (name != widget.name) 'name': name,
+        });
+        if (!mounted) return;
+        if (error != null) {
+          setState(() => _error = error);
+          return;
+        }
+        Navigator.of(context).pop();
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(const SnackBar(content: Text('Gespeichert.')));
+        return;
+      }
     }
     final changes = <String, dynamic>{};
     if (name != widget.name) changes['name'] = name;
@@ -171,6 +260,17 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     }
     await _finish(widget.controller.updateAccount(id, changes), 'Gespeichert.');
   }
+
+  Widget _lossField() => TextField(
+    controller: _loss,
+    enabled: !_saving,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: const InputDecoration(
+      labelText: 'Wertverlust pro Jahr',
+      helperText: 'Der Wert sinkt jeden Monat ein Stück, z. B. 15 % im Jahr.',
+      suffixText: '%',
+    ),
+  );
 
   Future<void> _pickEnd() async {
     final now = DateTime.now();
@@ -258,12 +358,37 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                     ? null
                     : (value) => setState(() => _kind = value ?? _kind),
               ),
+              if (_valueKinds.contains(_kind)) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _value,
+                  enabled: !_saving,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Wert heute (optional)',
+                    suffixText: '€',
+                  ),
+                ),
+              ],
+              if (_kind == 'fahrzeug') ...[
+                const SizedBox(height: 12),
+                _lossField(),
+              ],
               const SizedBox(height: 8),
               Text(
-                'Das Konto hat keinen Bankabruf. Umsätze trägst du von Hand '
-                'ein oder importierst sie aus einem Kontoauszug.',
+                _valueKinds.contains(_kind)
+                    ? 'Den Wert trägst du von Hand ein; er zählt zum Vermögen, '
+                          'nicht zum Kontostand.'
+                    : 'Das Konto hat keinen Bankabruf. Umsätze trägst du von '
+                          'Hand ein oder importierst sie aus einem Kontoauszug.',
                 style: textTheme.bodySmall,
               ),
+            ],
+            if (!_isNew && widget.vehicle) ...[
+              const SizedBox(height: 12),
+              _lossField(),
             ],
             if (!_isNew && widget.loan) ...[
               const SizedBox(height: 12),

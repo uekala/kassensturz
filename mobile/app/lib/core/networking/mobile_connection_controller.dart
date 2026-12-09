@@ -528,6 +528,29 @@ class MobileConnectionController extends ChangeNotifier {
     return created;
   }, capability: accountsManageCapability);
 
+  /// Legt ein Konto an und trägt gleich den heutigen Wert und beim Fahrzeug den
+  /// Wertverlust ein. Null, wenn es geklappt hat, sonst die anzuzeigende Meldung.
+  Future<String?> createAccountWithValue(
+    String name,
+    String kind, {
+    int? valueCents,
+    int? depreciationMilli,
+  }) => _write(() async {
+    final created = await _apiClient.createAccount(name, kind);
+    final account = created['account'];
+    final id = account is Map ? account['id'] : null;
+    if (id is! int) {
+      throw const FormatException('Der Server hat kein Konto zurückgegeben.');
+    }
+    if (valueCents != null) await _apiClient.setAccountValue(id, valueCents);
+    if (depreciationMilli != null && depreciationMilli > 0) {
+      await _apiClient.updateAccount(id, {
+        'depreciation_milli': depreciationMilli,
+      });
+    }
+    return created;
+  }, capability: accountsManageCapability);
+
   /// Ob dieses Handy Hinweise abhaken und Ausgaben und Einnahmen planen kann.
   bool get canManagePlans =>
       _capabilities.contains(plansCapability) && !isReadOnly;

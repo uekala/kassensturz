@@ -74,11 +74,11 @@ def set_balance_anchor(db: Database, account_id: int, cents: int, on: str, only_
 
 
 # Konten, bei denen man einen Wert einträgt, statt Buchungen abzurufen.
-VALUE_KINDS = ("depot", "festgeld", "vl", "immobilie", "kredit")
+VALUE_KINDS = ("depot", "festgeld", "vl", "immobilie", "fahrzeug", "kredit")
 # Rücklagen und Anlagen: nicht für den Alltag, also nicht in „frei verfügbar“ und Prognose.
 SAVINGS_KINDS = ("tagesgeld", "sparkonto", *VALUE_KINDS)
 MATURING_KINDS = ("festgeld", "kredit")
-WORTH_GROUPS = ("alltag", "ruecklagen", "depots", "immobilien", "kredite")
+WORTH_GROUPS = ("alltag", "ruecklagen", "depots", "immobilien", "sachwerte", "kredite")
 
 
 def worth_group(account: dict) -> str:
@@ -91,6 +91,8 @@ def worth_group(account: dict) -> str:
         return "kredite"
     if kind == "immobilie":
         return "immobilien"
+    if kind == "fahrzeug":
+        return "sachwerte"
     if kind == "depot":
         return "depots"
     if account.get("in_forecast"):
