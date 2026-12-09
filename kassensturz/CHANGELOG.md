@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.118
+
+- Kredit mit seiner Rate verknüpfen: Am Kredit lässt sich der Empfänger der Rate speichern
+  (`PUT /api/v1/accounts/{id}/loan/payee` mit einer Buchungs-ID, Fähigkeit `loans.link`). Dann zählt jede Abbuchung an
+  ihn als Rate, auch wenn der Betrag schwankt, und die Restschuld folgt den wirklich gebuchten Raten statt der
+  Schätzung. Ohne eingetragene Monatsrate gilt die letzte Abbuchung als Rate. Neue Spalte `accounts.loan_payee`
+  (Datenbank-Version 17).
+
 ## 0.3.117
 
 - App: Alle Kredite auf einen Blick (`GET /api/v1/loans`, Fähigkeit `loans.list`): Restschuld heute, Monatsrate,

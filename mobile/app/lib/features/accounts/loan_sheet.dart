@@ -66,6 +66,33 @@ int _whole(dynamic value) => value is int ? value : 0;
   final expected = _whole(booked['expected']);
   final counterparty = booked['counterparty'];
   final to = counterparty is String ? ' an $counterparty' : '';
+  final linked = booked['linked'] == true;
+  if (linked) {
+    final missing = booked['missing'] is List
+        ? (booked['missing'] as List).whereType<String>().toList()
+        : const <String>[];
+    if (count == 0) {
+      return ('Seit dem Eintrag ist noch keine Abbuchung$to gebucht.', true);
+    }
+    if (missing.isEmpty) {
+      return (
+        '✓ Jede Abbuchung$to zählt als Rate. Seit dem Eintrag sind alle '
+            '$expected ${expected == 1 ? 'Rate' : 'Raten'} gebucht.',
+        false,
+      );
+    }
+    final months = [
+      for (final month in missing)
+        month.length == 7
+            ? '${month.substring(5)}/${month.substring(0, 4)}'
+            : month,
+    ];
+    return (
+      'Jede Abbuchung$to zählt als Rate. Für ${months.join(', ')} ist keine '
+          'gebucht; die Restschuld rechnet nur mit den gebuchten.',
+      true,
+    );
+  }
   if (count == 0) {
     return (
       'Keine Abbuchung über genau $payment gefunden. Die Schätzung nimmt an, '
@@ -231,6 +258,44 @@ class _LoanSheetState extends State<LoanSheet> {
 
   bool get _canEditTerms => widget.controller.canManageAccounts;
 
+  /// Mit wem die Rate verknüpft ist, mit Knopf zum Lösen; ohne Verknüpfung ein Tipp.
+  Widget _payeeRow(BuildContext context, Map<String, dynamic> plan) {
+    if (!widget.controller.canLinkLoans) return const SizedBox.shrink();
+    final payee = plan['payee'];
+    final textTheme = Theme.of(context).textTheme;
+    if (payee is! String) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          'Tipp: Öffne unter Umsätze eine Abbuchung der Rate und wähle '
+          '„Rate für Kredit“. Dann zählt jede Abbuchung an diesen Empfänger, '
+          'auch wenn der Betrag schwankt.',
+          style: textTheme.bodySmall,
+        ),
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: _Fact('Rate geht an', payee)),
+        TextButton(
+          onPressed: _busy ? null : _unlink,
+          child: const Text('Lösen'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _unlink() async {
+    setState(() => _busy = true);
+    final error = await widget.controller.linkLoanPayee(widget.accountId, null);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    if (error == null) await _load();
+  }
+
   /// Schließt den Plan und öffnet Sollzins und Monatsrate des Kredits.
   void _editTerms() {
     final navigator = Navigator.of(context);
@@ -304,6 +369,7 @@ class _LoanSheetState extends State<LoanSheet> {
           'Für den Tilgungsplan fehlt noch: ${missing.join(', ')}. $where',
           style: textTheme.bodyMedium,
         ),
+        _payeeRow(context, plan),
         ..._curve(context, plan),
       ];
     }
@@ -333,13 +399,17 @@ class _LoanSheetState extends State<LoanSheet> {
         : const <Map>[];
     return [
       AmountHeadline(
-        label: since > 0 ? 'Restschuld, geschätzt' : 'Restschuld',
+        label: plan['payee'] is String
+            ? 'Restschuld nach gebuchten Raten'
+            : since > 0
+            ? 'Restschuld, geschätzt'
+            : 'Restschuld',
         amount: formatEuro(today / 100),
         note: since > 0
             ? 'Eingetragen waren '
                   '${formatEuro(_int(plan['entered_cents']) / 100)} am '
                   '${formatShortDate(plan['entered_on']?.toString() ?? '')}, '
-                  'seitdem $since ${since == 1 ? 'Rate' : 'Raten'}.'
+                  'seitdem $since ${since == 1 ? 'Monat' : 'Monate'}.'
             : null,
         size: 36,
       ),
@@ -357,9 +427,12 @@ class _LoanSheetState extends State<LoanSheet> {
       _Fact('Sollzins', '${_percent(_int(plan['rate_milli']))} % pro Jahr'),
       _Fact(
         'Monatsrate',
-        '${formatEuro(_int(plan['payment_cents']) / 100)}, davon zurzeit '
+        '${formatEuro(_int(plan['payment_cents']) / 100)}'
+            '${plan['payment_from_bookings'] == true ? ' (letzte Abbuchung)' : ''}'
+            ', davon zurzeit '
             '${formatEuro(_int(plan['first_interest_cents']) / 100)} Zinsen',
       ),
+      _payeeRow(context, plan),
       _Fact(
         'Fertig',
         end is String

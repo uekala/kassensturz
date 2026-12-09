@@ -502,6 +502,11 @@ Monatsrate in einem Schritt an; Zins und Rate lassen sich im Tilgungsplan änder
 **Verlauf** der Restschuld: eingetragen und bis heute geschätzt durchgezogen, der Plan bis zum Ende gestrichelt.
 Ohne App trägst du Zins, Rate und Restschuld hier am Konto ein.
 
+**Rate verknüpfen** (App 0.3.67, Kassensturz 0.3.118): Öffne in der App eine Abbuchung der Rate und wähle unter
+*Rate für Kredit* den Kredit. Dann zählt jede Abbuchung an diesen Empfänger als Rate, auch wenn der Betrag schwankt,
+und die Restschuld rechnet mit den wirklich gebuchten Raten statt mit der Schätzung. Ist keine Monatsrate eingetragen,
+gilt die letzte Abbuchung als Rate. *Lösen* im Tilgungsplan hebt die Verknüpfung auf.
+
 ## Projekte
 
 Was hat der Urlaub, das Auto oder die Renovierung insgesamt gekostet? Ein Projekt sammelt Buchungen aus allen

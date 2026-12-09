@@ -95,6 +95,41 @@ def _years(rows: list[dict]) -> list[dict]:
     return list(out.values())
 
 
+def _payee_key(name: str | None) -> str:
+    return " ".join((name or "").split()).lower()
+
+
+def payee_payments(payments_db: Database, payee: str, after: str, until: str) -> list[dict]:
+    """Abbuchungen an den verknüpften Empfänger eines Kredits, älteste zuerst."""
+    key = _payee_key(payee)
+    rows = payments_db.query(
+        "SELECT t.booking_date, t.amount_cents, t.counterparty FROM transactions t JOIN accounts a ON a.id = t.account_id "
+        "WHERE a.archived = 0 AND a.kind != 'kredit' AND t.amount_cents < 0 AND t.booking_date > ? AND t.booking_date <= ? "
+        "ORDER BY t.booking_date, t.id", (after, until))
+    return [r for r in rows if _payee_key(r["counterparty"]) == key]
+
+
+def linked(payments_db: Database, payee: str, start: date, elapsed: int, rest: int, rate: int, today: date) -> dict:
+    """Gebuchte Raten an den verknüpften Empfänger seit der eingetragenen Restschuld.
+
+    Jede Abbuchung an ihn zählt, auch wenn der Betrag schwankt. Daraus ergibt sich die Restschuld: je Monat Zinsen auf
+    den Rest, abzüglich dessen, was in diesem Monat abging; Abbuchungen im laufenden Monat mindern sie sofort."""
+    items = payee_payments(payments_db, payee, start.isoformat(), today.isoformat())
+    missing, series, booked_rest = [], [], rest
+    for i in range(1, elapsed + 1):
+        lo, hi = add_months(start, i - 1).isoformat(), add_months(start, i).isoformat()
+        paid = sum(-r["amount_cents"] for r in items if lo < r["booking_date"] <= hi)
+        if not paid:
+            missing.append(hi[:7])
+        booked_rest = max(0, booked_rest + _interest(booked_rest, rate) - paid)
+        series.append({"date": hi, "rest_cents": booked_rest})
+    since = add_months(start, elapsed).isoformat()
+    booked_rest = max(0, booked_rest - sum(-r["amount_cents"] for r in items if r["booking_date"] > since))
+    return {"linked": True, "count": len(items), "expected": elapsed, "counterparty": payee,
+            "items": [{"date": r["booking_date"], "cents": -r["amount_cents"]} for r in items][-24:],
+            "missing": missing, "rest_cents": booked_rest, "series": series, "other": []}
+
+
 def booked(payments_db: Database, start: date, elapsed: int, rest: int, rate: int, payment: int, today: date) -> dict:
     """Abgleich mit den gebuchten Raten seit der eingetragenen Restschuld.
 
@@ -142,7 +177,8 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
 
     ``payments_db`` ist die Sicht, in der nach gebuchten Raten gesucht wird (am Handy die der Person)."""
     today = today or date.today()
-    acc = db.one("SELECT id, name, kind, matures_on, loan_rate_milli, loan_payment_cents FROM accounts WHERE id = ?", (account_id,))
+    acc = db.one("SELECT id, name, kind, matures_on, loan_rate_milli, loan_payment_cents, loan_payee FROM accounts WHERE id = ?",
+                 (account_id,))
     if not acc:
         raise LoanError(404, "Konto nicht gefunden.")
     if acc["kind"] != "kredit":
@@ -160,16 +196,24 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
            "start_on": entries[0]["on_date"] if entries else None,
            # Tilgungsverlauf: jede eingetragene Restschuld (die letzten 60).
            "history": [{"date": e["on_date"], "rest_cents": abs(e["value_cents"])} for e in entries[-HISTORY_POINTS:]],
+           "payee": acc["loan_payee"], "payment_from_bookings": False,
            "ready": False, "missing": []}
+    payment = acc["loan_payment_cents"]
+    if not payment and acc["loan_payee"]:
+        # Ohne eingetragene Rate gilt die letzte Abbuchung an den verknüpften Empfänger.
+        recent = payee_payments(payments_db or db, acc["loan_payee"], "0000", today.isoformat())
+        if recent:
+            payment = -recent[-1]["amount_cents"]
+            out.update({"payment_cents": payment, "payment_from_bookings": True})
     if acc["loan_rate_milli"] is None:
         out["missing"].append("rate")
-    if not acc["loan_payment_cents"]:
+    if not payment:
         out["missing"].append("payment")
     if not last:
         out["missing"].append("balance")
     if out["missing"]:
         return out
-    rate, payment = acc["loan_rate_milli"], acc["loan_payment_cents"]
+    rate = acc["loan_rate_milli"]
     # Von der eingetragenen Restschuld in vollen Monaten bis heute weiterrechnen.
     start, rest = date.fromisoformat(last["on_date"]), abs(last["value_cents"])
     elapsed, since = 0, []
@@ -178,11 +222,17 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
         rest = _step(rest, rate, payment)[2]
         since.append({"date": add_months(start, elapsed).isoformat(), "rest_cents": rest})
     base = add_months(start, elapsed)
+    if acc["loan_payee"]:
+        # Verknüpft: Die Restschuld folgt den wirklich gebuchten Raten statt der Schätzung.
+        found = linked(payments_db or db, acc["loan_payee"], start, elapsed, abs(last["value_cents"]), rate, today)
+        rest, since = found["rest_cents"], found.pop("series")
+    else:
+        found = booked(payments_db or db, start, elapsed, abs(last["value_cents"]), rate, payment, today)
     out.update({"ready": True, "today_cents": rest, "months_since_entry": elapsed,
-                # Geschätzte Restschuld nach jeder Rate seit dem letzten Eintrag (höchstens 60 Monate).
+                # Restschuld nach jeder Rate seit dem letzten Eintrag (höchstens 60 Monate).
                 "since_entry": since[-HISTORY_POINTS:],
                 "first_interest_cents": _interest(rest, rate),
-                "booked": booked(payments_db or db, start, elapsed, abs(last["value_cents"]), rate, payment, today)})
+                "booked": found})
     if rest and payment <= _interest(rest, rate):
         # Die Rate deckt nicht einmal die Zinsen: Die Schuld wächst, es gibt kein Ende.
         out.update({"covers_interest": False, "months": None, "end_date": None, "interest_cents": None, "years": []})
@@ -226,6 +276,7 @@ def summary(db: Database, payments_db: Database, today: date | None = None) -> d
             "end_date": plan.get("end_date"), "interest_cents": plan.get("interest_cents"),
             "first_interest_cents": plan.get("first_interest_cents"),
             "missing_rates": len(booked_info.get("missing") or []) if booked_info.get("count") else 0,
+            "payee": plan["payee"],
         })
     open_items = [i for i in items if i["rest_cents"]]
     ends = [i["end_date"] for i in open_items if i["end_date"]]
@@ -235,3 +286,19 @@ def summary(db: Database, payments_db: Database, today: date | None = None) -> d
             "interest_cents": sum(i["interest_cents"] or 0 for i in items),
             # Schuldenfrei erst, wenn jeder Kredit ein Ende hat.
             "debt_free_on": max(ends) if ends and len(ends) == len(open_items) else None}
+
+
+def link_payee(db: Database, account_id: int, payee: str | None) -> tuple[str, str]:
+    """Verknüpft einen Kredit mit dem Empfänger seiner Rate (None löst die Verknüpfung).
+
+    Gibt Kontoname und den Satz fürs Änderungsprotokoll zurück."""
+    acc = db.one("SELECT id, name, kind FROM accounts WHERE id = ? AND archived = 0", (account_id,))
+    if not acc:
+        raise LoanError(404, "Konto nicht gefunden.")
+    if acc["kind"] != "kredit":
+        raise LoanError(409, "Verknüpfen lässt sich nur ein Kredit.")
+    name = " ".join((payee or "").split())[:120] or None
+    db.update("accounts", "id", account_id, {"loan_payee": name})
+    if name:
+        return acc["name"], f"Raten an „{name}“ zählen für „{acc['name']}“"
+    return acc["name"], f"Verknüpfung der Rate von „{acc['name']}“ gelöst"

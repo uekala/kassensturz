@@ -7,6 +7,8 @@ import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
 import 'package:kassensturz_mobile/features/accounts/loan_create_sheet.dart';
 import 'package:kassensturz_mobile/features/accounts/loan_curve.dart';
+import 'package:kassensturz_mobile/features/accounts/loan_rate_section.dart';
+import 'package:kassensturz_mobile/features/accounts/loan_sheet.dart';
 import 'package:kassensturz_mobile/features/accounts/loans_page.dart';
 import 'package:kassensturz_mobile/features/accounts/server_finance_pages.dart';
 
@@ -18,6 +20,7 @@ const _capabilities = [
   'accounts.value',
   'loans',
   'loans.list',
+  'loans.link',
 ];
 
 Future<MobileConnectionController> _controller(
@@ -251,5 +254,94 @@ void main() {
     expect(loanSpan(46), '3 Jahre und 10 Monate');
     expect(parseRateMilli('3,49'), 3490);
     expect(parseRateMilli('31'), isNull);
+  });
+
+  testWidgets('a booking links its payee to a loan and back', (tester) async {
+    final writes = <RecordedRequest>[];
+    String? payee;
+    final transport = ScriptedTransport((request) {
+      if (request.uri.path == '/api/v1/loans') {
+        return jsonResponse(200, {
+          'items': [
+            {'id': 7, 'name': 'Erfundener Autokredit', 'payee': payee},
+          ],
+        });
+      }
+      if (request.method == 'PUT' &&
+          request.uri.path == '/api/v1/accounts/7/loan/payee') {
+        writes.add(request);
+        final tx = (jsonDecode(request.body!) as Map)['transaction_id'];
+        payee = tx == null ? null : 'Erfundene Kreditbank';
+        return jsonResponse(200, {'payee': payee});
+      }
+      return serverAnswer(request, capabilities: _capabilities);
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+    expect(controller.canLinkLoans, isTrue);
+    await _pump(
+      tester,
+      Scaffold(
+        body: LoanRateSection(
+          controller: controller,
+          transactionId: 42,
+          counterparty: 'erfundene  Kreditbank',
+        ),
+      ),
+    );
+    expect(find.text('Keinen'), findsOneWidget);
+
+    await tester.tap(find.text('Keinen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Erfundener Autokredit'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(writes.last.body!), {'transaction_id': 42});
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('Erfundener Autokredit'), findsOneWidget);
+    expect(
+      find.text('Jede Abbuchung an diesen Empfänger zählt als Rate.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Erfundener Autokredit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keinen').last);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(writes.last.body!), {'transaction_id': null});
+  });
+
+  test('linked rates: every payment to the payee counts', () {
+    final (ok, okMissing) = bookedRatesText({
+      'payment_cents': 31000,
+      'booked': {
+        'linked': true,
+        'expected': 3,
+        'count': 3,
+        'counterparty': 'Erfundene Kreditbank',
+        'missing': <String>[],
+      },
+    })!;
+    expect(okMissing, isFalse);
+    expect(
+      ok,
+      '✓ Jede Abbuchung an Erfundene Kreditbank zählt als Rate. Seit dem '
+      'Eintrag sind alle 3 Raten gebucht.',
+    );
+    final (gap, gapMissing) = bookedRatesText({
+      'payment_cents': 31000,
+      'booked': {
+        'linked': true,
+        'expected': 3,
+        'count': 2,
+        'counterparty': 'Erfundene Kreditbank',
+        'missing': ['2026-11'],
+      },
+    })!;
+    expect(gapMissing, isTrue);
+    expect(gap, contains('Für 11/2026 ist keine gebucht'));
+    expect(payeeKey(' Erfundene   KREDITBANK '), 'erfundene kreditbank');
   });
 }

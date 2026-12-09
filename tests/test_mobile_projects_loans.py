@@ -134,3 +134,41 @@ def test_loan_list_without_loans_and_debt_free_date(db, monkeypatch):
         data = client.get("/api/v1/loans", headers=anna).json()
         assert data["debt_free_on"] == add_months(date.today(), 3).isoformat()
         assert client.get("/api/v1/loans").status_code == 401
+
+
+def test_loan_linked_to_payee_counts_every_payment(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    loan = db.insert("accounts", {"name": "KS-Autokredit", "kind": "kredit", "loan_rate_milli": 0})
+    start = add_months(date.today(), -3)
+    ledger.record_valuation(db, loan, -1_000_000, start.isoformat())
+    # Raten mit schwankendem Betrag an dieselbe Bank, eine fremde Abbuchung dazwischen.
+    days = [add_months(start, i).isoformat() for i in (1, 2, 3)]
+    first = book(db, s["shared"], days[0], -30000, "KS-Kreditbank")
+    book(db, s["shared"], days[1], -30500, "ks-kreditbank ")
+    book(db, s["shared"], days[2], -31000, "KS-Kreditbank")
+    book(db, s["shared"], days[2], -31000, "KS-Supermarkt")
+    hidden = book(db, s["bens"], days[2], -5000, "KS-Bens Bank")
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        before = client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
+        assert before["ready"] is False and "payment" in before["missing"]
+        url = f"/api/v1/accounts/{loan}/loan/payee"
+        plan = client.put(url, headers=anna, json={"transaction_id": first}).json()
+        assert plan["payee"] == "KS-Kreditbank" and plan["ready"]
+        # Ohne Rate am Konto gilt die letzte Abbuchung; die Restschuld folgt den gebuchten Raten.
+        assert plan["payment_cents"] == 31000 and plan["payment_from_bookings"]
+        assert plan["booked"]["linked"] and plan["booked"]["count"] == 3 and plan["booked"]["missing"] == []
+        assert plan["today_cents"] == 1_000_000 - 30000 - 30500 - 31000
+        assert [p["rest_cents"] for p in plan["since_entry"]][-1] == plan["today_cents"]
+        listed = client.get("/api/v1/loans", headers=anna).json()["items"][0]
+        assert listed["payee"] == "KS-Kreditbank" and listed["rest_cents"] == plan["today_cents"]
+        assert "KS-Kreditbank" in db.scalar("SELECT text FROM audit_log ORDER BY id DESC LIMIT 1")
+        # Fremde Buchungen, Einnahmen, falsche Felder und Nicht-Kredite werden abgelehnt.
+        assert client.put(url, headers=anna, json={"transaction_id": hidden}).status_code == 404
+        income = book(db, s["shared"], days[2], 5000, "KS-Erstattung")
+        assert client.put(url, headers=anna, json={"transaction_id": income}).status_code == 400
+        assert client.put(url, headers=anna, json={"tx": first}).status_code == 400
+        assert client.put(f"/api/v1/accounts/{s['shared']}/loan/payee", headers=anna,
+                          json={"transaction_id": first}).status_code == 409
+        loose = client.put(url, headers=anna, json={"transaction_id": None}).json()
+        assert loose["payee"] is None and "payment" in loose["missing"]

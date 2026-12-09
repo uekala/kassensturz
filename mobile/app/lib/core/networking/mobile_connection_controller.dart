@@ -51,6 +51,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const chargingCapability = 'charging';
   static const loansCapability = 'loans';
   static const loansListCapability = 'loans.list';
+  static const loansLinkCapability = 'loans.link';
   static const changesCapability = 'changes';
   static const partsCapability = 'parts';
   static const bankRenewCapability = 'banks.renew';
@@ -481,6 +482,17 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob der Server alle Kredite auf einer Seite zusammenfasst (Kassensturz 0.3.117).
   bool get canListLoans => _capabilities.contains(loansListCapability);
+
+  /// Ob sich ein Kredit mit dem Empfänger seiner Rate verknüpfen lässt (Kassensturz 0.3.118).
+  bool get canLinkLoans =>
+      _capabilities.contains(loansLinkCapability) && !isReadOnly;
+
+  /// Jede Abbuchung an den Empfänger von [transactionId] zählt als Rate des Kredits
+  /// [accountId]; null löst die Verknüpfung. Null, wenn es geklappt hat.
+  Future<String?> linkLoanPayee(int accountId, int? transactionId) => _write(
+    () => _apiClient.linkLoanPayee(accountId, transactionId),
+    capability: loansLinkCapability,
+  );
 
   /// Ob sich auf diesem Handy ein Kredit samt Restschuld, Zins und Rate anlegen lässt.
   bool get canCreateLoans => canManageAccounts && canEditAccountValues;
