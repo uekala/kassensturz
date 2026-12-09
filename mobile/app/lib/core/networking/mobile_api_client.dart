@@ -1082,6 +1082,10 @@ class MobileApiClient {
     );
   }
 
+  /// Alle Kredite, die diese Person sieht: Restschuld, Rate, Ende, Fortschritt.
+  Future<Map<String, dynamic>> loans() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/loans');
+
   /// Blendet eine Auffälligkeit aus, die die Person geprüft hat.
   Future<Map<String, dynamic>> acknowledgeAlert(String key) {
     if (key.isEmpty) throw const FormatException('Der Hinweis fehlt.');

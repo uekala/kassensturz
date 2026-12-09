@@ -89,6 +89,8 @@ CAPABILITIES = (
     # Projekte ansehen und Buchungen zuordnen; Tilgungsplan der Kredite
     "projects",
     "loans",
+    # Alle Kredite auf einen Blick mit Tilgungsverlauf (GET /api/v1/loans)
+    "loans.list",
     # Änderungsprotokoll lesen
     "changes",
     # Umsätze und Auswertung nach „Ich“ und „Gemeinsam“ trennen
@@ -1935,6 +1937,15 @@ def list_changes(request: Request, offset: int = Query(default=0, ge=0), limit: 
     total = view.scalar(f"SELECT COUNT(*) FROM audit_log {where}", params)
     return {"items": [{"at": r["at"], "actor": r["actor"], "phone": r["actor_kind"] == "phone", "text": r["text"]}
                       for r in rows], "total": int(total or 0)}
+
+
+@router.get("/api/v1/loans")
+def loan_summary(request: Request):
+    """Alle Kredite, die die Person sieht: Restschuld, Rate, Ende und was schon getilgt ist."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    return loans.summary(get_db(), _view(device))
 
 
 @router.get("/api/v1/accounts/{account_id}/loan")

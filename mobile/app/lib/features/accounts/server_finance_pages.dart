@@ -13,6 +13,7 @@ import '../projects/projects_page.dart';
 import 'account_edit_sheet.dart';
 import 'account_value_sheet.dart';
 import 'loan_sheet.dart';
+import 'loans_page.dart';
 import 'net_worth_trend.dart';
 import 'statement_import.dart';
 
@@ -156,6 +157,21 @@ class ServerAccountsPage extends StatelessWidget {
               ],
             ),
           ],
+          if (controller.canListLoans &&
+              !controller.isReadOnly &&
+              data != null) ...[
+            const SizedBox(height: 12),
+            LinkTile(
+              icon: Icons.account_balance_rounded,
+              title: 'Kredite',
+              subtitle: _loansSubtitle(accounts),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => LoansPage(controller: controller),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 22),
           if (controller.canShowNetWorthHistory && data != null)
             NetWorthTrend(controller: controller),
@@ -206,6 +222,19 @@ class ServerAccountsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Was die Zeile „Kredite“ auf der Kontenseite verrät: Anzahl und Restschuld.
+String _loansSubtitle(List<Map<String, dynamic>> accounts) {
+  final loans = accounts.where((a) => a['type'] == 'kredit').toList();
+  if (loans.isEmpty) return 'Restschuld, Rate und Laufzeit im Blick';
+  final rest = loans
+      .where((a) => a['balance_known'] == true)
+      .fold<int>(0, (sum, a) => sum + _integer(a['balance_cents']).abs());
+  final count = loans.length == 1 ? 'Ein Kredit' : '${loans.length} Kredite';
+  return rest > 0
+      ? '$count · ${formatEuro(rest / 100)} offen'
+      : '$count · Restschuld, Rate und Laufzeit';
 }
 
 /// Ein Kredit öffnet seinen Tilgungsplan, eine Geldanlage das Formular für ihren Wert.
