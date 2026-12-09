@@ -5,18 +5,19 @@ Assistant) liest den Sensor ``sensor.kassensturz_sachwerte``: Er nennt jeden Sac
 Baujahr, Kilometer oder Lage und Wohnfläche), heutigem Wert und dem Kredit dahinter. Die Aufgabe recherchiert
 Vergleichsangebote und schreibt ihre Schätzung in ``input_text.kassensturz_marktwerte``:
 
-    12:1850000:1400000;15:32000000
+    12:1850000:1400000:12000;15:32000000::-2000
 
-je Sachwert die Konto-ID, der Wert heute in Cent und auf Wunsch der Wert am Ende des Kredits in Cent. Beim nächsten
-Abruf trägt Kassensturz den Wert von heute wie einen von Hand eingetragenen Wert ein und merkt sich den Wert am
-Kreditende. Ein Wertverlust pro Jahr rechnet danach von der Schätzung aus weiter.
+je Sachwert die Konto-ID, der Wert heute in Cent, auf Wunsch der Wert am Ende des Kredits in Cent und auf Wunsch der
+recherchierte Wertverlust pro Jahr in Tausendstel Prozent (12000 = 12 %, bei Immobilien negativ für eine
+Wertsteigerung). Beim nächsten Abruf trägt Kassensturz den Wert von heute wie einen von Hand eingetragenen Wert ein,
+merkt sich den Wert am Kreditende und übernimmt den Wertverlust; ab dann rechnet er von der Schätzung aus weiter.
 """
 from __future__ import annotations
 
 import logging
 from datetime import date
 
-from . import ledger
+from . import ledger, wertverlust
 from .db import Database
 
 log = logging.getLogger(__name__)
@@ -53,20 +54,27 @@ def check_asset(db: Database, asset_id) -> int | None:
     return asset_id
 
 
-def parse(raw: str | None) -> list[tuple[int, int, int | None]]:
-    """Liest ``id:heute[:kreditende]`` getrennt durch Semikolon; Unlesbares wird übersprungen."""
+def _loss(text: str) -> int | None:
+    """Wertverlust pro Jahr in Tausendstel Prozent; None, wenn leer oder außerhalb des Erlaubten."""
+    digits = text[1:] if text.startswith("-") else text
+    if not digits.isdigit():
+        return None
+    value = int(text)
+    return value if wertverlust.MIN_MILLI <= value <= wertverlust.MAX_MILLI else None
+
+
+def parse(raw: str | None) -> list[tuple[int, int, int | None, int | None]]:
+    """Liest ``id:heute[:kreditende[:wertverlust]]`` getrennt durch Semikolon; Unlesbares wird übersprungen."""
     out = []
     for part in (raw or "").replace(",", ";").split(";"):
         bits = [b.strip() for b in part.split(":")]
-        if len(bits) not in (2, 3) or not all(b.isdigit() for b in bits if b):
+        if len(bits) not in (2, 3, 4) or not all(b.isdigit() for b in bits[:3] if b) or not bits[0] or not bits[1]:
             continue
-        try:
-            account, today = int(bits[0]), int(bits[1])
-            end = int(bits[2]) if len(bits) == 3 and bits[2] else None
-        except ValueError:
-            continue
+        account, today = int(bits[0]), int(bits[1])
+        end = int(bits[2]) if len(bits) >= 3 and bits[2] else None
+        loss = _loss(bits[3]) if len(bits) == 4 and bits[3] else None
         if 0 < today <= MAX_CENTS and (end is None or 0 <= end <= MAX_CENTS):
-            out.append((account, today, end))
+            out.append((account, today, end, loss))
     return out
 
 
@@ -75,14 +83,21 @@ def apply(db: Database, raw: str | None, today: date | None = None) -> int:
     today = today or date.today()
     marks = ",".join("?" * len(KINDS))
     done = 0
-    for account_id, cents, end in parse(raw):
+    for account_id, cents, end, loss in parse(raw):
         with db.tx(immediate=True):
-            row = db.one(f"SELECT id FROM accounts WHERE id = ? AND archived = 0 AND kind IN ({marks})", (account_id, *KINDS))
+            row = db.one(f"SELECT id, kind FROM accounts WHERE id = ? AND archived = 0 AND kind IN ({marks})",
+                         (account_id, *KINDS))
             if not row:
                 continue
             ledger.set_balance_anchor(db, account_id, cents, today.isoformat())
             ledger.record_valuation(db, account_id, cents, today.isoformat())
-            db.update("accounts", "id", account_id, {"estimate_on": today.isoformat(), "asset_end_cents": end})
+            changes = {"estimate_on": today.isoformat()}
+            if end is not None:
+                changes["asset_end_cents"] = end
+            # Ein Fahrzeug gewinnt nicht an Wert: eine Wertsteigerung gilt nur bei Immobilien.
+            if loss is not None and (loss >= 0 or row["kind"] == "immobilie"):
+                changes["depreciation_milli"] = loss or None
+            db.update("accounts", "id", account_id, changes)
         done += 1
     return done
 
@@ -105,7 +120,8 @@ def describe(db: Database) -> list[dict]:
     """Was eine Schätzung von außen braucht: Sachwerte mit Beschreibung, Wert und Kredit dahinter."""
     marks = ",".join("?" * len(KINDS))
     out = []
-    for a in db.query(f"SELECT id, name, kind, asset_details, balance_cents, balance_date, estimate_on, asset_end_cents "
+    for a in db.query(f"SELECT id, name, kind, asset_details, balance_cents, balance_date, estimate_on, asset_end_cents, "
+                      f"depreciation_milli "
                       f"FROM accounts WHERE archived = 0 AND kind IN ({marks}) ORDER BY sort, id", KINDS):
         loan = db.one("SELECT name, matures_on FROM accounts WHERE loan_asset_id = ? AND archived = 0 AND kind = 'kredit'",
                       (a["id"],))
@@ -113,7 +129,9 @@ def describe(db: Database) -> list[dict]:
                     "wert": None if a["balance_cents"] is None else round(a["balance_cents"] / 100, 2),
                     "stand": a["balance_date"], "geschaetzt_am": a["estimate_on"],
                     "kredit": loan["name"] if loan else None, "kreditende": loan["matures_on"] if loan else None,
-                    "wert_kreditende": None if a["asset_end_cents"] is None else round(a["asset_end_cents"] / 100, 2)})
+                    "wert_kreditende": None if a["asset_end_cents"] is None else round(a["asset_end_cents"] / 100, 2),
+                    # Wertverlust pro Jahr in Prozent; negativ ist eine Wertsteigerung.
+                    "wertverlust_prozent": None if a["depreciation_milli"] is None else a["depreciation_milli"] / 1000})
     return out
 
 

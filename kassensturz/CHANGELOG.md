@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.123
+
+- Marktwert-Schätzung: Die geplante Aufgabe kann zusätzlich den recherchierten Wertverlust pro Jahr liefern
+  (`id:heute:kreditende:wertverlust`, Tausendstel Prozent, bei Immobilien negativ für eine Wertsteigerung). Kassensturz
+  übernimmt ihn am Sachwert; ein Fahrzeug bekommt keine Wertsteigerung. Ein fehlender Wert am Kreditende überschreibt den
+  bisherigen nicht mehr. Der Sensor `sensor.kassensturz_sachwerte` nennt den Wertverlust je Sachwert
+  (`wertverlust_prozent`).
+
 ## 0.3.122
 
 - Tilgungsplan: Ist eine Rate verknüpft, aber kein Kreditbeginn eingetragen, nennt der Plan die erste gefundene

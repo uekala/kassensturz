@@ -99,13 +99,24 @@ def test_market_estimate_from_home_assistant(db, monkeypatch):
         described = marktwert.describe(db)
         assert described == [{"id": vehicle, "name": "KS-Auto", "art": "fahrzeug", "angaben": "Erfundener Kombi, Baujahr 2022, 35.000 km",
                               "wert": 24000.0, "stand": "2026-01-01", "geschaetzt_am": None, "kredit": "KS-Autokredit",
-                              "kreditende": "2029-12-31", "wert_kreditende": None}]
+                              "kreditende": "2029-12-31", "wert_kreditende": None,
+                              "wertverlust_prozent": 15.0}]
         # Unlesbares wird übersprungen, fremde Konten und Kredite bleiben unberührt.
-        raw = f"{vehicle}:1950000:1200000; {giro}:5; kaputt; {loan}:100"
+        raw = f"{vehicle}:1950000:1200000:11000; {giro}:5; kaputt; {loan}:100"
         assert marktwert.pull(db, {"state": raw}) == 1
         assert marktwert.pull(db, {"state": raw}) == 0
-        assert db.one("SELECT balance_cents, asset_end_cents, estimate_on FROM accounts WHERE id = ?", (vehicle,)) == {
-            "balance_cents": 1_950_000, "asset_end_cents": 1_200_000, "estimate_on": date.today().isoformat()}
+        assert db.one("SELECT balance_cents, asset_end_cents, estimate_on, depreciation_milli FROM accounts WHERE id = ?",
+                      (vehicle,)) == {"balance_cents": 1_950_000, "asset_end_cents": 1_200_000,
+                                      "estimate_on": date.today().isoformat(), "depreciation_milli": 11_000}
+        # Ein Fahrzeug gewinnt nicht an Wert; ohne Angabe bleibt der Wertverlust, wie er ist.
+        assert marktwert.pull(db, {"state": f"{vehicle}:1900000::-2000"}) == 1
+        assert db.scalar("SELECT depreciation_milli FROM accounts WHERE id = ?", (vehicle,)) == 11_000
+        assert marktwert.pull(db, {"state": f"{vehicle}:1890000"}) == 1
+        assert db.scalar("SELECT depreciation_milli FROM accounts WHERE id = ?", (vehicle,)) == 11_000
+        house = car(db, value=30_000_000, milli=None, kind="immobilie")
+        assert marktwert.pull(db, {"state": f"{house}:31000000::-2500"}) == 1
+        assert db.scalar("SELECT depreciation_milli FROM accounts WHERE id = ?", (house,)) == -2_500
         plan = client.get(f"{url}/loan", headers=phone).json()
         assert plan["asset"]["name"] == "KS-Auto" and plan["asset"]["end_value_cents"] == 1_200_000
-    assert marktwert.parse("1:2:3;4:5;x:1;6:-1") == [(1, 2, 3), (4, 5, None)]
+    assert marktwert.parse("1:2:3;4:5;x:1;6:-1;7:8::-2000;9:10:11:99999;12:13:14:abc") == [
+        (1, 2, 3, None), (4, 5, None, None), (7, 8, None, -2000), (9, 10, 11, None), (12, 13, 14, None)]
