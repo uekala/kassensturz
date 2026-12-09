@@ -70,8 +70,8 @@ nur deine regelmäßige Zahlung an die Karte zählt als feste Abbuchung. Einkäu
 
 ## Bankabruf per Open Banking
 
-Banken müssen in der EU eine Schnittstelle für Kontoumsätze anbieten (PSD2) – auch Neobanken wie N26 und Revolut, die kein
-FinTS haben. Nutzen dürfen sie nur lizenzierte Dienste. Kassensturz verwendet dafür [Enable Banking](https://enablebanking.com):
+Banken müssen in der EU eine Schnittstelle für Kontoumsätze anbieten (PSD2) – auch Banken wie C24, N26 und Revolut, die kein
+FinTS haben. Für sie ist Open Banking der einzige automatische Weg; *Bank verbinden → FinTS* klappt dort nie. Nutzen dürfen sie nur lizenzierte Dienste. Kassensturz verwendet dafür [Enable Banking](https://enablebanking.com):
 Im „eingeschränkten Produktivmodus“ ist der Dienst für eigene Konten und private Nutzung kostenlos.
 
 **Einmalig bei Enable Banking:**
@@ -91,6 +91,11 @@ Umsätze, sofern die Bank das erlaubt, sonst die letzten 89 Tage. Ohne dein Zutu
 
 **Freigabe erneuern:** Je nach Bank gilt die Freigabe bis zu 180 Tage. Eine Woche vor Ablauf erscheint ein Hinweis (auch als
 Benachrichtigung); *Erneuern* führt durch dieselben Schritte, die Konten bleiben verknüpft.
+
+**C24 Bank:** Anmeldung mit der Telefonnummer aus der C24-App und deiner C24-PIN, bestätigt wird in der C24-App. Die
+Konten vorher auch bei Enable Banking unter *Link accounts* verknüpfen (Schritt 2 oben). Ein Tagesgeld-Pocket meldet C24
+ohne eigene IBAN als Girokonto; Kassensturz erkennt es am Namen und legt es als Tagesgeld an. Andere Pockets bleiben
+Girokonten, die Kontoart lässt sich jederzeit ändern.
 
 Welche Banken Enable Banking anbindet, siehst du in der Bankauswahl. Manche stehen unter dem Land ihres Sitzes, PayPal
 etwa unter Luxemburg. Für Banken, die dort fehlen, bleibt der Datei-Import; für Advanzia siehe unten. Der private Schlüssel liegt nur auf dem Gerät und ist von Backups ausgenommen; nach einer

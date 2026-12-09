@@ -308,6 +308,9 @@ SETTLEMENT_BY_BANK = [("paypal", "paypal", "paypal"), ("american express", "kred
                       ("klarna", "sonstiges", "klarna"), ("advanzia", "kreditkarte", "advanzia")]
 
 
+SAVINGS_WORDS = ("tagesgeld", "sparkonto", "sparpocket", "spar-pocket", "savings")
+
+
 def _kind_for(account: dict, aspsp: str) -> tuple[str, str | None]:
     low = (aspsp or "").lower()
     for word, kind, settle in SETTLEMENT_BY_BANK:
@@ -319,6 +322,11 @@ def _kind_for(account: dict, aspsp: str) -> tuple[str, str | None]:
     if t == "CARD":
         return "kreditkarte", None
     if t in ("SVGS", "MOMA", "ONDP"):
+        return "tagesgeld", None
+    # Manche Banken melden Sparkonten als Girokonto (CACC), etwa das Tagesgeld-Pocket der C24 Bank ohne eigene IBAN.
+    # Dann entscheidet die Produktbezeichnung.
+    label = f"{account.get('name') or ''} {account.get('product') or ''}".lower()
+    if any(w in label for w in SAVINGS_WORDS):
         return "tagesgeld", None
     return "giro", None
 

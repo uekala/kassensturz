@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.124
+
+- Open Banking: Konten, die die Bank als Girokonto meldet, deren Bezeichnung aber auf ein Sparkonto zeigt (Tagesgeld,
+  Sparkonto, etwa das Tagesgeld-Pocket der C24 Bank ohne eigene IBAN), werden als Tagesgeld angelegt.
+- Anleitung: C24 Bank hat kein FinTS und läuft über Open Banking; Zugangsdaten und Ablauf stehen jetzt im Abschnitt
+  Open Banking.
+
 ## 0.3.122
 
 - Tilgungsplan: Ist eine Rate verknüpft, aber kein Kreditbeginn eingetragen, nennt der Plan die erste gefundene
