@@ -52,6 +52,26 @@ def clean_terms(data: dict) -> dict:
             raise LoanError(400, "Die Monatsrate ist ungültig.")
         else:
             out["loan_payment_cents"] = value
+    for key, word in (("loan_amount_cents", "Der Kreditbetrag"), ("loan_down_cents", "Die Anzahlung")):
+        if key in data:
+            value = data[key]
+            if value in (None, "", 0):
+                out[key] = None
+            elif isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= MAX_CENTS:
+                raise LoanError(400, f"{word} ist ungültig.")
+            else:
+                out[key] = value
+    if "loan_start" in data:
+        value = data["loan_start"]
+        if value in (None, ""):
+            out["loan_start"] = None
+        else:
+            try:
+                out["loan_start"] = date.fromisoformat(value).isoformat() if isinstance(value, str) else None
+            except ValueError:
+                out["loan_start"] = None
+            if out["loan_start"] is None:
+                raise LoanError(400, "Der Kreditbeginn ist ungültig.")
     if "loan_balloon_cents" in data:
         value = data["loan_balloon_cents"]
         if value in (None, "", 0):
@@ -115,6 +135,15 @@ def _years(rows: list[dict]) -> list[dict]:
         y["interest_cents"] += r["interest_cents"]
         y["rest_cents"] = r["rest_cents"]
     return list(out.values())
+
+
+def _months_between(first: str | None, last: str | None) -> int | None:
+    """Volle Monate von ``first`` bis ``last`` (beides ISO-Daten); None, wenn eins fehlt oder ``last`` davor liegt."""
+    if not first or not last or last < first:
+        return None
+    a, b = date.fromisoformat(first), date.fromisoformat(last)
+    months = (b.year - a.year) * 12 + b.month - a.month
+    return months - 1 if b.day < a.day else months
 
 
 def _payee_key(name: str | None) -> str:
@@ -199,8 +228,8 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
 
     ``payments_db`` ist die Sicht, in der nach gebuchten Raten gesucht wird (am Handy die der Person)."""
     today = today or date.today()
-    acc = db.one("SELECT id, name, kind, matures_on, loan_rate_milli, loan_payment_cents, loan_payee, loan_balloon_cents "
-                 "FROM accounts WHERE id = ?", (account_id,))
+    acc = db.one("SELECT id, name, kind, matures_on, loan_rate_milli, loan_payment_cents, loan_payee, loan_balloon_cents, "
+                 "loan_amount_cents, loan_start, loan_down_cents FROM accounts WHERE id = ?", (account_id,))
     if not acc:
         raise LoanError(404, "Konto nicht gefunden.")
     if acc["kind"] != "kredit":
@@ -209,6 +238,11 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
         raise LoanError(400, "Die Sondertilgung ist ungültig.")
     entries = db.query("SELECT value_cents, on_date FROM valuations WHERE account_id = ? AND on_date <= ? ORDER BY on_date",
                        (account_id, today.isoformat()))
+    # Kreditbetrag und Beginn laut Vertrag zählen wie eine eingetragene Restschuld am ersten Tag. Ohne eigenen Eintrag
+    # rechnet Kassensturz von dort bis heute weiter; ein späterer Eintrag gilt, weil er genauer ist.
+    contract = bool(acc["loan_amount_cents"] and acc["loan_start"] and acc["loan_start"] <= today.isoformat())
+    if contract and (not entries or entries[0]["on_date"] > acc["loan_start"]):
+        entries = [{"value_cents": -acc["loan_amount_cents"], "on_date": acc["loan_start"]}, *entries]
     last = entries[-1] if entries else None
     out = {"account_id": acc["id"], "name": acc["name"], "matures_on": acc["matures_on"], "rate_milli": acc["loan_rate_milli"],
            "payment_cents": acc["loan_payment_cents"], "entered_cents": abs(last["value_cents"]) if last else None,
@@ -221,6 +255,11 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
            "payee": acc["loan_payee"], "payment_from_bookings": False,
            # Ballonkredit: Schlussrate laut Vertrag (balloon_contract_cents), fällig am Laufzeitende.
            "balloon": bool(acc["loan_balloon_cents"]), "balloon_contract_cents": acc["loan_balloon_cents"],
+           "loan_amount_cents": acc["loan_amount_cents"], "loan_start": acc["loan_start"],
+           "loan_down_cents": acc["loan_down_cents"],
+           # Laufzeit laut Vertrag in Monaten (Beginn bis Laufzeitende) und wie viele davon um sind.
+           "term_months": _months_between(acc["loan_start"], acc["matures_on"]),
+           "elapsed_months": _months_between(acc["loan_start"], today.isoformat()),
            "ready": False, "missing": []}
     payment = acc["loan_payment_cents"]
     if not payment and acc["loan_payee"]:
@@ -297,12 +336,15 @@ def summary(db: Database, payments_db: Database, today: date | None = None) -> d
         plan = overview(db, account_id, today=today, payments_db=payments_db)
         booked_info = plan.get("booked") or {}
         rest = plan["today_cents"] if plan["ready"] else plan["entered_cents"]
-        start = plan["start_cents"]
+        start = plan["loan_amount_cents"] or plan["start_cents"]
         items.append({
             "id": plan["account_id"], "name": plan["name"], "ready": plan["ready"], "missing": plan["missing"],
             "rest_cents": rest, "estimated": bool(plan.get("months_since_entry")),
             "entered_cents": plan["entered_cents"], "entered_on": plan["entered_on"],
-            "start_cents": start, "start_on": plan["start_on"],
+            "start_cents": start, "start_on": plan["loan_start"] if plan["loan_amount_cents"] else plan["start_on"],
+            "loan_amount_cents": plan["loan_amount_cents"], "loan_start": plan["loan_start"],
+            "loan_down_cents": plan["loan_down_cents"], "term_months": plan["term_months"],
+            "elapsed_months": plan["elapsed_months"],
             "paid_off_cents": max(0, start - rest) if start is not None and rest is not None else None,
             "rate_milli": plan["rate_milli"], "payment_cents": plan["payment_cents"],
             "covers_interest": plan.get("covers_interest"), "months": plan.get("months"),
