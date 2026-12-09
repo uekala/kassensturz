@@ -48,6 +48,19 @@ Alles Weitere, vom Bankabruf über den Haushalt bis zu den Sensoren, steht in de
   sowie CAMT.052/.053 und MT940.
 - **Umstieg von Finanzguru:** Der Excel-Export bringt Historie und Kategorien mit.
 
+**Welcher Weg für welche Bank?** Hat deine Bank FinTS, nimm FinTS. Hat sie keins, nimm Open Banking. Über
+*Bank verbinden → FinTS* klappt eine Bank ohne FinTS nie, egal welche Zugangsdaten du einträgst.
+
+| Bank | Weg | Was du brauchst |
+|---|---|---|
+| Sparkasse, Volksbank, ING, DKB, comdirect, 1822direkt | FinTS | Anmeldename und PIN aus dem Online-Banking, Produkt-ID, TAN-App |
+| C24 Bank | Open Banking | Telefonnummer aus der C24-App und C24-PIN, Bestätigung in der C24-App; Konten vorher bei Enable Banking verknüpfen |
+| N26, Revolut, PayPal | Open Banking | Zugangsdaten der Bank bzw. von PayPal, Freigabe in deren App |
+| Advanzia (gebührenfrei.de) | Datei-Import | PDF-Monatsabrechnung aus dem Portal |
+
+Open Banking braucht einmalig eine kostenlose App bei Enable Banking; die Schritte stehen in der
+[Anleitung](kassensturz/DOCS.md#bankabruf-per-open-banking).
+
 ## Was anders ist als bei den bekannten Finanz-Apps
 
 - **Lokal:** Die Daten bleiben auf deinem Home-Assistant-Gerät. Niemand außer dir sieht deine Umsätze.
