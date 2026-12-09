@@ -522,6 +522,11 @@ Anzahlung und das Laufzeitende ein. Ohne eingetragene Restschuld rechnet Kassens
 eingetragene Restschuld gilt weiter, weil sie genauer ist. Der Balken „getilgt“ misst sich am Kreditbetrag, und der Plan
 nennt die Laufzeit laut Vertrag und wie viel davon um ist.
 
+**Kreditbeginn aus der ersten Rate** (App 0.3.71, Kassensturz 0.3.122): Ist die Rate mit einem Empfänger verknüpft,
+aber kein Kreditbeginn eingetragen, schlägt der Tilgungsplan die erste gefundene Abbuchung an ihn als Beginn vor. Liegt
+sie am Anfang der Buchungen ihres Kontos, reichen die Daten wohl nicht bis zum echten Beginn zurück; dann steht ein
+Hinweis dabei, und der Beginn laut Vertrag ist besser.
+
 **Ballonkredit** (App 0.3.67, Kassensturz 0.3.118): Trag am Kredit die Schlussrate laut Vertrag und das Laufzeitende
 ein. Kassensturz rechnet die Monatsraten bis zum Laufzeitende und zeigt, was dann als Schlussrate offen ist; weicht das
 vom Vertrag ab, steht beides da. Eine Sondertilgung senkt die Schlussrate. Ein endfälliger Kredit (Rate deckt nur die
