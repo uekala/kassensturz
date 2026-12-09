@@ -263,4 +263,43 @@ void main() {
 
     expect(find.text('Du schuldest Ben'), findsOneWidget);
   });
+
+  testWidgets('accounts stand under their group with its sum and fold away', (
+    tester,
+  ) async {
+    final controller = (await tester.runAsync(() => _controller(_server())))!;
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      () => AnimatedBuilder(
+        animation: controller,
+        builder: (_, _) => ServerAccountsPage(controller: controller),
+      ),
+    );
+
+    expect(find.text('Alltag  1', findRichText: true), findsOneWidget);
+    expect(find.text('Depots  1', findRichText: true), findsOneWidget);
+    expect(find.text('Rücklagen  1', findRichText: true), findsNothing);
+    expect(find.text('15.000,00 €'), findsWidgets);
+    final alltag = tester.getTopLeft(
+      find.text('Alltag  1', findRichText: true),
+    );
+    final depots = tester.getTopLeft(
+      find.text('Depots  1', findRichText: true),
+    );
+    expect(alltag.dy, lessThan(depots.dy));
+    expect(
+      tester.getTopLeft(find.text('Erfundenes Giro')).dy,
+      lessThan(depots.dy),
+    );
+
+    await tester.tap(find.text('Depots  1', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Erfundenes Depot'), findsNothing);
+    expect(find.text('Erfundenes Giro'), findsOneWidget);
+
+    await tester.tap(find.text('Depots  1', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Erfundenes Depot'), findsOneWidget);
+  });
 }

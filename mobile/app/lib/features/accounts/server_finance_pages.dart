@@ -82,6 +82,53 @@ class ServerAccountsPage extends StatelessWidget {
     final open = household is Map ? household['balances'] : null;
     final owed = _maps(open).map(_owedLine).toList();
 
+    Widget panelFor(Map<String, dynamic> account) => _AccountPanel(
+      account: account,
+      showOwnership: split,
+      onTap: _accountTap(context, controller, account),
+      onEdit: controller.canManageAccounts && account['type'] != 'taschengeld'
+          ? () => showAccountEditSheet(
+              context,
+              controller: controller,
+              accountId: _integer(account['id']),
+              name: _string(account['name'], ''),
+              loan: account['type'] == 'kredit',
+              vehicle:
+                  account['type'] == 'fahrzeug' ||
+                  account['type'] == 'immobilie',
+              assetKind: _string(account['type'], ''),
+              assetDetails: account['asset_details'] is String
+                  ? account['asset_details'] as String
+                  : null,
+              loanAssetId: account['loan_asset_id'] is int
+                  ? account['loan_asset_id'] as int
+                  : null,
+              depreciationMilli: account['depreciation_milli'] is int
+                  ? account['depreciation_milli'] as int
+                  : null,
+            )
+          : null,
+    );
+
+    // Die Konten stehen unter denselben Gruppen wie in der Zeile unter dem
+    // Vermögen, jede mit ihrer Summe; Taschengeld kommt ans Ende.
+    final groups = <_Group>[
+      for (final entry in _groupLabels.entries)
+        _Group(
+          key: entry.key,
+          title: entry.value,
+          accounts: accounts
+              .where((a) => !_isPocket(a) && groupOf(a) == entry.key)
+              .toList(),
+          totalCents: sums[entry.key],
+        ),
+      _Group(
+        key: 'taschengeld',
+        title: 'Taschengeld',
+        accounts: accounts.where(_isPocket).toList(),
+      ),
+    ].where((g) => g.accounts.isNotEmpty).toList();
+
     return RefreshIndicator(
       onRefresh: controller.loadFinancialData,
       child: ListView(
@@ -184,36 +231,17 @@ class ServerAccountsPage extends StatelessWidget {
             )
           else if (accounts.isEmpty)
             const QuietMessage('Der Server liefert noch keine Konten.')
+          else if (controller.isReadOnly)
+            for (final account in accounts) panelFor(account)
           else
-            for (final account in accounts)
-              _AccountPanel(
-                account: account,
-                showOwnership: split,
-                onTap: _accountTap(context, controller, account),
-                onEdit:
-                    controller.canManageAccounts &&
-                        account['type'] != 'taschengeld'
-                    ? () => showAccountEditSheet(
-                        context,
-                        controller: controller,
-                        accountId: _integer(account['id']),
-                        name: _string(account['name'], ''),
-                        loan: account['type'] == 'kredit',
-                        vehicle:
-                            account['type'] == 'fahrzeug' ||
-                            account['type'] == 'immobilie',
-                        assetKind: _string(account['type'], ''),
-                        assetDetails: account['asset_details'] is String
-                            ? account['asset_details'] as String
-                            : null,
-                        loanAssetId: account['loan_asset_id'] is int
-                            ? account['loan_asset_id'] as int
-                            : null,
-                        depreciationMilli: account['depreciation_milli'] is int
-                            ? account['depreciation_milli'] as int
-                            : null,
-                      )
-                    : null,
+            for (final group in groups)
+              _AccountGroup(
+                key: PageStorageKey('kontengruppe-${group.key}'),
+                title: group.title,
+                totalCents: group.totalCents,
+                children: [
+                  for (final account in group.accounts) panelFor(account),
+                ],
               ),
           if (controller.financeError != null && data != null) ...[
             const SizedBox(height: 8),
@@ -293,6 +321,109 @@ const _valuesInHomeAssistant =
     'auch Werte für Depot, Festgeld, Immobilie und Kredit ein. Umsätze von '
     'Hand gehen nur auf Konten ohne Bankabruf; ein Konto für Bargeld legt '
     'die App über das Plus selbst an.';
+
+/// Konten einer Gruppe des Vermögens.
+class _Group {
+  const _Group({
+    required this.key,
+    required this.title,
+    required this.accounts,
+    this.totalCents,
+  });
+
+  final String key;
+  final String title;
+  final List<Map<String, dynamic>> accounts;
+
+  /// Summe der Konten mit bekanntem Stand; null, wenn sie nicht zählt.
+  final int? totalCents;
+}
+
+/// Überschrift einer Kontengruppe mit Summe; ein Tipp klappt sie zu und auf.
+class _AccountGroup extends StatefulWidget {
+  const _AccountGroup({
+    required this.title,
+    required this.children,
+    this.totalCents,
+    super.key,
+  });
+
+  final String title;
+  final int? totalCents;
+  final List<Widget> children;
+
+  @override
+  State<_AccountGroup> createState() => _AccountGroupState();
+}
+
+class _AccountGroupState extends State<_AccountGroup> {
+  late bool _open =
+      PageStorage.maybeOf(context)?.readState(context) as bool? ?? true;
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    PageStorage.maybeOf(context)?.writeState(context, _open);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final total = widget.totalCents;
+    final count = widget.children.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: InkWell(
+            onTap: _toggle,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 0, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        text: widget.title,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '  $count',
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (total != null)
+                    Text(
+                      formatEuro(total / 100),
+                      style: textTheme.titleSmall?.copyWith(
+                        color: total < 0 ? klar.warn : klar.mutedInk,
+                      ),
+                    ),
+                  Icon(
+                    _open
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    color: klar.mutedInk,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_open) ...widget.children,
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+}
 
 class _AccountPanel extends StatelessWidget {
   const _AccountPanel({
