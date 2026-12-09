@@ -107,15 +107,15 @@ export function relDay(iso) {
   if (days > 1 && days < 7) return `in ${days} Tagen`;
   return dShort(iso);
 }
-export const KIND_LABEL = { giro: "Girokonto", tagesgeld: "Tagesgeld", sparkonto: "Sparkonto", festgeld: "Festgeld", vl: "VL / Bausparen", depot: "Depot", immobilie: "Immobilie", kredit: "Kredit", kreditkarte: "Kreditkarte", paypal: "PayPal", bargeld: "Bargeld", taschengeld: "Taschengeld", sonstiges: "Sonstiges" };
+export const KIND_LABEL = { giro: "Girokonto", tagesgeld: "Tagesgeld", sparkonto: "Sparkonto", festgeld: "Festgeld", vl: "VL / Bausparen", depot: "Depot", immobilie: "Immobilie", fahrzeug: "Fahrzeug", kredit: "Kredit", kreditkarte: "Kreditkarte", paypal: "PayPal", bargeld: "Bargeld", taschengeld: "Taschengeld", sonstiges: "Sonstiges" };
 // Konten, deren Wert man einträgt statt Buchungen abzurufen.
 export const PCT = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
-export const VALUE_KINDS = new Set(["depot", "festgeld", "vl", "immobilie", "kredit"]);
+export const VALUE_KINDS = new Set(["depot", "festgeld", "vl", "immobilie", "fahrzeug", "kredit"]);
 export const SAVINGS_KINDS = new Set(["tagesgeld", "sparkonto", ...VALUE_KINDS]);
 export const MATURING_KINDS = new Set(["festgeld", "kredit"]);
 // Konten mit Sparrate: Der Wert wächst jeden Monat um die Einzahlung.
 export const SAVING_KINDS = new Set(["depot", "vl"]);
-export const GROUP_LABEL = { alltag: "Alltag", ruecklagen: "Rücklagen", depots: "Depots", immobilien: "Immobilien", kredite: "Kredite" };
+export const GROUP_LABEL = { alltag: "Alltag", ruecklagen: "Rücklagen", depots: "Depots", immobilien: "Immobilien", sachwerte: "Sachwerte", kredite: "Kredite" };
 
 export const ICON = {
   warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4m0 3v.01"/></svg>',

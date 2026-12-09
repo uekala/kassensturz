@@ -1,5 +1,13 @@
 # Änderungen der Mobile-App
 
+## 0.3.68
+
+- Fahrzeuge und andere Sachwerte: *Konten → Konto anlegen*, Art *Fahrzeug*, mit Wert heute und Wertverlust pro Jahr.
+  Der Wert sinkt dann jeden Monat von selbst; im Vermögen stehen Fahrzeuge unter *Sachwerte*. Wertverlust ändern unter
+  *Konto bearbeiten*, neuen Wert eintragen per Tipp aufs Konto.
+- Beim Anlegen von Depot, Festgeld, VL, Immobilie oder Fahrzeug lässt sich der heutige Wert gleich mit eintragen.
+- Braucht Kassensturz 0.3.119.
+
 ## 0.3.67
 
 - Kreditrate verknüpfen: Bei einer Abbuchung wählst du unter *Rate für Kredit* den Kredit. Ab dann zählt jede

@@ -160,7 +160,8 @@ def push_sensors(summary: dict) -> int:
         g = worth["groups"]
         n += _sensor("vermoegen", worth["total_cents"], "Kassensturz Vermögen", "mdi:scale-balance",
                      {"alltag": _euro(g["alltag"]), "ruecklagen": _euro(g["ruecklagen"]), "depots": _euro(g["depots"]),
-                      "immobilien": _euro(g["immobilien"]), "kredite": _euro(g["kredite"])}, stats=True)
+                      "immobilien": _euro(g["immobilien"]),
+                      "sachwerte": _euro(g["sachwerte"]), "kredite": _euro(g["kredite"])}, stats=True)
         n += _sensor("ersparnisse", g["ruecklagen"] + g["depots"], "Kassensturz Ersparnisse", "mdi:piggy-bank-outline",
                      {"ruecklagen": _euro(g["ruecklagen"]), "depots": _euro(g["depots"])}, stats=True)
         n += _sensor("schulden", -g["kredite"], "Kassensturz Schulden", "mdi:hand-coin-outline",

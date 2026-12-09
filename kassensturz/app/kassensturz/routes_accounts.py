@@ -5,7 +5,7 @@ from datetime import date
 
 from fastapi import APIRouter, Body
 
-from . import allowance, audit, categorize, household, ledger, loans, sharing, sparrate
+from . import allowance, audit, categorize, household, ledger, loans, sharing, sparrate, wertverlust
 from .db import get_db, now_iso
 from .routes_transactions import _note_tx
 from .util import euro
@@ -17,7 +17,7 @@ router = APIRouter()
 
 ACCOUNT_FIELDS = ("name", "kind", "iban", "bank", "settlement_pattern", "in_forecast", "archived", "sort", "matures_on",
                   "owner_person_id", "allowance_cents", "allowance_interval", "loan_rate_milli", "loan_payment_cents",
-                  "loan_balloon_cents", "saving_cents", "saving_next")
+                  "loan_balloon_cents", "depreciation_milli", "saving_cents", "saving_next")
 
 
 def _clean_account(data: dict) -> dict:
@@ -46,8 +46,8 @@ def _clean_account(data: dict) -> dict:
 def _allowance_rules(existing: dict | None, data: dict) -> dict:
     """Taschengeld und Sparrate: Angaben, die nur zu bestimmten Kontoarten gehören."""
     try:
-        return sparrate.rules(existing, allowance.rules(get_db(), existing, data))
-    except (allowance.AllowanceError, sparrate.SavingError) as error:
+        return wertverlust.rules(existing, sparrate.rules(existing, allowance.rules(get_db(), existing, data)))
+    except (allowance.AllowanceError, sparrate.SavingError, wertverlust.DepreciationError) as error:
         _err(400, str(error))
 
 

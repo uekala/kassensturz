@@ -252,10 +252,10 @@ Das Konto erkennt Kassensturz an der IBAN in der Datei, an einer früheren Zuord
 (PayPal, Amex, N26 …), wenn es genau ein passendes Konto gibt. Kann es nicht zuordnen, bleibt die Datei liegen und erscheint
 unter *Konten → Eingangsordner* mit dem Knopf *Zuordnen*. Ab dann geht dasselbe Format ohne Rückfrage.
 
-## Vermögen: Depot, Festgeld, VL, Immobilie, Kredit
+## Vermögen: Depot, Festgeld, VL, Immobilie, Fahrzeug, Kredit
 
 Was Vermögen ist, aber keine abrufbaren Umsätze hat, legst du unter *Konten → Konto ohne Import anlegen* mit der passenden
-Art an: Depot, Festgeld, VL / Bausparen, Immobilie oder Kredit. Statt Buchungen trägst du über *Wert eintragen* den aktuellen
+Art an: Depot, Festgeld, VL / Bausparen, Immobilie, Fahrzeug oder Kredit. Statt Buchungen trägst du über *Wert eintragen* den aktuellen
 Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung seit dem vorherigen Wert.
 
 - **Kredit:** Du trägst die Restschuld ein, zum Beispiel vom Jahreskontoauszug. Sie zählt im Vermögen als Minus. Die
@@ -266,11 +266,15 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
   nächsten Monats. Das zählt die Einzahlungen, nicht den Kurs: Trag ab und zu den echten Wert ein, die nächste Einzahlung
   kommt obendrauf. Die Abbuchung des Sparplans bleibt auf dem Girokonto ein Vertrag, die VL zahlt der Arbeitgeber
   direkt; Kontostand und Prognose ändert die Sparrate nicht.
+- **Fahrzeug** (ab 0.3.119, auch für andere Sachwerte): Trag den heutigen Wert ein und auf Wunsch einen *Wertverlust in %
+  pro Jahr*, etwa 15 %. Der Wert sinkt dann jeden Monat am Tag des letzten Eintrags um ein Zwölftel davon (nach einem Jahr
+  fehlen genau die 15 %), und jeder Schritt steht im Verlauf. Ein neu eingetragener Wert gilt, ab dann geht es von ihm aus
+  weiter. In der App legst du ein Fahrzeug unter *Konten → Konto anlegen* mit Wert und Wertverlust an.
 - **Festgeld und Kredit** haben ein Datum für Fälligkeit bzw. Laufzeitende. 30 Tage vorher erscheint ein Hinweis.
 - **Sparkonto** verhält sich wie Tagesgeld und kann Umsätze haben.
 
 Alle diese Konten zählen zum Vermögen, aber nicht zu „frei verfügbar“ und zur Prognose. Die Kontenseite teilt das Vermögen
-in Alltag, Rücklagen, Depots, Immobilien und Kredite und zeigt den Verlauf der letzten Monate. Einzelne Wertpapiere und
+in Alltag, Rücklagen, Depots, Immobilien, Sachwerte und Kredite und zeigt den Verlauf der letzten Monate. Einzelne Wertpapiere und
 Kurse kennt Kassensturz nicht; für Kredite gibt es einen Tilgungsplan (siehe *Kredite mit Tilgungsplan*).
 
 ## Haushalt: zu zweit oder als Familie

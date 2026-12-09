@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.119
+
+- Neue Kontoart *Fahrzeug* für Autos und andere Sachwerte: Wert von Hand eintragen, optional mit Wertverlust in % pro
+  Jahr (`depreciation_milli`). Der Wert sinkt jeden Monat um ein Zwölftel davon und steht im Verlauf; ein neu
+  eingetragener Wert gilt. Fahrzeuge zählen im Vermögen zur neuen Gruppe *Sachwerte* (auch im Sensor
+  `sensor.kassensturz_vermoegen`, Attribut `sachwerte`). App: Kontoart `fahrzeug` anlegbar, `depreciation_milli` über
+  `PATCH /api/v1/accounts/{id}` und in der Übersicht. Neue Spalte `accounts.depreciation_milli` (Datenbank-Version 18).
+
 ## 0.3.118
 
 - Kredit mit seiner Rate verknüpfen: Am Kredit lässt sich der Empfänger der Rate speichern

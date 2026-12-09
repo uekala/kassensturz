@@ -126,7 +126,7 @@ def known_settlement(name: str | None, kind: str | None = None) -> tuple[str, bo
     Gibt (Text, ist Kreditkarte) zurück. Rücklagen und Anlagen bekommen keinen: Ein Tagesgeld bei
     derselben Bank ist keine Karte."""
     text = norm(name)
-    if not text or kind in ("tagesgeld", "sparkonto", "depot", "festgeld", "vl", "immobilie", "kredit", "taschengeld", "bargeld"):
+    if not text or kind in ("tagesgeld", "sparkonto", "depot", "festgeld", "vl", "immobilie", "fahrzeug", "kredit", "taschengeld", "bargeld"):
         return None
     if "tagesgeld" in text or "sparkonto" in text:
         return None
