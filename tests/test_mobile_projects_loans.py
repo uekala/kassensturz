@@ -232,3 +232,25 @@ def test_loan_from_contract_without_entered_rest(db, monkeypatch):
         assert item["rest_cents"] == 1_750_000 and item["paid_off_cents"] == 650_000
         for bad in ({"loan_start": "gestern"}, {"loan_amount_cents": -5}, {"loan_down_cents": "viel"}):
             assert client.patch(f"/api/v1/accounts/{loan}", headers=anna, json=bad).status_code == 400
+
+
+def test_first_linked_rate_is_offered_as_loan_start(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    loan = db.insert("accounts", {"name": "KS-Motorradkredit", "kind": "kredit", "loan_rate_milli": 0})
+    ledger.record_valuation(db, loan, -500_000, add_months(date.today(), -1).isoformat())
+    old = db.insert("accounts", {"name": "KS-Altkonto", "kind": "giro"})
+    book(db, old, "2024-01-02", -1000, "KS-Bäcker")
+    book(db, old, "2024-05-15", -20000, "KS-Motorradbank")
+    late = book(db, old, add_months(date.today(), -1).isoformat(), -20000, "KS-Motorradbank")
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        plan = client.put(f"/api/v1/accounts/{loan}/loan/payee", headers=anna, json={"transaction_id": late}).json()
+        # Die erste Rate liegt Monate nach der ersten Buchung des Kontos: ein echter Beginn.
+        assert plan["start_hint"] == {"date": "2024-05-15", "older": False}
+        # Am Anfang der Daten ist der Kredit wohl älter.
+        db.execute("UPDATE transactions SET booking_date = '2024-05-01' WHERE counterparty = 'KS-Bäcker'")
+        plan = client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
+        assert plan["start_hint"] == {"date": "2024-05-15", "older": True}
+        # Mit eingetragenem Beginn gibt es keinen Vorschlag mehr.
+        db.execute("UPDATE accounts SET loan_start = '2024-05-01' WHERE id = ?", (loan,))
+        assert "start_hint" not in client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()

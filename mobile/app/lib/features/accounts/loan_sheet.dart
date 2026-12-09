@@ -150,6 +150,26 @@ String? contractText(Map<String, dynamic> plan) {
   ].join(', ');
 }
 
+/// Vorschlag für den Kreditbeginn aus der ersten verknüpften Rate, etwa
+/// „Erste Rate am 01.03.2024 gefunden.“; null ohne Vorschlag.
+String? startHintText(Map<String, dynamic> plan) {
+  final hint = plan['start_hint'];
+  if (hint is! Map || hint['date'] is! String) return null;
+  final found =
+      'Erste Rate am ${_dayMonthYear(hint['date'] as String)} gefunden.';
+  if (hint['older'] == true) {
+    return '$found Deine Buchungen reichen nicht weiter zurück, der Kredit '
+        'läuft wahrscheinlich schon länger.';
+  }
+  return found;
+}
+
+String _dayMonthYear(String value) {
+  final parts = value.split('-');
+  if (parts.length != 3) return value;
+  return '${parts[2]}.${parts[1]}.${parts[0]}';
+}
+
 /// Laufzeit laut Vertrag und wie viel davon um ist; null ohne Beginn und Ende.
 String? termText(Map<String, dynamic> plan) {
   final term = plan['term_months'];
@@ -335,15 +355,52 @@ class _LoanSheetState extends State<LoanSheet> {
         ),
       );
     }
-    return Row(
+    final hint = startHintText(plan);
+    final hintDate = plan['start_hint'] is Map
+        ? (plan['start_hint'] as Map)['date']
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: _Fact('Rate geht an', payee)),
-        TextButton(
-          onPressed: _busy ? null : _unlink,
-          child: const Text('Lösen'),
+        Row(
+          children: [
+            Expanded(child: _Fact('Rate geht an', payee)),
+            TextButton(
+              onPressed: _busy ? null : _unlink,
+              child: const Text('Lösen'),
+            ),
+          ],
         ),
+        if (hint != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              children: [
+                Expanded(child: Text(hint, style: textTheme.bodySmall)),
+                if (_canEditTerms && hintDate is String)
+                  TextButton(
+                    onPressed: _busy ? null : () => _takeStart(hintDate),
+                    child: const Text('Als Beginn übernehmen'),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
+  }
+
+  /// Trägt die erste gefundene Rate als Kreditbeginn ein.
+  Future<void> _takeStart(String on) async {
+    setState(() => _busy = true);
+    final error = await widget.controller.updateAccount(widget.accountId, {
+      'loan_start': on,
+    });
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    if (error == null) await _load();
   }
 
   Future<void> _unlink() async {
