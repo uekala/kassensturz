@@ -21,6 +21,8 @@ MAX_RATE_MILLI = 30_000
 MAX_CENTS = 1_000_000_000
 # Länger rechnet der Plan nicht; wer dann noch nicht fertig ist, tilgt zu wenig.
 MAX_MONTHS = 720
+# So viele Punkte des Tilgungsverlaufs gehen an die App.
+HISTORY_POINTS = 60
 
 
 class LoanError(ValueError):
@@ -147,11 +149,18 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
         raise LoanError(409, "Einen Tilgungsplan gibt es nur für Kredite.")
     if isinstance(extra_cents, bool) or not isinstance(extra_cents, int) or not 0 <= extra_cents <= MAX_CENTS:
         raise LoanError(400, "Die Sondertilgung ist ungültig.")
-    last = db.one("SELECT value_cents, on_date FROM valuations WHERE account_id = ? AND on_date <= ? ORDER BY on_date DESC LIMIT 1",
-                  (account_id, today.isoformat()))
+    entries = db.query("SELECT value_cents, on_date FROM valuations WHERE account_id = ? AND on_date <= ? ORDER BY on_date",
+                       (account_id, today.isoformat()))
+    last = entries[-1] if entries else None
     out = {"account_id": acc["id"], "name": acc["name"], "matures_on": acc["matures_on"], "rate_milli": acc["loan_rate_milli"],
            "payment_cents": acc["loan_payment_cents"], "entered_cents": abs(last["value_cents"]) if last else None,
-           "entered_on": last["on_date"] if last else None, "ready": False, "missing": []}
+           "entered_on": last["on_date"] if last else None,
+           # Die erste eingetragene Restschuld: Daran misst die App, wie viel schon getilgt ist.
+           "start_cents": abs(entries[0]["value_cents"]) if entries else None,
+           "start_on": entries[0]["on_date"] if entries else None,
+           # Tilgungsverlauf: jede eingetragene Restschuld (die letzten 60).
+           "history": [{"date": e["on_date"], "rest_cents": abs(e["value_cents"])} for e in entries[-HISTORY_POINTS:]],
+           "ready": False, "missing": []}
     if acc["loan_rate_milli"] is None:
         out["missing"].append("rate")
     if not acc["loan_payment_cents"]:
@@ -163,12 +172,15 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
     rate, payment = acc["loan_rate_milli"], acc["loan_payment_cents"]
     # Von der eingetragenen Restschuld in vollen Monaten bis heute weiterrechnen.
     start, rest = date.fromisoformat(last["on_date"]), abs(last["value_cents"])
-    elapsed = 0
+    elapsed, since = 0, []
     while rest > 0 and add_months(start, elapsed + 1) <= today:
         elapsed += 1
         rest = _step(rest, rate, payment)[2]
+        since.append({"date": add_months(start, elapsed).isoformat(), "rest_cents": rest})
     base = add_months(start, elapsed)
     out.update({"ready": True, "today_cents": rest, "months_since_entry": elapsed,
+                # Geschätzte Restschuld nach jeder Rate seit dem letzten Eintrag (höchstens 60 Monate).
+                "since_entry": since[-HISTORY_POINTS:],
                 "first_interest_cents": _interest(rest, rate),
                 "booked": booked(payments_db or db, start, elapsed, abs(last["value_cents"]), rate, payment, today)})
     if rest and payment <= _interest(rest, rate):
@@ -188,3 +200,38 @@ def overview(db: Database, account_id: int, extra_cents: int = 0, today: date | 
                         "interest_cents": faster["interest_cents"], "months_saved": plan["months"] - faster["months"],
                         "interest_saved_cents": plan["interest_cents"] - faster["interest_cents"]}
     return out
+
+
+def summary(db: Database, payments_db: Database, today: date | None = None) -> dict:
+    """Alle Kredite, die ``payments_db`` sieht, auf einen Blick: Restschuld heute, Rate, Ende, Fortschritt.
+
+    ``payments_db`` ist die Sicht der Person; ``db`` die ganze Datenbank für die Angaben am Konto."""
+    today = today or date.today()
+    ids = [r["id"] for r in payments_db.query(
+        "SELECT id FROM accounts WHERE kind = 'kredit' AND archived = 0 ORDER BY sort, id")]
+    items = []
+    for account_id in ids:
+        plan = overview(db, account_id, today=today, payments_db=payments_db)
+        booked_info = plan.get("booked") or {}
+        rest = plan["today_cents"] if plan["ready"] else plan["entered_cents"]
+        start = plan["start_cents"]
+        items.append({
+            "id": plan["account_id"], "name": plan["name"], "ready": plan["ready"], "missing": plan["missing"],
+            "rest_cents": rest, "estimated": bool(plan.get("months_since_entry")),
+            "entered_cents": plan["entered_cents"], "entered_on": plan["entered_on"],
+            "start_cents": start, "start_on": plan["start_on"],
+            "paid_off_cents": max(0, start - rest) if start is not None and rest is not None else None,
+            "rate_milli": plan["rate_milli"], "payment_cents": plan["payment_cents"],
+            "covers_interest": plan.get("covers_interest"), "months": plan.get("months"),
+            "end_date": plan.get("end_date"), "interest_cents": plan.get("interest_cents"),
+            "first_interest_cents": plan.get("first_interest_cents"),
+            "missing_rates": len(booked_info.get("missing") or []) if booked_info.get("count") else 0,
+        })
+    open_items = [i for i in items if i["rest_cents"]]
+    ends = [i["end_date"] for i in open_items if i["end_date"]]
+    return {"items": items,
+            "rest_cents": sum(i["rest_cents"] or 0 for i in items),
+            "payment_cents": sum(i["payment_cents"] or 0 for i in open_items),
+            "interest_cents": sum(i["interest_cents"] or 0 for i in items),
+            # Schuldenfrei erst, wenn jeder Kredit ein Ende hat.
+            "debt_free_on": max(ends) if ends and len(ends) == len(open_items) else None}

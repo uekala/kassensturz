@@ -1,6 +1,7 @@
 """App: Projekte und Tilgungsplan – nur erfundene Daten."""
 from datetime import date
 
+from kassensturz.util import add_months
 from test_household import pair
 from test_mobile_write import https_client, reset_mobile_guards
 
@@ -91,3 +92,45 @@ def test_booked_rates_on_the_phone_come_only_from_visible_accounts(db, monkeypat
         ben = pair(client, s["ben"], "Bens Handy")
         assert client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()["booked"]["count"] == 0
         assert client.get(f"/api/v1/accounts/{loan}/loan", headers=ben).json()["booked"]["count"] == 1
+
+
+def test_loan_list_shows_rest_progress_and_history(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    car = db.insert("accounts", {"name": "KS-Autokredit", "kind": "kredit", "loan_rate_milli": 3600, "loan_payment_cents": 100000})
+    start = add_months(date.today(), -3)
+    ledger.record_valuation(db, car, -2_000_000, add_months(date.today(), -14).isoformat())
+    ledger.record_valuation(db, car, -1_500_000, start.isoformat())
+    open_loan = db.insert("accounts", {"name": "KS-Ohne Rate", "kind": "kredit"})
+    ledger.record_valuation(db, open_loan, -50_000, date.today().isoformat())
+    db.insert("accounts", {"name": "KS-Bens Kredit", "kind": "kredit", "owner_person_id": s["ben"]})
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        data = client.get("/api/v1/loans", headers=anna).json()
+        assert [i["name"] for i in data["items"]] == ["KS-Autokredit", "KS-Ohne Rate"]
+        car_item, other = data["items"]
+        assert car_item["ready"] and car_item["estimated"] and car_item["start_cents"] == 2_000_000
+        assert 1_200_000 < car_item["rest_cents"] < 1_500_000
+        assert car_item["paid_off_cents"] == 2_000_000 - car_item["rest_cents"]
+        assert car_item["end_date"] and car_item["months"] > 0
+        assert other["ready"] is False and set(other["missing"]) == {"rate", "payment"} and other["rest_cents"] == 50_000
+        assert data["rest_cents"] == car_item["rest_cents"] + 50_000
+        # Ein Kredit ohne Ende: dann gibt es kein „schuldenfrei am“.
+        assert data["payment_cents"] == 100000 and data["debt_free_on"] is None
+        plan = client.get(f"/api/v1/accounts/{car}/loan", headers=anna).json()
+        assert [h["rest_cents"] for h in plan["history"]] == [2_000_000, 1_500_000]
+        assert len(plan["since_entry"]) == 3 and plan["since_entry"][-1]["rest_cents"] == plan["today_cents"]
+        ben = pair(client, s["ben"], "Bens Handy")
+        assert "KS-Bens Kredit" in [i["name"] for i in client.get("/api/v1/loans", headers=ben).json()["items"]]
+
+
+def test_loan_list_without_loans_and_debt_free_date(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        assert client.get("/api/v1/loans", headers=anna).json() == {
+            "items": [], "rest_cents": 0, "payment_cents": 0, "interest_cents": 0, "debt_free_on": None}
+        loan = db.insert("accounts", {"name": "KS-Klein", "kind": "kredit", "loan_rate_milli": 0, "loan_payment_cents": 10000})
+        ledger.record_valuation(db, loan, -30000, date.today().isoformat())
+        data = client.get("/api/v1/loans", headers=anna).json()
+        assert data["debt_free_on"] == add_months(date.today(), 3).isoformat()
+        assert client.get("/api/v1/loans").status_code == 401

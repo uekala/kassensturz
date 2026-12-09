@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.117
+
+- App: Alle Kredite auf einen Blick (`GET /api/v1/loans`, Fähigkeit `loans.list`): Restschuld heute, Monatsrate,
+  Enddatum, Zinsen bis zum Ende, was seit der ersten eingetragenen Restschuld getilgt ist und ob eine Rate fehlt.
+- Der Tilgungsplan eines Kredits liefert jetzt auch den Verlauf: jede eingetragene Restschuld (`history`) und die
+  geschätzte Restschuld nach jeder Rate seit dem letzten Eintrag (`since_entry`).
+
 ## 0.3.116
 
 - Sicherheit im eigenständigen Betrieb (Docker, Unraid): Ohne `KASSENSTURZ_WEB_PASSWORD` lehnt Kassensturz jetzt
