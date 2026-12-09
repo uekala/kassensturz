@@ -32,6 +32,9 @@ Future<void> showAccountEditSheet(
   bool loan = false,
   bool vehicle = false,
   int? depreciationMilli,
+  String? assetKind,
+  String? assetDetails,
+  int? loanAssetId,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -45,6 +48,9 @@ Future<void> showAccountEditSheet(
       loan: loan,
       vehicle: vehicle,
       depreciationMilli: depreciationMilli,
+      assetKind: assetKind,
+      assetDetails: assetDetails,
+      loanAssetId: loanAssetId,
     ),
   ),
 );
@@ -57,6 +63,9 @@ class AccountEditSheet extends StatefulWidget {
     this.loan = false,
     this.vehicle = false,
     this.depreciationMilli,
+    this.assetKind,
+    this.assetDetails,
+    this.loanAssetId,
     super.key,
   });
 
@@ -69,9 +78,15 @@ class AccountEditSheet extends StatefulWidget {
   /// Ein Kredit hat zusätzlich Sollzins und Monatsrate.
   final bool loan;
 
-  /// Ein Fahrzeug hat einen Wertverlust pro Jahr ([depreciationMilli]).
+  /// Ein Sachwert (Fahrzeug, Immobilie: [assetKind]) hat eine Wertentwicklung
+  /// pro Jahr ([depreciationMilli]) und eine Beschreibung für die Schätzung.
   final bool vehicle;
   final int? depreciationMilli;
+  final String? assetKind;
+  final String? assetDetails;
+
+  /// Bei einem Kredit: der Sachwert dahinter.
+  final int? loanAssetId;
 
   @override
   State<AccountEditSheet> createState() => _AccountEditSheetState();
@@ -87,6 +102,8 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   final _down = TextEditingController();
   DateTime? _start;
   late final TextEditingController _loss;
+  late final TextEditingController _details;
+  int? _assetId;
   DateTime? _end;
   String _kind = 'giro';
   bool _saving = false;
@@ -98,6 +115,8 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.name);
+    _details = TextEditingController(text: widget.assetDetails ?? '');
+    _assetId = widget.loanAssetId;
     final loss = widget.depreciationMilli;
     _loss = TextEditingController(
       text: loss == null ? '' : formatPercentMilli(loss),
@@ -114,17 +133,34 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     _amount.dispose();
     _down.dispose();
     _loss.dispose();
+    _details.dispose();
     super.dispose();
   }
 
   /// Wertverlust in Prozent als Tausendstel; null bei Unsinn. 0 heißt keiner.
-  static int? _lossMilli(String text) {
+  /// Bei einer Immobilie ist ein negativer Wert eine Wertsteigerung.
+  static int? _lossMilli(String text, String kind) {
     final value = double.tryParse(
-      text.trim().replaceAll('%', '').trim().replaceAll(',', '.'),
+      text
+          .trim()
+          .replaceAll('%', '')
+          .replaceAll('−', '-')
+          .trim()
+          .replaceAll(',', '.'),
     );
-    if (value == null || value < 0 || value > 50) return null;
+    final low = kind == 'immobilie' ? -20 : 0;
+    if (value == null || value < low || value > 50) return null;
     return (value * 1000).round();
   }
+
+  /// Fahrzeug oder Immobilie: beim Anlegen die gewählte Art, sonst die des Kontos.
+  String get _assetKind => _isNew ? _kind : (widget.assetKind ?? 'fahrzeug');
+
+  String get _lossError => _assetKind == 'immobilie'
+      ? 'Erlaubt sind −20 bis 50 %.'
+      : 'Der Wertverlust muss zwischen 0 und 50 liegen.';
+
+  static const _assetKinds = {'fahrzeug', 'immobilie'};
 
   static const _valueKinds = {
     'depot',
@@ -180,54 +216,27 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
           return;
         }
       }
-      if (_kind == 'fahrzeug' && _loss.text.trim().isNotEmpty) {
-        loss = _lossMilli(_loss.text);
+      if (_assetKinds.contains(_kind) && _loss.text.trim().isNotEmpty) {
+        loss = _lossMilli(_loss.text, _kind);
         if (loss == null) {
-          setState(
-            () => _error = 'Der Wertverlust muss zwischen 0 und 50 liegen.',
-          );
+          setState(() => _error = _lossError);
           return;
         }
       }
+      final details = _assetKinds.contains(_kind) ? _details.text.trim() : '';
       await _finish(
-        value == null && loss == null
+        value == null && loss == null && details.isEmpty
             ? widget.controller.createAccount(name, _kind)
             : widget.controller.createAccountWithValue(
                 name,
                 _kind,
                 valueCents: value,
                 depreciationMilli: loss,
+                assetDetails: details.isEmpty ? null : details,
               ),
         'Konto angelegt.',
       );
       return;
-    }
-    if (widget.vehicle) {
-      final text = _loss.text.trim();
-      final before = widget.depreciationMilli;
-      final loss = text.isEmpty ? 0 : _lossMilli(text);
-      if (loss == null) {
-        setState(
-          () => _error = 'Der Wertverlust muss zwischen 0 und 50 liegen.',
-        );
-        return;
-      }
-      if (loss != (before ?? 0)) {
-        final error = await widget.controller.updateAccount(id, {
-          'depreciation_milli': loss == 0 ? null : loss,
-          if (name != widget.name) 'name': name,
-        });
-        if (!mounted) return;
-        if (error != null) {
-          setState(() => _error = error);
-          return;
-        }
-        Navigator.of(context).pop();
-        ScaffoldMessenger.maybeOf(
-          context,
-        )?.showSnackBar(const SnackBar(content: Text('Gespeichert.')));
-        return;
-      }
     }
     final changes = <String, dynamic>{};
     if (name != widget.name) changes['name'] = name;
@@ -275,6 +284,24 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     if (widget.loan && _start != null) {
       changes['loan_start'] = formatIsoDate(_start!);
     }
+    if (widget.vehicle) {
+      final text = _loss.text.trim();
+      final loss = text.isEmpty ? 0 : _lossMilli(text, _assetKind);
+      if (loss == null) {
+        setState(() => _error = _lossError);
+        return;
+      }
+      if (loss != (widget.depreciationMilli ?? 0)) {
+        changes['depreciation_milli'] = loss == 0 ? null : loss;
+      }
+      final details = _details.text.trim();
+      if (details != (widget.assetDetails ?? '')) {
+        changes['asset_details'] = details.isEmpty ? null : details;
+      }
+    }
+    if (widget.loan && _assetId != widget.loanAssetId) {
+      changes['loan_asset_id'] = _assetId;
+    }
     if (changes.isEmpty) {
       Navigator.of(context).pop();
       return;
@@ -285,13 +312,44 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   Widget _lossField() => TextField(
     controller: _loss,
     enabled: !_saving,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    decoration: const InputDecoration(
+    keyboardType: const TextInputType.numberWithOptions(
+      decimal: true,
+      signed: true,
+    ),
+    decoration: InputDecoration(
       labelText: 'Wertverlust pro Jahr',
-      helperText: 'Der Wert sinkt jeden Monat ein Stück, z. B. 15 % im Jahr.',
+      helperText: _assetKind == 'immobilie'
+          ? 'Negativ für Wertsteigerung, z. B. −2 %.'
+          : 'Der Wert sinkt jeden Monat ein Stück, z. B. 15 % im Jahr.',
       suffixText: '%',
     ),
   );
+
+  Widget _detailsField() => TextField(
+    controller: _details,
+    enabled: !_saving,
+    maxLength: 300,
+    maxLines: 2,
+    minLines: 1,
+    decoration: InputDecoration(
+      labelText: 'Beschreibung für die Marktwert-Schätzung',
+      helperText: _assetKind == 'immobilie'
+          ? 'z. B. Wohnung, 80 m², Baujahr 1995, Krefeld'
+          : 'z. B. VW Golf 8, Baujahr 2022, 35.000 km',
+      counterText: '',
+    ),
+  );
+
+  /// Fahrzeuge und Immobilien, an denen ein Kredit hängen kann.
+  List<({int id, String name})> get _assetOptions {
+    final accounts = widget.controller.overviewData?['accounts'];
+    return [
+      if (accounts is List)
+        for (final a in accounts.whereType<Map>())
+          if (_assetKinds.contains(a['type']) && a['id'] is int)
+            (id: a['id'] as int, name: a['name']?.toString() ?? ''),
+    ];
+  }
 
   Future<void> _pickStart() async {
     final now = DateTime.now();
@@ -405,9 +463,11 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                   ),
                 ),
               ],
-              if (_kind == 'fahrzeug') ...[
+              if (_assetKinds.contains(_kind)) ...[
                 const SizedBox(height: 12),
                 _lossField(),
+                const SizedBox(height: 12),
+                _detailsField(),
               ],
               const SizedBox(height: 8),
               Text(
@@ -422,6 +482,29 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
             if (!_isNew && widget.vehicle) ...[
               const SizedBox(height: 12),
               _lossField(),
+              const SizedBox(height: 12),
+              _detailsField(),
+            ],
+            if (!_isNew && widget.loan && _assetOptions.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                initialValue: _assetId ?? 0,
+                decoration: const InputDecoration(
+                  labelText: 'Sachwert dahinter',
+                ),
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('Keiner')),
+                  for (final option in _assetOptions)
+                    DropdownMenuItem(
+                      value: option.id,
+                      child: Text(option.name),
+                    ),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) =>
+                          setState(() => _assetId = value == 0 ? null : value),
+              ),
             ],
             if (!_isNew && widget.loan) ...[
               const SizedBox(height: 12),

@@ -160,6 +160,25 @@ String? termText(Map<String, dynamic> plan) {
       '(${(elapsed / term * 100).round()} %)';
 }
 
+/// Der Sachwert hinter dem Kredit: Wert heute und geschätzt am Kreditende,
+/// bei einem Ballonkredit verglichen mit der Schlussrate; null ohne Sachwert.
+String? assetText(Map<String, dynamic> plan) {
+  final asset = plan['asset'];
+  if (asset is! Map) return null;
+  final name = asset['name']?.toString() ?? 'Sachwert';
+  final value = asset['value_cents'];
+  final end = asset['end_value_cents'];
+  final balloon = plan['balloon_cents'];
+  return [
+    value is int ? '$name, heute ${formatEuro(value / 100)}' : name,
+    if (end is int) 'am Kreditende geschätzt ${formatEuro(end / 100)}',
+    if (end is int && balloon is int)
+      end >= balloon
+          ? 'deckt die Schlussrate'
+          : 'deckt die Schlussrate nicht (${formatEuro((balloon - end) / 100)} fehlen)',
+  ].join(', ');
+}
+
 /// Die Schlussrate eines Ballonkredits mit Fälligkeit, dazu der Wert laut
 /// Vertrag, wenn er abweicht.
 String balloonText(Map<String, dynamic> plan) {
@@ -297,6 +316,7 @@ class _LoanSheetState extends State<LoanSheet> {
   List<Widget> _contractFacts(Map<String, dynamic> plan) => [
     if (contractText(plan) case final String text) _Fact('Kredit', text),
     if (termText(plan) case final String text) _Fact('Laufzeit', text),
+    if (assetText(plan) case final String text) _Fact('Gegenwert', text),
   ];
 
   /// Mit wem die Rate verknüpft ist, mit Knopf zum Lösen; ohne Verknüpfung ein Tipp.

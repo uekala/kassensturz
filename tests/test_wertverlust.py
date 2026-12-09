@@ -34,10 +34,12 @@ def test_a_new_value_counts_and_others_are_left_alone(db):
     assert wertverlust.apply(db, today=date(2026, 4, 19)) == 0
     assert wertverlust.apply(db, today=date(2026, 4, 20)) == 1
     assert ledger.valuations(db, acc)[-1]["value_cents"] == round(1_500_000 * wertverlust.monthly_factor(15_000))
-    house = car(db, kind="immobilie")
+    house = car(db, kind="immobilie", milli=-2000)
     none = car(db, milli=None)
-    wertverlust.apply(db, today=date(2027, 1, 1))
-    assert len(ledger.valuations(db, house)) == 1 and len(ledger.valuations(db, none)) == 1
+    wertverlust.apply(db, today=date(2027, 1, 15))
+    assert len(ledger.valuations(db, none)) == 1
+    # Eine Immobilie mit −2 % gewinnt im Jahr 2 %.
+    assert abs(ledger.valuations(db, house)[-1]["value_cents"] - 2_040_000) <= 12
 
 
 def test_long_pause_catches_up_at_most_two_years(db):
@@ -55,7 +57,7 @@ def test_vehicle_counts_as_tangible_asset(client, db):
     assert services.net_worth([acc])["groups"]["sachwerte"] == 1_800_000
     assert client.post("/api/accounts", json={"name": "KS-Zu viel", "kind": "fahrzeug", "depreciation_milli": 60_000}).status_code == 400
     # Andere Kontoarten verlieren keinen Wert.
-    other = client.post("/api/accounts", json={"name": "KS-Haus", "kind": "immobilie", "depreciation_milli": 2000}).json()["id"]
+    other = client.post("/api/accounts", json={"name": "KS-Tagesgeld", "kind": "tagesgeld", "depreciation_milli": 2000}).json()["id"]
     assert db.scalar("SELECT depreciation_milli FROM accounts WHERE id = ?", (other,)) is None
 
 
@@ -70,8 +72,40 @@ def test_vehicle_from_the_phone(db, monkeypatch):
         assert client.put(f"/api/v1/accounts/{aid}/value", headers=phone, json={"value_cents": 2_400_000}).status_code == 200
         assert client.patch(f"/api/v1/accounts/{aid}", headers=phone, json={"depreciation_milli": 15_000}).status_code == 200
         assert client.patch(f"/api/v1/accounts/{aid}", headers=phone, json={"depreciation_milli": 99_000}).status_code == 400
+        assert client.patch(f"/api/v1/accounts/{aid}", headers=phone, json={"depreciation_milli": -30_000}).status_code == 400
         overview = client.get("/api/v1/overview", headers=phone).json()
         item = next(a for a in overview["accounts"] if a["id"] == aid)
         assert item["group"] == "sachwerte" and item["depreciation_milli"] == 15_000 and item["value_editable"]
         giro = client.post("/api/v1/accounts", headers=phone, json={"name": "KS-Giro", "kind": "giro"}).json()["account"]["id"]
         assert client.patch(f"/api/v1/accounts/{giro}", headers=phone, json={"depreciation_milli": 15_000}).status_code == 400
+
+
+def test_market_estimate_from_home_assistant(db, monkeypatch):
+    from kassensturz import marktwert
+
+    reset_mobile_guards(monkeypatch)
+    anna = household.create_person(db, {"name": "Anna"})["id"]
+    vehicle = car(db, value=2_400_000, on="2026-01-01")
+    giro = db.insert("accounts", {"name": "KS-Giro", "kind": "giro"})
+    with https_client() as client:
+        phone = pair(client, anna, "Annas Handy")
+        loan = client.post("/api/v1/accounts", headers=phone, json={"name": "KS-Autokredit", "kind": "kredit"}).json()["account"]["id"]
+        url = f"/api/v1/accounts/{loan}"
+        assert client.patch(url, headers=phone, json={"loan_asset_id": vehicle, "matures_on": "2029-12-31"}).status_code == 200
+        assert client.patch(url, headers=phone, json={"loan_asset_id": giro}).status_code == 400
+        assert client.patch(f"/api/v1/accounts/{vehicle}", headers=phone,
+                            json={"asset_details": "  Erfundener Kombi,  Baujahr 2022, 35.000 km "}).status_code == 200
+        assert client.patch(f"/api/v1/accounts/{giro}", headers=phone, json={"asset_details": "x"}).status_code == 400
+        described = marktwert.describe(db)
+        assert described == [{"id": vehicle, "name": "KS-Auto", "art": "fahrzeug", "angaben": "Erfundener Kombi, Baujahr 2022, 35.000 km",
+                              "wert": 24000.0, "stand": "2026-01-01", "geschaetzt_am": None, "kredit": "KS-Autokredit",
+                              "kreditende": "2029-12-31", "wert_kreditende": None}]
+        # Unlesbares wird übersprungen, fremde Konten und Kredite bleiben unberührt.
+        raw = f"{vehicle}:1950000:1200000; {giro}:5; kaputt; {loan}:100"
+        assert marktwert.pull(db, {"state": raw}) == 1
+        assert marktwert.pull(db, {"state": raw}) == 0
+        assert db.one("SELECT balance_cents, asset_end_cents, estimate_on FROM accounts WHERE id = ?", (vehicle,)) == {
+            "balance_cents": 1_950_000, "asset_end_cents": 1_200_000, "estimate_on": date.today().isoformat()}
+        plan = client.get(f"{url}/loan", headers=phone).json()
+        assert plan["asset"]["name"] == "KS-Auto" and plan["asset"]["end_value_cents"] == 1_200_000
+    assert marktwert.parse("1:2:3;4:5;x:1;6:-1") == [(1, 2, 3), (4, 5, None)]

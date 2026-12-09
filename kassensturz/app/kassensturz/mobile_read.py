@@ -210,6 +210,9 @@ def serialize_overview(
                 "matures_on": account.get("matures_on"),
                 # Fahrzeug: Wertverlust in Tausendstel Prozent pro Jahr, sonst null
                 "depreciation_milli": account.get("depreciation_milli"),
+                # Sachwert: Beschreibung für die Schätzung; Kredit: Sachwert dahinter
+                "asset_details": account.get("asset_details"),
+                "loan_asset_id": account.get("loan_asset_id"),
                 "previous_value_cents": None
                 if account.get("value_prev_cents") is None
                 else int(account["value_prev_cents"]),

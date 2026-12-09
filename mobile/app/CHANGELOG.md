@@ -1,5 +1,13 @@
 # Änderungen der Mobile-App
 
+## 0.3.70
+
+- Sachwert am Kredit: Unter *Konto bearbeiten* wählst du beim Kredit das Fahrzeug oder die Immobilie dahinter. Der
+  Tilgungsplan zeigt dann den Gegenwert heute und am Kreditende, beim Ballonkredit auch, ob er die Schlussrate deckt.
+- Fahrzeug und Immobilie: Beschreibung für die Marktwert-Schätzung (Modell, Baujahr, Kilometer oder Lage, Fläche).
+  Immobilien können eine Wertsteigerung pro Jahr haben (negativer Wert, etwa −2 %).
+- Braucht Kassensturz 0.3.121.
+
 ## 0.3.69
 
 - Kredit anlegen mit den Zahlen aus dem Vertrag: Kreditbetrag, Kreditbeginn, Anzahlung, Laufzeitende. Die heutige
