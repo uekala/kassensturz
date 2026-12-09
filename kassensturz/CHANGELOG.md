@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.122
+
+- Tilgungsplan: Ist eine Rate verknüpft, aber kein Kreditbeginn eingetragen, nennt der Plan die erste gefundene
+  Abbuchung an den Empfänger als Vorschlag (`start_hint`). Liegt sie am Anfang der Buchungen ihres Kontos, steht dabei,
+  dass der Kredit wohl älter ist (`older`).
+
 ## 0.3.121
 
 - Marktwert-Schätzung für Sachwerte: Fahrzeug und Immobilie bekommen eine Beschreibung für die Schätzung

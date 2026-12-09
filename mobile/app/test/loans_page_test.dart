@@ -491,6 +491,22 @@ void main() {
     );
   });
 
+  test('first linked rate as start hint', () {
+    expect(
+      startHintText({
+        'start_hint': {'date': '2024-05-15', 'older': false},
+      }),
+      'Erste Rate am 15.05.2024 gefunden.',
+    );
+    expect(
+      startHintText({
+        'start_hint': {'date': '2026-11-03', 'older': true},
+      }),
+      startsWith('Erste Rate am 03.11.2026 gefunden. Deine Buchungen'),
+    );
+    expect(startHintText({'start_hint': null}), isNull);
+  });
+
   test('asset behind a loan against the balloon', () {
     expect(
       assetText({
