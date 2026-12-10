@@ -25,6 +25,7 @@ from . import (
     routes_banks,
     routes_categories,
     routes_contracts,
+    routes_holdings,
     routes_import,
     routes_lock,
     routes_overview,
@@ -479,6 +480,7 @@ app.include_router(routes_overview.router)
 app.include_router(routes_transactions.router)
 app.include_router(routes_categories.router)
 app.include_router(routes_accounts.router)
+app.include_router(routes_holdings.router)
 app.include_router(routes_import.router)
 app.include_router(routes_banks.router)
 app.include_router(routes_contracts.router)

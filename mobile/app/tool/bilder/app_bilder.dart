@@ -195,9 +195,7 @@ void main() {
   setUpAll(() async {
     final file = File(_answersPath);
     if (!file.existsSync()) {
-      fail(
-        'Es fehlt $_answersPath. Erst tools/app_fixture.py laufen lassen.',
-      );
+      fail('Es fehlt $_answersPath. Erst tools/app_fixture.py laufen lassen.');
     }
     final content = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
     _views = content['views'] as Map<String, dynamic>;
@@ -327,9 +325,9 @@ void main() {
       await phone.shot('30-tilgungsplan');
       await phone.back();
     }
-    if (await phone.open(find.text('Depot'), 'Wert eintragen')) {
-      expect(find.text('Wert eintragen'), findsOneWidget);
-      await phone.shot('32-wert-eintragen');
+    if (await phone.open(find.text('Depot'), 'Depot')) {
+      expect(find.text('Erfundener Welt-ETF'), findsOneWidget);
+      await phone.shot('32-depot-positionen');
       await phone.back();
     }
     phone.done();
