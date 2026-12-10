@@ -124,3 +124,28 @@ def test_web_triage_lists_largest_first_with_totals(client, db):
     first = data["items"][0]["id"]
     assert client.patch(f"/api/transactions/{first}", json={"category_id": _cat(db, "lebensmittel")}).status_code == 200
     assert [i["counterparty"] for i in client.get("/api/triage").json()["items"]] == ["Erfundener Kiosk"]
+
+
+def test_triage_keeps_a_chosen_fallback_category(client, db, monkeypatch):
+    """Wer „Sonstige Einnahmen“ oder „Sonstiges“ selbst wählt, hat zugeordnet: Die Buchung kommt nicht wieder."""
+    reset_mobile_guards(monkeypatch)
+    acc = db.insert("accounts", {"name": "KS-Testgiro", "kind": "giro"})
+    _book(db, acc, [("2026-11-02", 4200, "Erfundene Einnahme", None),
+                    ("2026-11-03", -3100, "Erfundener Kauf", None),
+                    ("2026-11-04", 900, "Erfundener Rest", "sonstige_einnahmen")])
+    income, spend, rest = (db.scalar("SELECT id FROM transactions WHERE counterparty = ?", (n,))
+                           for n in ("Erfundene Einnahme", "Erfundener Kauf", "Erfundener Rest"))
+    # Im Web
+    assert client.patch(f"/api/transactions/{income}", json={"category_id": _cat(db, "sonstige_einnahmen")}).status_code == 200
+    assert client.patch(f"/api/transactions/{spend}", json={"category_id": _cat(db, "sonstiges")}).status_code == 200
+    data = client.get("/api/triage").json()
+    assert [i["id"] for i in data["items"]] == [rest]
+    assert (data["total"], data["expense_cents"]) == (1, 0)
+    # In der App
+    db.update("transactions", "id", income, {"category_id": None, "category_locked": 0})
+    with https_client() as app:
+        headers = paired_headers(app)
+        assert {i["id"] for i in app.get("/api/v1/triage", headers=headers).json()["items"]} == {income, rest}
+        done = app.patch(f"/api/v1/transactions/{income}", json={"category_id": _cat(db, "sonstige_einnahmen")}, headers=headers)
+        assert done.status_code == 200
+        assert [i["id"] for i in app.get("/api/v1/triage", headers=headers).json()["items"]] == [rest]
