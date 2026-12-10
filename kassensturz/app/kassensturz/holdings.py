@@ -4,7 +4,9 @@ Zwei Quellen:
 
 * **Bank** (``source = 'bank'``): Beim FinTS-Abruf fragt Kassensturz bei Depots den Bestand ab (HKWPD).
   Stückzahl, Kurs und Wert kommen dann von der Bank, bei jedem Abruf neu. Ändern lassen sie sich nicht.
-* **Von Hand** (``source = 'hand'``): für Depots ohne FinTS, etwa bei Trade Republic, und für Krypto.
+* **Von Hand** (``source = 'hand'``): für Depots ohne FinTS und für Krypto.
+* **Aus der Datei** (``source = 'datei'``): aus dem Transaktionsexport von Trade Republic (``traderepublic.py``);
+  Stückzahl und Einstand ergeben sich aus den Käufen und Verkäufen, den Kurs holt Kassensturz wie von Hand.
   Du trägst Wertpapier und Stückzahl ein; den Kurs holt Kassensturz alle paar Stunden aus dem Netz:
   Wertpapiere über die Kurssuche von Yahoo Finance, Krypto über CoinGecko. Dabei gehen nur die Kürzel
   hinaus (etwa ``EUNL.DE`` oder ``bitcoin``), keine Stückzahlen, Beträge oder Kontodaten.
@@ -27,6 +29,8 @@ from .db import Database, now_iso
 log = logging.getLogger("kassensturz.holdings")
 
 KINDS = ("wertpapier", "krypto")
+# Quellen, deren Kurse Kassensturz selbst holt: von Hand gepflegt und aus einem Transaktionsexport (traderepublic.py)
+PRICED_SOURCES = ("hand", "datei")
 # Depot und VL-Vertrag (etwa ein Fondssparplan bei der FNZ Bank)
 ACCOUNT_KINDS = ("depot", "vl")
 MAX_QUANTITY = 1e12
@@ -190,7 +194,7 @@ def for_account(db, account_id: int) -> dict:
             "gain_cents": sum(i["gain_cents"] for i in cost) if cost else None,
             "cost_cents": sum(i["cost_cents"] for i in cost) if cost else None,
             "from_bank": any(i["source"] == "bank" for i in items),
-            "prices_at": db.get_setting(PRICES_AT_KEY) if any(i["source"] == "hand" for i in items) else None}
+            "prices_at": db.get_setting(PRICES_AT_KEY) if any(i["source"] in PRICED_SOURCES for i in items) else None}
 
 
 def has_holdings(db, account_id: int) -> bool:
@@ -349,6 +353,8 @@ def _own(db: Database, holding_id) -> dict:
     row = db.one("SELECT * FROM holdings WHERE id = ?", (holding_id,))
     if not row:
         raise HoldingError("Position nicht gefunden.", 404)
+    if row["source"] == "datei":
+        raise HoldingError("Diese Position kommt aus dem Transaktionsexport und ändert sich beim nächsten Import.", 409)
     if row["source"] != "hand":
         raise HoldingError("Diese Position kommt von der Bank und ändert sich beim nächsten Abruf.", 409)
     return row
@@ -404,8 +410,15 @@ def _price_one(db: Database, holding_id: int) -> None:
 
 def update_prices(db: Database) -> dict:
     """Holt die Kurse aller von Hand gepflegten Positionen und setzt die Werte der Depots neu."""
+    # Positionen aus einem Export, deren Kürzel beim Import nicht zu finden war: noch einmal suchen.
+    from .traderepublic import _lookup_symbol
+
+    for r in db.query("SELECT id, kind, isin FROM holdings WHERE source = 'datei' AND symbol IS NULL AND isin IS NOT NULL"):
+        found = _lookup_symbol(r["isin"], r["kind"])
+        if found:
+            db.update("holdings", "id", r["id"], {"symbol": found, "error": None})
     rows = db.query("SELECT h.* FROM holdings h JOIN accounts a ON a.id = h.account_id "
-                    "WHERE h.source = 'hand' AND h.symbol IS NOT NULL AND a.archived = 0")
+                    "WHERE h.source IN ('hand', 'datei') AND h.symbol IS NOT NULL AND a.archived = 0")
     done, failed = 0, 0
     crypto = [r for r in rows if r["kind"] == "krypto"]
     if crypto:
@@ -449,7 +462,7 @@ def update_prices(db: Database) -> dict:
 
 def prices_due(db: Database, now: datetime | None = None) -> bool:
     """Ob es von Hand gepflegte Positionen gibt und ihre Kurse älter als ein paar Stunden sind."""
-    if not db.scalar("SELECT 1 FROM holdings WHERE source = 'hand' LIMIT 1"):
+    if not db.scalar("SELECT 1 FROM holdings WHERE source IN ('hand', 'datei') LIMIT 1"):
         return False
     last = db.get_setting(PRICES_AT_KEY)
     if not isinstance(last, str) or not last:

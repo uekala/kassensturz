@@ -577,12 +577,12 @@ export async function holdingsSheet(a) {
   const sh = openSheet(html`${sheetHead(`Positionen ${a.name}`)}<div class="progress"><div class="spinner"></div><span>Lade …</span></div>`.s);
   let data;
   try { data = await api(`accounts/${a.id}/holdings`); } catch (e) { sh.set(html`${sheetHead(`Positionen ${a.name}`)}<p>${e.message}</p>`.s); return; }
-  const manual = data.items.some((i) => i.source === "hand");
+  const manual = data.items.some((i) => i.source === "hand" || i.source === "datei");
   sh.set(html`${sheetHead(`Positionen ${a.name}`)}
     <div class="big-amount">${money(data.total_cents)}</div>
     ${data.gain_cents !== null ? html`<p class="small ${data.gain_cents < 0 ? "" : "pos"}" style="margin-top:-6px">${money(data.gain_cents, { plus: true })} gegenüber Einstand ${money(data.cost_cents)}</p>` : ""}
     ${data.items.length ? html`<ul class="list">${data.items.map((i) => html`<li class="row ${i.source === "hand" ? "" : "static"}" data-hid="${i.id}">
-        <span class="title">${i.name}</span><span class="sub">${QTY.format(i.quantity)} ${i.kind === "krypto" ? "" : "Stück"}${i.price ? ` × ${PRICE.format(i.price)} €` : ""}${i.price_date ? ` · ${dShort(i.price_date)}` : ""}${i.source === "bank" ? " · von der Bank" : ""}${i.error ? ` · ${i.error}` : ""}</span>
+        <span class="title">${i.name}</span><span class="sub">${QTY.format(i.quantity)} ${i.kind === "krypto" ? "" : "Stück"}${i.price ? ` × ${PRICE.format(i.price)} €` : ""}${i.price_date ? ` · ${dShort(i.price_date)}` : ""}${i.source === "bank" ? " · von der Bank" : i.source === "datei" ? " · aus dem Export" : ""}${i.error ? ` · ${i.error}` : ""}</span>
         <span class="amount">${i.value_cents === null ? "–" : money(i.value_cents)}${i.gain_cents !== null ? html`<small>${money(i.gain_cents, { plus: true })}</small>` : ""}</span></li>`)}</ul>`
       : html`<p class="small muted">Noch keine Positionen. Bei einem Depot mit FinTS-Abruf kommen sie mit dem nächsten Bankabruf. Sonst trag sie hier ein: Wertpapier oder Kryptowährung suchen, Stückzahl angeben. Den Kurs holt Kassensturz dann alle paar Stunden aus dem Netz (Yahoo Finance, CoinGecko); dabei gehen nur die Kürzel hinaus, keine Stückzahlen oder Beträge.</p>`}
     ${data.prices_at ? html`<p class="small muted">Kurse zuletzt geholt: ${dShort(data.prices_at.slice(0, 10))}, ${data.prices_at.slice(11, 16)} Uhr</p>` : ""}

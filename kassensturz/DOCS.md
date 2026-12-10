@@ -165,6 +165,7 @@ Für Konten, die weder Open Banking noch FinTS abdecken, und als Alternative fü
 | American Express | CSV | Umsätze → Herunterladen |
 | Klarna | CSV | Dateiname mit „klarna“, Spalten lassen sich im Import zuordnen |
 | Advanzia | PDF-Monatsabrechnung | siehe Abschnitt „Advanzia-Kreditkarte“ unten |
+| Trade Republic | CSV (Transaktionsexport) | siehe Abschnitt „Trade Republic“ unten |
 | alle anderen | CSV mit Datum und Betrag | Spalten lassen sich im Import zuordnen |
 
 Kassensturz merkt sich die Spaltenzuordnung je Dateiformat. Überlappende Zeiträume sind kein Problem: Pro Tag und Betrag wird nur
@@ -196,6 +197,28 @@ rechnet es mit drei Wochen nach dem Rechnungsdatum und schreibt „geschätzt“
 am Tag selbst kommt ein Hinweis, danach einer als überfällig. Erledigt ist die Rechnung, sobald genug Geld angekommen
 ist: eine Gutschrift auf dem Kartenkonto oder eine Überweisung von einem anderen Konto, in deren Empfänger oder
 Verwendungszweck Advanzia oder gebührenfrei.de steht. Teilzahlungen zählen mit, der Hinweis nennt dann den Rest.
+
+## Trade Republic
+
+Trade Republic hat kein FinTS. Über Open Banking (Enable Banking) ist nur das Konto zu bekommen, und auch das nur mit
+Betrag und Datum, ohne Empfänger und Verwendungszweck; das Depot gar nicht (Stand Dezember 2026). Seit April 2026
+gibt es in der Trade-Republic-App aber einen **Transaktionsexport** als CSV: Profil oben rechts → *Kontoauszüge* →
+*Transaktionsexport* → Zeitraum wählen → *Erstellen* und die Datei teilen. Kassensturz erkennt ihn von selbst, beim
+Hochladen im Web, in der Handy-App und im Eingangsordner.
+
+- **Kontobuchungen** (Einzahlungen, Überweisungen, Kartenzahlungen, Zinsen, Dividenden, Käufe und Verkäufe mit Gebühr
+  und Steuer) gehen auf das Konto, das du wählst; beim ersten Mal legt Kassensturz „Trade Republic“ an. Gegenseite
+  und Verwendungszweck sind dabei, die Kategorien greifen also wie bei jeder Bank.
+- **Depot:** Jeder Kauf, Verkauf, Sparplan und Saveback mit Stückzahl landet im Depot „Trade Republic“. Gibt es schon
+  ein Depot mit „Trade Republic“ im Namen, nimmt Kassensturz das; sonst legt es „Trade Republic Depot“ an. Die
+  Stückzahl je Wertpapier ist die Summe aller Bewegungen, der Einstand folgt den Käufen (Verkäufe mindern ihn
+  anteilig). Eine von Hand angelegte Position mit derselben ISIN wird übernommen. Den Kurs holt Kassensturz wie bei
+  Positionen von Hand aus dem Netz. Positionen aus dem Export ändern sich nur mit dem nächsten Import.
+- **Wichtig beim ersten Mal:** Wähle den Zeitraum ab Kontoeröffnung, sonst fehlen frühere Käufe und die Stückzahlen
+  sind zu klein. Danach reicht jeweils der letzte Monat; überlappende Exporte zählen nichts doppelt.
+
+Nicht übernommen werden Buchungen eines Junior-Depots und Buchungen in fremder Währung. Den Kontostand nennt der
+Export nicht; trag ihn einmal von Hand ein, danach rechnet Kassensturz mit den Buchungen weiter.
 
 ## Umstieg von Finanzguru
 
@@ -260,7 +283,8 @@ Eingangsordner* mit dem Knopf *Zuordnen*, der denselben Dialog öffnet.
 
 Damit Dateien nicht von Hand hochgeladen werden müssen, überwacht Kassensturz den Ordner `/share/kassensturz`
 (Option `import_folder`). Was dort landet, wird innerhalb einer Minute importiert und danach nach `importiert/` verschoben.
-Das gilt für CSV, CAMT, MT940 und die Monatsabrechnung der Advanzia-Kreditkarte als PDF.
+Das gilt für CSV, CAMT, MT940, den Transaktionsexport von Trade Republic und die Monatsabrechnung der
+Advanzia-Kreditkarte als PDF.
 
 - **iPhone:** Export in der Bank-App teilen → *In Dateien sichern* → Server `homeassistant.local`, Freigabe `share`, Ordner
   `kassensturz`. Den Server fügst du einmal in der Dateien-App unter *Mit Server verbinden* hinzu (Samba-App in Home
@@ -304,7 +328,8 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
 - **Depot mit Positionen** (ab 0.3.127): Tipp im Konto auf *Positionen*. Ein Depot, das per FinTS abgerufen wird (etwa ING,
   comdirect, Sparkasse), bekommt seinen Bestand beim normalen Bankabruf: Wertpapier, Stückzahl, Kurs, Wert und, wenn die
   Bank ihn meldet, den Einstand. Kassensturz legt das Depot dabei selbst an. Hast du es vorher von Hand angelegt,
-  archiviere oder lösche das alte. Für Depots ohne FinTS (etwa Trade Republic, Scalable) und für Krypto trägst du die
+  archiviere oder lösche das alte. Für Trade Republic gibt es den Transaktionsexport (Abschnitt „Trade Republic“). Für andere Depots
+  ohne FinTS (etwa Scalable) und für Krypto trägst du die
   Positionen selbst ein: Wertpapier nach ISIN, WKN oder Name suchen oder Kryptowährung wählen, Stückzahl und auf Wunsch
   den Einstand angeben. Den Kurs holt Kassensturz alle sechs Stunden und auf Knopfdruck aus dem Netz, Wertpapiere über
   Yahoo Finance (Kurse in fremder Währung umgerechnet in Euro), Krypto über CoinGecko. Dabei gehen nur die Kürzel hinaus,

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.136
+
+- Trade Republic: Der Transaktionsexport aus der Trade-Republic-App (CSV) wird erkannt, beim Hochladen im Web, in der
+  Handy-App und im Eingangsordner. Kontobuchungen kommen mit Gegenseite, Verwendungszweck, Gebühr und Steuer aufs
+  Konto „Trade Republic“. Käufe, Verkäufe, Sparpläne und Saveback ergeben die Positionen im Depot „Trade Republic“
+  (Stückzahl und Einstand je Wertpapier, Kurse wie gewohnt aus dem Netz). Überlappende Exporte zählen nichts doppelt.
+  Neue Tabelle `depot_trades` (Datenbank 22). Positionen aus dem Export stehen mit „aus dem Export“ in der Liste.
+- App 0.3.83: Positionen aus dem Export heißen „aus dem Export“, und „Kurse jetzt holen“ gilt auch für sie.
+
 ## 0.3.133
 
 - Web: Hauptgehalt wählen. Bei mehreren Einkommen lässt sich unter Verträge festlegen, welches den Gehaltsmonat
