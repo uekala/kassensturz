@@ -1293,3 +1293,6 @@ html.locked { overflow: hidden; }
 .bulk-bar[hidden] { display: none; }
 @media (min-width: 900px) { .bulk-bar { bottom: 12px; } }
 .bulk-bar span { flex: 1 1 auto; font-size: .9rem; }
+/* Mehrere Knöpfe oben rechts im Seitenkopf */
+.page-head .head-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.page-head .head-actions .btn { margin-left: 0; }

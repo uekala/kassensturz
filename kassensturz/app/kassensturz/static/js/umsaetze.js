@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, umsaetze. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, D, ICON, NF, NF0, api, catName, childCats, confirmButton, dFull, fmtDay, fmtMonth, html, money, on, openSheet, parseMoney, raw, sheetHead, store, toInput, toast, topCats } from "./core.js";
+import { $, $$, D, ICON, NF, NF0, api, catName, childCats, confirmButton, dFull, fieldError, fmtDay, fmtMonth, html, money, on, openSheet, parseMoney, raw, sheetHead, store, toInput, toast, todayIso, topCats } from "./core.js";
 import { pickImportFile } from "./import.js";
 import { projectPickSheet } from "./projekte.js";
 import { renderSeq, rerender } from "./router.js";
@@ -21,7 +21,8 @@ export async function renderTransactions(view, params, seq) {
   const catOptions = topCats().map((c) => html`<option value="${c.id}" ${String(c.id) === params.category ? raw("selected") : ""}>${c.name}</option>${childCats(c.id).map((ch) => html`<option value="${ch.id}" ${String(ch.id) === params.category ? raw("selected") : ""}>\u00a0\u00a0${ch.name}</option>`)}`);
   view.innerHTML = html`
     <div class="page-head"><h1>Umsätze</h1>
-      <button class="btn small" id="tx-import">${raw(ICON.file)}Datei importieren</button></div>
+      <span class="head-actions"><button class="btn small" id="tx-bon">Kassenbon lesen</button>
+      <button class="btn small" id="tx-import">${raw(ICON.file)}Datei importieren</button></span></div>
     <div class="filters">
       <label class="search">${raw(ICON.search)}<input id="tx-q" type="search" placeholder="Suchen nach Name, Zweck oder Betrag" value="${params.q || ""}" aria-label="Suchen"></label>
       <select id="tx-account" aria-label="Konto"><option value="">Alle Konten</option>${store.accounts.map((a) => html`<option value="${a.id}" ${String(a.id) === params.account ? raw("selected") : ""}>${a.name}</option>`)}</select>
@@ -55,6 +56,7 @@ export async function renderTransactions(view, params, seq) {
   on(view, "[data-kind]", "click", (_e, el) => { $$("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", b === el)); update({ kind: el.dataset.kind }); });
   $("#tx-more").onclick = () => loadTx(params, false);
   $("#tx-import").onclick = () => pickImportFile();
+  $("#tx-bon").onclick = () => pickBon();
   $("#tx-to-project").onclick = () => projectPickSheet(params);
   $("#tx-select").onclick = () => setSelecting(!txState.selecting);
   $("#tx-bulk-done").onclick = () => setSelecting(false);
@@ -103,6 +105,67 @@ export async function loadTx(params, reset, seq) {
     if (txState.selected.has(id)) txState.selected.delete(id); else if (txState.selected.size < 200) txState.selected.add(id);
     markSelected();
   });
+}
+
+// Kassenbon lesen wie in der App: Betrag, Datum und Geschäft erkennen, an eine passende Buchung hängen oder als
+// Barzahlung buchen. Das Foto wird erst gespeichert, wenn es an einer Buchung hängt.
+function pickBon() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/jpeg,image/png,image/webp,application/pdf";
+  input.onchange = () => { if (input.files[0]) scanBon(input.files[0]); };
+  input.click();
+}
+async function attachBon(txId, file) {
+  const form = new FormData();
+  form.append("file", file);
+  await api(`transactions/${txId}/receipts`, { method: "POST", form });
+}
+export async function scanBon(file) {
+  const form = new FormData();
+  form.append("file", file);
+  toast("Kassenbon wird gelesen …");
+  let r;
+  try { r = await api("receipts/scan", { method: "POST", form }); } catch (e) { toast(e.message, { error: true }); return; }
+  const accounts = r.accounts || [];
+  const sh = openSheet(html`${sheetHead("Kassenbon")}
+    ${r.text_found ? html`<p>${r.merchant || "Geschäft nicht erkannt"}: <b>${r.amount_cents ? money(-r.amount_cents) : "Betrag nicht erkannt"}</b>${r.date ? html`, ${dFull(r.date)}` : ""}</p>`
+      : html`<p class="muted">Auf dem Bild war kein Text zu lesen. Du kannst die Angaben unten selbst eintragen.</p>`}
+    <h3>Passende Buchung</h3>
+    ${r.matches.length ? html`<ul class="list">${r.matches.map((m) => html`<li><button class="row" data-bon-tx="${m.id}"><span class="title">${m.counterparty || m.purpose || "Buchung"}</span>
+        <span class="sub">${dFull(m.booking_date)}, ${m.account_name}</span><span class="amount">${money(m.amount_cents)}</span></button></li>`)}</ul>
+      <p class="small muted">Antippen hängt den Bon als Beleg an diese Buchung.</p>`
+      : html`<p class="small muted">Keine Buchung mit diesem Betrag in den Tagen um den Bon.</p>`}
+    <h3>Als Barzahlung buchen</h3>
+    ${accounts.length ? html`<label class="field"><span>Konto</span><select id="bon-acc">${accounts.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label>
+      <label class="field"><span>Geschäft</span><input class="input" id="bon-name" value="${r.merchant || ""}" maxlength="140"></label>
+      <label class="field"><span>Betrag</span><input class="input" id="bon-amount" inputmode="decimal" value="${toInput(r.amount_cents)}"></label>
+      <label class="field"><span>Datum</span><input class="input" id="bon-date" type="date" value="${r.date || todayIso()}"></label>
+      <div class="actions"><button class="btn primary" id="bon-book">Buchen und Bon anhängen</button></div>`
+      : html`<p class="small muted">Dafür braucht es ein Konto ohne Bankabruf, etwa „Bargeld“. Leg es unter Konten an.</p>`}`.s);
+  on(sh.el, "[data-bon-tx]", "click", async (_e, el) => {
+    try { await attachBon(Number(el.dataset.bonTx), file); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close();
+    toast("Bon an die Buchung gehängt");
+    rerender();
+  });
+  const book = $("#bon-book", sh.el);
+  if (book) book.onclick = async () => {
+    const cents = parseMoney($("#bon-amount", sh.el).value);
+    if (!cents) { fieldError($("#bon-amount", sh.el), "Bitte einen Betrag eintragen."); return; }
+    const name = $("#bon-name", sh.el).value.trim();
+    if (!name) { fieldError($("#bon-name", sh.el), "Bitte das Geschäft eintragen."); return; }
+    book.disabled = true;
+    try {
+      const made = await api("transactions", { method: "POST", body: {
+        account_id: Number($("#bon-acc", sh.el).value), booking_date: $("#bon-date", sh.el).value,
+        amount_cents: -Math.abs(cents), counterparty: name } });
+      await attachBon(made.id, file);
+    } catch (e) { toast(e.message, { error: true }); book.disabled = false; return; }
+    sh.close();
+    toast("Barzahlung gebucht, Bon angehängt");
+    rerender();
+  };
 }
 
 // Mehrere Buchungen auswählen und auf einmal einer Kategorie oder einem Projekt zuordnen, wie in der App.

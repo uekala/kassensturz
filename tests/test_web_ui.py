@@ -151,3 +151,26 @@ def test_settings_offer_automatic_month(page):
     _open(page, "einstellungen")
     sync_api.expect(page.locator('[name="s-basis"][value="auto"]')).to_be_checked()
 
+
+
+def test_bon_is_booked_as_cash_with_the_photo(page, server):
+    """Kassenbon lesen: Die Texterkennung (Tesseract) wird hier nachgestellt, Buchen und Anhängen laufen echt."""
+    cash = _call(server, "api/accounts", "POST", {"name": "Erfundene Geldbörse", "kind": "bargeld"})["id"]
+    found = {"amount_cents": 1234, "date": date.today().isoformat(), "merchant": "Erfundener Kiosk", "text_found": True,
+             "matches": [], "accounts": [{"id": cash, "name": "Erfundene Geldbörse", "kind": "bargeld"}]}
+    page.route("**/api/receipts/scan", lambda route: route.fulfill(json=found))
+    _open(page, "umsaetze")
+    with page.expect_file_chooser() as chooser:
+        page.click("#tx-bon")
+    chooser.value.set_files({"name": "bon.png", "mimeType": "image/png", "buffer": PNG})
+    sync_api.expect(page.locator(".sheet")).to_contain_text("Erfundener Kiosk")
+    sync_api.expect(page.locator("#bon-amount")).to_have_value("12,34")
+    page.click("#bon-book")
+    sync_api.expect(page.locator("#toast")).to_contain_text("Barzahlung gebucht")
+    items = _call(server, f"api/transactions?account={cash}")["items"]
+    assert [(t["counterparty"], t["amount_cents"], t["receipt_count"]) for t in items] == [("Erfundener Kiosk", -1234, 1)]
+
+
+# Ein 1×1-Pixel-PNG; als Beleg reicht das.
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")

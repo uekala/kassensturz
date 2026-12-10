@@ -56,6 +56,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/transactions/{tx_id}/reset"): "Buchung wieder automatisch zugeordnet",
     ("PUT", "/api/transactions/{tx_id}/splits"): "Aufteilung einer Buchung geändert",
     ("POST", "/api/transactions/bulk"): "Mehrere Buchungen geändert",
+    ("POST", "/api/transactions"): "Buchung angelegt",
     ("POST", "/api/categories"): "Kategorie angelegt",
     ("PATCH", "/api/categories/{cid}"): "Kategorie geändert",
     ("DELETE", "/api/categories/{cid}"): "Kategorie gelöscht",
@@ -179,6 +180,7 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/contracts/{key:path}/cancellation-source-check"),
     ("POST", "/api/letter"), ("POST", "/api/eb/auth"), ("POST", "/api/lock/unlock"), ("POST", "/api/lock/lock"), ("POST", "/api/v1/banks/renew"),
     ("POST", "/api/v1/receipts/scan"),
+    ("POST", "/api/receipts/scan"),
     # Kurse holen ändert nur Werte, die ohnehin von selbst neu kommen.
     ("POST", "/api/holdings/prices"), ("POST", "/api/v1/holdings/prices"),
 })

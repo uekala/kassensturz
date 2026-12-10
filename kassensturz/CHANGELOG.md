@@ -7,6 +7,8 @@
 - Web: Abschnitt „Kredite“ in den Konten mit Restschuld, Monatsraten und schuldenfrei-Datum. Im Kredit lässt sich
   die Rate mit dem Empfänger einer Buchung verknüpfen; Kassensturz schlägt Empfänger mit passendem Betrag zuerst vor.
 - Web: Mehrere Buchungen auf einmal einer Kategorie oder einem Projekt zuordnen („Mehrere auswählen“ in Umsätze).
+- Web: Kassenbon lesen (Umsätze → „Kassenbon lesen“). Wie in der App: Betrag, Datum und Geschäft erkennen, an eine
+  passende Buchung hängen oder als Barzahlung auf ein Konto ohne Bankabruf buchen, mit dem Bon als Beleg.
 - Umbuchungen: Ein Teil einer aufgeteilten Buchung, die als Umbuchung markiert ist, zählt jetzt auch im Kassenbuch
   als Umbuchung.
 - Mehrere Personen: Die Liste „Gelernt“ in der App zeigt nur Empfänger aus Konten, die die Person selbst sieht.

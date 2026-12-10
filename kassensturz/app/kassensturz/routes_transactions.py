@@ -1,12 +1,14 @@
 """HTTP-Routen: Buchungen, Belege, Aufteilungen. Aus main.py ausgelagert; main.py bindet sie ein."""
 from __future__ import annotations
 
+import uuid
 from datetime import date
 
 from fastapi import APIRouter, Body, File, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 
-from . import audit, categorize, charging, mobile_read, papers, projects
+from . import audit, categorize, charging, mobile_read, mobile_write, papers, projects, receipt_scan
 from .db import get_db, now_iso
 from .util import search_amount
 from .web import _changed, _err
@@ -215,6 +217,55 @@ async def add_receipt(tx_id: int, file: UploadFile = File(...)):
         return papers.add_receipt(get_db(), tx_id, file.filename, data)
     except papers.PaperError as exc:
         _err(404 if "nicht gefunden" in str(exc) else 400, str(exc))
+
+
+# Konten, auf die man eine Barzahlung von Hand buchen kann: ohne Bankabruf und keine Wertkonten.
+_NO_RECEIPT_KINDS = ("depot", "festgeld", "vl", "immobilie", "fahrzeug", "kredit")
+
+
+def _manual_accounts(db) -> list[dict]:
+    rows = db.query("SELECT id, name, kind, connection_id, eb_session_id, archived FROM accounts WHERE archived = 0 "
+                    f"AND kind NOT IN ({','.join('?' * len(_NO_RECEIPT_KINDS))}) ORDER BY kind = 'bargeld' DESC, name",
+                    _NO_RECEIPT_KINDS)
+    return [{"id": r["id"], "name": r["name"], "kind": r["kind"]} for r in rows
+            if mobile_write.account_accepts_manual_entries(r)]
+
+
+@router.post("/api/receipts/scan")
+async def scan_receipt(file: UploadFile = File(...)):
+    """Einen Kassenbon lesen wie in der App: Betrag, Datum, Geschäft und passende Buchungen. Gespeichert wird nichts."""
+    data = await file.read(papers.MAX_RECEIPT_BYTES + 1)
+    try:
+        # Die Texterkennung dauert ein paar Sekunden; sie läuft neben der Ereignisschleife.
+        text = await run_in_threadpool(receipt_scan.read_text, data)
+    except receipt_scan.ScanError as exc:
+        _err(exc.status, exc.message)
+    db = get_db()
+    found = receipt_scan.result(db, text)
+    ids = found.pop("match_ids")
+    rows = {r["id"]: r for r in db.query(
+        "SELECT t.id, t.booking_date, t.amount_cents, t.counterparty, t.purpose, a.name AS account_name "
+        f"FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE t.id IN ({','.join('?' * len(ids))})",
+        tuple(ids))} if ids else {}
+    found["matches"] = [rows[i] for i in ids if i in rows]
+    found["accounts"] = _manual_accounts(db)
+    return found
+
+
+@router.post("/api/transactions")
+def create_transaction(body: dict = Body(...)):
+    """Eine Buchung von Hand anlegen, etwa eine Barzahlung zu einem Kassenbon. Nur auf Konten ohne Bankabruf."""
+    payload = {k: body.get(k) for k in ("account_id", "booking_date", "amount_cents", "counterparty", "purpose",
+                                        "category_id") if body.get(k) is not None}
+    payload["client_request_id"] = "web-" + uuid.uuid4().hex
+    try:
+        tx, _created = mobile_write.create_transaction(get_db(), payload)
+    except mobile_write.MobileWriteError as exc:
+        _err(exc.status, exc.message)
+    row = get_db().one("SELECT * FROM transactions WHERE id = ?", (tx["id"],))
+    audit.note(f"Buchung angelegt: {audit.tx_label(row)}", row["account_id"])
+    _changed()
+    return {"id": tx["id"]}
 
 
 @router.get("/api/receipts/{receipt_id}")
