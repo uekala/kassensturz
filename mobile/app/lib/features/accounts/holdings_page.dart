@@ -170,7 +170,9 @@ class _HoldingsPageState extends State<HoldingsPage> {
     final items = _items;
     final textTheme = Theme.of(context).textTheme;
     final klar = KlarColors.of(context);
-    final manual = items.any((i) => i['source'] == 'hand');
+    final manual = items.any(
+      (i) => i['source'] == 'hand' || i['source'] == 'datei',
+    );
     final gain = data?['gain_cents'];
     final cost = data?['cost_cents'];
     final pricesAt = data?['prices_at'];
@@ -289,6 +291,7 @@ class _HoldingRow extends StatelessWidget {
       crypto ? formatQuantity(quantity) : '${formatQuantity(quantity)} Stück',
       if (price != null) 'je ${formatPrice(price)}',
       if (item['source'] == 'bank') 'von der Bank',
+      if (item['source'] == 'datei') 'aus dem Export',
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
