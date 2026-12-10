@@ -130,6 +130,9 @@ class FakeBank:
         return SimpleNamespace(amount=SimpleNamespace(amount=Decimal(cents) / 100), date=date.today())
 
     def get_holdings(self, account):
+        from fints.segments.depot import HKWPD6
+
+        HKWPD6._fields["account"].type.from_sepa_account(account)  # wie python-fints: braucht ein Land im BIC
         self.calls.append(("holdings", account.accountnumber))
         return []
 

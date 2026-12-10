@@ -438,7 +438,7 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
             summary["accounts"].append({"id": acc["id"], "name": acc["name"], "added": r["added"]})
             summary["added"] += r["added"]
             summary["skipped"] += r["skipped"]
-        _sync_depots(job, client, db, conn, info, background, summary)
+        _sync_depots(job, client, db, conn, info, background, summary, sepa_accounts)
     state = client.deconstruct(including_private=False)
     db.update("connections", "id", conn["id"], {"client_state": state, "tan_mechanism": client.get_current_tan_mechanism(),
                                                 "tan_medium": client.selected_tan_medium})
@@ -503,11 +503,42 @@ def _holding_rows(result) -> list[dict]:
     return [row for row in (holdings.from_fints(h) for h in parsed) if row]
 
 
-def _sync_depots(job: Job, client, db, conn: dict, info: dict, background: bool, summary: dict) -> None:
+def _depot_bic(meta: dict, sepa_accounts) -> str:
+    """BIC für die Depotanfrage (HKWPD).
+
+    python-fints liest daraus nur das Länderkennzeichen (Stelle 5–6) für die Kontoverbindung; fehlt der BIC,
+    bricht ``get_holdings`` mit ``'NoneType' object is not subscriptable`` ab. Depots stehen meist ohne BIC in
+    der Kontenliste, die anderen Konten desselben Zugangs haben aber den BIC der Bank. Sonst reicht ein
+    Platzhalter mit dem Land aus IBAN oder Kreditinstitutskennung."""
+    from fints.formals import BankIdentifier
+
+    known = BankIdentifier.COUNTRY_ALPHA_TO_NUMERIC
+    same_bank = [sa for sa in sepa_accounts or [] if (getattr(sa, "bic", None) or "")[4:6].upper() in known]
+    for sa in same_bank:
+        if sa.accountnumber == meta.get("account_number"):
+            return sa.bic
+    if same_bank:
+        return same_bank[0].bic
+    country = (meta.get("iban") or "")[:2].upper()
+    if country not in known:
+        numeric = getattr(meta.get("bank_identifier"), "country_identifier", None)
+        country = next((a for a, n in known.items() if n == numeric), "DE")
+    return f"XXXX{country}XX"
+
+
+def _depot_label(meta: dict) -> str:
+    """Depotnummer gekürzt fürs Protokoll: nur die letzten vier Stellen."""
+    number = str(meta.get("account_number") or "")
+    return f"Depot …{number[-4:]}" if number else "Depot"
+
+
+def _sync_depots(job: Job, client, db, conn: dict, info: dict, background: bool, summary: dict,
+                 sepa_accounts=None) -> None:
     """Fragt den Bestand aller Depots dieses Zugangs ab (HKWPD) und setzt ihre Positionen.
 
     Ein Fehler hier hält den Abruf der Umsätze nicht auf; er steht dann in ``summary["depot_errors"]``."""
     from fints.client import FinTSOperations
+    from fints.exceptions import FinTSError
     from fints.models import SEPAAccount
 
     bank_ops = (info.get("bank") or {}).get("supported_operations") or {}
@@ -518,7 +549,8 @@ def _sync_depots(job: Job, client, db, conn: dict, info: dict, background: bool,
             continue
         ident = meta.get("bank_identifier")
         blz = getattr(ident, "bank_code", None) or bank_access(conn)[0]
-        account = SEPAAccount(meta.get("iban"), None, meta["account_number"], meta.get("subaccount_number"), blz)
+        account = SEPAAccount(meta.get("iban"), _depot_bic(meta, sepa_accounts), meta["account_number"],
+                              meta.get("subaccount_number"), blz)
         acc = _ensure_depot(db, conn, meta)
         if acc["archived"]:
             continue
@@ -528,8 +560,17 @@ def _sync_depots(job: Job, client, db, conn: dict, info: dict, background: bool,
         except JobCancelled:
             raise
         except Exception as exc:
-            log.info("Depotbestand nicht abgerufen: %s", exc)
-            summary.setdefault("depot_errors", []).append({"id": acc["id"], "name": acc["name"], "error": _explain(exc)[:200]})
+            where = f"{conn['name']}, {acc['name']} ({_depot_label(meta)})"
+            if isinstance(exc, (FinTSError, UserFacingError)):
+                log.warning("Depotbestand %s nicht abgerufen: %s", where, exc)
+                error = _explain(exc)
+            else:
+                # Kein Fehler der Bank, sondern einer beim Bauen oder Lesen der Anfrage: mit Ablauf protokollieren.
+                log.warning("Depotbestand %s nicht abgerufen, Fehler in Kassensturz: %s", where, exc, exc_info=True)
+                error = (f"Den Depotbestand von {conn['name']} konnte Kassensturz nicht abrufen: ein Fehler im Programm, "
+                         f"nicht bei der Bank ({exc.__class__.__name__}: {exc}). Die Umsätze der Konten sind davon nicht "
+                         "betroffen.")
+            summary.setdefault("depot_errors", []).append({"id": acc["id"], "name": acc["name"], "error": error[:300]})
             continue
         holdings.store_bank(db, acc["id"], rows)
         summary["accounts"].append({"id": acc["id"], "name": acc["name"], "added": 0, "holdings": len(rows)})
