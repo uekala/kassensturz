@@ -192,3 +192,22 @@ def test_forecast_warning_stops_at_the_next_income(db):
     # Weit hinter dem Monatsende und der Woche Mindestzeitraum: zählt nicht.
     plan(db, acc, 30_000, 40)
     assert dispo_alerts(db) == []
+
+
+def test_breakdown_explains_the_forecast(client, db):
+    acc = giro(db, balance=10_000, overdraft_cents=50_000)
+    plan(db, acc, 30_000, 5)
+    everyday(db, acc, 30_000)
+    data = client.get(f"/api/accounts/{acc}/forecast").json()
+    assert data["ready"] and data["account"]["balance_cents"] == 10_000
+    assert data["fixed_out_cents"] == -30_000 and data["income_cents"] == 0
+    assert data["daily_rate_cents"] > 0 and data["everyday"]["basis"] == "months"
+    assert data["everyday_cents"] == -data["daily_rate_cents"] * len([d for d in data["days"] if d["date"] <= data["until"]])
+    assert data["end_cents"] == 10_000 - 30_000 + data["everyday_cents"]
+    assert data["first_minus"] and data["low"]["cents"] == data["end_cents"]
+    day = next(d for d in data["days"] if d["payments"])
+    assert day["payments"][0]["name"] == "KS-Waschmaschine"
+    tg = db.insert("accounts", {"name": "KS-Tagesgeld", "kind": "tagesgeld"})
+    assert client.get(f"/api/accounts/{tg}/forecast").status_code == 404
+    off = giro(db, name="KS-Nebenbei", in_forecast=0)
+    assert client.get(f"/api/accounts/{off}/forecast").json()["ready"] is False

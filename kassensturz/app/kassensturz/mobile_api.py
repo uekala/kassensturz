@@ -97,6 +97,8 @@ CAPABILITIES = (
     "loans.link",
     # Dispo-Rahmen und -Zins eines Girokontos (PATCH /api/v1/accounts/{id}, Feld overdraft in der Kontenliste)
     "accounts.overdraft",
+    # Prognose je Girokonto mit Bestandteilen (GET /api/v1/accounts/{id}/forecast)
+    "accounts.forecast",
     # Änderungsprotokoll lesen
     "changes",
     # Umsätze und Auswertung nach „Ich“ und „Gemeinsam“ trennen
@@ -1995,6 +1997,23 @@ def loan_summary(request: Request):
     if isinstance(device, Response):
         return device
     return loans.summary(get_db(), _view(device))
+
+
+@router.get("/api/v1/accounts/{account_id}/forecast")
+def account_forecast(account_id: str, request: Request):
+    """Prognose eines Girokontos mit allen Bestandteilen: Stand, Einnahmen, feste Zahlungen, Überträge, Alltagsrate."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(account_id)
+    if parsed is None or not household.sees_account(get_db(), device.person_id, parsed):
+        return _not_found("Konto")
+    from . import dispo
+
+    result = dispo.breakdown(_view(device), parsed)
+    if result is None:
+        return _not_found("Girokonto")
+    return result
 
 
 @router.put("/api/v1/accounts/{account_id}/loan/payee")
