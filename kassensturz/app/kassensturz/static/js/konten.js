@@ -295,7 +295,7 @@ export function accountSheet(a) {
   a = a || { name: "", kind: "giro", iban: "", settlement_pattern: "", in_forecast: 1, archived: 0 };
   const sh = openSheet(html`${sheetHead(isNew ? "Konto anlegen" : a.name)}
     ${!isNew ? html`<div class="big-amount">${a.balance_known ? money(a.balance_now) : "Kontostand fehlt"}</div>
-      <div class="actions" style="margin-top:0">${a.kind === "depot" ? html`<button class="btn small" id="ac-hold">Positionen${a.holdings_count ? ` (${a.holdings_count})` : ""}</button>` : ""}
+      <div class="actions" style="margin-top:0">${a.kind === "depot" || a.kind === "vl" ? html`<button class="btn small" id="ac-hold">Positionen${a.holdings_count ? ` (${a.holdings_count})` : ""}</button>` : ""}
       ${a.holdings_count ? "" : html`<button class="btn small" id="ac-bal">${a.kind === "kredit" ? "Restschuld eintragen" : VALUE_KINDS.has(a.kind) ? "Wert eintragen" : "Kontostand eintragen"}</button>`}
       ${a.kind === "kredit" ? html`<button class="btn small" id="ac-loan">Tilgungsplan</button>` : html`<a class="btn small" href="#/umsaetze?account=${a.id}" data-close>Buchungen ansehen</a>`}</div>
       ${a.drift_cents ? html`<div class="alert warning" style="margin:10px 0"><div><strong>Kontostand passt nicht zu den Buchungen</strong>

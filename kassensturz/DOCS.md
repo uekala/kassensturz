@@ -303,6 +303,14 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
   „Krypto“. Der Wert des Depots ist dann die Summe der Positionen, jeden Tag im Verlauf; *Wert eintragen* und die
   Sparrate entfallen. Kauf oder Verkauf trägst du über die Stückzahl nach. Ist ein Kurs nicht zu bekommen, bleibt der
   letzte stehen und die Position nennt den Grund. In der App: Tipp auf das Depot.
+- **VL-Vertrag mit Fonds und Sparrate bei Positionen** (ab 0.3.128): Auch ein Konto der Art VL / Bausparen kann
+  Positionen haben, etwa der Fonds eines VL-Sparplans bei der FNZ Bank, die kein FinTS anbietet. Hat ein Depot oder
+  VL-Vertrag genau eine von Hand gepflegte Position und eine Sparrate, kauft die Sparrate am Termin Anteile zum letzten
+  Kurs: Stückzahl und Einstand wachsen mit. Das ist eine Schätzung ohne Ausführungskurs und Gebühren; trag die echte
+  Stückzahl vom Auszug ab und zu nach. Bei mehreren Positionen bleibt die Sparrate ohne Wirkung.
+- **Depot per FinTS neben Open Banking** (ab 0.3.128): Läuft das Girokonto einer Bank über Open Banking, kannst du für
+  das Depot derselben Bank zusätzlich einen FinTS-Zugang anlegen (etwa DKB). Der FinTS-Abruf lässt Konten aus, die
+  ihre Umsätze schon über Open Banking bekommen, und holt nur den Depotbestand.
 - **Festgeld und Kredit** haben ein Datum für Fälligkeit bzw. Laufzeitende. 30 Tage vorher erscheint ein Hinweis.
 - **Sparkonto** verhält sich wie Tagesgeld und kann Umsätze haben.
 

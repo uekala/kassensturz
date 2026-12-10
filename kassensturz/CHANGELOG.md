@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.128
+
+- VL-Verträge können Positionen haben wie ein Depot, etwa der Fonds eines VL-Sparplans bei der FNZ Bank (kein FinTS):
+  Fonds nach ISIN suchen, Anteile eintragen, der Kurs kommt aus dem Netz.
+- Sparrate bei genau einer von Hand gepflegten Position (Depot oder VL): Am Termin kauft sie Anteile zum letzten Kurs,
+  Stückzahl und Einstand wachsen mit. Das ist eine Schätzung; die echte Stückzahl vom Auszug trägst du ab und zu nach.
+- FinTS neben Open Banking: Ein Konto, das seine Umsätze schon über Open Banking bekommt, lässt der FinTS-Abruf aus. So
+  kann ein FinTS-Zugang nur für das Depot dazukommen (etwa bei der DKB), ohne doppelte Umsätze.
 ## 0.3.127
 
 - Depots mit Positionen: Beim FinTS-Abruf fragt Kassensturz jetzt auch den Depotbestand ab (HKWPD) und legt das Depot
