@@ -9,6 +9,7 @@ import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../../core/widgets/part_filter.dart';
 import '../analysis/category_transactions_page.dart' show monthLabel;
+import '../budget/triage_page.dart';
 import 'transaction_editor_page.dart';
 
 class TransactionsPage extends StatefulWidget {
@@ -538,6 +539,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
                   ],
                 ],
               ),
+            if (!selecting) ...[
+              const SizedBox(height: 10),
+              _QuickFilters(controller: controller),
+            ],
             if (!selecting &&
                 (controller.canSearchTransactions || filters.isNotEmpty)) ...[
               const SizedBox(height: 8),
@@ -736,3 +741,77 @@ List<String> recentMonths(DateTime now, {int count = 24}) => [
       return '${month.year}-${month.month.toString().padLeft(2, '0')}';
     }(),
 ];
+
+/// Häufige Filter mit einem Tipp statt über das Filterfenster; ein zweiter Tipp
+/// hebt sie wieder auf.
+class _QuickFilters extends StatelessWidget {
+  const _QuickFilters({required this.controller});
+
+  final MobileConnectionController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final thisMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final last = DateTime(now.year, now.month - 1);
+    final lastMonth = '${last.year}-${last.month.toString().padLeft(2, '0')}';
+    final month = controller.filterMonth;
+    final kind = controller.filterKind;
+    final triage = controller.canTriage && controller.triageTotal > 0;
+    Widget chip(String label, bool selected, VoidCallback onTap) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: FilterChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        onSelected: (_) => onTap(),
+      ),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          if (triage)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ActionChip(
+                avatar: const Icon(Icons.rule_folder_outlined, size: 18),
+                label: Text('${controller.triageTotal} zuordnen'),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => TriagePage(controller: controller),
+                  ),
+                ),
+              ),
+            ),
+          chip(
+            'Diesen Monat',
+            month == thisMonth,
+            () => controller.setTransactionMonth(
+              month == thisMonth ? null : thisMonth,
+            ),
+          ),
+          chip(
+            'Letzten Monat',
+            month == lastMonth,
+            () => controller.setTransactionMonth(
+              month == lastMonth ? null : lastMonth,
+            ),
+          ),
+          if (controller.canSearchTransactions) ...[
+            chip(
+              'Ausgaben',
+              kind == 'out',
+              () => controller.setTransactionKind(kind == 'out' ? null : 'out'),
+            ),
+            chip(
+              'Einnahmen',
+              kind == 'in',
+              () => controller.setTransactionKind(kind == 'in' ? null : 'in'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

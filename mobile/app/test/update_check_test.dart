@@ -149,14 +149,18 @@ void main() {
 
     await tester.tap(find.byTooltip('Einstellungen'));
     await tester.pumpAndSettle();
-    await tester.dragUntilVisible(
-      find.text('Nach App-Updates suchen'),
-      find.byType(ListView).last,
-      const Offset(0, -300),
+    await tester.scrollUntilVisible(
+      find.text('App-Updates'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
-    await tester.tap(
-      find.widgetWithText(SwitchListTile, 'Nach App-Updates suchen'),
-    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App-Updates'));
     await tester.pumpAndSettle();
     expect(await checker.enabled, isFalse);
   });

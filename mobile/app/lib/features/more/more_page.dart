@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../core/widgets/klar_widgets.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_pairing_payload.dart';
 import '../../core/privacy.dart';
@@ -245,21 +246,6 @@ class _MorePageState extends State<MorePage> {
                   : null,
               onLogout: connected && !state.isBusy ? _disconnect : null,
             ),
-            if (connected) ...[
-              const SizedBox(height: 10),
-              _InfoTile(
-                icon: Icons.home_outlined,
-                title: 'Interne Adresse (Heimnetz)',
-                subtitle: session?.internalUrl == null
-                    ? 'Nicht eingetragen – tippen zum Eintragen. Die Adresse oben gilt für unterwegs.'
-                    : [
-                        session!.internalUrl!,
-                        if (state.activeAddressLabel.isNotEmpty)
-                          'Gerade aktiv: ${state.activeAddressLabel}',
-                      ].join('\n'),
-                onTap: state.isBusy ? null : _editInternal,
-              ),
-            ],
             if (!connected) ...[
               const SizedBox(height: 22),
               _sectionTitle(context, 'MIT DEINEM SERVER VERBINDEN'),
@@ -373,16 +359,8 @@ class _MorePageState extends State<MorePage> {
                 ),
               ),
             ] else ...[
-              const SizedBox(height: 22),
-              _sectionTitle(context, 'VERBINDUNG'),
-              const SizedBox(height: 8),
-              // Adresse und Gerät stehen schon in der Karte darüber.
-              _InfoTile(
-                icon: Icons.sync_rounded,
-                title: 'Letzte erfolgreiche Synchronisierung',
-                subtitle: _formatSync(state.lastSyncAt),
-              ),
-              if (state.serverNeedsUpdate)
+              if (state.serverNeedsUpdate) ...[
+                const SizedBox(height: 10),
                 const _InfoTile(
                   icon: Icons.system_update_alt_rounded,
                   title: 'Server aktualisieren',
@@ -390,80 +368,88 @@ class _MorePageState extends State<MorePage> {
                       'Dieser Server kann noch keine Umsätze speichern. '
                       'Aktualisiere Kassensturz in Home Assistant.',
                 ),
-              if (widget.controller.canManage) ...[
-                const SizedBox(height: 18),
-                _sectionTitle(context, 'ORDNUNG'),
-                const SizedBox(height: 8),
-                _InfoTile(
-                  icon: Icons.category_outlined,
-                  title: widget.controller.canManageRules
-                      ? 'Kategorien, Regeln, Gelerntes'
-                      : 'Kategorien und Gelerntes',
-                  subtitle: widget.controller.canManageRules
-                      ? 'Anlegen, umbenennen, Regeln, Zuordnungen vergessen'
-                      : 'Anlegen, umbenennen, Zuordnungen vergessen',
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          CategoriesPage(controller: widget.controller),
-                    ),
-                  ),
-                ),
               ],
               const SizedBox(height: 18),
-              _sectionTitle(context, 'SICHERHEIT'),
-              const SizedBox(height: 8),
-              const _InfoTile(
-                icon: Icons.privacy_tip_outlined,
-                title: 'Datenschutz',
-                subtitle: 'Deine Finanzdaten bleiben auf deinem Server',
+              // Adresse und Gerät stehen schon in der Karte darüber.
+              TileGrid(
+                children: [
+                  KlarTile(
+                    icon: Icons.home_outlined,
+                    title: 'Heimnetz-Adresse',
+                    subtitle: session?.internalUrl == null
+                        ? 'Nicht eingetragen – tippen zum Eintragen'
+                        : state.activeAddressLabel.isNotEmpty
+                        ? 'Aktiv: ${state.activeAddressLabel}'
+                        : session!.internalUrl!,
+                    onTap: state.isBusy ? null : _editInternal,
+                  ),
+                  KlarTile(
+                    icon: Icons.sync_rounded,
+                    title: 'Synchronisiert',
+                    subtitle: _formatSync(state.lastSyncAt),
+                  ),
+                  if (widget.controller.canManage)
+                    KlarTile(
+                      icon: Icons.category_outlined,
+                      title: 'Kategorien',
+                      subtitle: widget.controller.canManageRules
+                          ? 'Kategorien, Regeln, Gelerntes'
+                          : 'Kategorien und Gelerntes',
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CategoriesPage(controller: widget.controller),
+                        ),
+                      ),
+                    ),
+                  const KlarTile(
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'Datenschutz',
+                    subtitle: 'Alles bleibt auf deinem Server',
+                  ),
+                ],
               ),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: 22),
             _sectionTitle(context, 'APP'),
-            const SizedBox(height: 4),
+            const SizedBox(height: 10),
             ValueListenableBuilder<bool>(
               valueListenable: PrivacyMode.hidden,
-              builder: (context, hidden, _) => SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Privatmodus'),
-                subtitle: const Text(
-                  'Zeigt alle Beträge als „••• €“, etwa um die App '
-                  'vorzuführen. Auch über das Auge oben umschaltbar.',
-                ),
-                value: hidden,
-                onChanged: PrivacyMode.set,
+              builder: (context, hidden, _) => TileGrid(
+                children: [
+                  _SwitchTile(
+                    icon: Icons.visibility_off_outlined,
+                    title: 'Privatmodus',
+                    subtitle: 'Beträge als „••• €“, auch über das Auge oben',
+                    value: hidden,
+                    onChanged: PrivacyMode.set,
+                  ),
+                  if (widget.appLock != null)
+                    _SwitchTile(
+                      icon: Icons.fingerprint_rounded,
+                      title: 'App-Sperre',
+                      subtitle: _lockSupported
+                          ? 'Fingerabdruck, Gesicht oder PIN beim Öffnen'
+                          : 'Erst eine Displaysperre am Handy einrichten',
+                      value: _lockEnabled,
+                      onChanged: _lockSupported ? _setLock : null,
+                    ),
+                  if (widget.updates?.supported ?? false)
+                    _SwitchTile(
+                      icon: Icons.system_update_outlined,
+                      title: 'App-Updates',
+                      subtitle:
+                          'Beim Start suchen · '
+                          'installiert ${widget.updates!.currentVersion}',
+                      value: _updateCheck,
+                      onChanged: (value) {
+                        setState(() => _updateCheck = value);
+                        widget.updates!.setEnabled(value);
+                      },
+                    ),
+                ],
               ),
             ),
-            if (widget.appLock != null)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('App-Sperre'),
-                subtitle: Text(
-                  _lockSupported
-                      ? 'Fragt beim Öffnen nach Fingerabdruck, Gesicht oder '
-                            'der PIN des Handys, auch nach einer Minute im '
-                            'Hintergrund.'
-                      : 'Richte zuerst eine Displaysperre auf dem Handy ein.',
-                ),
-                value: _lockEnabled,
-                onChanged: _lockSupported ? _setLock : null,
-              ),
-            if (widget.updates?.supported ?? false) ...[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Nach App-Updates suchen'),
-                subtitle: Text(
-                  'Fragt beim Start bei GitHub nach einer neueren Version. '
-                  'Installiert: ${widget.updates!.currentVersion}',
-                ),
-                value: _updateCheck,
-                onChanged: (value) {
-                  setState(() => _updateCheck = value);
-                  widget.updates!.setEnabled(value);
-                },
-              ),
-            ],
             const SizedBox(height: 22),
             Center(
               child: Text(
@@ -648,19 +634,16 @@ class _InfoTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
     final colors = Theme.of(context).colorScheme;
-    // Ein eigenes Material, damit ein Tipp auf die Zeile sichtbar wird.
     return Padding(
       padding: const EdgeInsets.only(bottom: 7),
       child: Material(
@@ -669,16 +652,79 @@ class _InfoTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           dense: true,
-          onTap: onTap,
-          trailing: onTap == null
-              ? null
-              : const Icon(Icons.chevron_right_rounded),
           leading: Icon(icon, color: colors.primary),
           title: Text(
             title,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
           subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Eine Kachel mit Schalter; ein Tipp irgendwo auf die Kachel schaltet um.
+class _SwitchTile extends StatelessWidget {
+  const _SwitchTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final change = onChanged;
+    return Semantics(
+      toggled: value,
+      child: Material(
+        color: klar.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: value ? klar.brand : klar.border, width: 1.5),
+        ),
+        child: InkWell(
+          onTap: change == null ? null : () => change(!value),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, color: klar.brand),
+                    const Spacer(),
+                    Switch(value: value, onChanged: change),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  title,
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

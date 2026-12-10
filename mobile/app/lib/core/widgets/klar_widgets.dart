@@ -328,3 +328,176 @@ class LinkTile extends StatelessWidget {
     );
   }
 }
+
+/// Eine große Kachel als Einstieg: Symbol, Titel, Betrag und eine Zeile dazu.
+/// Ein Tipp führt zur Seite dahinter.
+class KlarTile extends StatelessWidget {
+  const KlarTile({
+    required this.title,
+    this.icon,
+    this.badge,
+    this.value,
+    this.subtitle,
+    this.warn = false,
+    this.onTap,
+    super.key,
+  });
+
+  final String title;
+  final IconData? icon;
+
+  /// Steht statt des Symbols oben, etwa ein Ring für ein Budget.
+  final Widget? badge;
+  final String? value;
+  final String? subtitle;
+
+  /// Orange statt blau: Schulden oder ein überzogenes Budget.
+  final bool warn;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final accent = warn ? klar.warn : klar.brand;
+    return Material(
+      color: klar.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: klar.border, width: 1.5),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ?badge,
+              if (badge == null && icon != null)
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: warn ? klar.softWarn : klar.softBrand,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, size: 20, color: accent),
+                ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (value != null)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value!,
+                    maxLines: 1,
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: warn ? klar.warn : klar.ink,
+                    ),
+                  ),
+                ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: warn ? klar.warn : null,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kacheln zu zweit nebeneinander; Kacheln einer Reihe sind gleich hoch.
+class TileGrid extends StatelessWidget {
+  const TileGrid({required this.children, this.spacing = 10, super.key});
+
+  final List<Widget> children;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < children.length; index += 2) ...[
+          if (index > 0) SizedBox(height: spacing),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: children[index]),
+                SizedBox(width: spacing),
+                Expanded(
+                  child: index + 1 < children.length
+                      ? children[index + 1]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Ein Ring, der zeigt, wie viel eines Budgets verbraucht ist.
+class UsageRing extends StatelessWidget {
+  const UsageRing({required this.ratio, this.size = 46, super.key});
+
+  /// 0 = nichts, 1 = alles; mehr als 1 heißt überzogen.
+  final double ratio;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final over = ratio > 1;
+    final color = over ? klar.warn : klar.brand;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CircularProgressIndicator(
+            value: ratio.clamp(0.0, 1.0).toDouble(),
+            strokeWidth: 5,
+            color: color,
+            backgroundColor: klar.border,
+            strokeCap: StrokeCap.round,
+          ),
+          Center(
+            child: Text(
+              '${(ratio * 100).round()} %',
+              style: TextStyle(
+                fontSize: size < 50 ? 11 : 13,
+                fontWeight: FontWeight.w700,
+                color: over ? klar.warn : klar.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -3,10 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/privacy.dart';
+import '../../core/tile_usage.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'afford_sheet.dart';
+import '../analysis/year_review_page.dart';
+import '../budget/triage_page.dart';
+import '../more/categories_page.dart';
+import '../more/contracts_page.dart';
+import '../more/household_page.dart';
 import '../more/papers_page.dart';
+import '../projects/projects_page.dart';
 import 'news_card.dart';
 import 'plans.dart';
 import 'sync_status_card.dart';
@@ -57,6 +64,108 @@ class LiveDashboardPage extends StatelessWidget {
         for (final account in accounts) {
           own += _asInt(account['balance_cents']);
         }
+
+        // Alle Bereiche als große Kacheln statt verstreuter Knöpfe und Links. Jede
+        // Kachel zählt mit, wie oft sie geöffnet wird; die oft genutzten rücken vor.
+        KlarTile tile(
+          String id, {
+          required IconData icon,
+          required String title,
+          required String subtitle,
+          required VoidCallback open,
+        }) => KlarTile(
+          key: ValueKey('kachel-$id'),
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          onTap: () {
+            TileUsage.record(id);
+            open();
+          },
+        );
+        final tiles = <String, KlarTile>{
+          if (controller.canShowStats)
+            'auswertung': tile(
+              'auswertung',
+              icon: Icons.insights_rounded,
+              title: 'Auswertung',
+              subtitle: 'Kategorien und Verlauf',
+              open: onOpenAnalysis,
+            ),
+          if (controller.canAfford)
+            'leisten': tile(
+              'leisten',
+              icon: Icons.shopping_bag_outlined,
+              title: 'Leisten?',
+              subtitle: 'Kann ich mir das leisten?',
+              open: () => showAffordSheet(context, controller: controller),
+            ),
+          if (!ownOnly && controller.canWriteTransactions)
+            'vertraege': tile(
+              'vertraege',
+              icon: Icons.description_outlined,
+              title: 'Verträge',
+              subtitle: 'Fixkosten und Kündigungen',
+              open: () => _push(
+                context,
+                Scaffold(
+                  appBar: AppBar(title: const Text('Verträge')),
+                  body: ContractsView(controller: controller),
+                ),
+              ),
+            ),
+          if (!ownOnly && controller.canShowProjects)
+            'projekte': tile(
+              'projekte',
+              icon: Icons.folder_open_rounded,
+              title: 'Projekte',
+              subtitle: 'Urlaub, Umbau und Co.',
+              open: () => _push(context, ProjectsPage(controller: controller)),
+            ),
+          if (!ownOnly &&
+              controller.canShareExpenses &&
+              data['household'] is Map)
+            'haushalt': tile(
+              'haushalt',
+              icon: Icons.people_outline_rounded,
+              title: 'Haushalt',
+              subtitle: 'Geteilte Ausgaben und Ausgleich',
+              open: () => _push(context, HouseholdPage(controller: controller)),
+            ),
+          if (controller.canShowPapers)
+            'steuer': tile(
+              'steuer',
+              icon: Icons.receipt_long_outlined,
+              title: 'Steuer',
+              subtitle: 'Steuer und Garantien',
+              open: () => _push(context, PapersPage(controller: controller)),
+            ),
+          if (!ownOnly && controller.canShowYear)
+            'jahr': tile(
+              'jahr',
+              icon: Icons.calendar_month_rounded,
+              title: 'Jahresrückblick',
+              subtitle: 'Das Jahr ${DateTime.now().year} in Zahlen',
+              open: () => _push(
+                context,
+                YearReviewPage(
+                  controller: controller,
+                  year: DateTime.now().year,
+                ),
+              ),
+            ),
+          if (controller.canManage)
+            'kategorien': tile(
+              'kategorien',
+              icon: Icons.category_outlined,
+              title: 'Kategorien',
+              subtitle: controller.canManageRules
+                  ? 'Kategorien, Regeln, Gelerntes'
+                  : 'Kategorien und Gelerntes',
+              open: () =>
+                  _push(context, CategoriesPage(controller: controller)),
+            ),
+        };
 
         return RefreshIndicator(
           onRefresh: controller.loadFinancialData,
@@ -113,43 +222,26 @@ class LiveDashboardPage extends StatelessWidget {
                 const SizedBox(height: 18),
                 SyncStatusCard(controller: controller),
               ],
-              if (controller.canAfford ||
-                  controller.canShowPapers ||
-                  controller.canShowStats) ...[
+              // Zu tun: nur was gerade deine Hilfe braucht, je mit einem Knopf.
+              if (!ownOnly &&
+                  controller.canTriage &&
+                  controller.triageTotal > 0) ...[
                 const SizedBox(height: 18),
-                Row(
-                  children: [
-                    if (controller.canAfford)
-                      _QuickAction(
-                        icon: Icons.shopping_bag_outlined,
-                        label: 'Leisten?',
-                        hint: 'Kann ich mir das leisten?',
-                        onTap: () =>
-                            showAffordSheet(context, controller: controller),
-                      ),
-                    if (controller.canShowStats)
-                      _QuickAction(
-                        icon: Icons.insights_rounded,
-                        label: 'Auswertung',
-                        hint: 'Kategorien, Monatsvergleich, Verlauf',
-                        onTap: onOpenAnalysis,
-                      ),
-                    if (controller.canShowPapers)
-                      _QuickAction(
-                        icon: Icons.receipt_long_outlined,
-                        label: 'Steuer',
-                        hint: 'Steuer und Garantien',
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => PapersPage(controller: controller),
-                          ),
-                        ),
-                      ),
-                  ],
+                _TodoCard(
+                  title: controller.triageTotal == 1
+                      ? 'Eine Buchung zuordnen'
+                      : '${controller.triageTotal} Buchungen zuordnen',
+                  subtitle: controller.triageExpenseCents > 0
+                      ? '${formatEuro(controller.triageExpenseCents / 100)} '
+                            'Ausgaben ohne richtige Kategorie'
+                      : 'Noch ohne richtige Kategorie',
+                  action: 'Los',
+                  onTap: () =>
+                      _push(context, TriagePage(controller: controller)),
                 ),
               ],
               if (alerts.isNotEmpty) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
                 for (final alert in alerts)
                   _AlertRow(
                     alert: alert,
@@ -158,6 +250,18 @@ class LiveDashboardPage extends StatelessWidget {
                               runAlertAction(context, controller, alert, action)
                         : null,
                   ),
+              ],
+              if (tiles.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                ValueListenableBuilder<Map<String, int>>(
+                  valueListenable: TileUsage.counts,
+                  builder: (context, counts, _) => TileGrid(
+                    children: [
+                      for (final id in TileUsage.order([...tiles.keys], counts))
+                        tiles[id]!,
+                    ],
+                  ),
+                ),
               ],
               if (!ownOnly)
                 PlansSection(
@@ -276,55 +380,67 @@ class _DashboardUnavailable extends StatelessWidget {
 }
 
 /// Ein kurzer Weg zu einer Nebenseite: Symbol und ein Wort, ohne Rahmen.
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.hint,
+void _push(BuildContext context, Widget page) =>
+    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+
+/// Eine Karte für etwas, das gerade deine Hilfe braucht.
+class _TodoCard extends StatelessWidget {
+  const _TodoCard({
+    required this.title,
+    required this.subtitle,
+    required this.action,
     required this.onTap,
   });
 
-  final IconData icon;
-  final String label;
-
-  /// Der ganze Name, für Vorlesefunktionen und langes Drücken.
-  final String hint;
+  final String title;
+  final String subtitle;
+  final String action;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Tooltip(
-          message: hint,
-          child: Material(
-            color: klar.softBrand,
-            borderRadius: BorderRadius.circular(14),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+    return Material(
+      color: klar.softWarn,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Row(
+            children: [
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(icon, color: klar.brand, size: 22),
-                    const SizedBox(height: 6),
                     Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      title,
                       style: TextStyle(
-                        color: klar.ink,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        color: klar.onSoftWarn,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(color: klar.onSoftWarn, fontSize: 12),
                     ),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: onTap,
+                style: FilledButton.styleFrom(
+                  backgroundColor: klar.warn,
+                  foregroundColor: klar.onBrand,
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: Text(action),
+              ),
+            ],
           ),
         ),
       ),

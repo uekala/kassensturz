@@ -1,5 +1,23 @@
 # Änderungen der Mobile-App
 
+## 0.3.75
+
+- Große Kacheln statt langer Listen. Konten: eine Kachel je Gruppe (Alltag, Rücklagen, Depots, Immobilien,
+  Sachwerte, Kredite) mit Summe und Anzahl; ein Tipp öffnet die Konten der Gruppe, bei Kredite mit den
+  Tilgungsplänen oben. Kontoauszug und neues Konto sind kleine Knöpfe darüber.
+- Übersicht: Was deine Hilfe braucht, steht oben als Karte mit einem Knopf (etwa *Buchungen zuordnen*). Darunter
+  alle Bereiche als Kacheln: Auswertung, Leisten?, Verträge, Projekte, Haushalt, Steuer, Jahresrückblick und
+  Kategorien, die bisher in Unterseiten verstreut lagen.
+- Planung: Jedes Budget ist eine Kachel mit Ring, überzogene leuchten orange. Projekte und Budget-Vorschläge stehen
+  als Kacheln darunter. Ein Tipp auf ein Budget zeigt die Buchungen dieser Kategorie im Monat; ändern geht dort
+  oben rechts.
+- Umsätze: Schnellfilter mit einem Tipp – *Diesen Monat*, *Letzten Monat*, *Ausgaben*, *Einnahmen* und, wenn
+  etwas offen ist, *N zuordnen*. Ein zweiter Tipp hebt den Filter auf.
+- Einstellungen: Heimnetz-Adresse, Synchronisierung, Kategorien und Datenschutz als Kacheln; Privatmodus,
+  App-Sperre und App-Updates als Kacheln mit Schalter.
+- Die Kacheln der Übersicht merken sich, was du oft öffnest, und stellen es nach vorn (nur auf diesem Handy).
+  Läuft mit jeder Kassensturz-Version.
+
 ## 0.3.74
 
 - Konten: Kredite stehen nur noch an einer Stelle, in der Gruppe *Kredite*. Die eigene Karte darüber mit einer

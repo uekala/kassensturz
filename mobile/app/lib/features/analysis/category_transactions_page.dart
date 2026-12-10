@@ -18,8 +18,13 @@ class CategoryTransactionsPage extends StatefulWidget {
     required this.name,
     required this.month,
     required this.cents,
+    this.onEditBudget,
     super.key,
   });
+
+  /// Öffnet das Budget dieser Kategorie; null, wenn es keins gibt oder es nicht
+  /// geändert werden darf.
+  final VoidCallback? onEditBudget;
 
   final MobileConnectionController controller;
   final int categoryId;
@@ -106,6 +111,14 @@ class _CategoryTransactionsPageState extends State<CategoryTransactionsPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          if (widget.onEditBudget != null)
+            IconButton(
+              tooltip: 'Budget ändern',
+              onPressed: widget.onEditBudget,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _load,
