@@ -511,7 +511,9 @@ MIGRATIONS = {
                  # Girokonto: Dispo-Rahmen und Dispozins in Tausendstel Prozent pro Jahr, siehe dispo.py
                  ("overdraft_cents", "INTEGER"), ("overdraft_rate_milli", "INTEGER"),
                  # Girokonto: 0 schaltet die Warnungen nach der Prognose ab (heute im Minus meldet es weiter)
-                 ("forecast_warn", "INTEGER DEFAULT 1")],
+                 ("forecast_warn", "INTEGER DEFAULT 1"),
+                 # Girokonto: Ausgaben je Monat von Hand statt der Alltagsrate aus den Buchungen (0: keine)
+                 ("everyday_override_cents", "INTEGER")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
     # Summe nachgetragener alter Buchungen seit diesem Abruf; der Selbsttest zählt sie nicht als neu
     "balance_checks": [("backfill_cents", "INTEGER DEFAULT 0")],
