@@ -73,4 +73,32 @@ void main() {
     // Nach dem Zeitraum kommt nichts mehr.
     expect(find.text('10.02.'), findsNothing);
   });
+
+  testWidgets('the server explains which month the everyday rate uses', (
+    tester,
+  ) async {
+    final data = {
+      ..._data,
+      'everyday': {
+        ...(_data['everyday']! as Map<String, Object>),
+        'explain': 'Gerechnet wird mit Oktober 2026 (180,00 €).',
+      },
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) =>
+                ListView(children: forecastBreakdown(context, data)),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.textContaining('Gerechnet wird mit Oktober 2026'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Mittlerer Monat'), findsNothing);
+  });
 }

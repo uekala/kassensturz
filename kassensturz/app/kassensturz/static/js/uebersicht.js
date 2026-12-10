@@ -230,7 +230,7 @@ async function everydaySheet(fc, parts) {
     <p>Rund <strong>${moneyRound(data.month_cents)}</strong> im Monat: alle Ausgaben der Konten in der Prognose, ohne Verträge, Umbuchungen und große Einzelausgaben.</p>
     <p class="small muted">${basis}</p>
     ${data.months.length ? html`<ul class="list">${data.months.map((m) => html`<li class="row static"><span class="title">${month(m.month)}</span>${m.used ? html`<span class="sub">damit rechnet die Prognose</span>` : ""}<span class="amount">${money(-m.cents)}</span></li>`)}</ul>` : ""}
-    ${data.categories.length ? html`<h3 class="sheet-sub">Wofür, im Schnitt pro Monat</h3>
+    ${data.categories.length ? html`<h3 class="sheet-sub">${data.basis === "months" && data.months.length === 3 ? `Wofür, im ${month(data.months.find((m) => m.used)?.month || data.months[1].month)}` : "Wofür, im Schnitt pro Monat"}</h3>
       <ul class="list">${data.categories.map((c) => html`<li class="row static"><span class="title">${c.name}</span><span class="amount">${money(-c.month_cents)}</span></li>`)}</ul>` : ""}
     ${data.payees.length ? html`<h3 class="sheet-sub">An wen am meisten</h3>
       <p class="small muted">Gehört ein Empfänger nicht zum Alltag (eine Geldanlage, eine Anschaffung in Raten, Geld an die Familie), nimm ihn heraus. Er zählt weiter im Kontostand und in den Budgets, aber nicht mehr in der Prognose.</p>
