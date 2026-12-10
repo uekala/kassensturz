@@ -7,6 +7,7 @@ import '../../core/tile_usage.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'afford_sheet.dart';
+import 'everyday_page.dart';
 import '../accounts/account_forecast_page.dart';
 import '../analysis/year_review_page.dart';
 import '../budget/triage_page.dart';
@@ -100,6 +101,14 @@ class LiveDashboardPage extends StatelessWidget {
               title: 'Leisten?',
               subtitle: 'Kann ich mir das leisten?',
               open: () => showAffordSheet(context, controller: controller),
+            ),
+          if (!ownOnly && controller.canShowEveryday)
+            'alltag': tile(
+              'alltag',
+              icon: Icons.shopping_cart_outlined,
+              title: 'Alltag',
+              subtitle: 'Was die Prognose für den Alltag rechnet',
+              open: () => _push(context, EverydayPage(controller: controller)),
             ),
           if (!ownOnly && controller.canWriteTransactions)
             'vertraege': tile(
