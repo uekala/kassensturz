@@ -426,7 +426,9 @@ darin als feste Einnahme mit. Ein anderes Hauptgehalt wählst du in der App, wen
 Unter *Einstellungen → Monat rechnen nach* wählst du, wie ein Monat in Auswertung, Budgets, Monatsabschluss und
 Monatsbericht zählt, in Home Assistant und in der App:
 
-- **Kalendermonat** (Standard): vom 1. bis zum Monatsletzten.
+- **Automatisch** (Standard): Gehaltsmonat, sobald in den letzten zwei Monaten ein Gehaltseingang gebucht ist,
+  sonst Kalendermonat. So steht mitten im Monat nicht „Einnahmen 0 €“, nur weil das Gehalt erst am Monatsende kommt.
+- **Kalendermonat:** vom 1. bis zum Monatsletzten.
 - **Gehaltsmonat:** von Gehaltseingang zu Gehaltseingang. Kommt das Gehalt am 30. November, beginnt damit der
   Gehaltsmonat Dezember und läuft bis zum Tag vor dem nächsten Gehalt. So stehen das Gehalt und die Ausgaben, die
   davon bezahlt werden, im selben Monat. Als Gehaltseingang zählt eine Gutschrift ab 200 € in der Kategorie Gehalt
