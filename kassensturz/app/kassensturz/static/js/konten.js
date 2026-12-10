@@ -330,7 +330,7 @@ export async function accountForecastSheet(id) {
       ${a.overdraft && a.overdraft.limit_cents ? html`<dt>Dispo-Rahmen</dt><dd>${money(a.overdraft.limit_cents)}</dd>` : ""}
     </dl>
     <h3>Alltagsausgaben dieses Kontos</h3>
-    <p class="small muted">${f.everyday.basis === "months" ? `Mittlerer Monat aus ${f.everyday.months.map((m) => `${fmtMonth.format(D(m.month + "-01"))} ${money(m.cents)}`).join(", ")}` : "Noch kein voller Monat: Schnitt seit der ersten Buchung"}, ohne Verträge, Umbuchungen und große Einzelausgaben. Etwa ${money(f.everyday.month_cents)} im Monat.</p>
+    <p class="small muted">Alles ohne Verträge, Umbuchungen und große Einzelausgaben. ${f.everyday.explain}</p>
     ${f.everyday.categories.length ? html`<table class="map-table">${f.everyday.categories.map((c) => html`<tr><td>${c.name}</td><td class="num">${money(c.month_cents)} im Monat</td></tr>`)}</table>` : ""}
     <h3>Verlauf</h3>
     <table class="map-table">${shown.filter((d, i) => d.payments.length || i === shown.length - 1 || (f.low && d.date === f.low.date)).map((d) => html`<tr><td>${dShort(d.date)}</td><td>${d.payments.length ? d.payments.map((p) => `${p.name} ${money(p.amount_cents, { plus: p.amount_cents > 0 })}`).join(", ") : html`<span class="muted">nur Alltag</span>`}</td><td class="num ${d.balance_cents < 0 ? "neg" : ""}">${money(d.balance_cents)}</td></tr>`)}</table>

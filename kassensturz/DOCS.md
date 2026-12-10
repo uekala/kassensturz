@@ -48,7 +48,8 @@ Budget-Vorschläge lassen sie ebenfalls weg. Steht so etwas noch bevor, gehört 
 
 **Woraus der Alltag besteht:** *So setzt sich das zusammen* unter dem Betrag öffnet die Rechnung: die letzten drei vollen
 Monate mit ihrer Summe (gerechnet wird mit dem mittleren, damit ein einzelner teurer Monat die Prognose nicht umwirft),
-den Schnitt je Kategorie und die zwölf Empfänger mit den größten Summen. Passt die Zahl nicht, liegt es fast immer an
+dazu die Kategorien und die zwölf Empfänger mit den größten Summen aus genau diesem Monat, auf 30 Tage gerechnet – sie
+ergeben zusammen die Zahl der Prognose. Passt die Zahl nicht, liegt es fast immer an
 einem dieser Empfänger:
 
 - Es ist ein Übertrag auf ein eigenes Konto: in den Umsätzen der Kategorie „Umbuchung“ zuordnen.

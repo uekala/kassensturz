@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.142
+
+- Alltagsausgaben nachvollziehbar: Kategorien und Empfänger unter „Alltagsausgaben“ (Prognose je Konto und Übersicht)
+  stammen jetzt aus genau dem Monat, mit dem die Prognose rechnet (dem mittleren der letzten drei vollen Monate, auf
+  30 Tage gerechnet), und ergeben zusammen die Rate. Bisher war es der Schnitt aller drei Monate, sodass ein teurer
+  Monat, der gar nicht zählt, die Tabelle aufblähte. Ein Satz (`everyday.explain`) sagt, welcher Monat zählt und
+  welche nicht.
+- App 0.3.89: zeigt diesen Satz in der Prognose eines Girokontos.
+
 ## 0.3.141
 
 - Regelmäßige Umbuchungen zwischen eigenen Konten selbst pflegen (Web: Konten → „Umbuchungen“; App: Prognose eines
