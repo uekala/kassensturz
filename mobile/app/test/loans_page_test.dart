@@ -169,7 +169,8 @@ void main() {
       Scaffold(body: ServerAccountsPage(controller: controller)),
     );
     // Keine zweite Karte über den Gruppen, deren Zahl sich mit der Gruppe beißt.
-    expect(find.text('Kredite'), findsOneWidget);
+    expect(find.text('Kredite'), findsNothing);
+    expect(find.text('Kredite  3', findRichText: true), findsOneWidget);
     expect(find.textContaining('2 Kredite ·'), findsNothing);
     expect(
       find.text('Restschuld, Rate und Laufzeit der 2 Kredite'),
