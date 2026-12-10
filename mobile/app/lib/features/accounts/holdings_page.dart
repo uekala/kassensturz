@@ -170,7 +170,9 @@ class _HoldingsPageState extends State<HoldingsPage> {
     final items = _items;
     final textTheme = Theme.of(context).textTheme;
     final klar = KlarColors.of(context);
-    final manual = items.any((i) => i['source'] == 'hand' || i['source'] == 'datei');
+    final manual = items.any(
+      (i) => i['source'] == 'hand' || i['source'] == 'datei',
+    );
     final gain = data?['gain_cents'];
     final cost = data?['cost_cents'];
     final pricesAt = data?['prices_at'];
