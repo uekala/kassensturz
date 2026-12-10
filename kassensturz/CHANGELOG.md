@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.135
+
+- FinTS-Depots: Der Depotbestand kam nie an. Im Protokoll stand „Depotbestand nicht abgerufen: 'NoneType' object is
+  not subscriptable“. Ursache: Depots stehen ohne BIC in der Kontenliste, python-fints braucht daraus aber das
+  Länderkennzeichen für die Depotanfrage. Kassensturz nimmt jetzt den BIC der Bank von den anderen Konten des Zugangs
+  (sonst das Land aus IBAN oder Bankkennung).
+- Fehler beim Depotabruf nennen im Protokoll und in der Meldung jetzt Bankzugang und Depot (Depotnummer nur mit den
+  letzten vier Stellen) und sagen, ob die Bank abgelehnt hat oder ein Fehler im Programm vorliegt.
+
 ## 0.3.134
 
 - Zuordnen: Wer bei einer Einnahme „Sonstige Einnahmen“ (oder bei einer Ausgabe „Sonstiges“) selbst wählt, hat
