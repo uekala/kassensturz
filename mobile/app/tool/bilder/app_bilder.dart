@@ -327,9 +327,9 @@ void main() {
       await phone.shot('30-tilgungsplan');
       await phone.back();
     }
-    if (await phone.open(find.text('Depot'), 'Wert eintragen')) {
-      expect(find.text('Wert eintragen'), findsOneWidget);
-      await phone.shot('32-wert-eintragen');
+    if (await phone.open(find.text('Depot'), 'Depot')) {
+      expect(find.text('Erfundener Welt-ETF'), findsOneWidget);
+      await phone.shot('32-depot-positionen');
       await phone.back();
     }
     phone.done();

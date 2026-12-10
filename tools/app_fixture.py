@@ -69,7 +69,18 @@ def _household(admin) -> dict:
     depot = _ok(admin.post("/api/accounts", json={"name": "Depot", "kind": "depot"}), "Depot")
     before = (date.today() - timedelta(days=40)).isoformat()
     _ok(admin.post(f"/api/accounts/{depot['id']}/balance", json={"balance_cents": 1840000, "date": before}), "Wert")
-    _ok(admin.post(f"/api/accounts/{depot['id']}/balance", json={"balance_cents": 1912000, "date": today}), "Wert")
+    # Heute kommen die Positionen dazu, wie von einem FinTS-Abruf (erfundene Wertpapiere, ohne Kursdienst).
+    from kassensturz import holdings
+    from kassensturz.db import get_db
+
+    holdings.store_bank(get_db(), depot["id"], [
+        {"isin": "IE00BKS00001", "name": "Erfundener Welt-ETF", "quantity": 120.0, "price": 112.5, "price_date": today,
+         "value_cents": 1350000, "cost_cents": 1100000},
+        {"isin": "DE000KS00002", "name": "Erfundene Aktie AG", "quantity": 40.0, "price": 98.0, "price_date": today,
+         "value_cents": 392000, "cost_cents": 410000},
+        {"isin": "LU00KS000033", "name": "Erfundener Anleihefonds", "quantity": 25.0, "price": 68.0, "price_date": today,
+         "value_cents": 170000, "cost_cents": None},
+    ])
     loan = _ok(admin.post("/api/accounts", json={"name": "Autokredit", "kind": "kredit", "loan_rate_milli": 4490,
                                                  "loan_payment_cents": 35000,
                                                  "matures_on": (date.today() + timedelta(days=900)).isoformat()}), "Kredit")
@@ -148,6 +159,10 @@ def _reads(client, headers: dict) -> dict:
     for account in out["GET /api/v1/accounts"]["body"].get("items") or []:
         if account.get("type") == "kredit":
             path = f"/api/v1/accounts/{account['id']}/loan"
+            response = client.get(path, headers=headers)
+            out[f"GET {path}"] = {"status": response.status_code, "body": response.json()}
+        if account.get("type") == "depot":
+            path = f"/api/v1/accounts/{account['id']}/holdings"
             response = client.get(path, headers=headers)
             out[f"GET {path}"] = {"status": response.status_code, "body": response.json()}
     return out
