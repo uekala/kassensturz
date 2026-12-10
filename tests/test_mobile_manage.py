@@ -96,3 +96,27 @@ def test_learned_entries_are_listed_and_forgotten(db, monkeypatch):
         assert client.delete(f"/api/v1/learned/{learned}", headers=headers).status_code == 200
         assert client.get("/api/v1/learned", headers=headers).json()["items"] == []
         assert client.delete(f"/api/v1/learned/{learned}", headers=headers).status_code == 404
+
+
+def test_learned_entries_only_show_payees_the_person_sees(db, monkeypatch):
+    """Gelerntes steht unter dem Namen der Gegenstelle: Empfänger aus Bens privatem Konto sieht Anna nicht."""
+    from test_household import pair
+
+    reset_mobile_guards(monkeypatch)
+    anna = household.create_person(db, {"name": "Anna"})["id"]
+    ben = household.create_person(db, {"name": "Ben"})["id"]
+    shared = db.insert("accounts", {"name": "KS-Gemeinsam", "kind": "giro"})
+    bens = db.insert("accounts", {"name": "KS-Bens Konto", "kind": "giro", "owner_person_id": ben})
+    category = db.scalar("SELECT id FROM categories WHERE kind = 'expense' ORDER BY id LIMIT 1")
+    for account, name in ((shared, "Erfundener Supermarkt"), (bens, "Erfundene Praxis")):
+        db.insert("transactions", {"account_id": account, "booking_date": "2026-06-01", "amount_cents": -1000,
+                                   "counterparty": name, "created": "2026-06-01T00:00:00"})
+        db.insert("learned_categories", {"key": name.lower(), "label": name, "sign": "out", "category_id": category})
+    private = db.scalar("SELECT id FROM learned_categories WHERE label = 'Erfundene Praxis'")
+    with https_client() as client:
+        a = pair(client, anna, "Annas Handy")
+        b = pair(client, ben, "Bens Handy")
+        assert [i["label"] for i in client.get("/api/v1/learned", headers=a).json()["items"]] == ["Erfundener Supermarkt"]
+        assert {i["label"] for i in client.get("/api/v1/learned", headers=b).json()["items"]} == {
+            "Erfundener Supermarkt", "Erfundene Praxis"}
+        assert client.delete(f"/api/v1/learned/{private}", headers=a).status_code == 404

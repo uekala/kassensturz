@@ -312,7 +312,6 @@ CREATE TABLE IF NOT EXISTS notices(
   created TEXT
 );
 
--- Geld, das zurückkommen soll: Retouren, Erstattungen, Auslagen. Offen, bis der Eingang da ist.
 -- Kreditkartenrechnungen zum Selbstüberweisen (Advanzia): Erinnerung vor der Frist, bis die Zahlung da ist.
 CREATE TABLE IF NOT EXISTS card_bills(
   id INTEGER PRIMARY KEY,
@@ -328,6 +327,7 @@ CREATE TABLE IF NOT EXISTS card_bills(
   UNIQUE(account_id, statement_date)
 );
 
+-- Geld, das zurückkommen soll: Retouren, Erstattungen, Auslagen. Offen, bis der Eingang da ist.
 CREATE TABLE IF NOT EXISTS expected_incomes(
   id INTEGER PRIMARY KEY,
   label TEXT NOT NULL,

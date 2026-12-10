@@ -222,3 +222,21 @@ def test_a_varying_salary_is_found_after_two_months(db):
     assert salary and salary["interval"] == "monatlich" and salary["active"] == 1
     assert salary["next_due"] == last_bank_day(first).isoformat()
     assert db.one("SELECT * FROM contracts WHERE key = 'name:freund:in'") is None
+
+
+def test_main_income_can_be_chosen_in_the_web(client, db):
+    """Wie in der App: Im Web zeigt die Vertragsliste das Hauptgehalt und lässt ein anderes wählen."""
+    account_id = _add_account(db)
+    today = date.today()
+    for key, name, cents in (("manual:haupt", "Stadt Beispielstadt", 285000), ("manual:zweit", "Stadt Musterdorf", 120000)):
+        db.insert("contracts", {"key": key, "name": name, "counterparty": name, "kind": "income", "interval": "monatlich",
+                                "amount_cents": cents, "next_due": (today + timedelta(days=10)).isoformat(),
+                                "account_id": account_id, "status": "confirmed", "active": 1, "manual": 1, "count": 0,
+                                "updated": now_iso()})
+    listing = client.get("/api/contracts").json()
+    assert listing["main_income"] == "manual:haupt"
+    assert {c["key"]: c["main_income"] for c in listing["items"]} == {"manual:haupt": True, "manual:zweit": False}
+
+    assert client.patch("/api/contracts/manual:zweit", json={"main_income": True}).status_code == 200
+    assert client.get("/api/contracts").json()["main_income"] == "manual:zweit"
+    assert client.patch("/api/contracts/manual:zweit", json={"main_income": False}).status_code == 400

@@ -633,7 +633,9 @@ class ServerBudgetPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           AmountHeadline(
-            label: remaining < 0 ? 'Über dem Budget' : 'Noch verfügbar',
+            label: remaining < 0
+                ? 'Über dem Budget'
+                : 'Von den Budgets noch übrig',
             amount: formatEuro(remaining.abs() / 100),
             note:
                 'Ausgegeben: ${formatEuro(totalSpent / 100)} '
