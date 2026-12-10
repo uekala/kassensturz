@@ -309,9 +309,10 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     plans = planned.upcoming(db, ids, today + timedelta(days=1), end)
     rate = variable_daily_rate(db, ids)
 
-    # Zeitraum bis zum nächsten Gehaltseingang (oder Monatsende)
-    gehalt_ids = {c["key"] for c in cons if c["kind"] == "income" and (c["amount_cents"] or 0) >= 20000}
-    next_income = next((u for u in upcoming if u["key"] in gehalt_ids), None)
+    # Zeitraum bis zum nächsten Hauptgehalt (oder Monatsende). Ein zweiter Arbeitgeber oder ein Nebenjob mitten im
+    # Monat beendet ihn nicht, sein Eingang zählt im Zeitraum als feste Einnahme mit.
+    main_key = contracts_mod.main_income_key(db, cons, today)
+    next_income = next((u for u in upcoming if u["key"] == main_key), None)
     if next_income and (date.fromisoformat(next_income["date"]) - today).days <= 40:
         period_end = date.fromisoformat(next_income["date"]) - timedelta(days=1)
         period_label = "bis zum nächsten Gehalt"

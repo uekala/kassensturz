@@ -176,3 +176,49 @@ def test_detected_month_end_salary_is_forecast_at_month_end(db):
     coming = [u["date"] for u in upcoming(db, today, today + timedelta(days=95)) if u["key"] == salary["key"] and not u["overdue"]]
     assert coming and all(date.fromisoformat(d) == last_bank_day(date.fromisoformat(d)) for d in coming)
     assert not any(d.endswith("-01") for d in coming)
+
+
+def test_a_side_job_mid_month_does_not_end_the_period_until_the_salary(db, monkeypatch):
+    """Hauptgehalt zum Monatsende, Nebenjob am 15.: „bis zum nächsten Gehalt“ reicht bis zum Hauptgehalt."""
+    from kassensturz.contracts import list_contracts, main_income_key
+
+    from kassensturz import analytics
+
+    account_id = _add_account(db)
+    today = date.today()
+    soon = today + timedelta(days=5)
+    later = today + timedelta(days=20)
+    for key, name, cents, due in (("manual:haupt", "Stadt Beispielstadt", 285000, later),
+                                  ("manual:neben", "Nebenjob", 45000, soon)):
+        db.insert("contracts", {"key": key, "name": name, "counterparty": name, "kind": "income", "interval": "monatlich",
+                                "amount_cents": cents, "next_due": due.isoformat(), "account_id": account_id,
+                                "status": "confirmed", "active": 1, "manual": 1, "count": 0, "updated": now_iso()})
+    assert main_income_key(db, [c for c in list_contracts(db)]) == "manual:haupt"
+    result = analytics.forecast(db)
+    assert result["period_end"] == (later - timedelta(days=1)).isoformat()
+    assert result["fixed_in_cents"] == 45000
+
+    db.set_setting("main_income", "manual:neben")
+    assert analytics.forecast(db)["period_end"] == (soon - timedelta(days=1)).isoformat()
+
+
+def test_a_varying_salary_is_found_after_two_months(db):
+    account_id = _add_account(db)
+    gehalt = db.scalar("SELECT id FROM categories WHERE builtin_key = 'gehalt'")
+    first = date.today().replace(day=1)
+    for back, cents in ((2, 61000), (1, 74500)):
+        db.insert("transactions", {"account_id": account_id, "amount_cents": cents, "counterparty": "Stadt Musterhausen",
+                                   "booking_date": last_bank_day(add_months(first, -back)).isoformat(),
+                                   "purpose": "Entgelt", "category_id": gehalt, "created": now_iso()})
+    # Ohne Kategorie Gehalt wären zwei Eingänge zu wenig.
+    db.insert("transactions", {"account_id": account_id, "amount_cents": 5000, "counterparty": "Freund",
+                               "booking_date": last_bank_day(add_months(first, -1)).isoformat(), "created": now_iso()})
+    db.insert("transactions", {"account_id": account_id, "amount_cents": 5000, "counterparty": "Freund",
+                               "booking_date": last_bank_day(add_months(first, -2)).isoformat(), "created": now_iso()})
+
+    detect(db)
+
+    salary = db.one("SELECT * FROM contracts WHERE key = 'name:stadt musterhausen:in'")
+    assert salary and salary["interval"] == "monatlich" and salary["active"] == 1
+    assert salary["next_due"] == last_bank_day(first).isoformat()
+    assert db.one("SELECT * FROM contracts WHERE key = 'name:freund:in'") is None
