@@ -55,6 +55,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const loansLinkCapability = 'loans.link';
   static const overdraftCapability = 'accounts.overdraft';
   static const accountForecastCapability = 'accounts.forecast';
+  static const transfersCapability = 'transfers';
   static const changesCapability = 'changes';
   static const partsCapability = 'parts';
   static const bankRenewCapability = 'banks.renew';
@@ -492,6 +493,16 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob der Server alle Kredite auf einer Seite zusammenfasst (Kassensturz 0.3.117).
   bool get canListLoans => _capabilities.contains(loansListCapability);
+
+  /// Ob dieses Handy regelmäßige Umbuchungen pflegen darf (Kassensturz 0.3.141).
+  bool get canManageTransfers =>
+      _capabilities.contains(transfersCapability) && !isReadOnly;
+
+  /// Legt eine Umbuchung an, bestätigt eine erkannte, schließt eine aus oder
+  /// entfernt eine Regel. Null, wenn es geklappt hat.
+  Future<String?> changeTransfer(
+    Future<Map<String, dynamic>> Function(MobileApiClient api) call,
+  ) => _write(() => call(_apiClient), capability: transfersCapability);
 
   /// Ob der Server die Prognose eines Girokontos aufschlüsselt (Kassensturz 0.3.139).
   bool get canShowAccountForecast =>

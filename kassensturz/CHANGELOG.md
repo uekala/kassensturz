@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.141
+
+- Regelmäßige Umbuchungen zwischen eigenen Konten selbst pflegen (Web: Konten → „Umbuchungen“; App: Prognose eines
+  Girokontos → „Regelmäßige Umbuchungen“): eigene anlegen (von, an, Betrag, Tag, Rhythmus), erkannte bestätigen oder
+  ausschließen und wieder zählen lassen. Eine eigene Regel ersetzt die erkannte Reihe zwischen denselben Konten, damit
+  nichts doppelt zählt; ausgeschlossene Reihen fallen aus der Prognose je Konto und aus der Gesamtprognose.
+- Schnittstelle: `GET/POST /api/transfers`, `POST /api/transfers/exclude`, `PATCH/DELETE /api/transfers/{id}` und
+  dieselben Wege unter `/api/v1/transfers`. Neue Fähigkeit `transfers`. Erkannte Umbuchungen tragen jetzt auch das
+  Zielkonto (`target_id`).
+- App 0.3.88: Seite „Umbuchungen“.
+
 ## 0.3.140
 
 - Alltagsausgaben aufgeteilt: Käufe in „Sparen & Investieren“ und Raten in „Kredite & Raten“, die kein erkannter

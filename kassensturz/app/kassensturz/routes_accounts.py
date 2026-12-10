@@ -17,6 +17,7 @@ from . import (
     marktwert,
     sharing,
     sparrate,
+    transfers,
     wertverlust,
 )
 from .db import get_db, now_iso
@@ -275,6 +276,49 @@ def account_forecast(aid: int):
     if result is None:
         _err(404, "Kein Girokonto gefunden.")
     return result
+
+
+def _transfer(call, *args):
+    try:
+        return call(get_db(), get_db(), *args)
+    except transfers.TransferError as error:
+        _err(error.status, error.message)
+
+
+@router.get("/api/transfers")
+def transfer_overview():
+    return transfers.overview(get_db())
+
+
+@router.post("/api/transfers")
+def create_transfer(body: dict = Body(...)):
+    result = _transfer(transfers.create, body)
+    audit.note(transfers.describe(result))
+    _changed()
+    return result
+
+
+@router.post("/api/transfers/exclude")
+def exclude_transfer(body: dict = Body(...)):
+    result = _transfer(transfers.exclude, body)
+    audit.note(f"Umbuchung {result['source']} an {result['target']} zählt nicht mehr in der Prognose")
+    _changed()
+    return result
+
+
+@router.patch("/api/transfers/{rid}")
+def update_transfer(rid: int, body: dict = Body(...)):
+    result = _transfer(transfers.update, rid, body)
+    audit.note(transfers.describe(result))
+    _changed()
+    return result
+
+
+@router.delete("/api/transfers/{rid}")
+def delete_transfer(rid: int):
+    _transfer(transfers.delete, rid)
+    _changed()
+    return {"ok": True}
 
 
 @router.get("/api/accounts/{aid}/loan")
