@@ -634,10 +634,11 @@ def list_transactions(
         params.extend(int(i) for i in ids)
 
     if triage:
-        # Was noch niemand zugeordnet hat: ohne Kategorie oder im Auffangbecken.
+        # Was noch niemand zugeordnet hat: ohne Kategorie oder im Auffangbecken. Wer
+        # „Sonstiges“ oder „Sonstige Einnahmen“ selbst wählt, hat zugeordnet (category_locked).
         where.append(
             "t.is_transfer = 0 AND (t.category_id IS NULL "
-            "OR c.builtin_key IN ('sonstiges', 'sonstige_einnahmen'))"
+            "OR (c.builtin_key IN ('sonstiges', 'sonstige_einnahmen') AND t.category_locked = 0))"
         )
 
     predicate = " AND ".join(where)
@@ -722,7 +723,7 @@ def triage(db: Database, limit: int | None = None) -> dict:
         "SELECT COALESCE(SUM(-t.amount_cents), 0) FROM transactions AS t "
         "JOIN accounts AS a ON a.id = t.account_id LEFT JOIN categories AS c ON c.id = t.category_id "
         "WHERE a.archived = 0 AND t.is_transfer = 0 AND t.amount_cents < 0 "
-        "AND (t.category_id IS NULL OR c.builtin_key = 'sonstiges')"
+        "AND (t.category_id IS NULL OR (c.builtin_key = 'sonstiges' AND t.category_locked = 0))"
     )
     # Vorschlag je Buchung, wenn der Bestand einen klaren Hinweis hergibt.
     from . import categorize
