@@ -38,6 +38,7 @@ from . import (
     openbanking,
     options,
     papers,
+    payees,
     planned,
     projects,
     receipt_scan,
@@ -136,6 +137,8 @@ CAPABILITIES = (
     "holdings",
     # Einkommen ansehen, von Hand anlegen, ändern, löschen und das Hauptgehalt wählen
     "incomes",
+    # Ähnliche Empfänger zusammengefasst; Schreibweisen ansehen, trennen und wieder zusammenfassen
+    "payee.group",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -626,6 +629,27 @@ def payee(request: Request, name: str | None = Query(default=None, max_length=20
         return mobile_read.get_payee(view, name)
     except mobile_read.MobileQueryError:
         return _error(400, "invalid_query", "Ungültiger Empfänger.")
+
+
+@router.post("/api/v1/payee/separate")
+async def payee_separate(request: Request):
+    """Einen Empfänger aus seiner Gruppe ähnlicher Namen lösen ({"name", "separate": true}) oder wieder
+    zusammenfassen lassen ("separate": false)."""
+    device = _rules_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None or set(payload) != {"name", "separate"} or not isinstance(payload["separate"], bool):
+        return _error(400, "invalid_request", "Erwartet werden die Felder name und separate.")
+    name = payload["name"]
+    if not isinstance(name, str) or not name.strip() or len(name) > mobile_read.MAX_COUNTERPARTY_LENGTH:
+        return _error(400, "invalid_request", "Ungültiger Empfänger.")
+    db = get_db()
+    if payees.set_separate(db, name, payload["separate"]) is None:
+        return _error(400, "invalid_request", "Ungültiger Empfänger.")
+    audit.subject(" ".join(name.split())[:60])
+    services.schedule_refresh()
+    return {"name": " ".join(name.split()), "separated": payload["separate"]}
 
 
 @router.get("/api/v1/report/{kind}")

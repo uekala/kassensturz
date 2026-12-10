@@ -65,6 +65,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const accountsManageCapability = 'accounts.manage';
   static const manageCapability = 'manage';
   static const payeeCapability = 'payee';
+  static const payeeGroupCapability = 'payee.group';
   static const scanCapability = 'receipts.scan';
   static const bulkCapability = 'transactions.bulk';
   static const triageAcceptCapability = 'triage.accept';
@@ -462,6 +463,11 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob der Server alle Buchungen bei einem Empfänger zusammenfasst.
   bool get canShowPayee => _capabilities.contains(payeeCapability);
+
+  /// Ob der Server ähnliche Empfänger zusammenfasst und dieses Handy sie
+  /// trennen und wieder zusammenfassen kann.
+  bool get canGroupPayees =>
+      _capabilities.contains(payeeGroupCapability) && !isReadOnly;
 
   /// Ob der Server Kassenbons lesen kann (Betrag, Datum, Geschäft).
   bool get canScanReceipts =>
@@ -1400,6 +1406,14 @@ class MobileConnectionController extends ChangeNotifier {
       return (data: null, error: await _describeFailure(error));
     }
   }
+
+  /// Löst einen Empfänger aus seiner Gruppe ähnlicher Namen ([separate]) oder
+  /// fasst ihn wieder zusammen. Null, wenn es geklappt hat.
+  Future<String?> separatePayee(String name, {required bool separate}) =>
+      _write(
+        () => _apiClient.separatePayee(name, separate: separate),
+        capability: payeeGroupCapability,
+      );
 
   /// Legt einen Umsatz in ein Projekt oder nimmt ihn heraus. Null, wenn es geklappt hat.
   Future<String?> setTransactionProject(int transactionId, int? projectId) =>

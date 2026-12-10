@@ -484,6 +484,17 @@ class MobileApiClient {
         },
       );
 
+  /// Löst einen Empfänger aus seiner Gruppe ähnlicher Namen oder fasst ihn
+  /// wieder zusammen.
+  Future<Map<String, dynamic>> separatePayee(
+    String name, {
+    required bool separate,
+  }) => _authenticatedJson(
+    method: 'POST',
+    path: '/api/v1/payee/separate',
+    body: {'name': name, 'separate': separate},
+  );
+
   /// Was ein Kauf über [amountCents] heute bis zum nächsten Gehalt bedeutet.
   Future<Map<String, dynamic>> afford(int amountCents) {
     if (amountCents <= 0) {
