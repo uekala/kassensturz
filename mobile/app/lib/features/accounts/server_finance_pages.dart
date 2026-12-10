@@ -129,6 +129,12 @@ class ServerAccountsPage extends StatelessWidget {
         accounts: accounts.where(_isPocket).toList(),
       ),
     ].where((g) => g.accounts.isNotEmpty).toList();
+    final showLoans =
+        controller.canListLoans && !controller.isReadOnly && data != null;
+    final hasLoanGroup = groups.any((g) => g.key == 'kredite');
+    void openLoans() => Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => LoansPage(controller: controller)),
+    );
 
     return RefreshIndicator(
       onRefresh: controller.loadFinancialData,
@@ -205,19 +211,16 @@ class ServerAccountsPage extends StatelessWidget {
               ],
             ),
           ],
-          if (controller.canListLoans &&
-              !controller.isReadOnly &&
-              data != null) ...[
+          // Ohne Kredit-Gruppe der Weg, einen Kredit anzulegen; sonst steht der
+          // Tilgungsplan in der Gruppe „Kredite“, damit Kredite nur an einer
+          // Stelle stehen.
+          if (showLoans && !hasLoanGroup) ...[
             const SizedBox(height: 12),
             LinkTile(
               icon: Icons.account_balance_rounded,
               title: 'Kredite',
-              subtitle: _loansSubtitle(accounts),
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => LoansPage(controller: controller),
-                ),
-              ),
+              subtitle: 'Restschuld, Rate und Laufzeit im Blick',
+              onTap: openLoans,
             ),
           ],
           const SizedBox(height: 22),
@@ -240,6 +243,17 @@ class ServerAccountsPage extends StatelessWidget {
                 key: PageStorageKey('kontengruppe-${group.key}'),
                 title: group.title,
                 totalCents: group.totalCents,
+                leading: showLoans && group.key == 'kredite'
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: LinkTile(
+                          icon: Icons.account_balance_rounded,
+                          title: 'Tilgungspläne',
+                          subtitle: _loansSubtitle(group.accounts),
+                          onTap: openLoans,
+                        ),
+                      )
+                    : null,
                 children: [
                   for (final account in group.accounts) panelFor(account),
                 ],
@@ -266,17 +280,16 @@ class ServerAccountsPage extends StatelessWidget {
   }
 }
 
-/// Was die Zeile „Kredite“ auf der Kontenseite verrät: Anzahl und Restschuld.
+/// Was der Tilgungsplan-Eintrag in der Gruppe „Kredite“ verrät. Die Summe steht
+/// schon über der Gruppe; zur Gruppe zählt auch eine Kreditkarte im Minus, die
+/// keinen Tilgungsplan hat. Darum keine eigene Zahl, die sich mit der Gruppe beißt.
 String _loansSubtitle(List<Map<String, dynamic>> accounts) {
-  final loans = accounts.where((a) => a['type'] == 'kredit').toList();
-  if (loans.isEmpty) return 'Restschuld, Rate und Laufzeit im Blick';
-  final rest = loans
-      .where((a) => a['balance_known'] == true)
-      .fold<int>(0, (sum, a) => sum + _integer(a['balance_cents']).abs());
-  final count = loans.length == 1 ? 'Ein Kredit' : '${loans.length} Kredite';
-  return rest > 0
-      ? '$count · ${formatEuro(rest / 100)} offen'
-      : '$count · Restschuld, Rate und Laufzeit';
+  final loans = accounts.where((a) => a['type'] == 'kredit').length;
+  if (loans == 0) return 'Kredit anlegen: Restschuld, Rate und Laufzeit';
+  if (loans == accounts.length) return 'Restschuld, Rate und Laufzeit';
+  return loans == 1
+      ? 'Restschuld, Rate und Laufzeit des Kredits'
+      : 'Restschuld, Rate und Laufzeit der $loans Kredite';
 }
 
 /// Ein Kredit öffnet seinen Tilgungsplan, ein Depot seine Positionen, eine Geldanlage
@@ -356,12 +369,17 @@ class _AccountGroup extends StatefulWidget {
     required this.title,
     required this.children,
     this.totalCents,
+    this.leading,
     super.key,
   });
 
   final String title;
   final int? totalCents;
   final List<Widget> children;
+
+  /// Steht aufgeklappt über den Konten und zählt nicht mit, etwa der Weg zu den
+  /// Tilgungsplänen in der Gruppe „Kredite“.
+  final Widget? leading;
 
   @override
   State<_AccountGroup> createState() => _AccountGroupState();
@@ -429,6 +447,7 @@ class _AccountGroupState extends State<_AccountGroup> {
             ),
           ),
         ),
+        if (_open && widget.leading != null) widget.leading!,
         if (_open) ...widget.children,
         const SizedBox(height: 6),
       ],

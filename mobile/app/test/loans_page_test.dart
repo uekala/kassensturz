@@ -125,6 +125,62 @@ void main() {
     expect(find.text('Restschuld gesamt'), findsOneWidget);
   });
 
+  testWidgets('loans sit in one place: the group Kredite', (tester) async {
+    final transport = ScriptedTransport((request) {
+      if (request.uri.path == '/api/v1/loans') {
+        return jsonResponse(200, _loans);
+      }
+      if (request.uri.path == '/api/v1/overview') {
+        return jsonResponse(200, {
+          'as_of': '2026-11-10T12:00:00+00:00',
+          'budgets': <Object>[],
+          'alerts': <Object>[],
+          'forecast': <String, Object>{},
+          'month': <String, Object>{},
+          'accounts': [
+            for (final (id, name, type) in [
+              (11, 'Erfundener Autokredit', 'kredit'),
+              (12, 'Erfundener Hauskredit', 'kredit'),
+              (13, 'Erfundene Kreditkarte', 'kreditkarte'),
+            ])
+              {
+                'id': id,
+                'name': name,
+                'type': type,
+                'group': 'kredite',
+                'in_forecast': false,
+                'balance_cents': -100000,
+                'balance_known': true,
+                'manual_entries': false,
+              },
+          ],
+        });
+      }
+      return serverAnswer(request, capabilities: _capabilities);
+    });
+    final controller = (await tester.runAsync(() async {
+      final controller = await _controller(transport);
+      await controller.loadFinancialData();
+      return controller;
+    }))!;
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      Scaffold(body: ServerAccountsPage(controller: controller)),
+    );
+    // Keine zweite Karte über den Gruppen, deren Zahl sich mit der Gruppe beißt.
+    expect(find.text('Kredite'), findsOneWidget);
+    expect(find.textContaining('2 Kredite ·'), findsNothing);
+    expect(
+      find.text('Restschuld, Rate und Laufzeit der 2 Kredite'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Tilgungspläne'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('Restschuld gesamt'), findsOneWidget);
+  });
+
   testWidgets('the loans page shows rest, progress, end and what is missing', (
     tester,
   ) async {
