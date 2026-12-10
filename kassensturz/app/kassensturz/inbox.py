@@ -12,7 +12,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import card_bills, charging, importers, ledger, options
+from . import card_bills, charging, importers, ledger, options, traderepublic
 from .db import Database, now_iso
 
 log = logging.getLogger("kassensturz.inbox")
@@ -75,6 +75,9 @@ def match_account(db: Database, res: dict, filename: str) -> int | None:
     name = (suggest.get("name") or "").lower()
     kind = suggest.get("kind")
     accounts = db.query("SELECT id, name, kind, settlement_pattern FROM accounts WHERE archived = 0")
+    if kind not in ("depot", "vl"):
+        # Buchungen gehören nie auf ein Depot, auch wenn es wie die Bank heißt (etwa „Trade Republic Depot“).
+        accounts = [a for a in accounts if a["kind"] not in ("depot", "vl")]
     def has(word: str, text: str) -> bool:
         return bool(word) and re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", text or "") is not None
 
@@ -156,6 +159,7 @@ def scan(db: Database) -> dict:
             continue
         r = ledger.import_rows(db, account_id, res["rows"], "ordner", f.name, res.get("meta"))
         card_bills.record(db, account_id, res.get("card_bill"))
+        traderepublic.record(db, account_id, res.get("tr_trades"))
         move_done(f)
         db.execute("DELETE FROM inbox WHERE filename = ?", (f.name,))
         acc = db.one("SELECT name FROM accounts WHERE id = ?", (account_id,))

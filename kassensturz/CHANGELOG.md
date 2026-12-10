@@ -16,6 +16,14 @@
   - Neu in Web und App: „Alle Vorschläge übernehmen“ in „Zuordnen“. Jede Übernahme wird gemerkt wie eine eigene Wahl.
   - Von Hand Zugeordnetes bleibt, wie es ist. Der Bestand wird einmal neu zugeordnet (Regel-Fassung 8).
 - App 0.3.85: Knopf „Alle Vorschläge übernehmen“ in „Zuordnen“.
+## 0.3.136
+
+- Trade Republic: Der Transaktionsexport aus der Trade-Republic-App (CSV) wird erkannt, beim Hochladen im Web, in der
+  Handy-App und im Eingangsordner. Kontobuchungen kommen mit Gegenseite, Verwendungszweck, Gebühr und Steuer aufs
+  Konto „Trade Republic“. Käufe, Verkäufe, Sparpläne und Saveback ergeben die Positionen im Depot „Trade Republic“
+  (Stückzahl und Einstand je Wertpapier, Kurse wie gewohnt aus dem Netz). Überlappende Exporte zählen nichts doppelt.
+  Neue Tabelle `depot_trades` (Datenbank 22). Positionen aus dem Export stehen mit „aus dem Export“ in der Liste.
+- App 0.3.83: Positionen aus dem Export heißen „aus dem Export“, und „Kurse jetzt holen“ gilt auch für sie.
 
 ## 0.3.135
 

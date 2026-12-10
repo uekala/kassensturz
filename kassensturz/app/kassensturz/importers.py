@@ -91,6 +91,8 @@ PRESETS = [
              "iban": "empfaenger auftraggeber iban", "booking_text": "buchungsart", "end_to_end": "end to end identifikation",
              "purpose": [f"vwz {i}" for i in range(18)]}},
     {"id": "klarna", "label": "Klarna", "any_name": "klarna", "kind": "sonstiges", "name": "Klarna", "settlement": "klarna"},
+    {"id": "traderepublic", "label": "Trade Republic", "any_name": "trade republic", "kind": "giro", "name": "Trade Republic",
+     "settlement": "trade republic"},
     {"id": "advanzia", "label": "Advanzia", "any_name": "advanzia", "kind": "kreditkarte", "name": "Advanzia Mastercard", "settlement": "advanzia"},
 ]
 
@@ -551,6 +553,11 @@ def analyze(data: bytes, filename: str, mapping_override: dict | None = None) ->
     start = finanzguru.header_row(table)
     if start >= 0:
         return _finanzguru(finanzguru.parse(table, start))
+    from . import traderepublic
+
+    start = traderepublic.header_index(table)
+    if start >= 0:
+        return _traderepublic(traderepublic.parse(table, start))
     hidx = _find_header(table)
     if hidx < 0:
         # Dieselbe Form wie jedes andere Ergebnis: Die Oberfläche zeichnet daraus ihr Fenster und zeigt den Hinweis.
@@ -614,6 +621,19 @@ def _advanzia_pdf(data: bytes) -> dict:
     if not rows:
         res["error"] = ("In der Abrechnung hat Kassensturz keine Umsätze gefunden. Schick einen Hinweis mit dem Aufbau "
                         "einer Zeile (ohne echte Beträge), dann passe ich den Leser an.")
+    return res
+
+
+def _traderepublic(parsed: dict) -> dict:
+    """Transaktionsexport von Trade Republic: Kontobuchungen wie üblich, dazu die Wertpapierbewegungen fürs Depot."""
+    preset = next(p for p in PRESETS if p["id"] == "traderepublic")
+    res = _result("traderepublic", "Trade Republic", parsed["rows"], {}, preset)
+    res["skipped"] = parsed["skipped"]
+    # Beim Import werden daraus die Positionen des Depots „Trade Republic“ (traderepublic.record).
+    res["tr_trades"] = parsed["trades"]
+    res["trade_count"] = len(parsed["trades"])
+    if not parsed["rows"] and not parsed["trades"]:
+        res["error"] = "Im Transaktionsexport stehen keine Buchungen."
     return res
 
 
