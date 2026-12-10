@@ -56,7 +56,8 @@ Alles Weitere, vom Bankabruf über den Haushalt bis zu den Sensoren, steht in de
 | Sparkasse, Volksbank, ING, DKB, comdirect, 1822direkt | FinTS | Anmeldename und PIN aus dem Online-Banking, Produkt-ID, TAN-App |
 | C24 Bank | Open Banking | Telefonnummer aus der C24-App und C24-PIN, Bestätigung in der C24-App; Konten vorher bei Enable Banking verknüpfen |
 | N26, Revolut, PayPal | Open Banking | Zugangsdaten der Bank bzw. von PayPal, Freigabe in deren App |
-| Advanzia (gebührenfrei.de) | Datei-Import | PDF-Monatsabrechnung aus dem Portal |
+| Klarna | Open Banking | nur das Klarna-Konto bzw. -Guthaben, in der Bankauswahl unter Deutschland; Käufe auf Rechnung oder Raten gehen nur per CSV |
+| Advanzia (gebührenfrei.de) | Datei-Import | PDF-Monatsabrechnung aus dem Portal; weder FinTS noch bei Enable Banking |
 
 Open Banking braucht einmalig eine kostenlose App bei Enable Banking; die Schritte stehen in der
 [Anleitung](kassensturz/DOCS.md#bankabruf-per-open-banking).
