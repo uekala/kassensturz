@@ -1124,6 +1124,28 @@ class MobileApiClient {
     );
   }
 
+  /// Regelmäßige Umbuchungen: eigene Regeln und erkannte Reihen mit Stand.
+  Future<Map<String, dynamic>> transfers() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/transfers');
+
+  /// Legt eine Umbuchung an oder bestätigt eine erkannte (mit `detected_key`).
+  Future<Map<String, dynamic>> createTransfer(Map<String, dynamic> body) =>
+      _authenticatedJson(method: 'POST', path: '/api/v1/transfers', body: body);
+
+  /// Nimmt eine erkannte Umbuchung aus der Prognose.
+  Future<Map<String, dynamic>> excludeTransfer(String detectedKey) =>
+      _authenticatedJson(
+        method: 'POST',
+        path: '/api/v1/transfers/exclude',
+        body: {'detected_key': detectedKey},
+      );
+
+  /// Entfernt eine Regel; eine ausgeschlossene Reihe zählt dann wieder.
+  Future<Map<String, dynamic>> deleteTransfer(int id) {
+    if (id <= 0) throw const FormatException('Die Umbuchung ist ungültig.');
+    return _authenticatedJson(method: 'DELETE', path: '/api/v1/transfers/$id');
+  }
+
   /// Positionen eines Depots mit Summe, Einstand und Gewinn.
   Future<Map<String, dynamic>> holdings(int accountId) {
     if (accountId <= 0) throw const FormatException('Das Depot ist ungültig.');
