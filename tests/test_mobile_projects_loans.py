@@ -255,3 +255,15 @@ def test_first_linked_rate_is_offered_as_loan_start(db, monkeypatch):
         # Mit eingetragenem Beginn gibt es keinen Vorschlag mehr.
         db.execute("UPDATE accounts SET loan_start = '2024-05-01' WHERE id = ?", (loan,))
         assert "start_hint" not in client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
+
+
+def test_account_forecast_only_for_visible_giro(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    ledger.set_balance_anchor(db, s["shared"], 50_000, date.today().isoformat())
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        data = client.get(f"/api/v1/accounts/{s['shared']}/forecast", headers=anna).json()
+        assert data["ready"] and data["account"]["name"] == "KS-Gemeinsam" and data["days"]
+        assert client.get(f"/api/v1/accounts/{s['bens']}/forecast", headers=anna).status_code == 404
+        assert client.get("/api/v1/accounts/x/forecast", headers=anna).status_code == 404
+        assert client.get(f"/api/v1/accounts/{s['shared']}/forecast").status_code == 401

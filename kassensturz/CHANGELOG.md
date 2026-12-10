@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.139
+
+- Prognose je Girokonto zum Nachrechnen: Ein Klick auf einen Dispo-Hinweis (Web: Übersicht; App: „Aufschlüsselung“)
+  oder auf „Prognose“ beim Girokonto zeigt Kontostand, erwartete Einnahmen, feste Zahlungen, Umbuchungen herein und
+  hinaus, die Alltagsausgaben pro Tag mit ihrer Grundlage (Monate, Kategorien) und den Verlauf bis zum nächsten Gehalt
+  mit den Zahlungen je Tag. Dort lässt sich die Warnung für das Konto auch abschalten.
+- Schnittstelle: `GET /api/accounts/{id}/forecast` und `GET /api/v1/accounts/{id}/forecast` mit allen
+  Bestandteilen (`income_cents`, `fixed_out_cents`, `transfers_in_cents`, `transfers_out_cents`, `daily_rate_cents`,
+  `everyday`, `items`, `days`). Neue Fähigkeit `accounts.forecast`; Dispo-Hinweise bieten die Aktion `forecast`.
+- App 0.3.86: Seite „Prognose“ für Girokonten, erreichbar über den Hinweis und über das Konto.
+
 ## 0.3.138
 
 - Dispo-Warnungen nach der Prognose rechnen nur noch bis zum nächsten Gehalt (mindestens eine Woche) statt 45 Tage

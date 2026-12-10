@@ -282,6 +282,9 @@ def alert_actions(item: dict) -> list[str]:
         return ["paid", "drop"]
     if item.get("drift"):
         return ["reset_drift"]
+    if item.get("dispo"):
+        # Öffnet die Aufschlüsselung der Prognose dieses Girokontos (GET /api/v1/accounts/{id}/forecast).
+        return ["forecast"]
     return []
 
 

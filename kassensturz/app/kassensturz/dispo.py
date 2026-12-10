@@ -251,3 +251,62 @@ def overview(accounts: list[dict]) -> dict:
             "used_cents": sum(i["used_cents"] for i in items),
             "limit_cents": sum(i["limit_cents"] or 0 for i in items),
             "interest_month_cents": sum(i["interest_month_cents"] or 0 for i in items)}
+
+
+def breakdown(db: Database, account_id: int, today: date | None = None) -> dict | None:
+    """Woraus sich die Prognose eines Girokontos zusammensetzt, zum Nachrechnen und für die API.
+
+    None, wenn das Konto nicht sichtbar, kein Girokonto oder nicht in der Prognose ist."""
+    from . import analytics, ledger
+
+    today = today or date.today()
+    accounts = ledger.accounts_with_balance(db)
+    account = next((a for a in accounts if a["id"] == account_id), None)
+    if account is None or account.get("kind") not in KINDS:
+        return None
+    st = status(account)
+    base = {"account": {"id": account["id"], "name": account.get("name"), "balance_cents": int(account["balance_now"]),
+                        "balance_known": bool(account.get("balance_known")), "in_forecast": bool(account.get("in_forecast")),
+                        "overdraft": st}}
+    if not account.get("in_forecast") or not account.get("balance_known"):
+        return {**base, "ready": False,
+                "reason": "Das Konto zählt nicht zur Prognose." if account.get("balance_known") else "Der Kontostand fehlt."}
+    fc = analytics.forecast(db)
+    plan = projections(db, accounts, fc, today).get(account_id) or {}
+    until = max(fc.get("period_end") or today.isoformat(), (today + timedelta(days=7)).isoformat())
+    items = plan.get("items") or []
+    rate = int(plan.get("rate") or 0)
+    in_period = [i for i in items if i["date"] <= until]
+
+    def total(pred):
+        return sum(i["amount_cents"] for i in in_period if pred(i))
+
+    fixed = dict(plan.get("fixed_series") or [])
+    days = [{"date": d, "balance_cents": v, "fixed_only_cents": fixed.get(d),
+             "payments": [i for i in items if i["date"] == d]} for d, v in plan.get("series") or []]
+    shown = [x for x in days if x["date"] <= until]
+    low = min(shown, key=lambda x: x["balance_cents"]) if shown else None
+    every = analytics.everyday_breakdown(db, [account_id], today, payees=True)
+    return {
+        **base,
+        "ready": True,
+        "until": until,
+        "period_label": fc.get("period_label"),
+        "income_cents": total(lambda i: i["amount_cents"] > 0 and i["kind"] != "transfer"),
+        "fixed_out_cents": total(lambda i: i["amount_cents"] < 0 and i["kind"] != "transfer"),
+        "transfers_in_cents": total(lambda i: i["amount_cents"] > 0 and i["kind"] == "transfer"),
+        "transfers_out_cents": total(lambda i: i["amount_cents"] < 0 and i["kind"] == "transfer"),
+        "daily_rate_cents": rate,
+        "everyday_cents": -rate * len(shown),
+        "everyday": {"month_cents": every["month_cents"], "basis": every["basis"], "months": every["months"],
+                     "categories": every["categories"], "payees": every.get("payees", [])},
+        "end_cents": shown[-1]["balance_cents"] if shown else int(account["balance_now"]),
+        "low": {"date": low["date"], "cents": low["balance_cents"]} if low else None,
+        "first_minus": next((x["date"] for x in shown if x["balance_cents"] < 0), None),
+        "items": in_period,
+        "days": days,
+        "warn": st["warn"],
+        "note": ("Gerechnet werden der heutige Stand, Verträge und geplante Ausgaben dieses Kontos, regelmäßige "
+                 "Überträge (auch zwischen eigenen Konten) und die üblichen Alltagsausgaben, die über dieses Konto "
+                 "laufen. Einzahlungen von Hand und Verträge ohne Konto kennt diese Rechnung nicht."),
+    }

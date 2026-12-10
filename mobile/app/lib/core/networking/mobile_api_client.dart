@@ -1115,6 +1115,15 @@ class MobileApiClient {
     );
   }
 
+  /// Prognose eines Girokontos mit allen Bestandteilen.
+  Future<Map<String, dynamic>> accountForecast(int accountId) {
+    if (accountId <= 0) throw const FormatException('Das Konto ist ungültig.');
+    return _authenticatedJson(
+      method: 'GET',
+      path: '/api/v1/accounts/$accountId/forecast',
+    );
+  }
+
   /// Positionen eines Depots mit Summe, Einstand und Gewinn.
   Future<Map<String, dynamic>> holdings(int accountId) {
     if (accountId <= 0) throw const FormatException('Das Depot ist ungültig.');

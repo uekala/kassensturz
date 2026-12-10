@@ -304,6 +304,44 @@ export function dispoLine(d) {
   return parts.join(" · ");
 }
 
+// Prognose eines Girokontos zum Nachrechnen: woraus sich der Verlauf bis zum nächsten Gehalt zusammensetzt.
+export async function accountForecastSheet(id) {
+  let f;
+  try { f = await api(`accounts/${id}/forecast`); } catch (e) { toast(e.message, { error: true }); return; }
+  const a = f.account;
+  if (!f.ready) {
+    openSheet(html`${sheetHead(a.name)}<p>${f.reason}</p><div class="actions"><button class="btn" data-close>Schließen</button></div>`.s);
+    return;
+  }
+  const shown = f.days.filter((d) => d.date <= f.until);
+  const row = (label, cents, hint) => html`<dt>${label}</dt><dd><span class="num ${cents > 0 ? "pos" : ""}">${money(cents, { plus: cents > 0 })}</span>${hint ? html` <span class="small muted">${hint}</span>` : ""}</dd>`;
+  const sh = openSheet(html`${sheetHead(`Prognose ${a.name}`)}
+    <p class="small muted">Bis ${dShort(f.until)} (${f.period_label || "Zeitraum"}). ${f.note}</p>
+    <dl class="facts">
+      ${row("Kontostand heute", a.balance_cents)}
+      ${row("Erwartete Einnahmen", f.income_cents)}
+      ${row("Feste Zahlungen", f.fixed_out_cents)}
+      ${row("Umbuchungen herein", f.transfers_in_cents)}
+      ${row("Umbuchungen hinaus", f.transfers_out_cents)}
+      ${row("Alltagsausgaben", f.everyday_cents, `${money(f.daily_rate_cents)} am Tag`)}
+      ${row("Stand am Ende", f.end_cents)}
+      ${f.low ? html`<dt>Tiefster Stand</dt><dd>${money(f.low.cents)} am ${dShort(f.low.date)}</dd>` : ""}
+      ${a.overdraft && a.overdraft.limit_cents ? html`<dt>Dispo-Rahmen</dt><dd>${money(a.overdraft.limit_cents)}</dd>` : ""}
+    </dl>
+    <h3>Alltagsausgaben dieses Kontos</h3>
+    <p class="small muted">${f.everyday.basis === "months" ? `Mittlerer Monat aus ${f.everyday.months.map((m) => `${fmtMonth.format(D(m.month + "-01"))} ${money(m.cents)}`).join(", ")}` : "Noch kein voller Monat: Schnitt seit der ersten Buchung"}, ohne Verträge, Umbuchungen und große Einzelausgaben. Etwa ${money(f.everyday.month_cents)} im Monat.</p>
+    ${f.everyday.categories.length ? html`<table class="map-table">${f.everyday.categories.map((c) => html`<tr><td>${c.name}</td><td class="num">${money(c.month_cents)} im Monat</td></tr>`)}</table>` : ""}
+    <h3>Verlauf</h3>
+    <table class="map-table">${shown.filter((d, i) => d.payments.length || i === shown.length - 1 || (f.low && d.date === f.low.date)).map((d) => html`<tr><td>${dShort(d.date)}</td><td>${d.payments.length ? d.payments.map((p) => `${p.name} ${money(p.amount_cents, { plus: p.amount_cents > 0 })}`).join(", ") : html`<span class="muted">nur Alltag</span>`}</td><td class="num ${d.balance_cents < 0 ? "neg" : ""}">${money(d.balance_cents)}</td></tr>`)}</table>
+    <label class="check"><input type="checkbox" id="fc-warn" ${f.warn ? raw("checked") : ""}><span>Warnen, wenn dieses Konto nach der Prognose ins Minus rutscht</span></label>
+    <div class="actions"><button class="btn" id="fc-edit">Konto bearbeiten</button><button class="btn" data-close>Schließen</button></div>`.s);
+  $("#fc-warn", sh.el).onchange = async (e) => {
+    try { await api(`accounts/${id}`, { method: "PATCH", body: { forecast_warn: e.target.checked ? 1 : 0 } }); toast("Gespeichert"); rerender(); }
+    catch (err) { toast(err.message, { error: true }); }
+  };
+  $("#fc-edit", sh.el).onclick = () => { const acc = store.accounts.find((x) => x.id === id); sh.close(); if (acc) accountSheet(acc); };
+}
+
 export function accountSheet(a) {
   const isNew = !a;
   a = a || { name: "", kind: "giro", iban: "", settlement_pattern: "", in_forecast: 1, archived: 0 };
@@ -311,6 +349,7 @@ export function accountSheet(a) {
     ${!isNew ? html`<div class="big-amount">${a.balance_known ? money(a.balance_now) : "Kontostand fehlt"}</div>
       <div class="actions" style="margin-top:0">${a.kind === "depot" || a.kind === "vl" ? html`<button class="btn small" id="ac-hold">Positionen${a.holdings_count ? ` (${a.holdings_count})` : ""}</button>` : ""}
       ${a.holdings_count ? "" : html`<button class="btn small" id="ac-bal">${a.kind === "kredit" ? "Restschuld eintragen" : VALUE_KINDS.has(a.kind) ? "Wert eintragen" : "Kontostand eintragen"}</button>`}
+      ${a.kind === "giro" && a.in_forecast && a.balance_known ? html`<button class="btn small" id="ac-fc-view">Prognose</button>` : ""}
       ${a.kind === "kredit" ? html`<button class="btn small" id="ac-loan">Tilgungsplan</button>` : html`<a class="btn small" href="#/umsaetze?account=${a.id}" data-close>Buchungen ansehen</a>`}</div>
       ${a.dispo && (a.dispo.limit_cents || a.dispo.used_cents) ? html`<p class="small muted" style="margin:4px 0 10px">${dispoLine(a.dispo)}</p>` : ""}
       ${a.drift_cents ? html`<div class="alert warning" style="margin:10px 0"><div><strong>Kontostand passt nicht zu den Buchungen</strong>
@@ -417,6 +456,7 @@ export function accountSheet(a) {
       sh.close(); toast("Konto gespeichert"); rerender();
     } catch (e) { toast(e.message, { error: true }); }
   };
+  if ($("#ac-fc-view", sh.el)) $("#ac-fc-view", sh.el).onclick = () => { sh.close(); accountForecastSheet(a.id); };
   $("#ac-kind", sh.el).onchange = (e) => {
     const kind = e.target.value;
     if (isNew || (SAVINGS_KINDS.has(kind) && !SAVINGS_KINDS.has(a.kind))) $("#ac-fc", sh.el).checked = !SAVINGS_KINDS.has(kind);
