@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.79
+
+- Datenschutz: In der Liste der offenen Apps zeigt Kassensturz kein Vorschaubild mehr, dort standen sonst alle
+  Beträge. Gilt ab Android 13; eigene Bildschirmfotos bleiben möglich.
+- Übersicht und Auswertung rechnen ohne eigene Wahl im Gehaltsmonat, sobald ein Gehalt erkannt ist. Mitten im Monat
+  steht dann nicht mehr „Einnahmen 0 €“. Braucht Kassensturz 0.3.131.
+
 ## 0.3.78
 
 - Bankabruf: Statt „nur von Hand in Home Assistant“ steht bei einem FinTS-Zugang ohne gespeicherte PIN jetzt, dass er

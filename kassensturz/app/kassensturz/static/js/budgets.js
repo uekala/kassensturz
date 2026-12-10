@@ -69,7 +69,7 @@ export async function renderBudgets(view, params, seq) {
     <ul class="tally-lines" style="max-width:420px;font-size:1rem">
       <li><span class="op"></span><span>Einnahmen</span><span class="amount pos">${money(st.income_cents, { plus: true })}</span></li>
       <li><span class="op">−</span><span>Ausgaben</span><span class="amount">${money(st.expense_cents)}</span></li>
-      <li class="tally-sum" style="font-weight:650"><span class="op">=</span><span>${st.saldo_cents >= 0 ? "Überschuss" : "Fehlbetrag"}</span><span class="amount">${money(st.saldo_cents)}</span></li>
+      <li class="tally-sum" style="font-weight:650"><span class="op">=</span><span>${st.saldo_cents >= 0 ? "Überschuss" : "Fehlbetrag"}${isCurrent ? " bisher" : ""}</span><span class="amount">${money(st.saldo_cents)}</span></li>
     </ul>
     ${raw(reviewHtml(stats.review))}
     ${store.persons.length && (split || person) ? html`<div class="segmented" style="margin:14px 0 0"><button data-bperson="" ${person ? "" : raw('aria-pressed="true"')}>Haushalt</button>${store.persons.map((p) => html`<button data-bperson="${p.id}" ${person && person.id === p.id ? raw('aria-pressed="true"') : ""}>${p.name}</button>`)}</div>
