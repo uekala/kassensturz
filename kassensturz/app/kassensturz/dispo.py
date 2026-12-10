@@ -20,7 +20,7 @@ KINDS = ("giro",)
 # Sollzins in Tausendstel Prozent pro Jahr, wie beim Kredit: 11,9 % sind 11900.
 MAX_RATE_MILLI = 30_000
 MAX_LIMIT_CENTS = 10_000_000  # 100.000 €
-FIELDS = ("overdraft_cents", "overdraft_rate_milli")
+FIELDS = ("overdraft_cents", "overdraft_rate_milli", "forecast_warn")
 
 
 class DispoError(ValueError):
@@ -42,6 +42,11 @@ def clean(kind: str | None, data: dict) -> dict:
             raise DispoError("Der Dispo-Rahmen ist ungültig. Erlaubt sind bis zu 100.000 €.")
         else:
             out["overdraft_cents"] = value
+    if "forecast_warn" in data:
+        value = data["forecast_warn"]
+        if value not in (True, False, 0, 1):
+            raise DispoError("Die Einstellung zur Warnung ist ungültig.")
+        out["forecast_warn"] = int(bool(value))
     if "overdraft_rate_milli" in data:
         value = data["overdraft_rate_milli"]
         if value in (None, ""):
@@ -76,6 +81,8 @@ def status(account: dict) -> dict | None:
         "available_cents": balance + limit if limit and balance is not None else None,
         "over_cents": max(0, used - limit) if limit else 0,
         "interest_month_cents": monthly_interest(used, rate),
+        # Warnungen nach der Prognose an (Standard) oder für dieses Konto abgeschaltet
+        "warn": account.get("forecast_warn") is None or bool(account.get("forecast_warn")),
     }
 
 
@@ -84,8 +91,11 @@ def _week(today: date) -> str:
     return f"{y}-{w}"
 
 
-def projections(db: Database, accounts: list[dict], forecast: dict, today: date | None = None) -> dict[int, list[tuple[str, int]]]:
-    """Tagesend-Stände der Girokonten in der Prognose für die Tage der großen Prognose."""
+def projections(db: Database, accounts: list[dict], forecast: dict, today: date | None = None) -> dict[int, dict]:
+    """Prognose je Girokonto in der Prognose, für die Tage der großen Prognose.
+
+    Je Konto: ``rate`` (Alltagsausgaben pro Tag), ``items`` (feste Zahlungen und Überträge mit Datum),
+    ``series`` (Tagesend-Stände mit Alltagsausgaben) und ``fixed_series`` (nur mit den festen Zahlungen)."""
     from . import analytics
 
     today = today or date.today()
@@ -94,11 +104,13 @@ def projections(db: Database, accounts: list[dict], forecast: dict, today: date 
     if not giros or not forecast.get("future"):
         return {}
     ids = {a["id"] for a in in_fc}
-    deltas: dict[int, dict[str, int]] = {a["id"]: defaultdict(int) for a in giros}
+    names = {a["id"]: a.get("name") for a in accounts}
+    items: dict[int, list[dict]] = {a["id"]: [] for a in giros}
     # Verträge, geplante Ausgaben und Überträge auf Konten außerhalb der Prognose: stehen schon in der großen.
     for u in forecast.get("upcoming") or []:
-        if u.get("account_id") in deltas:
-            deltas[u["account_id"]][u["date"]] += int(u["amount_cents"])
+        if u.get("account_id") in items:
+            items[u["account_id"]].append({"date": u["date"], "name": u.get("name"), "kind": u.get("kind"),
+                                           "amount_cents": int(u["amount_cents"])})
     # Überträge zwischen Konten der Prognose: In der Summe heben sie sich auf, je Konto nicht.
     end = date.fromisoformat(forecast["future"][-1][0])
     for source in ids:
@@ -106,33 +118,50 @@ def projections(db: Database, accounts: list[dict], forecast: dict, today: date 
             target = t.get("target_id")
             if target not in ids:
                 continue
-            if source in deltas:
-                deltas[source][t["date"]] += int(t["amount_cents"])
-            if target in deltas:
-                deltas[target][t["date"]] -= int(t["amount_cents"])
+            if source in items:
+                items[source].append({"date": t["date"], "name": t.get("name"), "kind": "transfer",
+                                      "amount_cents": int(t["amount_cents"])})
+            if target in items:
+                items[target].append({"date": t["date"], "name": f"Übertrag von {names.get(source) or 'eigenem Konto'}",
+                                      "kind": "transfer", "amount_cents": -int(t["amount_cents"])})
     out = {}
     for a in giros:
         rate = analytics.variable_daily_rate(db, [a["id"]])
-        bal = int(a["balance_now"])
-        series = []
+        per_day: dict[str, int] = defaultdict(int)
+        for i in items[a["id"]]:
+            per_day[i["date"]] += i["amount_cents"]
+        bal = fixed = int(a["balance_now"])
+        series, fixed_series = [], []
         for day, _ in forecast["future"]:
-            bal += deltas[a["id"]].get(day, 0) - rate
+            bal += per_day.get(day, 0) - rate
+            fixed += per_day.get(day, 0)
             series.append((day, bal))
-        out[a["id"]] = series
+            fixed_series.append((day, fixed))
+        out[a["id"]] = {"rate": rate, "items": sorted(items[a["id"]], key=lambda i: (i["date"], i["amount_cents"])),
+                        "series": series, "fixed_series": fixed_series}
     return out
 
 
 def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]:
-    """Hinweise je Girokonto: jetzt im Minus, bald im Minus, über den Dispo hinaus."""
+    """Hinweise je Girokonto: jetzt im Minus, bald im Minus, über den Dispo hinaus.
+
+    Nach der Prognose gibt es zwei Stufen. „Überziehung droht“ (Warnung): Ein Dispo-Rahmen ist eingetragen, oder
+    schon die festen Zahlungen allein ziehen das Konto ins Minus. „Rechnerisch knapp“ (nur Hinweis): Erst die
+    üblichen Alltagsausgaben des Kontos ziehen es ins Minus. Das passiert auch bei einem Konto, das du ab und zu
+    von Hand auffüllst, denn die Prognose kennt nur regelmäßige Eingänge. Je Konto lässt sich das abschalten
+    (``forecast_warn = 0``); dass ein Konto heute im Minus ist, meldet Kassensturz trotzdem."""
     today = today or date.today()
     accounts = [a for a in summary.get("accounts") or [] if a.get("kind") in KINDS and not a.get("archived")]
     if not accounts:
         return []
     fc = summary.get("forecast") or {}
     try:
-        series = projections(db, accounts, fc, today)
+        plans = projections(db, accounts, fc, today)
     except Exception:
-        series = {}
+        plans = {}
+    # Nur bis zum nächsten Gehalt, mindestens eine Woche: Danach kommt Geld, das die Prognose je Konto oft
+    # nicht zuordnen kann.
+    until = max(fc.get("period_end") or today.isoformat(), (today + timedelta(days=7)).isoformat())
     week = _week(today)
     out = []
     for a in accounts:
@@ -140,17 +169,22 @@ def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]
         if not st or not a.get("balance_known"):
             continue
         limit, now = st["limit_cents"], int(a["balance_now"])
-        future = series.get(a["id"]) or []
+        plan = plans.get(a["id"]) or {}
+        future = [(d, v) for d, v in plan.get("series") or [] if d <= until]
+        fixed = [(d, v) for d, v in plan.get("fixed_series") or [] if d <= until]
+        warn = a.get("forecast_warn") is None or bool(a.get("forecast_warn"))
         low = min(future, key=lambda x: x[1]) if future else None
-        beyond = next((d for d, v in future if v < -limit), None) if limit else None
+        beyond = next((d for d, v in future if v < -limit), None) if limit and warn else None
         cost = ""
         if st["interest_month_cents"]:
             cost = f" Bei {_pct(st['rate_milli'])} Dispozins kostet das etwa {euro(st['interest_month_cents'])} im Monat."
         elif st["rate_milli"] is None:
-            cost = " Trag beim Konto den Dispozins ein, dann rechnet Kassensturz aus, was das kostet."
+            cost = (" Trag beim Konto den Dispozins ein, dann rechnet Kassensturz aus, was das kostet." if limit else
+                    " Trag beim Konto Dispo-Rahmen und Dispozins ein, dann rechnet Kassensturz aus, was das kostet.")
+        base = {"dispo": a["id"]}
         if now < 0:
             if limit and now < -limit:
-                out.append({"key": f"dispo-over:{a['id']}:{week}", "level": "critical", "dispo": a["id"],
+                out.append({**base, "key": f"dispo-over:{a['id']}:{week}", "level": "critical",
                             "title": f"{a['name']} ist über den Dispo hinaus",
                             "text": f"Kontostand {euro(now)}, der Rahmen ist {euro(limit)}. Die Bank kann Lastschriften "
                                     f"zurückgeben und verlangt oft höhere Zinsen.{cost}"})
@@ -160,26 +194,37 @@ def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]
             if beyond:
                 level = "critical"
                 text += f" Nach der Prognose reicht der Dispo am {_day(beyond)} nicht mehr."
-            out.append({"key": f"dispo-now:{a['id']}:{week}", "level": level, "dispo": a["id"],
-                        "title": f"{a['name']} ist im Dispo", "text": text + cost})
+            out.append({**base, "key": f"dispo-now:{a['id']}:{week}", "level": level,
+                        "title": f"{a['name']} ist im {'Dispo' if limit else 'Minus'}", "text": text + cost})
+            continue
+        if not warn:
             continue
         dip = next(((d, v) for d, v in future if v < 0), None)
         if not dip:
             continue
+        when = f"Laut Prognose ab {_day(dip[0])}, am tiefsten am {_day(low[0])} mit {euro(low[1])}."
         if beyond:
-            out.append({"key": f"dispo-soon-over:{a['id']}:{week}", "level": "critical", "dispo": a["id"],
+            out.append({**base, "key": f"dispo-soon-over:{a['id']}:{week}", "level": "critical",
                         "title": f"{a['name']} rutscht über den Dispo hinaus",
-                        "text": f"Nach der Prognose am {_day(beyond)}; tiefster Stand {euro(low[1])} am {_day(low[0])}, "
-                                f"der Rahmen ist {euro(limit)}. Rechtzeitig Geld umbuchen."})
+                        "text": f"Laut Prognose ab {_day(beyond)}, am tiefsten am {_day(low[0])} mit {euro(low[1])}. "
+                                f"Der Rahmen ist {euro(limit)}. Rechtzeitig Geld umbuchen."})
             continue
-        rate_hint = ""
-        if st["rate_milli"]:
-            rate_hint = (f" Bei {_pct(st['rate_milli'])} Dispozins kostet der tiefste Stand etwa "
-                         f"{euro(monthly_interest(-low[1], st['rate_milli']))} im Monat.")
-        out.append({"key": f"dispo-soon:{a['id']}:{week}", "level": "warning", "dispo": a["id"],
-                    "title": f"{a['name']} rutscht ins Minus",
-                    "text": f"Nach der Prognose am {_day(dip[0])}; tiefster Stand {euro(low[1])} am {_day(low[0])}."
-                            + rate_hint + " Eine Umbuchung vorher spart Dispozinsen."})
+        fixed_dip = next(((d, v) for d, v in fixed if v < 0), None)
+        if limit or fixed_dip:
+            rate_hint = ""
+            if st["rate_milli"]:
+                rate_hint = (f" Bei {_pct(st['rate_milli'])} Dispozins kostet der tiefste Stand etwa "
+                             f"{euro(monthly_interest(-low[1], st['rate_milli']))} im Monat.")
+            why = (f" Schon die festen Zahlungen ziehen es am {_day(fixed_dip[0])} ins Minus." if fixed_dip else "")
+            out.append({**base, "key": f"dispo-soon:{a['id']}:{week}", "level": "warning",
+                        "title": f"{a['name']}: Überziehung droht",
+                        "text": when + why + rate_hint + " Eine Umbuchung vorher verhindert das Minus."})
+            continue
+        out.append({**base, "key": f"dispo-calc:{a['id']}:{week}", "level": "info",
+                    "title": f"{a['name']} ist rechnerisch knapp",
+                    "text": f"Mit den üblichen Alltagsausgaben dieses Kontos ({euro(plan.get('rate') or 0)} am Tag) "
+                            f"wäre es ab {_day(dip[0])} im Minus. Die festen Zahlungen allein reichen. Füllst du das "
+                            "Konto von Hand auf, kannst du diesen Hinweis beim Konto abschalten."})
     return out
 
 

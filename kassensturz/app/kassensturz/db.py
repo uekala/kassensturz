@@ -509,7 +509,9 @@ MIGRATIONS = {
                  # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
                  ("saving_cents", "INTEGER"), ("saving_next", "TEXT"),
                  # Girokonto: Dispo-Rahmen und Dispozins in Tausendstel Prozent pro Jahr, siehe dispo.py
-                 ("overdraft_cents", "INTEGER"), ("overdraft_rate_milli", "INTEGER")],
+                 ("overdraft_cents", "INTEGER"), ("overdraft_rate_milli", "INTEGER"),
+                 # Girokonto: 0 schaltet die Warnungen nach der Prognose ab (heute im Minus meldet es weiter)
+                 ("forecast_warn", "INTEGER DEFAULT 1")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
     # Summe nachgetragener alter Buchungen seit diesem Abruf; der Selbsttest zählt sie nicht als neu
     "balance_checks": [("backfill_cents", "INTEGER DEFAULT 0")],

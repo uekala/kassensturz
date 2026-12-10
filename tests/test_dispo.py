@@ -26,7 +26,8 @@ def test_status_counts_used_available_and_interest():
     acc = {"kind": "giro", "balance_now": -50_000, "balance_known": True, "overdraft_cents": 200_000,
            "overdraft_rate_milli": 12_000}
     assert dispo.status(acc) == {"limit_cents": 200_000, "rate_milli": 12_000, "used_cents": 50_000,
-                                 "available_cents": 150_000, "over_cents": 0, "interest_month_cents": 500}
+                                 "available_cents": 150_000, "over_cents": 0, "interest_month_cents": 500,
+                                 "warn": True}
     plus = dispo.status({**acc, "balance_now": 30_000})
     assert (plus["used_cents"], plus["available_cents"], plus["interest_month_cents"]) == (0, 230_000, 0)
     no_rate = dispo.status({**acc, "overdraft_cents": None, "overdraft_rate_milli": None})
@@ -56,6 +57,8 @@ def test_phone_can_set_overdraft_on_giro_only(db):
     acc = giro(db, balance=-20_000)
     item, note = mobile_write.update_account(db, acc, {"overdraft_cents": 100_000, "overdraft_rate_milli": 9_500})
     assert item["overdraft"]["available_cents"] == 80_000 and "Dispo" in note
+    item, _ = mobile_write.update_account(db, acc, {"forecast_warn": False})
+    assert item["overdraft"]["warn"] is False
     loan = db.insert("accounts", {"name": "KS-Kredit", "kind": "kredit"})
     try:
         mobile_write.update_account(db, loan, {"overdraft_cents": 100_000})
@@ -75,7 +78,8 @@ def test_account_in_minus_warns_with_cost(db):
 def test_without_rate_it_asks_for_it(db):
     giro(db, balance=-50_000)
     (alert,) = dispo_alerts(db)
-    assert "Dispozins ein" in alert["text"]
+    assert alert["title"] == "KS-Girokonto ist im Minus"
+    assert "Dispo-Rahmen und Dispozins ein" in alert["text"]
 
 
 def test_beyond_the_limit_is_critical(db):
@@ -89,8 +93,9 @@ def test_forecast_per_account_even_if_the_total_is_fine(db):
     giro(db, name="KS-Zweitkonto", balance=500_000)
     plan(db, acc, 30_000, 5)
     (alert,) = dispo_alerts(db)
-    assert alert["level"] == "warning" and alert["title"] == "KS-Girokonto rutscht ins Minus"
-    assert "tiefster Stand −200,00 €" in alert["text"]
+    assert alert["level"] == "warning" and alert["title"] == "KS-Girokonto: Überziehung droht"
+    assert "am tiefsten am" in alert["text"] and "mit −200,00 €." in alert["text"]
+    assert ".." not in alert["text"]
     plan(db, acc, 100_000, 7)
     (alert,) = dispo_alerts(db)
     assert alert["level"] == "critical" and "über den Dispo hinaus" in alert["title"]
@@ -113,9 +118,10 @@ def test_regular_transfer_between_own_accounts_counts_per_account(db):
                                    "counterparty_iban": "DE11KSALLTAG", "is_transfer": 1, "counterparty": "KS-Alltag"})
     ledger.set_balance_anchor(db, b, 300_000, today.isoformat())
     summary = services.build_summary(db)
-    series = dispo.projections(db, summary["accounts"], summary["forecast"], today)
-    gained = series[a][-1][1] - 0
-    assert gained > 0 and series[b][-1][1] - 300_000 == -gained
+    plans = dispo.projections(db, summary["accounts"], summary["forecast"], today)
+    gained = plans[a]["series"][-1][1] - 0
+    assert gained > 0 and plans[b]["series"][-1][1] - 300_000 == -gained
+    assert any(i["name"] == "Übertrag von KS-Gehalt" and i["amount_cents"] == 50_000 for i in plans[a]["items"])
 
 
 def test_loan_summary_lists_overdrafts(db):
@@ -124,3 +130,65 @@ def test_loan_summary_lists_overdrafts(db):
     data = loans.summary(db, db)["overdrafts"]
     assert [i["name"] for i in data["items"]] == ["KS-Girokonto"]
     assert (data["used_cents"], data["limit_cents"], data["interest_month_cents"]) == (40_000, 100_000, 400)
+
+
+def everyday(db, acc, cents_per_month):
+    """Alltagsausgaben in den letzten drei vollen Monaten, ohne Vertrag und je Monat anders verteilt."""
+    today = date.today()
+    for i in (1, 2, 3):
+        m = month_start(add_months(today, -i))
+        for k in range(4):
+            db.insert("transactions", {"account_id": acc, "booking_date": (m + timedelta(days=3 + 6 * k + i)).isoformat(),
+                                       "amount_cents": -(cents_per_month // 4), "counterparty": f"KS-Laden {i}{k}"})
+    ledger.set_balance_anchor(db, acc, int(db.scalar("SELECT balance_cents FROM accounts WHERE id = ?", (acc,))),
+                              today.isoformat())
+
+
+def test_fixed_payments_alone_warn_without_a_limit(db):
+    acc = giro(db, balance=10_000)
+    plan(db, acc, 30_000, 5)
+    (alert,) = dispo_alerts(db)
+    assert alert["level"] == "warning" and "Überziehung droht" in alert["title"]
+    assert "Schon die festen Zahlungen" in alert["text"] and "Dispozinsen" not in alert["text"]
+
+
+def test_everyday_spending_alone_is_only_a_note(db):
+    # Ein Verrechnungskonto mit wenig Geld und Käufen ohne festen Rhythmus: rechnerisch knapp, keine Warnung.
+    acc = giro(db, name="KS-Verrechnung", balance=23)
+    everyday(db, acc, 60_000)
+    (alert,) = dispo_alerts(db)
+    assert alert["level"] == "info" and alert["title"] == "KS-Verrechnung ist rechnerisch knapp"
+    assert "am Tag" in alert["text"] and "abschalten" in alert["text"]
+
+
+def test_warnings_can_be_switched_off_per_account(client, db):
+    acc = giro(db, balance=10_000, overdraft_cents=50_000)
+    plan(db, acc, 30_000, 5)
+    assert client.patch(f"/api/accounts/{acc}", json={"forecast_warn": 0}).status_code == 200
+    assert dispo_alerts(db) == []
+    assert client.patch(f"/api/accounts/{acc}", json={"forecast_warn": "ja"}).status_code == 400
+    # Ein Minus heute meldet es trotzdem.
+    ledger.set_balance_anchor(db, acc, -1_000, date.today().isoformat())
+    assert [a["title"] for a in dispo_alerts(db)] == ["KS-Girokonto ist im Dispo"]
+
+
+def test_savings_kind_leaves_the_forecast(client, db):
+    aid = client.post("/api/accounts", json={"name": "KS-Sparen", "kind": "giro"}).json()["id"]
+    assert client.patch(f"/api/accounts/{aid}", json={"kind": "sparkonto", "in_forecast": 1}).status_code == 200
+    assert db.scalar("SELECT in_forecast FROM accounts WHERE id = ?", (aid,)) == 0
+    # Ausdrücklich wieder hinein geht.
+    assert client.patch(f"/api/accounts/{aid}", json={"in_forecast": 1}).status_code == 200
+    assert db.scalar("SELECT in_forecast FROM accounts WHERE id = ?", (aid,)) == 1
+
+
+def test_extra_konto_is_savings():
+    from kassensturz import openbanking
+
+    assert openbanking._kind_for({"cash_account_type": "CACC", "name": "Extra-Konto"}, "KS-Bank")[0] == "tagesgeld"
+
+
+def test_forecast_warning_stops_at_the_next_income(db):
+    acc = giro(db, balance=10_000, overdraft_cents=50_000)
+    # Weit hinter dem Monatsende und der Woche Mindestzeitraum: zählt nicht.
+    plan(db, acc, 30_000, 40)
+    assert dispo_alerts(db) == []
