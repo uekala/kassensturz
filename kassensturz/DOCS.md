@@ -304,7 +304,9 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
   Sparrate entfallen. Kauf oder Verkauf trägst du über die Stückzahl nach. Ist ein Kurs nicht zu bekommen, bleibt der
   letzte stehen und die Position nennt den Grund. In der App: Tipp auf das Depot.
 - **VL-Vertrag mit Fonds und Sparrate bei Positionen** (ab 0.3.128): Auch ein Konto der Art VL / Bausparen kann
-  Positionen haben, etwa der Fonds eines VL-Sparplans bei der FNZ Bank, die kein FinTS anbietet. Hat ein Depot oder
+  Positionen haben, etwa der Fonds eines VL-Sparplans bei der FNZ Bank. Die FNZ Bank nennt für StarMoney einen Zugang per PIN/TAN
+  (Bankleitzahl 99931300, Anmeldung mit Depotnummer und einem eigenen Zugangscode, nicht der Online-PIN), aber keine
+  öffentliche FinTS-Adresse; ohne die bleibt der Fonds von Hand mit Kursen aus dem Netz. Hat ein Depot oder
   VL-Vertrag genau eine von Hand gepflegte Position und eine Sparrate, kauft die Sparrate am Termin Anteile zum letzten
   Kurs: Stückzahl und Einstand wachsen mit. Das ist eine Schätzung ohne Ausführungskurs und Gebühren; trag die echte
   Stückzahl vom Auszug ab und zu nach. Bei mehreren Positionen bleibt die Sparrate ohne Wirkung.

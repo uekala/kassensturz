@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.130
+
+- FinTS: Ein gespeichertes TAN-Verfahren bleibt gültig, auch wenn die Bank die erlaubten Verfahren im Dialog nicht
+  noch einmal nennt. Bisher brach der Abruf dann mit `KeyError: '903'` ab, sobald die Bank eine TAN verlangte (Code 9075).
+- Das Protokoll nennt bei einem gescheiterten FinTS-Abruf den Bankzugang, damit klar ist, welche Bank was geantwortet hat.
 ## 0.3.128
 
 - VL-Verträge können Positionen haben wie ein Depot, etwa der Fonds eines VL-Sparplans bei der FNZ Bank (kein FinTS):

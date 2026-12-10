@@ -550,7 +550,11 @@ class ServerSyncStatus {
           case 'no_accounts':
             problems.add('$name: keine Konten verknüpft');
           case 'needs_pin':
-            problems.add('$name: nur von Hand in Home Assistant');
+            // Ein FinTS-Zugang ohne gespeicherte PIN. Mit PIN läuft er täglich von
+            // selbst, und „Jetzt abrufen“ fragt eine TAN hier in der App ab.
+            problems.add(
+              '$name: automatisch erst mit in Home Assistant gespeicherter PIN',
+            );
           case 'error':
             problems.add('$name: letzter Abruf fehlgeschlagen');
           default:
