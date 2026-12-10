@@ -73,7 +73,7 @@ def browser():
     with sync_api.sync_playwright() as p:
         try:
             chrome = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
-        except Exception as error:  # noqa: BLE001 – ohne Chrome kein Browsertest
+        except Exception as error:  # ohne Chrome kein Browsertest
             pytest.skip(f"Chrome nicht verfügbar: {error}")
         yield chrome
         chrome.close()
