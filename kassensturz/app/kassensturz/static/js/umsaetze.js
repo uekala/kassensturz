@@ -222,6 +222,7 @@ export async function triageSheet() {
     try { data = await api("triage?limit=100"); } catch (e) { toast(e.message, { error: true }); return; }
     if (closed) return;
     const t = data.items.find((i) => !skipped.has(i.id));
+    const hinted = data.items.filter((i) => i.suggestion && !skipped.has(i.id));
     const body = !t
       ? html`<p>${data.total ? `Übersprungen: ${data.total}. Der Rest ist zugeordnet.` : "Alles zugeordnet."}</p>
           <div class="actions"><button class="btn primary" data-close>Fertig</button></div>`.s
@@ -231,6 +232,7 @@ export async function triageSheet() {
             <span class="amount ${t.amount_cents > 0 ? "pos" : ""}">${money(t.amount_cents, { plus: true })}</span></li></ul>
           <div class="actions">${t.suggestion ? html`<button class="btn primary" id="tr-hint">${t.suggestion.name}</button>` : ""}<button class="btn" id="tr-skip">Überspringen</button></div>
           ${t.suggestion ? html`<p class="small muted">Vorschlag aus ähnlichen Buchungen. Oder wähle selbst:</p>` : ""}
+          ${hinted.length > 1 ? html`<div class="actions"><button class="btn" id="tr-all">Alle ${hinted.length} Vorschläge übernehmen</button></div>` : ""}
           ${categoryPicker(null, t.amount_cents)}`.s;
     if (!sh) sh = openSheet(html`${sheetHead("Zuordnen")}<div id="tr-body"></div>`.s, { onClose: finish });
     const box = document.createElement("div");
@@ -247,6 +249,15 @@ export async function triageSheet() {
       show();
     };
     if ($("#tr-hint", box)) $("#tr-hint", box).onclick = () => pick(t.suggestion.id);
+    if ($("#tr-all", box)) $("#tr-all", box).onclick = async () => {
+      let r;
+      try { r = await api("triage/accept", { method: "POST", body: { ids: hinted.map((i) => i.id) } }); }
+      catch (e) { toast(e.message, { error: true }); return; }
+      done += r.changed;
+      const more = r.also_changed ? `, ${r.also_changed} ähnliche gleich mit` : "";
+      toast(`${r.changed} ${r.changed === 1 ? "Vorschlag" : "Vorschläge"} übernommen${more}`);
+      show();
+    };
     $("#tr-skip", box).onclick = () => { skipped.add(t.id); show(); };
     bindCategoryPicker(box, pick);
   };
@@ -314,6 +325,7 @@ export async function txSheet(t) {
   const projects = (await api("projects")).items.filter((p) => !p.archived || p.id === t.project_id);
   const rule = t.rule_ref || "";
   const how = rule === "finanzguru" ? "aus Finanzguru übernommen" : t.category_locked ? "von dir gesetzt" : rule.startsWith("user:") ? "durch deine Regel" : rule === "learned" ? "aus deiner Korrektur gelernt" : rule.startsWith("builtin") ? "automatisch erkannt"
+    : rule === "refund" ? "Rückzahlung eines Händlers, mindert seine Kategorie" : rule === "hint" ? "wie ähnliche Empfänger, die du so zugeordnet hast"
     : rule === "own-iban" ? "Überweisung zwischen eigenen Konten" : rule.startsWith("settlement") ? "Ausgleich eines anderen Kontos"
     : rule === "paypal-funding" ? "Aufladung des PayPal-Kontos" : rule === "card-payment" ? "Ausgleich der Kartenabrechnung" : "keine Regel gefunden";
   const sh = openSheet(html`

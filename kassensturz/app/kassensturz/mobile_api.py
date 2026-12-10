@@ -124,6 +124,8 @@ CAPABILITIES = (
     "receipts.scan",
     # Mehrere Buchungen auf einmal einer Kategorie oder einem Projekt zuordnen
     "transactions.bulk",
+    # Alle Vorschläge in „Zuordnen“ auf einmal übernehmen
+    "triage.accept",
     # Eigene Regeln ansehen, anlegen, an- und ausschalten und löschen
     "rules",
     # Eine Buchung auf mehrere Kategorien aufteilen
@@ -1388,6 +1390,26 @@ def triage(request: Request, limit: str | None = Query(default=None)):
         return mobile_read.triage(_view(device), limit=int(limit) if limit not in (None, "") else None)
     except (ValueError, mobile_read.MobileQueryError):
         return _error(400, "invalid_request", "Ungültige Anfrage.")
+
+
+@router.post("/api/v1/triage/accept")
+async def triage_accept(request: Request):
+    """Die Vorschläge in „Zuordnen“ für die genannten Buchungen auf einmal übernehmen und merken."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Erwartet wird ids.")
+    db = get_db()
+    try:
+        result = mobile_write.accept_suggestions(db, _view(device), payload.get("ids"))
+    except mobile_write.MobileWriteError as error:
+        return _write_error(error)
+    if result["changed"]:
+        audit.note(f"{result['changed']} Vorschläge in „Zuordnen“ übernommen")
+        services.schedule_refresh()
+    return result
 
 
 @router.get("/api/v1/budgets/suggestions")

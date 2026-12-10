@@ -82,6 +82,36 @@ class _TriagePageState extends State<TriagePage> {
     if (mounted) setState(() => _saving = false);
   }
 
+  List<ServerTransaction> get _hinted => [
+    for (final item in _items)
+      if (item.suggestedCategoryId != null && !_skipped.contains(item.id)) item,
+  ];
+
+  Future<void> _acceptAll() async {
+    if (_saving) return;
+    final ids = [for (final item in _hinted) item.id];
+    if (ids.isEmpty) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final result = await widget.controller.acceptTriageSuggestions(ids);
+    if (!mounted) return;
+    if (result.error != null) {
+      setState(() {
+        _saving = false;
+        _error = result.error;
+      });
+      return;
+    }
+    _sorted += result.sorted;
+    _lastResult = result.sorted == 1
+        ? 'Ein Vorschlag übernommen.'
+        : '${result.sorted} Buchungen nach Vorschlag zugeordnet.';
+    await _load();
+    if (mounted) setState(() => _saving = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
@@ -194,6 +224,14 @@ class _TriagePageState extends State<TriagePage> {
             Text(
               'Ähnliche Empfänger hast du bisher so zugeordnet.',
               style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (widget.controller.canAcceptSuggestions && _hinted.length > 1) ...[
+            OutlinedButton.icon(
+              onPressed: _saving ? null : _acceptAll,
+              icon: const Icon(Icons.done_all_rounded, size: 18),
+              label: Text('Alle ${_hinted.length} Vorschläge übernehmen'),
             ),
             const SizedBox(height: 14),
           ],
