@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.3.143
+
+- Alltagsausgaben je Kategorie: Für jede Kategorie zählt der mittlere Monat (Median) der letzten sechs vollen Monate
+  statt des mittleren von drei Gesamtmonaten. Was nur in einem Monat anfällt, etwa eine Jahresversicherung, hebt die
+  Rate nicht mehr; was fast jeden Monat anfällt, zählt mit seinem üblichen Betrag. Die Kategorien in der
+  Aufschlüsselung ergeben zusammen die Rate; ein Satz (`everyday.explain`) erklärt die Rechnung. Neu: `daily_cents`,
+  `months` je Kategorie.
+- Mögliche Jahresbeiträge: Zahlungen, die in sechs Monaten nur einmal kamen und nach Versicherung, Abo, Gebühr oder
+  Steuer aussehen (`everyday.rare`), lassen sich in der Prognose eines Girokontos mit einem Klick als jährlicher
+  Vertrag anlegen. Dann stehen sie an ihrem Tag in der Prognose.
+- Konten, die du von Hand auffüllst (fast nur Überträge von eigenen Konten, kein Einkommen, kein regelmäßiger
+  Übertrag), rechnen in der Prognose je Konto ohne Alltagsrate, nur mit den festen Zahlungen (`topup`). Ein eigener
+  Betrag beim Konto geht vor. Die Gesamtprognose bleibt unverändert.
+- Behoben: Die Prognose eines Girokontos im Web zeigte seit 0.3.142 „undefined“ statt des Erklärsatzes.
+- App 0.3.90: Hinweis für von Hand aufgefüllte Konten, Erklärsatz, Jahresbeiträge mit „Als Vertrag“.
+
 ## 0.3.142
 
 - Alltagsausgaben nachvollziehbar: Kategorien und Empfänger unter „Alltagsausgaben“ (Prognose je Konto und Übersicht)

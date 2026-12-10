@@ -251,3 +251,34 @@ def test_monthly_amount_by_hand_replaces_the_automatic_rate(client, db):
     assert client.patch(f"/api/accounts/{acc}", json={"everyday_override_cents": -1}).status_code == 400
     assert client.patch(f"/api/accounts/{acc}", json={"everyday_override_cents": None}).status_code == 200
     assert analytics.daily_parts(db, [acc])["override_cents"] is None
+
+
+def test_account_topped_up_by_hand_has_no_everyday_rate(client, db):
+    """Ein Konto, das nur ab und zu von Hand Geld bekommt, läuft nicht rechnerisch ins Minus."""
+    acc = giro(db, name="KS-Auffüllkonto", balance=0)
+    everyday(db, acc, 60_000)
+    today = date.today()
+    for back, day, cents in ((1, 4, 25_000), (3, 19, 40_000)):
+        m = month_start(add_months(today, -back))
+        db.insert("transactions", {"account_id": acc, "booking_date": (m + timedelta(days=day)).isoformat(),
+                                   "amount_cents": cents, "counterparty": "KS-Hauptkonto", "is_transfer": 1})
+    ledger.set_balance_anchor(db, acc, 0, today.isoformat())
+
+    assert dispo_alerts(db) == []
+    body = client.get(f"/api/accounts/{acc}/forecast").json()
+    assert body["topup"] is True and body["daily_rate_cents"] == 0 and body["everyday_cents"] == 0
+    assert body["everyday"]["month_cents"] > 0 and body["everyday"]["explain"]
+
+    # Ein eigener Betrag beim Konto geht vor.
+    client.patch(f"/api/accounts/{acc}", json={"everyday_override_cents": 30_000})
+    body = client.get(f"/api/accounts/{acc}/forecast").json()
+    assert body["topup"] is False and body["daily_rate_cents"] == round(30_000 * 12 / 365)
+
+
+def test_account_with_income_is_not_topped_up_by_hand(db):
+    acc = giro(db, name="KS-Gehaltskonto", balance=0)
+    db.insert("transactions", {"account_id": acc, "booking_date": (date.today() - timedelta(days=20)).isoformat(),
+                               "amount_cents": 250_000, "counterparty": "KS-Arbeitgeber"})
+    db.insert("transactions", {"account_id": acc, "booking_date": (date.today() - timedelta(days=10)).isoformat(),
+                               "amount_cents": 10_000, "counterparty": "KS-Hauptkonto", "is_transfer": 1})
+    assert dispo.topped_up_by_hand(db, acc, [], date.today()) is False

@@ -62,6 +62,29 @@ class _AccountForecastPageState extends State<AccountForecastPage> {
     });
   }
 
+  /// Legt eine Zahlung, die nach Jahresbeitrag aussieht, als jährlichen Vertrag an.
+  Future<void> _addYearly(Map<String, dynamic> rare) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = rare['name']?.toString() ?? '';
+    final error = await widget.controller.createContract({
+      'name': name,
+      'amount_cents': -_int(rare['cents']),
+      'interval': 'jährlich',
+      'next_due': rare['next_due'],
+      'match_pattern': name,
+      if (rare['account_id'] is int) 'account_id': rare['account_id'],
+    });
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          error ?? '$name steht jetzt als jährlicher Vertrag in der Prognose.',
+        ),
+      ),
+    );
+    await _load();
+  }
+
   Future<void> _setWarn(bool on) async {
     setState(() => _saving = true);
     final error = await widget.controller.updateAccount(widget.accountId, {
@@ -102,7 +125,11 @@ class _AccountForecastPageState extends State<AccountForecastPage> {
             else if (data['ready'] != true)
               QuietMessage(data['reason']?.toString() ?? 'Keine Prognose.')
             else
-              ...forecastBreakdown(context, data),
+              ...forecastBreakdown(
+                context,
+                data,
+                onRare: widget.controller.canEditIncomes ? _addYearly : null,
+              ),
             if (data != null &&
                 data['ready'] == true &&
                 widget.controller.canEditOverdraft)
@@ -140,8 +167,9 @@ class _AccountForecastPageState extends State<AccountForecastPage> {
 /// Die Aufschlüsselung als Liste von Widgets; eigene Funktion für die Tests.
 List<Widget> forecastBreakdown(
   BuildContext context,
-  Map<String, dynamic> data,
-) {
+  Map<String, dynamic> data, {
+  void Function(Map<String, dynamic> rare)? onRare,
+}) {
   final textTheme = Theme.of(context).textTheme;
   final klar = KlarColors.of(context);
   final account = Map<String, dynamic>.from(data['account'] as Map);
@@ -238,6 +266,17 @@ List<Widget> forecastBreakdown(
     const SizedBox(height: 18),
     Text('Alltagsausgaben dieses Kontos', style: textTheme.titleMedium),
     const SizedBox(height: 4),
+    if (data['topup'] == true)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(
+          'Dieses Konto füllst du von Hand auf, ein regelmäßiger Eingang '
+          'fehlt. Deshalb rechnet die Prognose hier nur mit den festen '
+          'Zahlungen. Soll doch ein Betrag zählen, trag ihn beim Konto als '
+          'Ausgaben im Monat ein.',
+          style: textTheme.bodyMedium,
+        ),
+      ),
     Text(
       every['explain'] is String
           ? 'Alles ohne Verträge, Umbuchungen und große Einzelausgaben. '
@@ -248,6 +287,31 @@ List<Widget> forecastBreakdown(
     ),
     for (final c in _maps(every['categories']))
       line(c['name']?.toString() ?? 'Ohne Kategorie', -_int(c['month_cents'])),
+    if (_maps(every['rare']).isNotEmpty) ...[
+      const SizedBox(height: 18),
+      Text('Vielleicht ein Jahresbeitrag', style: textTheme.titleMedium),
+      const SizedBox(height: 4),
+      Text(
+        'Kam in sechs Monaten nur einmal und zählt deshalb nicht im Alltag. '
+        'Als Vertrag steht die Zahlung an ihrem Tag in der Prognose.',
+        style: textTheme.bodySmall,
+      ),
+      for (final r in _maps(every['rare']))
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(r['name']?.toString() ?? ''),
+          subtitle: Text(
+            '${formatShortDate(r['date'].toString())} · '
+            '${formatEuro(_int(r['cents']) / 100)}',
+          ),
+          trailing: onRare == null
+              ? null
+              : TextButton(
+                  onPressed: () => onRare(r),
+                  child: const Text('Als Vertrag'),
+                ),
+        ),
+    ],
     const SizedBox(height: 18),
     Text('Verlauf', style: textTheme.titleMedium),
     const SizedBox(height: 4),
