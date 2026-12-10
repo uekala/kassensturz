@@ -9,6 +9,13 @@
   Neue Tabelle `depot_trades` (Datenbank 22). Positionen aus dem Export stehen mit „aus dem Export“ in der Liste.
 - App 0.3.83: Positionen aus dem Export heißen „aus dem Export“, und „Kurse jetzt holen“ gilt auch für sie.
 
+## 0.3.134
+
+- Zuordnen: Wer bei einer Einnahme „Sonstige Einnahmen“ (oder bei einer Ausgabe „Sonstiges“) selbst wählt, hat
+  die Buchung zugeordnet. Bisher tauchte sie danach wieder in „Zuordnen“ auf, als wäre die Wahl nicht übernommen
+  worden. Das gilt im Web und in der App.
+- App 0.3.82: gleiche Versionsnummer zum Add-on, das Zuordnen kommt vom Server.
+
 ## 0.3.133
 
 - Web: Hauptgehalt wählen. Bei mehreren Einkommen lässt sich unter Verträge festlegen, welches den Gehaltsmonat
