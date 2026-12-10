@@ -70,8 +70,9 @@ def _household(admin) -> dict:
     before = (date.today() - timedelta(days=40)).isoformat()
     _ok(admin.post(f"/api/accounts/{depot['id']}/balance", json={"balance_cents": 1840000, "date": before}), "Wert")
     # Heute kommen die Positionen dazu, wie von einem FinTS-Abruf (erfundene Wertpapiere, ohne Kursdienst).
-    from kassensturz import holdings
     from kassensturz.db import get_db
+
+    from kassensturz import holdings
 
     holdings.store_bank(get_db(), depot["id"], [
         {"isin": "IE00BKS00001", "name": "Erfundener Welt-ETF", "quantity": 120.0, "price": 112.5, "price_date": today,

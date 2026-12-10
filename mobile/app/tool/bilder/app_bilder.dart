@@ -195,9 +195,7 @@ void main() {
   setUpAll(() async {
     final file = File(_answersPath);
     if (!file.existsSync()) {
-      fail(
-        'Es fehlt $_answersPath. Erst tools/app_fixture.py laufen lassen.',
-      );
+      fail('Es fehlt $_answersPath. Erst tools/app_fixture.py laufen lassen.');
     }
     final content = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
     _views = content['views'] as Map<String, dynamic>;
