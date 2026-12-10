@@ -182,9 +182,11 @@ def start(connection_id: int, pin: str | None, save_pin: bool = False, history_d
             job.step = "Abgebrochen"
         except Exception as exc:
             job.error = _explain(exc, job.bank_replies)
-            log.warning("FinTS-Abruf fehlgeschlagen: %s", exc, exc_info=not isinstance(exc, UserFacingError))
+            # Mit Namen des Bankzugangs: Bei mehreren Banken sagt das Protokoll sonst nicht, welche es war.
+            log.warning("FinTS-Abruf %s fehlgeschlagen: %s", conn["name"], exc, exc_info=not isinstance(exc, UserFacingError))
             if job.bank_replies:
-                log.warning("Antworten der Bank: %s", "; ".join(f"{code} {text}" for code, text in job.bank_replies))
+                log.warning("Antworten der Bank (%s): %s", conn["name"],
+                            "; ".join(f"{code} {text}" for code, text in job.bank_replies))
             if _is_login_rejection(exc, job.bank_replies):
                 db.set_setting(_rejected_key(connection_id), now_iso())
             db.update("connections", "id", connection_id, {"last_status": job.error[:200]})
@@ -357,6 +359,7 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
         from_data=conn["client_state"] or None,
     )
 
+    _keep_selected_mechanism(client)
     if not client.get_current_tan_mechanism():
         job.set_step("Frage TAN-Verfahren ab …")
         client.fetch_tan_mechanisms()
@@ -440,6 +443,18 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
     db.update("connections", "id", conn["id"], {"client_state": state, "tan_mechanism": client.get_current_tan_mechanism(),
                                                 "tan_medium": client.selected_tan_medium})
     return summary
+
+
+def _keep_selected_mechanism(client) -> None:
+    """Hält das gespeicherte TAN-Verfahren auch dann gültig, wenn die Bank es im Dialog nicht noch einmal nennt.
+
+    python-fints speichert die erlaubten Verfahren nicht mit und erfährt sie erst aus der Antwort 3920 der Bank.
+    Verlangt eine Bank die TAN, bevor sie diese Antwort schickt (Code 9075), suchte python-fints das gewählte
+    Verfahren in einer leeren Liste und brach mit ``KeyError: '903'`` ab. Das gewählte Verfahren hat die Bank
+    beim ersten Abruf selbst angeboten; schickt sie 3920, gilt wieder ihre Liste."""
+    current = client.get_current_tan_mechanism()
+    if current and current != "999" and not client.allowed_security_functions:
+        client.allowed_security_functions = [current]
 
 
 def via_open_banking(db, iban: str | None) -> bool:

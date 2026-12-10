@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.78
+
+- Bankabruf: Statt „nur von Hand in Home Assistant“ steht bei einem FinTS-Zugang ohne gespeicherte PIN jetzt, dass er
+  automatisch läuft, sobald die PIN in Home Assistant gespeichert ist. Dann ruft Kassensturz ihn täglich ab, und
+  „Jetzt abrufen“ fragt eine TAN oder die Freigabe in der Banking-App hier in der App ab.
 ## 0.3.76
 
 - VL-Verträge: Ein Tipp auf einen VL-Vertrag zeigt seine Positionen wie beim Depot. Dort legst du den Fonds mit

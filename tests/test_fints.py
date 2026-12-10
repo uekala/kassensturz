@@ -232,3 +232,30 @@ def test_changing_login_data_lifts_the_stop(client, db):
     assert fints_sync.login_rejected(db, cid)
     client.patch(f"/api/connections/{cid}", json={"login": "erfunden2"})
     assert fints_sync.login_rejected(db, cid) is None
+
+
+def test_saved_tan_mechanism_survives_a_dialog_without_3920():
+    """Gespeicherter Zustand ohne erlaubte Verfahren: Bisher KeyError '903', sobald die Bank eine TAN verlangte."""
+    from fints.client import FinTS3PinTanClient
+
+    client = FinTS3PinTanClient("12030000", "user", "pin", "https://bank.invalid/fints", product_id="X")
+    client.set_tan_mechanism("903")
+    assert client.allowed_security_functions == []
+    fints_sync._keep_selected_mechanism(client)
+    assert client.allowed_security_functions == ["903"]
+
+    # Hat die Bank ihre Liste geschickt, bleibt sie unverändert.
+    client.allowed_security_functions = ["902", "903"]
+    fints_sync._keep_selected_mechanism(client)
+    assert client.allowed_security_functions == ["902", "903"]
+
+
+def test_one_step_or_no_mechanism_stays_untouched():
+    from fints.client import FinTS3PinTanClient
+
+    client = FinTS3PinTanClient("12030000", "user", "pin", "https://bank.invalid/fints", product_id="X")
+    fints_sync._keep_selected_mechanism(client)
+    assert client.allowed_security_functions == []
+    client.set_tan_mechanism("999")
+    fints_sync._keep_selected_mechanism(client)
+    assert client.allowed_security_functions == []
