@@ -75,7 +75,8 @@ def test_account_in_minus_warns_with_cost(db):
 def test_without_rate_it_asks_for_it(db):
     giro(db, balance=-50_000)
     (alert,) = dispo_alerts(db)
-    assert "Dispozins ein" in alert["text"]
+    assert alert["title"] == "KS-Girokonto ist im Minus"
+    assert "Dispo-Rahmen und Dispozins ein" in alert["text"]
 
 
 def test_beyond_the_limit_is_critical(db):
@@ -90,7 +91,8 @@ def test_forecast_per_account_even_if_the_total_is_fine(db):
     plan(db, acc, 30_000, 5)
     (alert,) = dispo_alerts(db)
     assert alert["level"] == "warning" and alert["title"] == "KS-Girokonto rutscht ins Minus"
-    assert "tiefster Stand −200,00 €" in alert["text"]
+    assert "am tiefsten am" in alert["text"] and "mit −200,00 €." in alert["text"]
+    assert ".." not in alert["text"]
     plan(db, acc, 100_000, 7)
     (alert,) = dispo_alerts(db)
     assert alert["level"] == "critical" and "über den Dispo hinaus" in alert["title"]
@@ -124,3 +126,17 @@ def test_loan_summary_lists_overdrafts(db):
     data = loans.summary(db, db)["overdrafts"]
     assert [i["name"] for i in data["items"]] == ["KS-Girokonto"]
     assert (data["used_cents"], data["limit_cents"], data["interest_month_cents"]) == (40_000, 100_000, 400)
+
+
+def test_no_forecast_warning_without_a_limit(db):
+    # Ein Konto ohne eingetragenen Dispo (etwa ein Verrechnungskonto) warnt nicht nach der Prognose.
+    acc = giro(db, balance=10_000)
+    plan(db, acc, 30_000, 5)
+    assert dispo_alerts(db) == []
+
+
+def test_forecast_warning_stops_at_the_next_income(db):
+    acc = giro(db, balance=10_000, overdraft_cents=50_000)
+    # Weit hinter dem Monatsende und der Woche Mindestzeitraum: zählt nicht.
+    plan(db, acc, 30_000, 40)
+    assert dispo_alerts(db) == []

@@ -344,7 +344,7 @@ export function accountSheet(a) {
         <label class="field"><span>Dispo-Rahmen</span><input class="input" id="ac-od" inputmode="decimal" value="${toInput(a.overdraft_cents)}" placeholder="z. B. 2.000,00"></label>
         <label class="field"><span>Dispozins in % pro Jahr</span><input class="input" id="ac-od-rate" inputmode="decimal" value="${a.overdraft_rate_milli === null || a.overdraft_rate_milli === undefined ? "" : PCT.format(a.overdraft_rate_milli / 1000)}" placeholder="z. B. 11,9"></label>
       </div>
-      <p class="small muted" style="margin-top:-6px">Steht im Kontoauszug oder im Online-Banking. Kassensturz zeigt dann, was bis zum Ende des Rahmens noch geht, was das Minus im Monat ungefähr kostet, und warnt, wenn das Konto nach der Prognose ins Minus oder über den Rahmen rutscht.</p>
+      <p class="small muted" style="margin-top:-6px">Steht im Kontoauszug oder im Online-Banking. Kassensturz zeigt dann, was bis zum Ende des Rahmens noch geht, was das Minus im Monat ungefähr kostet, und warnt, wenn das Konto nach der Prognose bis zum nächsten Gehalt ins Minus oder über den Rahmen rutscht.</p>
     </div>
     <div id="ac-saving" ${SAVING_KINDS.has(a.kind) ? "" : raw("hidden")}>
       <div class="field-row">
