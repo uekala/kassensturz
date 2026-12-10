@@ -74,6 +74,12 @@ class MobileConnectionController extends ChangeNotifier {
   static const splitCapability = 'transactions.split';
   static const driftCapability = 'accounts.drift';
   static const holdingsCapability = 'holdings';
+  static const everydayCapability = 'everyday';
+  static const hintsCapability = 'hints';
+  static const plansEditCapability = 'plans.edit';
+  static const resetCapability = 'transactions.reset';
+  static const projectsManageCapability = 'projects.manage';
+  static const chargingLinkCapability = 'charging.link';
   static const settingsCapability = 'settings';
   static const personsCapability = 'persons';
   static const calendarCapability = 'calendar';
@@ -1384,6 +1390,19 @@ class MobileConnectionController extends ChangeNotifier {
     _notifyIfMounted();
     return describeMobileError(error);
   }
+
+  bool get canShowEveryday =>
+      _capabilities.contains(everydayCapability) && !isReadOnly;
+  bool get canDismissHints =>
+      _capabilities.contains(hintsCapability) && !isReadOnly;
+  bool get canEditPlans =>
+      _capabilities.contains(plansEditCapability) && !isReadOnly;
+  bool get canResetCategory =>
+      _capabilities.contains(resetCapability) && !isReadOnly;
+  bool get canManageProjects =>
+      _capabilities.contains(projectsManageCapability) && !isReadOnly;
+  bool get canLinkCharging =>
+      _capabilities.contains(chargingLinkCapability) && !isReadOnly;
 
   bool get canEditSettings =>
       _capabilities.contains(settingsCapability) && !isReadOnly;

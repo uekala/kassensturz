@@ -513,7 +513,7 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
     allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on",
                "loan_amount_cents", "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id",
                "asset_details", "overdraft_cents", "overdraft_rate_milli", "forecast_warn",
-               "everyday_override_cents"}
+               "everyday_override_cents", "in_forecast"}
     if not payload or set(payload) - allowed:
         raise _invalid("Die Anfrage enthält unbekannte Felder.")
     account = db.one("SELECT * FROM accounts WHERE id = ? AND archived = 0", (account_id,))
@@ -584,6 +584,11 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
         except dispo.DispoError as error:
             raise _invalid(str(error)) from None
         notes.append(f"Dispo von „{account['name']}“ geändert")
+    if "in_forecast" in payload:
+        if not isinstance(payload["in_forecast"], bool):
+            raise _invalid("Ungültige Angabe zur Prognose.")
+        data["in_forecast"] = 1 if payload["in_forecast"] else 0
+        notes.append(f"„{account['name']}“ {'zählt wieder' if payload['in_forecast'] else 'zählt nicht mehr'} in der Prognose")
     if "archived" in payload:
         if payload["archived"] is not True:
             raise _invalid("Einblenden geht in der Weboberfläche.")

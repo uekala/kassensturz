@@ -185,6 +185,13 @@ LABELS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/v1/household/settlements/{settlement_id}"): "Ausgleichszahlung entfernt",
     ("POST", "/api/v1/calendar"): "Zahlungskalender",
     ("DELETE", "/api/v1/devices/{device_id}"): "Handy widerrufen",
+    ("POST", "/api/v1/forecast/everyday/payee"): "Empfänger im Alltag der Prognose geändert",
+    ("POST", "/api/v1/hints/dismiss"): "Hinweis ausgeblendet",
+    ("PATCH", "/api/v1/planned/{item_id}"): "Geplante Ausgabe geändert",
+    ("POST", "/api/v1/transactions/{tx_id}/reset"): "Buchung wieder automatisch zugeordnet",
+    ("DELETE", "/api/v1/projects/{project_id}"): "Projekt gelöscht",
+    ("POST", "/api/v1/projects/{project_id}/assign"): "Buchungen einem Projekt zugeordnet",
+    ("POST", "/api/v1/charging/{session_id}/link"): "Ladevorgang einer Buchung zugeordnet",
 }
 
 # Anfragen, die nichts ändern, was jemand nachlesen muss: Anmeldung, Vorschauen, Prüfungen, TAN-Antworten.

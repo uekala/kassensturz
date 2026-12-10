@@ -282,10 +282,19 @@ def alert_actions(item: dict) -> list[str]:
         return ["paid", "drop"]
     if item.get("drift"):
         return ["reset_drift"]
+    if item.get("card_debt"):
+        # Kreditkarte in Raten: aus Kontostand und Prognose nehmen oder so lassen.
+        return ["card_out", "keep"]
     if item.get("dispo"):
         # Öffnet die Aufschlüsselung der Prognose dieses Girokontos (GET /api/v1/accounts/{id}/forecast).
         return ["forecast"]
     return []
+
+
+def _plan_candidates(item: dict) -> list[dict]:
+    """Buchungen, die eine geplante Ausgabe oder ein erwarteter Eingang sein könnten (höchstens drei)."""
+    return [{"tx_id": int(c["tx_id"]), "booking_date": c["booking_date"], "amount_cents": int(c["amount_cents"]),
+             "counterparty": _text(c.get("counterparty"), 80)} for c in item.get("candidates") or []]
 
 
 def plans(db: Database) -> dict:
@@ -295,12 +304,15 @@ def plans(db: Database) -> dict:
     return {
         "planned": [
             {"id": int(p["id"]), "label": _text(p["label"], 80), "cents": int(p["cents"]), "due_date": p["due_date"],
-             "account": _text(p["account"], 80), "overdue": bool(p["overdue"]), "in_forecast": bool(p["in_forecast"])}
+             "account": _text(p["account"], 80), "account_id": p.get("account_id"), "overdue": bool(p["overdue"]),
+             "in_forecast": bool(p["in_forecast"]), "note": _text(p.get("note"), 200),
+             "candidates": _plan_candidates(p)}
             for p in open_planned
         ],
         "expected": [
             {"id": int(e["id"]), "label": _text(e["label"], 80), "cents": int(e["cents"]), "since": e["since"],
-             "due_date": e["due_date"], "account": _text(e["account"], 80), "overdue": bool(e["overdue"])}
+             "due_date": e["due_date"], "account": _text(e["account"], 80), "overdue": bool(e["overdue"]),
+             "candidates": _plan_candidates(e)}
             for e in open_expected
         ],
         "planned_cents": sum(int(p["cents"]) for p in open_planned),
@@ -684,6 +696,7 @@ def list_transactions(
             t.purpose,
             a.name AS account_name,
             t.category_id,
+            t.category_locked,
             c.name AS category_name
         FROM transactions AS t
         JOIN accounts AS a ON a.id = t.account_id
@@ -713,6 +726,8 @@ def list_transactions(
             "tax_kind": row.get("tax_kind"),
             "warranty_until": row.get("warranty_until"),
             "receipt_count": int(row.get("receipt_count") or 0),
+            # Von Hand zugeordnet: Kassensturz ändert die Kategorie dann nicht mehr von selbst.
+            "category_locked": bool(row.get("category_locked")),
             "category": (
                 {
                     "id": int(row["category_id"]),
