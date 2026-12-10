@@ -308,7 +308,8 @@ SETTLEMENT_BY_BANK = [("paypal", "paypal", "paypal"), ("american express", "kred
                       ("klarna", "sonstiges", "klarna"), ("advanzia", "kreditkarte", "advanzia")]
 
 
-SAVINGS_WORDS = ("tagesgeld", "sparkonto", "sparpocket", "spar-pocket", "savings")
+# „Extra-Konto“ ist das Tagesgeld der ING; manche Banken melden es als Girokonto.
+SAVINGS_WORDS = ("tagesgeld", "sparkonto", "sparpocket", "spar-pocket", "savings", "extra-konto", "extrakonto", "extra konto")
 
 
 def _kind_for(account: dict, aspsp: str) -> tuple[str, str | None]:
