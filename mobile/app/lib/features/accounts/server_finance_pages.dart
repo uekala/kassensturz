@@ -4,6 +4,7 @@ import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
+import '../analysis/category_transactions_page.dart';
 import '../budget/budget_editor_sheet.dart';
 import '../budget/triage_page.dart';
 import '../more/changes_page.dart';
@@ -634,15 +635,20 @@ class ServerBudgetPage extends StatelessWidget {
                 for (final budget in budgets)
                   _BudgetTile(
                     budget: budget,
-                    onTap: controller.canEditBudgets
-                        ? () => showBudgetEditor(
-                            context,
-                            controller: controller,
-                            categoryId: _integer(budget['category_id']),
-                            categoryName: _string(budget['name'], ''),
-                            limitCents: _integer(budget['limit_cents']),
-                          )
-                        : null,
+                    onTap: () => _openBudget(
+                      context,
+                      controller,
+                      budget,
+                      controller.canEditBudgets
+                          ? () => showBudgetEditor(
+                              context,
+                              controller: controller,
+                              categoryId: _integer(budget['category_id']),
+                              categoryName: _string(budget['name'], ''),
+                              limitCents: _integer(budget['limit_cents']),
+                            )
+                          : null,
+                    ),
                   ),
               ],
             ),
@@ -671,13 +677,18 @@ class ServerBudgetPage extends StatelessWidget {
                 for (final budget in ownBudgets)
                   _BudgetTile(
                     budget: budget,
-                    onTap: () => showBudgetEditor(
+                    onTap: () => _openBudget(
                       context,
-                      controller: controller,
-                      categoryId: _integer(budget['category_id']),
-                      categoryName: _string(budget['name'], ''),
-                      limitCents: _integer(budget['limit_cents']),
-                      own: true,
+                      controller,
+                      budget,
+                      () => showBudgetEditor(
+                        context,
+                        controller: controller,
+                        categoryId: _integer(budget['category_id']),
+                        categoryName: _string(budget['name'], ''),
+                        limitCents: _integer(budget['limit_cents']),
+                        own: true,
+                      ),
                     ),
                   ),
               ],
@@ -697,6 +708,34 @@ class ServerBudgetPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ein Tipp auf ein Budget zeigt, wofür das Geld in diesem Monat ging; ändern
+/// lässt es sich von dort oben rechts.
+void _openBudget(
+  BuildContext context,
+  MobileConnectionController controller,
+  Map<String, dynamic> budget,
+  VoidCallback? edit,
+) {
+  final id = budget['category_id'];
+  if (id is! int) {
+    edit?.call();
+    return;
+  }
+  final now = DateTime.now();
+  Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => CategoryTransactionsPage(
+        controller: controller,
+        categoryId: id,
+        name: _string(budget['name'], 'Budget'),
+        month: '${now.year}-${now.month.toString().padLeft(2, '0')}',
+        cents: _integer(budget['spent_cents']),
+        onEditBudget: edit,
+      ),
+    ),
+  );
 }
 
 class _BudgetTile extends StatelessWidget {

@@ -8,6 +8,7 @@ import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
 import 'package:kassensturz_mobile/core/privacy.dart';
 import 'package:kassensturz_mobile/features/accounts/server_finance_pages.dart';
+import 'package:kassensturz_mobile/features/analysis/category_transactions_page.dart';
 
 import 'support/fake_server.dart';
 
@@ -197,6 +198,44 @@ void main() {
     expect(find.text('1.284,50 €'), findsOneWidget);
   });
 
+  testWidgets('quick filters narrow the bookings with one tap', (tester) async {
+    final transport = await _pumpConnectedApp(tester);
+    await tester.tap(find.text('Umsätze').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Diesen Monat'));
+    await tester.pumpAndSettle();
+    final now = DateTime.now();
+    final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    var query = transport.requests
+        .lastWhere((r) => r.uri.path == '/api/v1/transactions')
+        .uri
+        .queryParameters;
+    expect(query['month'], month);
+
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Ausgaben'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Ausgaben'));
+    await tester.pumpAndSettle();
+    query = transport.requests
+        .lastWhere((r) => r.uri.path == '/api/v1/transactions')
+        .uri
+        .queryParameters;
+    expect(query['kind'], 'out');
+    expect(query['month'], month);
+
+    // Ein zweiter Tipp hebt den Filter wieder auf.
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Diesen Monat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Diesen Monat'));
+    await tester.pumpAndSettle();
+    query = transport.requests
+        .lastWhere((r) => r.uri.path == '/api/v1/transactions')
+        .uri
+        .queryParameters;
+    expect(query.containsKey('month'), isFalse);
+  });
+
   testWidgets('connected app shows server data on every tab', (tester) async {
     final transport = await _pumpConnectedApp(tester);
 
@@ -237,10 +276,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(transport.requests.last.uri.queryParameters['q'], 'kiosk');
     // Die Filter liegen hinter einem Knopf, damit die Liste oben beginnt.
-    expect(find.text('Einnahmen'), findsNothing);
+    final inSheet = find.byType(SegmentedButton<String>);
+    expect(inSheet, findsNothing);
     await tester.tap(find.byTooltip('Filter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ausgaben'));
+    await tester.tap(
+      find.descendant(of: inSheet, matching: find.text('Ausgaben')),
+    );
     await tester.pumpAndSettle();
     expect(transport.requests.last.uri.queryParameters['kind'], 'out');
     expect(transport.requests.last.uri.queryParameters['q'], 'kiosk');
@@ -337,7 +379,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(_inBudgets('312,00 € von 450,00 €'), findsOneWidget);
 
+    // Ein Tipp auf das Budget zeigt seine Buchungen; ändern geht von dort.
     await tester.tap(_inBudgets('Lebensmittel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ausgegeben im ${_monthName()}'), findsOneWidget);
+    await tester.tap(find.byTooltip('Budget ändern'));
     await tester.pumpAndSettle();
     expect(find.text('Budget Lebensmittel'), findsOneWidget);
     expect(find.text('450'), findsOneWidget);
@@ -348,13 +394,19 @@ void main() {
     expect(put.uri.path, '/api/v1/budgets/6');
     expect(jsonDecode(put.body!), {'limit_cents': 50050});
     expect(find.text('Budget gespeichert'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     // Die Seite zeigt gleich den neuen Betrag, ohne den Tab zu wechseln.
     expect(_inBudgets('312,00 € von 500,50 €'), findsOneWidget);
     expect(_inBudgets('312,00 € von 450,00 €'), findsNothing);
 
     await tester.tap(_inBudgets('Lebensmittel'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Budget ändern'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Budget entfernen'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
     await tester.pumpAndSettle();
     put = transport.requests.lastWhere((r) => r.method == 'PUT');
     expect(jsonDecode(put.body!), {'limit_cents': null});
@@ -376,6 +428,12 @@ void main() {
     expect(put.uri.path, '/api/v1/budgets/5');
     expect(jsonDecode(put.body!), {'limit_cents': 90000});
   });
+}
+
+/// Der laufende Monat, wie die Seite einer Kategorie ihn nennt.
+String _monthName() {
+  final now = DateTime.now();
+  return monthLabel('${now.year}-${now.month.toString().padLeft(2, '0')}');
 }
 
 Finder _inBudgets(String text) => find.descendant(

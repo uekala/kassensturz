@@ -96,24 +96,30 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Einstellungen'));
     await tester.pumpAndSettle();
-    await tester.dragUntilVisible(
+    await tester.scrollUntilVisible(
       find.text('App-Sperre'),
-      find.byType(ListView).last,
-      const Offset(0, -300),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(SwitchListTile, 'App-Sperre'));
+    await tester.tap(find.text('App-Sperre'));
     await tester.pumpAndSettle();
     expect(await lock.enabled, isFalse);
     expect(find.text('Nicht bestätigt, nichts geändert.'), findsOneWidget);
 
     allow = true;
-    await tester.tap(find.widgetWithText(SwitchListTile, 'App-Sperre'));
+    await tester.tap(find.text('App-Sperre'));
     await tester.pumpAndSettle();
     expect(await lock.enabled, isTrue);
 
     allow = false;
-    await tester.tap(find.widgetWithText(SwitchListTile, 'App-Sperre'));
+    await tester.tap(find.text('App-Sperre'));
     await tester.pumpAndSettle();
     expect(await lock.enabled, isTrue);
   });

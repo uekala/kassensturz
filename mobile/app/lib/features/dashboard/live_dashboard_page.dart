@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/privacy.dart';
+import '../../core/tile_usage.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'afford_sheet.dart';
@@ -64,28 +65,48 @@ class LiveDashboardPage extends StatelessWidget {
           own += _asInt(account['balance_cents']);
         }
 
-        // Alle Bereiche als große Kacheln statt verstreuter Knöpfe und Links.
-        final tiles = <Widget>[
+        // Alle Bereiche als große Kacheln statt verstreuter Knöpfe und Links. Jede
+        // Kachel zählt mit, wie oft sie geöffnet wird; die oft genutzten rücken vor.
+        KlarTile tile(
+          String id, {
+          required IconData icon,
+          required String title,
+          required String subtitle,
+          required VoidCallback open,
+        }) => KlarTile(
+          key: ValueKey('kachel-$id'),
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          onTap: () {
+            TileUsage.record(id);
+            open();
+          },
+        );
+        final tiles = <String, KlarTile>{
           if (controller.canShowStats)
-            KlarTile(
+            'auswertung': tile(
+              'auswertung',
               icon: Icons.insights_rounded,
               title: 'Auswertung',
               subtitle: 'Kategorien und Verlauf',
-              onTap: onOpenAnalysis,
+              open: onOpenAnalysis,
             ),
           if (controller.canAfford)
-            KlarTile(
+            'leisten': tile(
+              'leisten',
               icon: Icons.shopping_bag_outlined,
               title: 'Leisten?',
               subtitle: 'Kann ich mir das leisten?',
-              onTap: () => showAffordSheet(context, controller: controller),
+              open: () => showAffordSheet(context, controller: controller),
             ),
           if (!ownOnly && controller.canWriteTransactions)
-            KlarTile(
+            'vertraege': tile(
+              'vertraege',
               icon: Icons.description_outlined,
               title: 'Verträge',
               subtitle: 'Fixkosten und Kündigungen',
-              onTap: () => _push(
+              open: () => _push(
                 context,
                 Scaffold(
                   appBar: AppBar(title: const Text('Verträge')),
@@ -94,35 +115,38 @@ class LiveDashboardPage extends StatelessWidget {
               ),
             ),
           if (!ownOnly && controller.canShowProjects)
-            KlarTile(
+            'projekte': tile(
+              'projekte',
               icon: Icons.folder_open_rounded,
               title: 'Projekte',
               subtitle: 'Urlaub, Umbau und Co.',
-              onTap: () => _push(context, ProjectsPage(controller: controller)),
+              open: () => _push(context, ProjectsPage(controller: controller)),
             ),
           if (!ownOnly &&
               controller.canShareExpenses &&
               data['household'] is Map)
-            KlarTile(
+            'haushalt': tile(
+              'haushalt',
               icon: Icons.people_outline_rounded,
               title: 'Haushalt',
               subtitle: 'Geteilte Ausgaben und Ausgleich',
-              onTap: () =>
-                  _push(context, HouseholdPage(controller: controller)),
+              open: () => _push(context, HouseholdPage(controller: controller)),
             ),
           if (controller.canShowPapers)
-            KlarTile(
+            'steuer': tile(
+              'steuer',
               icon: Icons.receipt_long_outlined,
               title: 'Steuer',
               subtitle: 'Steuer und Garantien',
-              onTap: () => _push(context, PapersPage(controller: controller)),
+              open: () => _push(context, PapersPage(controller: controller)),
             ),
           if (!ownOnly && controller.canShowYear)
-            KlarTile(
+            'jahr': tile(
+              'jahr',
               icon: Icons.calendar_month_rounded,
               title: 'Jahresrückblick',
               subtitle: 'Das Jahr ${DateTime.now().year} in Zahlen',
-              onTap: () => _push(
+              open: () => _push(
                 context,
                 YearReviewPage(
                   controller: controller,
@@ -131,16 +155,17 @@ class LiveDashboardPage extends StatelessWidget {
               ),
             ),
           if (controller.canManage)
-            KlarTile(
+            'kategorien': tile(
+              'kategorien',
               icon: Icons.category_outlined,
               title: 'Kategorien',
               subtitle: controller.canManageRules
                   ? 'Kategorien, Regeln, Gelerntes'
                   : 'Kategorien und Gelerntes',
-              onTap: () =>
+              open: () =>
                   _push(context, CategoriesPage(controller: controller)),
             ),
-        ];
+        };
 
         return RefreshIndicator(
           onRefresh: controller.loadFinancialData,
@@ -228,7 +253,15 @@ class LiveDashboardPage extends StatelessWidget {
               ],
               if (tiles.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                TileGrid(children: tiles),
+                ValueListenableBuilder<Map<String, int>>(
+                  valueListenable: TileUsage.counts,
+                  builder: (context, counts, _) => TileGrid(
+                    children: [
+                      for (final id in TileUsage.order([...tiles.keys], counts))
+                        tiles[id]!,
+                    ],
+                  ),
+                ),
               ],
               if (!ownOnly)
                 PlansSection(
