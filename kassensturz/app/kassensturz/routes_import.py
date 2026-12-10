@@ -18,6 +18,7 @@ from . import (
     inbox,
     ledger,
     services,
+    traderepublic,
 )
 from .db import get_db, now_iso
 from .web import _err, _imports
@@ -28,7 +29,7 @@ router = APIRouter()
 # --- Datei-Import ------------------------------------------------------------------------
 
 def _analysis_public(res: dict) -> dict:
-    out = {k: v for k, v in res.items() if k not in ("rows", "finanzguru")}
+    out = {k: v for k, v in res.items() if k not in ("rows", "finanzguru", "tr_trades")}
     out["preview"] = res["rows"][-8:][::-1]
     out["field_labels"] = importers.FIELD_LABELS
     return out
@@ -169,6 +170,7 @@ def import_commit(body: dict = Body(...)):
                    "ON CONFLICT(signature) DO UPDATE SET mapping = excluded.mapping, account_id = excluded.account_id, updated = excluded.updated",
                    (res["signature"], json.dumps(res["mapping"]), int(account_id), now_iso()))
     card_bills.record(db, int(account_id), res.get("card_bill"))
+    depot = traderepublic.record(db, int(account_id), res.get("tr_trades"))
     _imports.pop(body["token"], None)
     if item.get("inbox_file"):
         try:
@@ -182,7 +184,11 @@ def import_commit(body: dict = Body(...)):
     acc = db.one("SELECT * FROM accounts WHERE id = ?", (account_id,))
     audit.note(f"Datei „{(item['filename'] or 'ohne Namen')[:60]}“ importiert: {result['added']} neue Buchungen auf „{acc['name']}“",
                int(account_id))
-    return {"added": result["added"], "skipped": result["skipped"], "account_id": account_id, "balance_known": acc["balance_date"] is not None}
+    out = {"added": result["added"], "skipped": result["skipped"], "account_id": account_id, "balance_known": acc["balance_date"] is not None}
+    if depot:
+        audit.note(f"Depot aus dem Transaktionsexport: {depot['added']} neue Wertpapierbewegungen", depot["depot_id"])
+        out["depot"] = depot
+    return out
 
 
 # --- Umstieg von Finanzguru ----------------------------------------------------------------
