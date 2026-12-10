@@ -97,6 +97,7 @@ def test_pairing_returns_secret_once_and_me_endpoint_authenticates_device(
             "loans.list",
             "loans.link",
             "accounts.overdraft",
+            "accounts.forecast",
             "changes",
             "parts",
             "banks.renew",

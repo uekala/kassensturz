@@ -269,6 +269,14 @@ def set_balance(aid: int, body: dict = Body(...)):
     return {"ok": True}
 
 
+@router.get("/api/accounts/{aid}/forecast")
+def account_forecast(aid: int):
+    result = dispo.breakdown(get_db(), aid)
+    if result is None:
+        _err(404, "Kein Girokonto gefunden.")
+    return result
+
+
 @router.get("/api/accounts/{aid}/loan")
 def loan_plan(aid: int, extra_cents: int = 0):
     try:

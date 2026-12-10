@@ -2,7 +2,7 @@
 
 import { affordHtml, budgetSheet } from "./budgets.js";
 import { $, D, ICON, VALUE_KINDS, api, dFull, dShort, esc, fieldError, fmtMonth, fmtShort, heroMoney, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
-import { accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
+import { accountForecastSheet, accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
 import { pickImportFile } from "./import.js";
 import { go, renderSeq, rerender } from "./router.js";
 import { contractSheet } from "./vertraege.js";
@@ -178,6 +178,7 @@ export async function renderOverview(view, _params, seq) {
     const due = found && found.planned ? o.planned.open.find((x) => x.id === found.planned) : null;
     if (found && found.anomaly) anomalySheet(found);
     else if (found && found.card_debt) cardDebtSheet(found);
+    else if (found && found.dispo) accountForecastSheet(found.dispo);
     else if (found && found.sync) {
       // Fehlt der Schlüssel, führt der Hinweis direkt zum Hochladen; sonst zu den Bankzugängen mit Grund und „Abrufen“.
       if (d.k.startsWith("sync:no-key")) ebSetupSheet(); else go("konten");
