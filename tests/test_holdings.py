@@ -73,6 +73,13 @@ class FakeJob:
         pass
 
 
+def build_hkwpd_accounts(account):
+    """Baut die Kontoverbindung der Depotanfrage wie python-fints (HKWPD5 und HKWPD6)."""
+    from fints.segments.depot import HKWPD5, HKWPD6
+
+    return [seg._fields["account"].type.from_sepa_account(account) for seg in (HKWPD5, HKWPD6)]
+
+
 class FakeClient:
     def __init__(self, result):
         self.result = result
@@ -80,6 +87,7 @@ class FakeClient:
 
     def get_holdings(self, account):
         self.asked.append(account)
+        build_hkwpd_accounts(account)
         if isinstance(self.result, Exception):
             raise self.result
         return self.result
@@ -125,6 +133,39 @@ def test_depot_error_does_not_stop_the_sync(db):
     fints_sync._sync_depots(FakeJob(), FakeClient(RuntimeError("kaputt")), db, conn, depot_info(), False, summary)
     assert summary["depot_errors"][0]["name"] == "Depot KS-Bank"
     assert db.scalar("SELECT COUNT(*) FROM holdings") == 0
+
+
+def test_depot_request_works_without_bic_in_the_account_list(db):
+    """Depots stehen ohne BIC in der Kontenliste; python-fints brach dann mit 'NoneType' ab (10.12.2026)."""
+    cid = db.insert("connections", {"name": "KS-Bank", "blz": "12345678", "login": "x", "server": "https://example.invalid"})
+    conn = db.one("SELECT * FROM connections WHERE id = ?", (cid,))
+    client, summary = FakeClient([]), {"accounts": [], "added": 0, "skipped": 0}
+    fints_sync._sync_depots(FakeJob(), client, db, conn, depot_info(), False, summary)
+    assert "depot_errors" not in summary
+    seg5, seg6 = build_hkwpd_accounts(client.asked[0])
+    assert seg6.bank_identifier.country_identifier == "280" and seg6.bank_identifier.bank_code == "12345678"
+    assert seg5.account_number == "0012345"
+
+
+def test_depot_bic_prefers_the_banks_own_bic():
+    from types import SimpleNamespace
+
+    meta = {"account_number": "0012345", "iban": None}
+    giro = SimpleNamespace(bic="KSTEATWWXXX", accountnumber="1")
+    assert fints_sync._depot_bic(meta, [SimpleNamespace(bic="ERFUNDEN", accountnumber="9"), giro]) == "KSTEATWWXXX"
+    assert fints_sync._depot_bic({**meta, "iban": "AT611904300234573201"}, []) == "XXXXATXX"
+    assert fints_sync._depot_bic(meta, None) == "XXXXDEXX"
+
+
+def test_depot_program_error_names_bank_and_depot(db, caplog):
+    cid = db.insert("connections", {"name": "KS-Bank", "blz": "12345678", "login": "x", "server": "https://example.invalid"})
+    conn = db.one("SELECT * FROM connections WHERE id = ?", (cid,))
+    summary = {"accounts": [], "added": 0, "skipped": 0}
+    with caplog.at_level("INFO", logger="kassensturz.fints"):
+        fints_sync._sync_depots(FakeJob(), FakeClient(TypeError("kaputt")), db, conn, depot_info(), False, summary)
+    error = summary["depot_errors"][0]["error"]
+    assert "KS-Bank" in error and "Fehler im Programm" in error
+    assert "KS-Bank, Depot KS-Bank (Depot …2345)" in caplog.text and "0012345" not in caplog.text
 
 
 def test_bank_without_depot_support_is_not_asked(db):
