@@ -104,7 +104,7 @@ etwa unter Luxemburg. Für Banken, die dort fehlen, bleibt der Datei-Import; fü
 nur zum Kauf auf Rechnung oder auf Raten nutzt, hat dort kein Zahlungskonto; die Anmeldung mit E-Mail und Postleitzahl klappt
 dann nicht. Diese Käufe kommen per CSV-Import (siehe Tabelle unten).
 
- Der private Schlüssel liegt nur auf dem Gerät und ist von Backups ausgenommen; nach einer
+Der private Schlüssel liegt nur auf dem Gerät und ist von Backups ausgenommen; nach einer
 Wiederherstellung lädst du ihn einfach neu hoch.
 
 **Schlüssel fehlt:** Ohne den Schlüssel ruft Kassensturz keine dieser Banken ab. Die Übersicht meldet das, und unter
