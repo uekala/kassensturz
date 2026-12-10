@@ -1693,9 +1693,25 @@ def list_learned(request: Request):
         return _error(403, "read_only", "Mit diesem Handy lässt sich nichts ändern.")
     rows = get_db().query(
         "SELECT l.id, l.label, l.sign, c.name AS category_name FROM learned_categories l "
-        "LEFT JOIN categories c ON c.id = l.category_id WHERE l.parent_id IS NULL ORDER BY l.label COLLATE NOCASE LIMIT 500")
+        "LEFT JOIN categories c ON c.id = l.category_id WHERE l.parent_id IS NULL ORDER BY l.label COLLATE NOCASE")
+    visible = _visible_learned(device)
     return {"items": [{"id": int(r["id"]), "label": r["label"], "sign": r["sign"], "category": r["category_name"]}
-                      for r in rows]}
+                      for r in rows if visible(r["label"])][:500]}
+
+
+def _visible_learned(device):
+    """Gelerntes steht unter dem Namen der Gegenstelle. Gibt es eigene Konten, sieht eine Person nur Namen aus
+    Buchungen, die sie selbst sieht; sonst stünden hier Empfänger aus den privaten Konten der anderen."""
+    view = _view(device)
+    if view is get_db():
+        return lambda _label: True
+    names = {" ".join((r["counterparty"] or "").split())[:60]
+             for r in view.query("SELECT DISTINCT counterparty FROM transactions WHERE counterparty IS NOT NULL")}
+
+    def visible(label: str | None) -> bool:
+        label = label or ""
+        return label in names or label.split(": ", 1)[0] in names
+    return visible
 
 
 @router.delete("/api/v1/learned/{learned_id}")
@@ -1706,7 +1722,7 @@ def forget_learned(learned_id: str, request: Request):
     parsed = _transaction_id(learned_id)
     db = get_db()
     row = db.one("SELECT label FROM learned_categories WHERE id = ? AND parent_id IS NULL", (parsed,)) if parsed else None
-    if row is None:
+    if row is None or not _visible_learned(device)(row["label"]):
         return _not_found("Eintrag")
     categorize.forget(db, parsed)
     changed = categorize.recategorize(db)

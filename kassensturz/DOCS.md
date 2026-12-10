@@ -428,7 +428,8 @@ Eingänge danach selbst; eine schon erkannte Reihe derselben Buchungen zählt da
 
 Einer davon ist das **Hauptgehalt**, ohne Wahl der größte Eingang ab 200 €. Nach ihm richten sich „frei bis zum
 nächsten Gehalt“ und „Kann ich mir das leisten?“. Die anderen Eingänge beenden diesen Zeitraum nicht, sondern zählen
-darin als feste Einnahme mit. Ein anderes Hauptgehalt wählst du in der App, wenn du auf den Eingang tippst.
+darin als feste Einnahme mit. Ein anderes Hauptgehalt wählst du in der App oder im Web unter Verträge, wenn du
+auf den Eingang tippst.
 
 ## Kalendermonat oder Gehaltsmonat
 

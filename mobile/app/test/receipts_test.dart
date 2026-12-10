@@ -253,8 +253,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('09.11.2028'), findsOneWidget);
 
-    await _reveal(tester, find.text('Auf dem Server speichern'), list, -200);
-    await tester.tap(find.text('Auf dem Server speichern'));
+    await _reveal(tester, find.text('Buchung speichern'), list, -200);
+    await tester.tap(find.text('Buchung speichern'));
     await tester.pumpAndSettle();
     final patch = server.transport.requests.lastWhere(
       (request) => request.method == 'PATCH',

@@ -299,7 +299,7 @@ void main() {
 
     await tester.tap(find.text('Planung').last);
     await tester.pumpAndSettle();
-    expect(find.text('Noch verfügbar'), findsOneWidget);
+    expect(find.text('Von den Budgets noch übrig'), findsOneWidget);
     await tester.tap(find.text('Verträge'));
     await tester.pumpAndSettle();
     expect(find.text('Fixkosten pro Monat'), findsOneWidget);

@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.3.133
+
+- Web: Hauptgehalt wählen. Bei mehreren Einkommen lässt sich unter Verträge festlegen, welches den Gehaltsmonat
+  bestimmt; bisher ging das nur in der App.
+- Web: Abschnitt „Kredite“ in den Konten mit Restschuld, Monatsraten und schuldenfrei-Datum. Im Kredit lässt sich
+  die Rate mit dem Empfänger einer Buchung verknüpfen; Kassensturz schlägt Empfänger mit passendem Betrag zuerst vor.
+- Web: Mehrere Buchungen auf einmal einer Kategorie oder einem Projekt zuordnen („Mehrere auswählen“ in Umsätze).
+- Umbuchungen: Ein Teil einer aufgeteilten Buchung, die als Umbuchung markiert ist, zählt jetzt auch im Kassenbuch
+  als Umbuchung.
+- Mehrere Personen: Die Liste „Gelernt“ in der App zeigt nur Empfänger aus Konten, die die Person selbst sieht.
+  Namen aus privaten Konten anderer erscheinen dort nicht mehr.
+- Tests: Rauchtests der Weboberfläche im echten Browser und ein Bankabruf gegen eine nachgebaute FinTS-Bank (TAN,
+  App-Freigabe, TAN-Verfahren und -Medium, Depot, Abruf im Hintergrund).
+- App 0.3.81: klarere Begriffe („Buchung speichern“, „Von den Budgets noch übrig“), Einstellungen mit Zahnrad, der
+  Punkt an den Einstellungen erscheint nur noch offline.
+
 ## 0.3.132
 
 - Dispokredit: Beim Girokonto lassen sich Dispo-Rahmen und Dispozins eintragen, im Web und in der App. Das Konto
