@@ -94,6 +94,8 @@ CAPABILITIES = (
     "loans.list",
     # Kredit mit dem Empfänger seiner Rate verknüpfen (PUT /api/v1/accounts/{id}/loan/payee)
     "loans.link",
+    # Dispo-Rahmen und -Zins eines Girokontos (PATCH /api/v1/accounts/{id}, Feld overdraft in der Kontenliste)
+    "accounts.overdraft",
     # Änderungsprotokoll lesen
     "changes",
     # Umsätze und Auswertung nach „Ich“ und „Gemeinsam“ trennen

@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.3.132
+
+- Dispokredit: Beim Girokonto lassen sich Dispo-Rahmen und Dispozins eintragen, im Web und in der App. Das Konto
+  zeigt dann, was bis zum Ende des Rahmens noch verfügbar ist und was ein Minus ungefähr an Zinsen im Monat kostet.
+  In der Kontenliste steht „im Dispo“ oder „über Dispo“.
+- Warnung je Konto: Ist ein Girokonto im Minus, rutscht es nach der Prognose ins Minus oder über den Rahmen, gibt es
+  einen eigenen Hinweis mit Datum und tiefstem Stand. Bisher warnte Kassensturz nur, wenn die Summe aller Konten
+  knapp wurde. Die Prognose je Konto rechnet Verträge, geplante Ausgaben, regelmäßige Überträge (auch zwischen eigenen
+  Konten) und die Alltagsausgaben dieses Kontos.
+- Kredite-Übersicht in der App: neuer Abschnitt „Dispo“ mit genutztem Betrag, Rahmen und Zinsen je Konto. Er zählt
+  nicht in die Restschuld; im Vermögen bleibt ein Minus auf dem Girokonto unter „Alltag“.
+- App-Schnittstelle: Feld `overdraft` an jedem Konto, `overdraft_cents` und `overdraft_rate_milli` per
+  `PATCH /api/v1/accounts/{id}`, `overdrafts` in `GET /api/v1/loans`. Neue Fähigkeit `accounts.overdraft`.
+- App 0.3.80: Dispo eintragen, Dispo-Zeile am Konto, Abschnitt Dispo bei den Krediten.
+
 ## 0.3.131
 
 - Monat rechnen nach: neu „Automatisch“ und als Standard. Kennt Kassensturz einen Gehaltseingang aus den letzten zwei

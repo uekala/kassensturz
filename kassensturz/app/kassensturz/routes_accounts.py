@@ -9,6 +9,7 @@ from . import (
     allowance,
     audit,
     categorize,
+    dispo,
     holdings,
     household,
     ledger,
@@ -30,7 +31,8 @@ router = APIRouter()
 ACCOUNT_FIELDS = ("name", "kind", "iban", "bank", "settlement_pattern", "in_forecast", "archived", "sort", "matures_on",
                   "owner_person_id", "allowance_cents", "allowance_interval", "loan_rate_milli", "loan_payment_cents",
                   "loan_balloon_cents", "loan_amount_cents",
-                  "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id", "asset_details", "saving_cents", "saving_next")
+                  "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id", "asset_details", "saving_cents", "saving_next",
+                  "overdraft_cents", "overdraft_rate_milli")
 
 
 def _clean_account(data: dict) -> dict:
@@ -64,7 +66,15 @@ def _clean_account(data: dict) -> dict:
 
 
 def _allowance_rules(existing: dict | None, data: dict) -> dict:
-    """Taschengeld und Sparrate: Angaben, die nur zu bestimmten Kontoarten gehören."""
+    """Taschengeld, Sparrate und Dispo: Angaben, die nur zu bestimmten Kontoarten gehören."""
+    kind = data.get("kind") or (existing or {}).get("kind") or "giro"
+    try:
+        data.update(dispo.clean(kind, data))
+    except dispo.DispoError as error:
+        _err(400, str(error))
+    if existing and data.get("kind") and data["kind"] not in dispo.KINDS and existing.get("overdraft_cents"):
+        # Wird aus dem Girokonto etwas anderes, gilt sein Dispo nicht mehr.
+        data.update({"overdraft_cents": None, "overdraft_rate_milli": None})
     try:
         return wertverlust.rules(existing, sparrate.rules(existing, allowance.rules(get_db(), existing, data)))
     except (allowance.AllowanceError, sparrate.SavingError, wertverlust.DepreciationError) as error:

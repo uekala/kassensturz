@@ -68,6 +68,15 @@ deutlich größer als alles, was in den letzten sechs Wochen mit der Karte bezah
 Prognose nehmen* oder *So lassen*. Außerhalb der Prognose steht das Minus der Karte bei den Schulden im Vermögen, und
 nur deine regelmäßige Zahlung an die Karte zählt als feste Abbuchung. Einkäufe mit der Karte zählen weiter in den Budgets.
 
+**Dispokredit:** Beim Girokonto trägst du Dispo-Rahmen und Dispozins ein (stehen im Kontoauszug oder im
+Online-Banking; der Bankabruf liefert sie nicht). Das Konto zeigt dann, was bis zum Ende des Rahmens noch geht und was
+ein Minus ungefähr an Zinsen im Monat kostet; die Bank rechnet taggenau und bucht meist zum Quartalsende ab. Zusätzlich
+zur Warnung für alle Konten zusammen rechnet Kassensturz für jedes Girokonto in der Prognose eine eigene Prognose:
+Verträge und geplante Ausgaben dieses Kontos, regelmäßige Überträge (auch zwischen eigenen Konten) und seine
+Alltagsausgaben. Rutscht es ins Minus oder über den Rahmen, gibt es einen Hinweis mit Datum und tiefstem Stand.
+Verträge ohne Konto zählen in dieser Rechnung nicht. Ein Minus bleibt im Vermögen unter „Alltag“; in der App steht der
+genutzte Dispo zusätzlich bei den Krediten.
+
 ## Bankabruf per Open Banking
 
 Banken müssen in der EU eine Schnittstelle für Kontoumsätze anbieten (PSD2) – auch Banken wie C24, N26 und Revolut, die kein

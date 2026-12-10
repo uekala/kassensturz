@@ -1,0 +1,126 @@
+"""Dispokredit am Girokonto – nur erfundene Konten und Zahlen."""
+from datetime import date, timedelta
+
+from kassensturz.util import add_months, month_start
+
+from kassensturz import dispo, ledger, loans, mobile_write, services
+
+
+def giro(db, name="KS-Girokonto", balance=10_000, **extra):
+    acc = db.insert("accounts", {"name": name, "kind": "giro", "in_forecast": 1, **extra})
+    ledger.set_balance_anchor(db, acc, balance, date.today().isoformat())
+    return acc
+
+
+def plan(db, acc, cents, days):
+    today = date.today()
+    db.insert("planned_expenses", {"label": "KS-Waschmaschine", "cents": cents, "account_id": acc, "since": today.isoformat(),
+                                   "due_date": (today + timedelta(days=days)).isoformat()})
+
+
+def dispo_alerts(db):
+    return [a for a in services.alerts(db, services.build_summary(db)) if a.get("dispo")]
+
+
+def test_status_counts_used_available_and_interest():
+    acc = {"kind": "giro", "balance_now": -50_000, "balance_known": True, "overdraft_cents": 200_000,
+           "overdraft_rate_milli": 12_000}
+    assert dispo.status(acc) == {"limit_cents": 200_000, "rate_milli": 12_000, "used_cents": 50_000,
+                                 "available_cents": 150_000, "over_cents": 0, "interest_month_cents": 500}
+    plus = dispo.status({**acc, "balance_now": 30_000})
+    assert (plus["used_cents"], plus["available_cents"], plus["interest_month_cents"]) == (0, 230_000, 0)
+    no_rate = dispo.status({**acc, "overdraft_cents": None, "overdraft_rate_milli": None})
+    assert (no_rate["available_cents"], no_rate["interest_month_cents"]) == (None, None)
+    assert dispo.status({"kind": "tagesgeld", "balance_now": -1, "balance_known": True}) is None
+
+
+def test_limit_and_rate_are_saved_and_checked(client, db):
+    made = client.post("/api/accounts", json={"name": "KS-Giro", "kind": "giro", "overdraft_cents": 150_000,
+                                              "overdraft_rate_milli": 11_900})
+    assert made.status_code == 200, made.text
+    aid = made.json()["id"]
+    acc = next(a for a in client.get("/api/accounts").json() if a["id"] == aid)
+    assert (acc["overdraft_cents"], acc["overdraft_rate_milli"], acc["dispo"]["limit_cents"]) == (150_000, 11_900, 150_000)
+    for bad in ({"overdraft_cents": -1}, {"overdraft_cents": 10_000_001}, {"overdraft_cents": 1.5},
+                {"overdraft_rate_milli": 30_001}, {"overdraft_rate_milli": True}):
+        assert client.patch(f"/api/accounts/{aid}", json=bad).status_code == 400, bad
+    tg = client.post("/api/accounts", json={"name": "KS-Tagesgeld", "kind": "tagesgeld"}).json()["id"]
+    assert client.patch(f"/api/accounts/{tg}", json={"overdraft_cents": 100}).status_code == 400
+    # Wird aus dem Girokonto etwas anderes, gilt der Dispo nicht mehr.
+    assert client.patch(f"/api/accounts/{aid}", json={"kind": "sonstiges"}).status_code == 200
+    row = db.one("SELECT overdraft_cents, overdraft_rate_milli FROM accounts WHERE id = ?", (aid,))
+    assert (row["overdraft_cents"], row["overdraft_rate_milli"]) == (None, None)
+
+
+def test_phone_can_set_overdraft_on_giro_only(db):
+    acc = giro(db, balance=-20_000)
+    item, note = mobile_write.update_account(db, acc, {"overdraft_cents": 100_000, "overdraft_rate_milli": 9_500})
+    assert item["overdraft"]["available_cents"] == 80_000 and "Dispo" in note
+    loan = db.insert("accounts", {"name": "KS-Kredit", "kind": "kredit"})
+    try:
+        mobile_write.update_account(db, loan, {"overdraft_cents": 100_000})
+    except mobile_write.MobileWriteError as error:
+        assert error.status == 400
+    else:
+        raise AssertionError("Dispo am Kredit darf nicht gehen")
+
+
+def test_account_in_minus_warns_with_cost(db):
+    giro(db, balance=-50_000, overdraft_cents=200_000, overdraft_rate_milli=12_000)
+    (alert,) = dispo_alerts(db)
+    assert alert["level"] == "warning" and alert["title"] == "KS-Girokonto ist im Dispo"
+    assert "noch 1.500,00 €" in alert["text"] and "12 % Dispozins kostet das etwa 5,00 €" in alert["text"]
+
+
+def test_without_rate_it_asks_for_it(db):
+    giro(db, balance=-50_000)
+    (alert,) = dispo_alerts(db)
+    assert "Dispozins ein" in alert["text"]
+
+
+def test_beyond_the_limit_is_critical(db):
+    giro(db, balance=-250_000, overdraft_cents=200_000)
+    (alert,) = dispo_alerts(db)
+    assert alert["level"] == "critical" and "über den Dispo hinaus" in alert["title"]
+
+
+def test_forecast_per_account_even_if_the_total_is_fine(db):
+    acc = giro(db, balance=10_000, overdraft_cents=50_000, overdraft_rate_milli=12_000)
+    giro(db, name="KS-Zweitkonto", balance=500_000)
+    plan(db, acc, 30_000, 5)
+    (alert,) = dispo_alerts(db)
+    assert alert["level"] == "warning" and alert["title"] == "KS-Girokonto rutscht ins Minus"
+    assert "tiefster Stand −200,00 €" in alert["text"]
+    plan(db, acc, 100_000, 7)
+    (alert,) = dispo_alerts(db)
+    assert alert["level"] == "critical" and "über den Dispo hinaus" in alert["title"]
+
+
+def test_no_alert_when_the_account_stays_in_plus(db):
+    acc = giro(db, balance=100_000)
+    plan(db, acc, 30_000, 5)
+    assert dispo_alerts(db) == []
+
+
+def test_regular_transfer_between_own_accounts_counts_per_account(db):
+    today = date.today()
+    a = giro(db, name="KS-Alltag", balance=0)
+    b = db.insert("accounts", {"name": "KS-Gehalt", "kind": "giro", "in_forecast": 1, "iban": "DE00TEST"})
+    db.execute("UPDATE accounts SET iban = 'DE11KSALLTAG' WHERE id = ?", (a,))
+    for i in (1, 2, 3):
+        day = month_start(add_months(today, -i)) + timedelta(days=1)
+        db.insert("transactions", {"account_id": b, "booking_date": day.isoformat(), "amount_cents": -50_000,
+                                   "counterparty_iban": "DE11KSALLTAG", "is_transfer": 1, "counterparty": "KS-Alltag"})
+    ledger.set_balance_anchor(db, b, 300_000, today.isoformat())
+    summary = services.build_summary(db)
+    series = dispo.projections(db, summary["accounts"], summary["forecast"], today)
+    gained = series[a][-1][1] - 0
+    assert gained > 0 and series[b][-1][1] - 300_000 == -gained
+
+
+def test_loan_summary_lists_overdrafts(db):
+    giro(db, balance=-40_000, overdraft_cents=100_000, overdraft_rate_milli=12_000)
+    giro(db, name="KS-Plus", balance=40_000)
+    data = loans.summary(db, db)["overdrafts"]
+    assert [i["name"] for i in data["items"]] == ["KS-Girokonto"]
+    assert (data["used_cents"], data["limit_cents"], data["interest_month_cents"]) == (40_000, 100_000, 400)

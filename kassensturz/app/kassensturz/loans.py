@@ -385,11 +385,16 @@ def summary(db: Database, payments_db: Database, today: date | None = None) -> d
             "balloon_contract_cents": plan["balloon_contract_cents"],
         })
     open_items = [i for i in items if i["rest_cents"]]
+    from . import dispo, ledger
+
+    overdrafts = dispo.overview(ledger.accounts_with_balance(payments_db))
     ends = [i["end_date"] for i in open_items if i["end_date"]]
     return {"items": items,
             "rest_cents": sum(i["rest_cents"] or 0 for i in items),
             "payment_cents": sum(i["payment_cents"] or 0 for i in open_items),
             "interest_cents": sum(i["interest_cents"] or 0 for i in items),
+            # Girokonten mit Dispo: genutzt zählt nicht in rest_cents, es ist kein Kredit mit Laufzeit.
+            "overdrafts": overdrafts,
             # Schuldenfrei erst, wenn jeder Kredit ein Ende hat.
             "debt_free_on": max(ends) if ends and len(ends) == len(open_items) else None}
 

@@ -140,13 +140,15 @@ class _LoansPageState extends State<LoansPage> {
               )
             else if (data == null)
               QuietMessage(_error!)
-            else if (items.isEmpty)
-              ..._empty(context)
-            else ...[
+            else if (items.isEmpty) ...[
+              ..._empty(context),
+              ...overdraftSection(context, data['overdrafts']),
+            ] else ...[
               ..._headline(context, data, items),
               const SizedBox(height: 20),
               for (final item in items)
                 _LoanCard(item: item, onTap: () => _open(item)),
+              ...overdraftSection(context, data['overdrafts']),
               const SizedBox(height: 6),
               Text(
                 'Geschätzt mit monatlicher Verrechnung und gleichbleibendem '
@@ -218,6 +220,88 @@ class _LoansPageState extends State<LoansPage> {
       ],
     ];
   }
+}
+
+/// Girokonten mit Dispo: was davon genutzt ist und was es ungefähr kostet.
+/// Zählt nicht in die Restschuld, weil ein Dispo keine Laufzeit hat.
+List<Widget> overdraftSection(BuildContext context, Object? overdrafts) {
+  if (overdrafts is! Map || overdrafts['items'] is! List) return const [];
+  final items = (overdrafts['items'] as List)
+      .whereType<Map>()
+      .map(Map<String, dynamic>.from)
+      .toList();
+  if (items.isEmpty) return const [];
+  final textTheme = Theme.of(context).textTheme;
+  final klar = KlarColors.of(context);
+  final used = _int(overdrafts['used_cents']);
+  final interest = _int(overdrafts['interest_month_cents']);
+  return [
+    const SizedBox(height: 18),
+    Text('Dispo', style: textTheme.titleMedium),
+    const SizedBox(height: 4),
+    Text(
+      used > 0
+          ? 'Genutzt: ${formatEuro(used / 100)}'
+                '${interest > 0 ? ', kostet etwa ${formatEuro(interest / 100)} Zinsen im Monat' : ''}.'
+          : 'Kein Konto ist gerade im Minus.',
+      style: textTheme.bodySmall,
+    ),
+    const SizedBox(height: 10),
+    for (final item in items)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: OutlinedPanel(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item['name']?.toString() ?? 'Girokonto',
+                      style: textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(overdraftDetail(item), style: textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                _int(item['used_cents']) > 0
+                    ? formatEuro(-_int(item['used_cents']) / 100)
+                    : formatEuro(0),
+                style: textTheme.titleMedium?.copyWith(
+                  color: _int(item['used_cents']) > 0 ? klar.warn : klar.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+  ];
+}
+
+/// Rahmen, was noch geht und der Zins eines Dispos in einer Zeile.
+String overdraftDetail(Map<String, dynamic> item) {
+  final limit = item['limit_cents'];
+  final available = item['available_cents'];
+  final rate = item['rate_milli'];
+  final interest = item['interest_month_cents'];
+  final over = _int(item['over_cents']);
+  return [
+    if (limit is int)
+      'Rahmen ${formatEuro(limit / 100)}'
+    else
+      'kein Rahmen eingetragen',
+    if (over > 0)
+      '${formatEuro(over / 100)} darüber'
+    else if (available is int)
+      'noch ${formatEuro(available / 100)} frei',
+    if (rate is int) '${formatPercentMilli(rate)} % Zins' else 'Zins fehlt',
+    if (interest is int && interest > 0)
+      'ca. ${formatEuro(interest / 100)} im Monat',
+  ].join(' · ');
 }
 
 /// Was in einer Zeile fehlt, damit Kassensturz rechnen kann.
