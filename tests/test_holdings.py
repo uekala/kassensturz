@@ -267,3 +267,46 @@ def test_search_route_reports_a_missing_price_service(client, monkeypatch):
     fake_net(monkeypatch, {"coingecko.com/api/v3/search": {"coins": [{"id": "bitcoin", "name": "Bitcoin", "symbol": "btc"}]}})
     r = client.get("/api/holdings/search", params={"q": "btc", "kind": "krypto"})
     assert r.json()["items"] == [{"symbol": "bitcoin", "name": "Bitcoin", "code": "BTC", "exchange": None, "isin": None}]
+
+
+def test_vl_contract_can_hold_a_fund_and_the_saving_rate_buys_shares(client, db, monkeypatch):
+    fake_net(monkeypatch, {"chart/": chart(50.0)})
+    aid = client.post("/api/accounts", json={"name": "KS-VL", "kind": "vl"}).json()["id"]
+    item = holdings.add(db, aid, {"symbol": "KSVL.DE", "name": "KS VL-Fonds", "quantity": 10, "cost_cents": 45000})
+    first = (date.today() - timedelta(days=1)).isoformat()
+    db.update("accounts", "id", aid, {"saving_cents": 4000, "saving_next": first})
+
+    assert sparrate.apply(db) == 0
+    assert holdings.apply_savings(db) == 1
+    again = holdings.get(db, item["id"])
+    assert again["quantity"] == pytest.approx(10.8) and again["cost_cents"] == 49000 and again["value_cents"] == 54000
+    acc = db.one("SELECT balance_cents, saving_next FROM accounts WHERE id = ?", (aid,))
+    assert acc["balance_cents"] == 54000 and acc["saving_next"] > date.today().isoformat()
+    assert holdings.apply_savings(db) == 0
+
+
+def test_saving_rate_leaves_bank_positions_and_several_positions_alone(client, db, monkeypatch):
+    fake_net(monkeypatch, {"chart/": chart(10.0)})
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    bank = depot(client, "KS-Bankdepot")
+    holdings.store_bank(db, bank, [{"isin": None, "name": "KS-Fonds", "quantity": 1.0, "price": 5.0, "value_cents": 500}])
+    two = depot(client, "KS-Zwei")
+    holdings.add(db, two, {"symbol": "KSA.DE", "name": "KS A", "quantity": 1})
+    holdings.add(db, two, {"symbol": "KSB.DE", "name": "KS B", "quantity": 1})
+    for aid in (bank, two):
+        db.update("accounts", "id", aid, {"saving_cents": 5000, "saving_next": yesterday})
+    assert holdings.apply_savings(db) == 0
+    assert db.scalar("SELECT SUM(quantity) FROM holdings") == 3.0
+    # Der Termin rückt trotzdem weiter, sonst käme er bei jedem Lauf wieder.
+    assert db.scalar("SELECT COUNT(*) FROM accounts WHERE saving_next > ?", (yesterday,)) == 2
+
+
+def test_fints_leaves_accounts_alone_that_come_through_open_banking(db):
+    db.insert("accounts", {"name": "KS-Giro", "kind": "giro", "iban": "DE11123456780000000001", "eb_session_id": 7})
+    db.insert("accounts", {"name": "KS-Beides", "kind": "giro", "iban": "DE22123456780000000002", "eb_session_id": 7,
+                           "connection_id": 3})
+    db.insert("accounts", {"name": "KS-Datei", "kind": "giro", "iban": "DE33123456780000000003"})
+    assert fints_sync.via_open_banking(db, "DE11123456780000000001")
+    assert not fints_sync.via_open_banking(db, "DE22123456780000000002")
+    assert not fints_sync.via_open_banking(db, "DE33123456780000000003")
+    assert not fints_sync.via_open_banking(db, None)

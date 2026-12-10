@@ -27,7 +27,8 @@ from .db import Database, now_iso
 log = logging.getLogger("kassensturz.holdings")
 
 KINDS = ("wertpapier", "krypto")
-ACCOUNT_KINDS = ("depot",)
+# Depot und VL-Vertrag (etwa ein Fondssparplan bei der FNZ Bank)
+ACCOUNT_KINDS = ("depot", "vl")
 MAX_QUANTITY = 1e12
 MAX_NAME = 80
 MAX_COST_CENTS = 10_000_000_000  # 100 Mio. €
@@ -274,7 +275,7 @@ def _depot(db: Database, account_id) -> dict:
     if not acc:
         raise HoldingError("Konto nicht gefunden.", 404)
     if acc["kind"] not in ACCOUNT_KINDS:
-        raise HoldingError("Positionen gibt es nur bei einem Depot.")
+        raise HoldingError("Positionen gibt es nur bei einem Depot oder VL-Vertrag.")
     return acc
 
 
@@ -458,3 +459,53 @@ def prices_due(db: Database, now: datetime | None = None) -> bool:
     except ValueError:
         return True
     return ((now or datetime.now()) - then).total_seconds() >= PRICE_INTERVAL_SECONDS
+
+
+# --- Sparrate ------------------------------------------------------------------------------
+
+# So viele ausgefallene Termine werden höchstens nachgeholt.
+MAX_SAVING_CATCH_UP = 12
+
+
+def apply_savings(db: Database, today: date | None = None) -> int:
+    """Sparrate eines Depots oder VL-Vertrags mit genau einer von Hand gepflegten Position.
+
+    Am Termin kauft die Sparrate Anteile zum letzten bekannten Kurs: Die Stückzahl wächst, der Einstand auch.
+    Das ist eine Schätzung (Ausführungskurs und Gebühren kennt Kassensturz nicht); die echte Stückzahl vom
+    Auszug trägst du ab und zu nach. Bei mehreren Positionen oder Positionen von der Bank passiert nichts.
+    Gibt die Zahl der Einzahlungen zurück."""
+    from .sparrate import _step
+
+    today = today or date.today()
+    due = db.query("SELECT id FROM accounts WHERE archived = 0 AND saving_cents > 0 AND saving_next IS NOT NULL "
+                   "AND saving_next <= ? AND id IN (SELECT account_id FROM holdings)", (today.isoformat(),))
+    added = 0
+    for found in due:
+        with db.tx(immediate=True):
+            account = db.one("SELECT saving_cents, saving_next FROM accounts WHERE id = ?", (found["id"],))
+            rows = db.query("SELECT * FROM holdings WHERE account_id = ?", (found["id"],))
+            if (not account or not account["saving_cents"] or not account["saving_next"]
+                    or account["saving_next"] > today.isoformat()):
+                continue
+            try:
+                first = date.fromisoformat(account["saving_next"])
+            except ValueError:
+                first = today
+            only = rows[0] if len(rows) == 1 and rows[0]["source"] == "hand" and rows[0]["price"] else None
+            quantity, cost = (only["quantity"], only["cost_cents"]) if only else (0.0, None)
+            step, day, bought = 0, first, 0
+            while day <= today:
+                if only and step < MAX_SAVING_CATCH_UP:
+                    quantity += account["saving_cents"] / 100 / only["price"]
+                    cost = cost + account["saving_cents"] if cost else cost
+                    bought += 1
+                step += 1
+                day = _step(first, step)
+            db.update("accounts", "id", found["id"], {"saving_next": day.isoformat()})
+            if only and bought:
+                db.update("holdings", "id", only["id"], {"quantity": round(quantity, 6), "cost_cents": cost, "updated": now_iso(),
+                                                         "value_cents": round(quantity * only["price"] * 100)})
+                added += bought
+        if only and bought:
+            revalue(db, found["id"])
+    return added
