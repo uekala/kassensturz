@@ -593,7 +593,9 @@ MAX_VALUE_CENTS = 10_000_000_000  # 100 Mio. €
 def value_editable(account: dict) -> bool:
     """Depot, Festgeld, VL, Immobilie und Kredit ohne Bankabruf: Ihr Wert wird von Hand eingetragen."""
     return (account.get("kind") in ledger.VALUE_KINDS and not account.get("archived")
-            and account.get("connection_id") is None and account.get("eb_session_id") is None)
+            and account.get("connection_id") is None and account.get("eb_session_id") is None
+            # Depot mit Positionen: Der Wert ist ihre Summe.
+            and not account.get("holdings_count"))
 
 
 def set_account_value(db: Database, account_id: int, payload: dict, *, today: date | None = None) -> tuple[dict, str]:
@@ -611,7 +613,7 @@ def set_account_value(db: Database, account_id: int, payload: dict, *, today: da
         account = db.one("SELECT * FROM accounts WHERE id = ?", (account_id,))
         if account is None or account.get("archived"):
             raise unknown_account()
-        if not value_editable(account):
+        if not value_editable(account) or db.scalar("SELECT 1 FROM holdings WHERE account_id = ? LIMIT 1", (account_id,)):
             raise MobileWriteError(409, "not_editable", "Für dieses Konto lässt sich kein Wert eintragen.")
         cents = ledger.signed_value(account["kind"], value)
         ledger.set_balance_anchor(db, account_id, cents, on)
@@ -637,6 +639,8 @@ def list_accounts(db: Database) -> dict:
                 "transaction_count": int(account.get("tx_count") or 0),
                 "manual_entries": account_accepts_manual_entries(account),
                 "value_editable": value_editable(account),
+                # Depot: Zahl der Positionen; dann zeigt die App sie statt „Wert eintragen“
+                "holdings_count": int(account.get("holdings_count") or 0),
                 # "mine" oder "shared"; fremde private Konten kommen hier gar nicht an
                 "ownership": ownership(account, getattr(db, "person_id", None)),
             }

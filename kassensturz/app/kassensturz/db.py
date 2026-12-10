@@ -253,6 +253,28 @@ CREATE TABLE IF NOT EXISTS valuations(
 );
 CREATE UNIQUE INDEX IF NOT EXISTS valuations_day ON valuations(account_id, on_date);
 
+-- Positionen eines Depots: von der Bank abgerufen (source 'bank') oder von Hand gepflegt ('hand').
+-- kind: 'wertpapier' oder 'krypto'. symbol: Kürzel für den Kursabruf (Börsenkürzel oder CoinGecko-ID).
+-- price ist der Kurs in Euro je Stück, value_cents der Wert der Position, cost_cents der Einstand.
+CREATE TABLE IF NOT EXISTS holdings(
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL,
+  source TEXT NOT NULL DEFAULT 'hand',
+  kind TEXT NOT NULL DEFAULT 'wertpapier',
+  isin TEXT,
+  symbol TEXT,
+  name TEXT NOT NULL,
+  quantity REAL NOT NULL,
+  price REAL,
+  price_date TEXT,
+  value_cents INTEGER,
+  cost_cents INTEGER,
+  error TEXT,
+  updated TEXT,
+  created TEXT
+);
+CREATE INDEX IF NOT EXISTS holdings_account ON holdings(account_id);
+
 -- Selbsttest: Passt die Änderung des Bankstands zu den neu abgerufenen Buchungen?
 CREATE TABLE IF NOT EXISTS balance_checks(
   id INTEGER PRIMARY KEY,
@@ -496,7 +518,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {
@@ -515,6 +537,7 @@ _SCOPED_VIEWS = {
     "receipts": "SELECT * FROM main.receipts WHERE tx_id IN "
                 "(SELECT id FROM main.transactions WHERE account_id IN ({accounts}))",
     "valuations": "SELECT * FROM main.valuations WHERE account_id IN ({accounts})",
+    "holdings": "SELECT * FROM main.holdings WHERE account_id IN ({accounts})",
     "balance_checks": "SELECT * FROM main.balance_checks WHERE account_id IN ({accounts})",
     "expected_incomes": "SELECT * FROM main.expected_incomes WHERE account_id IN ({accounts})",
     "planned_expenses": "SELECT * FROM main.planned_expenses WHERE account_id IN ({accounts})",

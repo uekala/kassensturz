@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.127
+
+- Depots mit Positionen: Beim FinTS-Abruf fragt Kassensturz jetzt auch den Depotbestand ab (HKWPD) und legt das Depot
+  selbst an. Wertpapier, Stückzahl, Kurs, Wert und Einstand kommen von der Bank. Klappt der Depotabruf nicht, laufen
+  die Umsätze trotzdem durch; der Grund steht im Ergebnis des Abrufs.
+- Positionen von Hand für Depots ohne FinTS (etwa Trade Republic) und für Krypto: suchen nach ISIN, WKN oder Name,
+  Stückzahl und Einstand eintragen. Kurse holt Kassensturz alle sechs Stunden aus dem Netz (Yahoo Finance, CoinGecko);
+  es gehen nur die Kürzel hinaus. Der Wert des Depots ist die Summe der Positionen, mit Gewinn gegenüber dem Einstand.
+- Neue Tabelle `holdings` (Datenbank-Version 21), neue Fähigkeit `holdings` für die App.
 ## 0.3.126
 
 - Unraid und Docker ohne Home Assistant: Die FinTS-Produkt-ID steht jetzt als maskiertes Feld

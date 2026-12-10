@@ -12,6 +12,7 @@ import '../more/manage_sheets.dart';
 import '../projects/projects_page.dart';
 import 'account_edit_sheet.dart';
 import 'account_value_sheet.dart';
+import 'holdings_page.dart';
 import 'loan_sheet.dart';
 import 'loans_page.dart';
 import 'net_worth_trend.dart';
@@ -278,7 +279,8 @@ String _loansSubtitle(List<Map<String, dynamic>> accounts) {
       : '$count · Restschuld, Rate und Laufzeit';
 }
 
-/// Ein Kredit öffnet seinen Tilgungsplan, eine Geldanlage das Formular für ihren Wert.
+/// Ein Kredit öffnet seinen Tilgungsplan, ein Depot seine Positionen, eine Geldanlage
+/// das Formular für ihren Wert.
 VoidCallback? _accountTap(
   BuildContext context,
   MobileConnectionController controller,
@@ -307,13 +309,22 @@ VoidCallback? _accountTap(
       onEditValue: editable ? editValue : null,
     );
   }
+  if (account['type'] == 'depot' && controller.canShowHoldings) {
+    return () => showHoldingsPage(
+      context,
+      controller: controller,
+      accountId: id,
+      name: _string(account['name'], 'Depot'),
+      onEditValue: editable ? editValue : null,
+    );
+  }
   return editable ? editValue : null;
 }
 
 const _valuesInApp =
-    'Konten legst du in Kassensturz in Home Assistant an. Tipp auf Depot, '
-    'Festgeld, Immobilie, Fahrzeug oder Kredit, um den heutigen Wert '
-    'einzutragen. '
+    'Konten legst du in Kassensturz in Home Assistant an. Tipp auf ein Depot '
+    'für seine Positionen, auf Festgeld, Immobilie, Fahrzeug oder Kredit, um '
+    'den heutigen Wert einzutragen. '
     'Umsätze von Hand gehen nur auf Konten ohne Bankabruf; ein Konto für '
     'Bargeld legt die App über das Plus selbst an.';
 const _valuesInHomeAssistant =
