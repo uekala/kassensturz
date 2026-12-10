@@ -98,7 +98,13 @@ ohne eigene IBAN als Girokonto; Kassensturz erkennt es am Namen und legt es als 
 Girokonten, die Kontoart lässt sich jederzeit ändern.
 
 Welche Banken Enable Banking anbindet, siehst du in der Bankauswahl. Manche stehen unter dem Land ihres Sitzes, PayPal
-etwa unter Luxemburg. Für Banken, die dort fehlen, bleibt der Datei-Import; für Advanzia siehe unten. Der private Schlüssel liegt nur auf dem Gerät und ist von Backups ausgenommen; nach einer
+etwa unter Luxemburg. Für Banken, die dort fehlen, bleibt der Datei-Import; für Advanzia siehe unten.
+
+**Klarna:** Enable Banking führt Klarna nur unter Schweden. Mit einem deutschen Klarna-Zugang klappt die Anmeldung
+dort nicht (E-Mail und Postleitzahl werden abgelehnt), und auch sonst liefert diese Schnittstelle nur das Klarna-Konto,
+nicht die Käufe auf Rechnung oder Raten. Klarna kommt deshalb per CSV-Import (siehe Tabelle unten).
+
+Der private Schlüssel liegt nur auf dem Gerät und ist von Backups ausgenommen; nach einer
 Wiederherstellung lädst du ihn einfach neu hoch.
 
 **Schlüssel fehlt:** Ohne den Schlüssel ruft Kassensturz keine dieser Banken ab. Die Übersicht meldet das, und unter
@@ -160,7 +166,8 @@ Bei Kreditkarten stehen Ausgaben in manchen Exporten ohne Minus. Kassensturz wei
 
 ## Advanzia-Kreditkarte (gebührenfrei.de)
 
-Advanzia bietet keinen CSV-Export. Kassensturz liest deshalb die Monatsabrechnung als PDF: im Portal von gebührenfrei.de
+Advanzia hat kein FinTS und steht nicht in der Bankauswahl von Enable Banking (Stand Dezember 2026). Advanzia bietet
+auch keinen CSV-Export. Kassensturz liest deshalb die Monatsabrechnung als PDF: im Portal von gebührenfrei.de
 herunterladen und unter *Konten → Datei importieren* hochladen. Kassensturz nimmt jede Zeile mit Datum, Text und Betrag
 als Umsatz und prüft die Summe an den Salden der Abrechnung (alter Saldo plus Umsätze gleich neuer Saldo). Passt sie,
 steht ein Haken im Dialog; sonst steht dort die Abweichung, und du vergleichst die Buchungen mit der PDF, bevor du
