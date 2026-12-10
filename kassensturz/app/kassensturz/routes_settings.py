@@ -21,6 +21,7 @@ from . import (
     ha,
     health,
     options,
+    payees,
     periods,
     report,
     savings,
@@ -129,6 +130,8 @@ def get_settings():
             "deduct_reserve": bool(db.get_setting("deduct_reserve", False)),
             # Wonach gerade gerechnet wird, und was eingestellt ist ("auto" ohne eigene Wahl)
             "month_basis": periods.basis(db), "month_basis_choice": periods.choice(db),
+            # Ab wie viel Prozent Ähnlichkeit Empfänger zusammengefasst werden (0 = gar nicht)
+            "payee_similarity": payees.similarity(db),
             "options": {k: opts.get(k) for k in ("sync_time", "sensors", "notify_service", "warn_threshold", "mobile_server_url")},
             "product_id": bool((opts.get("fints_product_id") or "").strip()), "ha": ha.available()}
 
@@ -148,8 +151,34 @@ def put_settings(body: dict = Body(...)):
             periods.set_basis(db, body["month_basis"])
         except ValueError:
             _err(400, "Ungültige Monatsart.")
+    if "payee_similarity" in body:
+        try:
+            payees.set_similarity(db, body["payee_similarity"])
+        except ValueError:
+            _err(400, f"Ähnlichkeit bitte 0 (aus) oder {payees.MIN_SIMILARITY} bis 100 Prozent.")
     _changed()
     return get_settings()
+
+
+@router.get("/api/payees/groups")
+def payee_groups():
+    """Welche Empfänger als derselbe gelten, mit ihren Schreibweisen, und welche du getrennt hast."""
+    return payees.overview(get_db())
+
+
+@router.post("/api/payees/separate")
+def payee_separate(body: dict = Body(...)):
+    """Einen Empfänger aus seiner Gruppe lösen oder wieder zusammenfassen lassen."""
+    db = get_db()
+    name = body.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name) > 200 or not isinstance(body.get("separate"), bool):
+        _err(400, "Ungültiger Empfänger.")
+    key = payees.set_separate(db, name, body["separate"])
+    if key is None:
+        _err(400, "Diesen Empfänger gibt es nicht.")
+    audit.subject(name.strip()[:60])
+    _changed()
+    return payees.overview(db)
 
 
 @router.post("/api/demo")
