@@ -127,7 +127,8 @@ def get_settings():
     opts = options.load()
     return {"profile": db.get_setting("profile", {}) or {}, "buffer_cents": db.get_setting("buffer_cents", 0) or 0,
             "deduct_reserve": bool(db.get_setting("deduct_reserve", False)),
-            "month_basis": periods.basis(db),
+            # Wonach gerade gerechnet wird, und was eingestellt ist ("auto" ohne eigene Wahl)
+            "month_basis": periods.basis(db), "month_basis_choice": periods.choice(db),
             "options": {k: opts.get(k) for k in ("sync_time", "sensors", "notify_service", "warn_threshold", "mobile_server_url")},
             "product_id": bool((opts.get("fints_product_id") or "").strip()), "ha": ha.available()}
 

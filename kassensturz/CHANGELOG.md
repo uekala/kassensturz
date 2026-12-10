@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.3.131
+
+- Monat rechnen nach: neu „Automatisch“ und als Standard. Kennt Kassensturz einen Gehaltseingang aus den letzten zwei
+  Monaten, gilt der Gehaltsmonat, sonst der Kalendermonat. Bisher stand mitten im Monat „Einnahmen 0 €“ und ein
+  Fehlbetrag da, nur weil das Gehalt erst am Monatsende kommt. Das gilt in Übersicht, Planung, Auswertung, Budgets und
+  Monatsbericht, im Web und in der App.
+- Beim Update wird ein gespeicherter Kalendermonat einmal auf „Automatisch“ umgestellt: Bisher schickte jedes Speichern
+  der Einstellungen den vorausgewählten Kalendermonat mit. Ein gewählter Gehaltsmonat bleibt. Wer den Kalendermonat
+  wirklich will, wählt ihn in den Einstellungen noch einmal.
+- Planung im Web: Im laufenden Monat heißt die Summe „Überschuss bisher“ oder „Fehlbetrag bisher“.
+- App 0.3.79: kein Vorschaubild mit Beträgen mehr in der Liste der offenen Apps.
+
 ## 0.3.130
 
 - FinTS: Ein gespeichertes TAN-Verfahren bleibt gültig, auch wenn die Bank die erlaubten Verfahren im Dialog nicht

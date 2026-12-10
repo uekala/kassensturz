@@ -10,6 +10,10 @@ monatlichen Eingang dieser Höhe, gebucht zwischen dem 15. des Vormonats und dem
 die dem Monatsende am nächsten liegt. Ist noch keine da (der kommende Monat, die Zeit vor dem ersten Gehalt),
 gilt der letzte Bankarbeitstag des Vormonats.
 
+Ohne eigene Wahl rechnet Kassensturz automatisch: Gab es in den letzten zwei Monaten einen Gehaltseingang, gilt der
+Gehaltsmonat, sonst der Kalendermonat. So steht mitten im Monat nicht „Einnahmen 0 €“ und ein Fehlbetrag da, nur weil
+das Gehalt erst am Monatsende kommt.
+
 Die Einstellung gilt für Auswertung, Budgets, Monatsabschluss und Monatsbericht. Prognose, Jahresrückblick und
 Durchschnittswerte rechnen weiter in Kalendermonaten.
 """
@@ -21,21 +25,50 @@ from .db import Database
 from .util import add_months, last_bank_day, month_end
 
 SETTING = "month_basis"
-CALENDAR, SALARY = "calendar", "salary"
+CALENDAR, SALARY, AUTO = "calendar", "salary", "auto"
 SALARY_MIN_CENTS = 20000
+# Automatisch: So weit zurück muss ein Gehaltseingang liegen, damit der Gehaltsmonat gilt.
+AUTO_LOOKBACK_DAYS = 62
 # Fenster um das Monatsende, in dem ein Gehaltseingang den Gehaltsmonat beginnt.
 WINDOW_BEFORE_DAY = 15
 WINDOW_AFTER_DAY = 5
 
 
-def basis(db: Database) -> str:
-    return SALARY if db.get_setting(SETTING, CALENDAR) == SALARY else CALENDAR
+def choice(db: Database) -> str:
+    """Was eingestellt ist: "calendar", "salary" oder "auto" (ohne eigene Wahl)."""
+    value = db.get_setting(SETTING)
+    return value if value in (CALENDAR, SALARY) else AUTO
+
+
+def basis(db: Database, today: date | None = None) -> str:
+    """Wonach gerade gerechnet wird: "calendar" oder "salary"."""
+    value = choice(db)
+    if value != AUTO:
+        return value
+    today = today or date.today()
+    return SALARY if _salary_days(db, today - timedelta(days=AUTO_LOOKBACK_DAYS), today) else CALENDAR
+
+
+MIGRATED = "month_basis_auto_migrated"
+
+
+def migrate_to_auto(db: Database) -> bool:
+    """Einmalig beim Update auf „automatisch“: Bis 0.3.130 schickte jedes Speichern der Einstellungen den
+    vorausgewählten Kalendermonat mit, ein gespeicherter Kalendermonat war also meist keine bewusste Wahl.
+    Ein gewählter Gehaltsmonat bleibt. ``True``, wenn umgestellt wurde."""
+    if db.get_setting(MIGRATED):
+        return False
+    changed = db.get_setting(SETTING) == CALENDAR
+    if changed:
+        db.set_setting(SETTING, None)
+    db.set_setting(MIGRATED, True)
+    return changed
 
 
 def set_basis(db: Database, value: str) -> None:
-    if value not in (CALENDAR, SALARY):
+    if value not in (CALENDAR, SALARY, AUTO):
         raise ValueError("month_basis")
-    db.set_setting(SETTING, value)
+    db.set_setting(SETTING, None if value == AUTO else value)
 
 
 def _first(month: str) -> date:
