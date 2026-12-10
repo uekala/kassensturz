@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .db import Database
-from .util import euro
+from .util import add_months, euro, month_start
 
 KINDS = ("giro",)
 # Sollzins in Tausendstel Prozent pro Jahr, wie beim Kredit: 11,9 % sind 11900.
@@ -138,6 +138,12 @@ def projections(db: Database, accounts: list[dict], forecast: dict, today: date 
     for a in giros:
         parts = analytics.daily_parts(db, [a["id"]], today)
         rate = parts["total"]
+        # Ein Konto, das nur ab und zu von Hand aufgefüllt wird, hat keine Alltagsrate, die zu seinen Eingängen
+        # passt: Auf den Tag verteilt liefe es immer ins Minus. Gerechnet werden dann nur die festen Zahlungen;
+        # ein eigener Betrag beim Konto geht vor.
+        topup = parts["override_cents"] is None and bool(rate) and topped_up_by_hand(db, a["id"], items[a["id"]], today)
+        if topup:
+            rate = 0
         per_day: dict[str, int] = defaultdict(int)
         for i in items[a["id"]]:
             per_day[i["date"]] += i["amount_cents"]
@@ -148,9 +154,34 @@ def projections(db: Database, accounts: list[dict], forecast: dict, today: date 
             fixed += per_day.get(day, 0)
             series.append((day, bal))
             fixed_series.append((day, fixed))
-        out[a["id"]] = {"rate": rate, "parts": parts, "items": sorted(items[a["id"]], key=lambda i: (i["date"], i["amount_cents"])),
+        out[a["id"]] = {"rate": rate, "parts": parts, "topup": topup, "items": sorted(items[a["id"]], key=lambda i: (i["date"], i["amount_cents"])),
                         "series": series, "fixed_series": fixed_series}
     return out
+
+
+TOPUP_LOOKBACK_MONTHS = 6
+
+
+def topped_up_by_hand(db: Database, account_id: int, items: list[dict], today: date) -> bool:
+    """Ob ein Konto sein Geld nur aus einzelnen Überträgen von eigenen Konten bekommt.
+
+    Ja, wenn im letzten halben Jahr Geld hereinkam, fast alles davon Überträge waren (mindestens 80 %), kein
+    Einkommen auf dieses Konto erkannt ist und kein regelmäßiger Übertrag hereinkommt. Dann füllst du es
+    nach Bedarf auf, und eine Alltagsrate pro Tag sagt über das Konto nichts."""
+    if any(i.get("kind") == "transfer" and i["amount_cents"] > 0 for i in items):
+        return False
+    if any(i.get("kind") != "transfer" and i["amount_cents"] > 0 for i in items):
+        return False
+    if db.scalar("SELECT 1 FROM contracts WHERE account_id = ? AND kind = 'income' AND active = 1 "
+                 "AND COALESCE(status, '') != 'ignored'", (account_id,)):
+        return False
+    start = month_start(add_months(today, -TOPUP_LOOKBACK_MONTHS)).isoformat()
+    row = db.one("SELECT COALESCE(SUM(t.amount_cents), 0) AS total, "
+                 "COALESCE(SUM(CASE WHEN t.is_transfer = 1 OR c.kind = 'transfer' THEN t.amount_cents ELSE 0 END), 0) AS moved "
+                 "FROM transactions t LEFT JOIN categories c ON c.id = t.category_id "
+                 "WHERE t.account_id = ? AND t.amount_cents > 0 AND t.booking_date >= ?", (account_id, start))
+    total, moved = int(row["total"] or 0), int(row["moved"] or 0)
+    return total > 0 and moved * 5 >= total * 4
 
 
 def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]:
@@ -227,6 +258,8 @@ def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]
                 rate_hint = (f" Bei {_pct(st['rate_milli'])} Dispozins kostet der tiefste Stand etwa "
                              f"{euro(monthly_interest(-low[1], st['rate_milli']))} im Monat.")
             why = (f" Schon die festen Zahlungen ziehen es am {_day(fixed_dip[0])} ins Minus." if fixed_dip else "")
+            if plan.get("topup"):
+                why += " Du füllst das Konto von Hand auf; gerechnet sind nur die festen Zahlungen."
             out.append({**base, "key": f"dispo-soon:{a['id']}:{week}", "level": "warning",
                         "title": f"{a['name']}: Überziehung droht",
                         "text": when + why + rate_hint + " Eine Umbuchung vorher verhindert das Minus."})
@@ -313,9 +346,12 @@ def breakdown(db: Database, account_id: int, today: date | None = None) -> dict 
         "daily_saving_cents": int((plan.get("parts") or {}).get("saving") or 0),
         # Von Hand festgelegte Ausgaben je Monat statt der Automatik; None: aus den Buchungen
         "override_cents": account.get("everyday_override_cents"),
+        # Wird von Hand aufgefüllt: ohne Alltagsrate gerechnet (daily_rate_cents ist dann 0)
+        "topup": bool(plan.get("topup")),
         "everyday_cents": -rate * len(shown),
-        "everyday": {"month_cents": every["month_cents"], "basis": every["basis"], "months": every["months"],
-                     "categories": every["categories"], "payees": every.get("payees", [])},
+        "everyday": {"month_cents": every["month_cents"], "daily_cents": every.get("daily_cents"), "basis": every["basis"],
+                     "months": every["months"], "categories": every["categories"], "payees": every.get("payees", []),
+                     "explain": every.get("explain"), "rare": every.get("rare", [])},
         "end_cents": shown[-1]["balance_cents"] if shown else int(account["balance_now"]),
         "low": {"date": low["date"], "cents": low["balance_cents"]} if low else None,
         "first_minus": next((x["date"] for x in shown if x["balance_cents"] < 0), None),

@@ -1,5 +1,4 @@
 """Alltagsrate ohne große Einzelausgaben, Überträge aus der Prognose heraus, Kreditkarte in Raten – nur erfundene Daten."""
-import calendar
 from datetime import date, timedelta
 
 import pytest
@@ -249,17 +248,15 @@ def test_breakdown_explains_the_rate_by_month_category_and_payee(client, db, gir
     db.execute("UPDATE transactions SET category_id = ?, category_locked = 1 WHERE counterparty = 'Erfundener Supermarkt'", (food,))
     parts = client.get("/api/forecast/everyday").json()
     months = [add_months(THIS, -i).strftime("%Y-%m") for i in (3, 2, 1)]
-    assert [(m["month"], m["cents"], m["used"]) for m in parts["months"]] == [
-        (months[0], 70000, True), (months[1], 120000, False), (months[2], 50000, False)]
-    assert parts["basis"] == "months" and parts["month_cents"] == analytics.variable_daily_rate(db, [giro]) * 30
-    # Kategorien und Empfänger stammen aus dem Monat, mit dem gerechnet wird, auf 30 Tage gerechnet.
-    days = calendar.monthrange(int(months[0][:4]), int(months[0][5:]))[1]
-    assert [(c["name"], c["month_cents"]) for c in parts["categories"]] == [
-        ("Sonstiges", round(40000 * 30 / days)), ("Lebensmittel & Drogerie", round(30000 * 30 / days))]
-    assert parts["categories"][1]["id"] == food
+    assert [(m["month"], m["cents"]) for m in parts["months"]] == [(months[0], 70000), (months[1], 120000), (months[2], 50000)]
+    assert parts["basis"] == "months" and parts["month_cents"] == 70000
+    assert parts["daily_cents"] == analytics.variable_daily_rate(db, [giro]) == round(70000 * 12 / 365)
+    # Je Kategorie der mittlere Monat: Broker 200/900/400 € → 400 €, Supermarkt immer 300 €.
+    assert [(c["name"], c["month_cents"]) for c in parts["categories"]] == [("Sonstiges", 40000), ("Lebensmittel & Drogerie", 30000)]
+    assert parts["categories"][1]["id"] == food and parts["categories"][0]["months"] == [40000, 90000, 20000]
     broker = parts["payees"][0]
     assert (broker["name"], broker["cents"], broker["count"], broker["month_cents"], broker["can_exclude"]) == (
-        "Erfundener Broker", 40000, 2, round(40000 * 30 / days), True)
+        "Erfundener Broker", 150000, 6, 50000, True)
     assert parts["excluded"] == []
     # Die Übersicht trägt Monate und Kategorien, aber keine Empfänger.
     seen = client.get("/api/overview").json()["forecast"]["everyday"]
@@ -276,9 +273,7 @@ def test_payee_taken_out_no_longer_counts_in_the_forecast_but_stays_in_budgets(c
 
     assert client.post("/api/forecast/everyday/payee", json={"name": "", "excluded": True}).status_code == 400
     after = client.post("/api/forecast/everyday/payee", json={"name": "Erfundener  Broker", "excluded": True}).json()
-    used = [m["month"] for m in after["months"] if m["used"]]
-    days = calendar.monthrange(int(used[0][:4]), int(used[0][5:]))[1]
-    assert [(i["name"], i["month_cents"]) for i in after["excluded"]] == [("Erfundener Broker", round(45000 * 30 / days))]
+    assert [(i["name"], i["month_cents"]) for i in after["excluded"]] == [("Erfundener Broker", 45000)]
     assert "Erfundener Broker" not in [i["name"] for i in after["payees"]]
     without = analytics.variable_daily_rate(db, [giro])
     assert 900 <= without <= 1100 and with_broker > without + 1300
@@ -301,7 +296,7 @@ def test_breakdown_without_a_full_month_and_without_accounts(db):
         book(db, acc, (TODAY - timedelta(days=offset)).isoformat(), -2000, "Erfundener Supermarkt")
     parts = analytics.everyday_breakdown(db)
     if parts["basis"] == "days":                                             # am Monatsanfang reicht das Fenster in den Vormonat
-        assert parts["months"] == [] and parts["month_cents"] == analytics.variable_daily_rate(db, [acc]) * 30
+        assert parts["months"] == [] and parts["daily_cents"] == analytics.variable_daily_rate(db, [acc])
         assert parts["payees"][0]["name"] == "Erfundener Supermarkt"
 
 
@@ -314,7 +309,7 @@ def test_month_end_sensor_carries_the_everyday_parts_without_payees(db, giro, mo
     attrs = posted["/states/sensor.kassensturz_prognose_monatsende"]["attributes"]
     assert attrs["alltag_pro_monat"] == pytest.approx(analytics.variable_daily_rate(db, [giro]) * 30 / 100)
     assert len(attrs["alltag_monate"]) == 3 and set(attrs["alltag_monate"].values()) == {300.0}
-    assert attrs["alltag_kategorien"] and sum(attrs["alltag_kategorien"].values()) == pytest.approx(attrs["alltag_pro_monat"], abs=0.02)
+    assert attrs["alltag_kategorien"] and sum(attrs["alltag_kategorien"].values()) == pytest.approx(300.0)
     assert (attrs["einzelausgaben"], attrs["ausgenommene_empfaenger"]) == (0, 0)
     assert "Supermarkt" not in str(attrs)
 
@@ -338,21 +333,23 @@ def test_a_savings_plan_with_two_funds_is_two_monthly_transfers(db, giro):
     assert all(len(months) == len(set(months)) for months in per_key.values())      # je Reihe einmal im Monat
 
 
-def test_categories_and_payees_add_up_to_the_month_the_forecast_uses(db, giro):
-    """Ein teurer Monat zählt nicht in der Rate, also auch nicht in Kategorien und Empfängern darunter."""
-    for d in range(2, 12, 2):
-        book(db, giro, in_month(3, d), -2000, "Erfundenes Kino")
-    for d in range(2, 14, 2):
-        book(db, giro, in_month(2, d), -3000, "Erfundener Supermarkt")
-    for i, d in enumerate(range(2, 18, 2)):
-        book(db, giro, in_month(1, d), -15000, f"Erfundene Versicherung {i}")
+def test_a_payment_in_only_one_of_six_months_does_not_raise_the_rate_but_is_offered_as_contract(db, giro):
+    """Eine Jahresversicherung zählt nicht im Alltag, steht aber als möglicher Vertrag bereit."""
+    for back in range(1, 7):
+        for d in (3, 13, 23):
+            book(db, giro, in_month(back, d), -4000, "Erfundener Supermarkt")    # 120 € jeden Monat
+    for back in (1, 3, 5):
+        book(db, giro, in_month(back, 9), -6000, "Erfundenes Kino")              # jeden zweiten Monat 60 €
+    book(db, giro, in_month(2, 15), -38000, "Erfundene Versicherung AG")         # einmal 380 €
+    categorize.recategorize(db)
 
     parts = analytics.everyday_breakdown(db, [giro])
 
-    middle = add_months(THIS, -2).strftime("%Y-%m")
-    assert [m["month"] for m in parts["months"] if m["used"]] == [middle]
-    assert parts["month_cents"] == analytics.variable_daily_rate(db, [giro]) * 30
-    assert abs(sum(c["month_cents"] for c in parts["categories"]) - parts["month_cents"]) <= 30
-    assert [p["name"] for p in parts["payees"]] == ["Erfundener Supermarkt"]
-    assert analytics.MONTH_NAMES[int(middle[5:]) - 1] in parts["explain"]
-    assert "zählen nicht" in parts["explain"] and "180,00 €" in parts["explain"]
+    assert len(parts["months"]) == 6
+    names = {c["name"]: c["month_cents"] for c in parts["categories"]}
+    assert "Versicherungen" not in names                                          # Median 0
+    assert sum(names.values()) == parts["month_cents"]
+    assert parts["month_cents"] in (12000 + 3000, 12000 + 6000, 12000)           # Kino: Median aus 3× 60 € und 3× 0 €
+    assert [(r["name"], r["cents"]) for r in parts["rare"]] == [("Erfundene Versicherung AG", 38000)]
+    assert parts["rare"][0]["next_due"] == add_months(date.fromisoformat(in_month(2, 15)), 12).isoformat()
+    assert "mittlere Monat" in parts["explain"]
