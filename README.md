@@ -3,11 +3,11 @@
 **Dein Haushaltsbuch in Home Assistant: Bankabruf, Verträge, Budgets und Prognose, komplett lokal.**
 
 Kassensturz holt die Umsätze deiner Konten per Open Banking, FinTS oder Datei, ordnet sie automatisch zu, erkennt
-Verträge und Abos und rechnet aus, wie viel bis zum nächsten Gehalt wirklich frei ist. Alles läuft auf deinem
-eigenen Gerät, ohne Cloudkonto, ohne Werbung und ohne Vertragswechsel-Angebote. Dazu gibt es eine Handy-App für
-Android, die direkt mit deinem Server spricht.
+Verträge und Abos und rechnet aus, wie viel bis zum nächsten Gehalt wirklich frei ist. Depots, Sachwerte und Kredite
+gehören mit ins Vermögen. Alles läuft auf deinem eigenen Gerät, ohne Cloudkonto, ohne Werbung und ohne
+Vertragswechsel-Angebote. Dazu gibt es eine Handy-App für Android, die direkt mit deinem Server spricht.
 
-![Kassensturz: Übersicht am Rechner und auf dem Handy](docs/screenshot.png)
+![Kassensturz: Übersicht in der Weboberfläche und in der Handy-App](docs/screenshot.png)
 
 ## Auf einen Blick
 
@@ -17,14 +17,15 @@ Android, die direkt mit deinem Server spricht.
 | 🏦 **Bankabruf** | Open Banking über Enable Banking (auch C24, N26 und Revolut), FinTS für Sparkassen, Volksbanken, ING, DKB, comdirect und viele mehr, dazu Datei-Import und Eingangsordner. |
 | 📄 **Verträge mit Gedächtnis** | Erkennung über Gläubiger-ID und Mandat, Hinweis bei Preiserhöhungen mit Mehrkosten pro Jahr, Erinnerung vor der Kündigungsfrist, Kündigungsschreiben auf Knopfdruck. |
 | 📊 **Budgets und Auswertung** | Monatsbudgets mit Plan-Strich und Vorschlägen aus deinen Ausgaben, wahlweise im Kalender- oder Gehaltsmonat. Monatsabschluss, Jahresrückblick und PDF-Berichte. |
-| 🎯 **Planen** | Sparziele, Rücklagen für Jahreskosten, Projekte mit Rahmen, geplante Ausgaben, erwartete Eingänge, Kredite mit Tilgungsplan und Sondertilgung. |
+| 🎯 **Planen** | Sparziele, Rücklagen für Jahreskosten, Projekte mit Rahmen, geplante Ausgaben und erwartete Eingänge. |
+| 📈 **Vermögen** | Konten nach Alltag, Rücklagen, Depots, Immobilien, Sachwerte und Kredite gegliedert. Depots mit Positionen per FinTS oder von Hand, Kurse für Wertpapiere und Krypto aus dem Netz. Fahrzeug und Immobilie mit Wertverlust oder -steigerung, Kredite mit Tilgungsplan, Ballonrate und Sondertilgung. |
 | 👨‍👩‍👧 **Haushalt** | Für Paare und Familien: Konten gehören einer Person oder allen, jedes Handy sieht nur das Eigene und das Gemeinsame. Eigene Budgets und Ausgleich untereinander. |
 | 🏠 **Home Assistant** | Sensoren für Kontostand, frei verfügbar, Prognose, Fixkosten, Budgets und Vermögen, Benachrichtigungen aufs Handy und ein Zahlungskalender. |
 | 🔒 **Privatsphäre** | Daten bleiben auf deinem Gerät, Zugangsdaten verschlüsselt. PIN-Sperre für die Weboberfläche und ein Privatmodus, der alle Beträge verbirgt. |
 
-![Verträge, Budgets und Umsätze auf dem Handy](docs/screenshots-mobil.png)
+![Handy-App: Übersicht, Planung und Konten als Kacheln](docs/screenshots-mobil.png)
 
-*Die Bilder zeigen die Beispieldaten, die sich in der App mit einem Klick laden lassen.*
+*Die Bilder zeigen erfundene Beispieldaten, keine echten Konten.*
 
 ## Installation in Home Assistant
 
@@ -43,7 +44,7 @@ Alles Weitere, vom Bankabruf über den Haushalt bis zu den Sensoren, steht in de
 
 - **Open Banking:** alle Banken, die Enable Banking anbindet, darunter C24, N26 und Revolut (ohne FinTS). Für eigene Konten kostenlos.
 - **FinTS:** Sparkassen, Volks- und Raiffeisenbanken, ING, DKB, comdirect und alle weiteren Banken mit
-  FinTS-PIN/TAN. Nötig ist eine kostenlose Produkt-ID.
+  FinTS-PIN/TAN, auf Wunsch auch die Bestände eines Depots (etwa bei der ING). Nötig ist eine kostenlose Produkt-ID.
 - **Datei-Import und Eingangsordner:** zusätzlich PayPal, American Express, Revolut, Klarna, Advanzia (auch als PDF)
   sowie CAMT.052/.053 und MT940.
 - **Umstieg von Finanzguru:** Der Excel-Export bringt Historie und Kategorien mit.
@@ -76,13 +77,25 @@ Open Banking braucht einmalig eine kostenlose App bei Enable Banking; die Schrit
 ## Handy-App
 
 Die Flutter-App für Android verbindet sich per HTTPS direkt mit deinem Kassensturz, zum Beispiel über Tailscale.
-Sie zeigt Übersicht, Umsätze, Budgets, Verträge und Konten mit den echten Serverdaten und kann Umsätze anlegen,
-Kategorien ändern, Budgets setzen, Belege fotografieren und Kontoauszüge importieren. Die App-Sperre nutzt
-Fingerabdruck, Gesicht oder die PIN des Handys. Im Heimnetz nimmt sie auf Wunsch eine interne Adresse und wechselt
-unterwegs selbst zur externen.
+Statt langer Listen gibt es große Kacheln:
+
+- **Übersicht:** frei verfügbar bis zum Gehalt, oben nur das, was gerade deine Hilfe braucht (etwa Buchungen
+  zuordnen), darunter alle Bereiche als Kacheln: Auswertung, Leisten?, Verträge, Projekte, Haushalt, Steuer,
+  Jahresrückblick und Kategorien. Oft Genutztes rückt nach vorn.
+- **Umsätze:** Suche und Schnellfilter wie *Diesen Monat* oder *Ausgaben* mit einem Tipp, Buchungen bearbeiten,
+  aufteilen, Belege fotografieren und Kontoauszüge importieren.
+- **Planung:** jedes Budget eine Kachel mit Ring, ein Tipp zeigt die Buchungen der Kategorie. Dazu Verträge,
+  Sparziele, Jahreskosten und Projekte.
+- **Konten:** eine Kachel je Gruppe mit Summe. Dahinter Depots mit Positionen und Kursen, Kredite mit Tilgungsplan
+  und Sondertilgungsrechner.
+
+![Handy-App: Umsätze, Depot mit Positionen und Tilgungsplan](docs/screenshots-vermoegen.png)
+
+Die App-Sperre nutzt Fingerabdruck, Gesicht oder die PIN des Handys, der Privatmodus verbirgt alle Beträge. Im
+Heimnetz nimmt die App auf Wunsch eine interne Adresse und wechselt unterwegs selbst zur externen.
 
 Signierte Android-Versionen erscheinen bei den [Releases](https://github.com/uekala/kassensturz/releases)
-(Einträge „Kassensturz Mobile“). Sie tragen immer denselben Schlüssel und lassen sich deshalb über eine installierte
+(Einträge „Kassensturz Mobile“, Tag `mobile-v…`); die App meldet neue Versionen selbst. Sie tragen immer denselben Schlüssel und lassen sich deshalb über eine installierte
 Version aktualisieren. Gekoppelt wird per QR-Code unter *Einstellungen → Mobile Geräte*.
 
 Hintergrund: [Mobile-Client](mobile/README.md), [API-Spezifikation](docs/architecture/0003-mobile-api-contract.md),
@@ -116,6 +129,10 @@ FINTS_TESTS_DIR=/pfad/zu/python-fints/tests pytest tests/test_fints_mock.py
 # Handy-App
 cd mobile/app && flutter test
 ```
+
+Die Bilder der Handy-App entstehen aus echten Antworten des Servers mit Beispieldaten:
+`python3 tools/app_fixture.py mobile/app/tool/bilder/server.json`, dann in `mobile/app`
+`flutter test tool/bilder/app_bilder.dart` (Ausgabe unter `build/app-bilder`).
 
 Aufbau: FastAPI und SQLite im Backend (`kassensturz/app/kassensturz`), eine Weboberfläche aus ES-Modulen ohne
 Build-Schritt in `static/`, die Handy-App in `mobile/app`. FinTS übernimmt
