@@ -193,8 +193,21 @@ List<Widget> forecastBreakdown(
           line(
             'Alltagsausgaben',
             _int(data['everyday_cents']),
-            hint: '${formatEuro(_int(data['daily_rate_cents']) / 100)} am Tag',
+            hint: data['override_cents'] is int
+                ? '${formatEuro(_int(data['override_cents']) / 100)} im Monat, '
+                      'von Hand'
+                : '${formatEuro(_int(data['daily_rate_cents']) / 100)} am Tag',
           ),
+          if (_int(data['daily_saving_cents']) > 0 &&
+              data['override_cents'] is! int)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'davon ${formatEuro(_int(data['daily_saving_cents']) / 100)} '
+                'am Tag Sparen, Investieren und Raten ohne Vertrag',
+                style: textTheme.bodySmall,
+              ),
+            ),
           const Divider(),
           line('Stand am Ende', _int(data['end_cents']), bold: true),
           if (low != null)

@@ -113,6 +113,10 @@ class ServerAccountsPage extends StatelessWidget {
                   account['type'] == 'giro' && controller.canEditOverdraft,
               overdraftCents: _overdraftValue(account, 'limit_cents'),
               overdraftRateMilli: _overdraftValue(account, 'rate_milli'),
+              everydayOverrideCents: _overdraftValue(
+                account,
+                'everyday_override_cents',
+              ),
               forecastWarn: switch (account['overdraft']) {
                 {'warn': false} => false,
                 _ => true,
