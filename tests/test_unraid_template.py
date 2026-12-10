@@ -41,3 +41,11 @@ def test_paths_match_the_app():
     targets = {c.get("Target") for c in root.findall("Config") if c.get("Type") == "Path"}
     assert targets == {"/data", "/share/kassensturz"}
     assert _variables(root)["KASSENSTURZ_DATA"] == "/data"
+
+
+def test_fints_product_id_is_offered_masked_and_empty():
+    root = _template()
+    configs = [c for c in root.findall("Config") if c.get("Target") == "KASSENSTURZ_FINTS_PRODUCT_ID"]
+    assert len(configs) == 1
+    assert configs[0].get("Type") == "Variable" and configs[0].get("Mask") == "true"
+    assert not (configs[0].text or configs[0].get("Default"))
