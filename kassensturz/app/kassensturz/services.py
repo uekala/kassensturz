@@ -20,6 +20,7 @@ from . import (
     freshness,
     ha,
     health,
+    holdings,
     household,
     inbox,
     ledger,
@@ -563,6 +564,12 @@ def _scheduler_loop() -> None:
             if now.strftime("%H:%M") >= (opts.get("sync_time") or "06:30") and last_sync_day != now.date():
                 last_sync_day = now.date()
                 run_daily_sync()
+            if holdings.prices_due(get_db()):
+                try:
+                    holdings.update_prices(get_db())
+                    schedule_refresh()
+                except Exception:
+                    log.exception("Kurse nicht geholt")
             if inbox.folder():
                 res = inbox.scan(get_db())
                 if res["imported"]:

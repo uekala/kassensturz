@@ -27,6 +27,7 @@ from . import (
     categorize,
     charging,
     expected,
+    holdings,
     household,
     importers,
     ledger,
@@ -127,6 +128,8 @@ CAPABILITIES = (
     "transactions.split",
     # Eine geprüfte Abweichung des Kontostands zurücksetzen
     "accounts.drift",
+    # Positionen eines Depots (Wertpapiere, ETFs, Krypto) ansehen und von Hand pflegen, Kurse holen
+    "holdings",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -2086,3 +2089,118 @@ async def contract_letter(key: str, request: Request):
         return mobile_write.contract_letter(get_db(), key, payload)
     except mobile_write.MobileWriteError as error:
         return _write_error(error)
+
+
+# --- Depot-Positionen ----------------------------------------------------------------------
+
+def _holding_error(error: holdings.HoldingError) -> JSONResponse:
+    code = {404: "not_found", 409: "not_editable", 502: "upstream_unavailable"}.get(error.status, "invalid_request")
+    return _error(error.status, code, error.message)
+
+
+def _visible_holding(db, person_id, holding_id: str) -> int | None:
+    parsed = _transaction_id(holding_id)
+    if parsed is None:
+        return None
+    account_id = db.scalar("SELECT account_id FROM holdings WHERE id = ?", (parsed,))
+    return parsed if account_id is not None and household.sees_account(db, person_id, account_id) else None
+
+
+@router.get("/api/v1/accounts/{account_id}/holdings")
+def account_holdings(account_id: str, request: Request):
+    """Positionen eines Depots, das die Person sieht, mit Summe und Gewinn gegenüber dem Einstand."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(account_id)
+    if parsed is None or not household.sees_account(get_db(), device.person_id, parsed):
+        return _not_found("Konto")
+    return holdings.for_account(_view(device), parsed)
+
+
+@router.get("/api/v1/holdings/search")
+def holdings_search(request: Request, q: str = Query(default=""), kind: str = Query(default="wertpapier")):
+    """Wertpapiere (ISIN, WKN, Name) oder Kryptowährungen für eine neue Position suchen."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    try:
+        return {"items": holdings.search(q, kind)}
+    except holdings.HoldingError as error:
+        return _holding_error(error)
+    except holdings.PriceError as error:
+        return _error(502, "upstream_unavailable", str(error))
+
+
+@router.post("/api/v1/accounts/{account_id}/holdings")
+async def add_holding(account_id: str, request: Request):
+    """Eine Position von Hand anlegen: symbol aus der Suche (oder isin), quantity, optional name und cost_cents."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(account_id)
+    payload = await _json_object(request)
+    if payload is None or set(payload) - {"kind", "symbol", "isin", "name", "quantity", "cost_cents"}:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    db = get_db()
+    if parsed is None or not household.sees_account(db, device.person_id, parsed):
+        return _not_found("Konto")
+    try:
+        item = holdings.add(db, parsed, dict(payload))
+    except holdings.HoldingError as error:
+        return _holding_error(error)
+    audit.note(f"Position „{item['name']}“ angelegt", parsed)
+    services.schedule_refresh()
+    return JSONResponse({"holding": item}, status_code=201)
+
+
+@router.patch("/api/v1/holdings/{holding_id}")
+async def update_holding(holding_id: str, request: Request):
+    """Stückzahl, Name oder Einstand einer von Hand gepflegten Position ändern."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None or not payload or set(payload) - {"quantity", "name", "cost_cents"}:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    db = get_db()
+    parsed = _visible_holding(db, device.person_id, holding_id)
+    if parsed is None:
+        return _not_found("Position")
+    try:
+        item = holdings.update(db, parsed, dict(payload))
+    except holdings.HoldingError as error:
+        return _holding_error(error)
+    audit.note(f"Position „{item['name']}“ geändert", item["account_id"])
+    services.schedule_refresh()
+    return {"holding": item}
+
+
+@router.delete("/api/v1/holdings/{holding_id}")
+def delete_holding(holding_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    db = get_db()
+    parsed = _visible_holding(db, device.person_id, holding_id)
+    if parsed is None:
+        return _not_found("Position")
+    name = db.scalar("SELECT name FROM holdings WHERE id = ?", (parsed,))
+    try:
+        account_id = holdings.delete(db, parsed)
+    except holdings.HoldingError as error:
+        return _holding_error(error)
+    audit.note(f"Position „{name}“ gelöscht", account_id)
+    services.schedule_refresh()
+    return {"ok": True}
+
+
+@router.post("/api/v1/holdings/prices")
+def refresh_holding_prices(request: Request):
+    """Kurse aller von Hand gepflegten Positionen jetzt holen."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    result = holdings.update_prices(get_db())
+    services.schedule_refresh()
+    return result

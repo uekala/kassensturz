@@ -68,6 +68,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const rulesCapability = 'rules';
   static const splitCapability = 'transactions.split';
   static const driftCapability = 'accounts.drift';
+  static const holdingsCapability = 'holdings';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -1417,6 +1418,34 @@ class MobileConnectionController extends ChangeNotifier {
     () => _apiClient.acknowledgeAlert(key),
     capability: plansCapability,
   );
+
+  /// Ob die App Positionen eines Depots zeigt (Wertpapiere, ETFs, Krypto).
+  bool get canShowHoldings => _capabilities.contains(holdingsCapability);
+
+  /// Ob sich Positionen auf diesem Handy anlegen, ändern und löschen lassen.
+  bool get canEditHoldings => canShowHoldings && !isReadOnly;
+
+  /// Legt eine Position von Hand an. Null, wenn es geklappt hat.
+  Future<String?> addHolding(int accountId, Map<String, dynamic> fields) =>
+      _write(
+        () => _apiClient.addHolding(accountId, fields),
+        capability: holdingsCapability,
+      );
+
+  /// Ändert Stückzahl oder Einstand einer Position. Null, wenn es geklappt hat.
+  Future<String?> updateHolding(int id, Map<String, dynamic> changes) => _write(
+    () => _apiClient.updateHolding(id, changes),
+    capability: holdingsCapability,
+  );
+
+  Future<String?> deleteHolding(int id) => _write(
+    () => _apiClient.deleteHolding(id),
+    capability: holdingsCapability,
+  );
+
+  /// Holt die Kurse jetzt. Null, wenn es geklappt hat.
+  Future<String?> refreshHoldingPrices() =>
+      _write(_apiClient.refreshHoldingPrices, capability: holdingsCapability);
 
   /// Setzt die Abweichung des Kontostands eines Kontos zurück. Null, wenn es geklappt hat.
   Future<String?> resetBalanceCheck(int accountId) => _write(

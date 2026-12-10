@@ -1082,6 +1082,62 @@ class MobileApiClient {
     );
   }
 
+  /// Positionen eines Depots mit Summe, Einstand und Gewinn.
+  Future<Map<String, dynamic>> holdings(int accountId) {
+    if (accountId <= 0) throw const FormatException('Das Depot ist ungültig.');
+    return _authenticatedJson(
+      method: 'GET',
+      path: '/api/v1/accounts/$accountId/holdings',
+    );
+  }
+
+  /// Sucht Wertpapiere (ISIN, WKN, Name) oder, mit [kind] `krypto`,
+  /// Kryptowährungen für eine neue Position.
+  Future<Map<String, dynamic>> searchHoldings(String query, String kind) =>
+      _authenticatedJson(
+        method: 'GET',
+        path: '/api/v1/holdings/search',
+        query: {'q': query.trim(), 'kind': kind},
+      );
+
+  /// Legt eine Position von Hand an: `kind`, `symbol` aus der Suche, `name`,
+  /// `quantity` und optional `isin` und `cost_cents`.
+  Future<Map<String, dynamic>> addHolding(
+    int accountId,
+    Map<String, dynamic> fields,
+  ) {
+    if (accountId <= 0) throw const FormatException('Das Depot ist ungültig.');
+    return _authenticatedJson(
+      method: 'POST',
+      path: '/api/v1/accounts/$accountId/holdings',
+      body: fields,
+    );
+  }
+
+  /// Ändert Stückzahl, Name oder Einstand einer von Hand gepflegten Position.
+  Future<Map<String, dynamic>> updateHolding(
+    int id,
+    Map<String, dynamic> changes,
+  ) {
+    if (id <= 0 || changes.isEmpty) {
+      throw const FormatException('Die Änderung ist ungültig.');
+    }
+    return _authenticatedJson(
+      method: 'PATCH',
+      path: '/api/v1/holdings/$id',
+      body: changes,
+    );
+  }
+
+  Future<Map<String, dynamic>> deleteHolding(int id) {
+    if (id <= 0) throw const FormatException('Die Position ist ungültig.');
+    return _authenticatedJson(method: 'DELETE', path: '/api/v1/holdings/$id');
+  }
+
+  /// Holt die Kurse aller von Hand gepflegten Positionen jetzt.
+  Future<Map<String, dynamic>> refreshHoldingPrices() =>
+      _authenticatedJson(method: 'POST', path: '/api/v1/holdings/prices');
+
   /// Alle Kredite, die diese Person sieht: Restschuld, Rate, Ende, Fortschritt.
   Future<Map<String, dynamic>> loans() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/loans');

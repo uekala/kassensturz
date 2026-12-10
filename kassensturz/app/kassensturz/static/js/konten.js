@@ -295,7 +295,8 @@ export function accountSheet(a) {
   a = a || { name: "", kind: "giro", iban: "", settlement_pattern: "", in_forecast: 1, archived: 0 };
   const sh = openSheet(html`${sheetHead(isNew ? "Konto anlegen" : a.name)}
     ${!isNew ? html`<div class="big-amount">${a.balance_known ? money(a.balance_now) : "Kontostand fehlt"}</div>
-      <div class="actions" style="margin-top:0"><button class="btn small" id="ac-bal">${a.kind === "kredit" ? "Restschuld eintragen" : VALUE_KINDS.has(a.kind) ? "Wert eintragen" : "Kontostand eintragen"}</button>
+      <div class="actions" style="margin-top:0">${a.kind === "depot" ? html`<button class="btn small" id="ac-hold">Positionen${a.holdings_count ? ` (${a.holdings_count})` : ""}</button>` : ""}
+      ${a.holdings_count ? "" : html`<button class="btn small" id="ac-bal">${a.kind === "kredit" ? "Restschuld eintragen" : VALUE_KINDS.has(a.kind) ? "Wert eintragen" : "Kontostand eintragen"}</button>`}
       ${a.kind === "kredit" ? html`<button class="btn small" id="ac-loan">Tilgungsplan</button>` : html`<a class="btn small" href="#/umsaetze?account=${a.id}" data-close>Buchungen ansehen</a>`}</div>
       ${a.drift_cents ? html`<div class="alert warning" style="margin:10px 0"><div><strong>Kontostand passt nicht zu den Buchungen</strong>
         <p class="small">Die Bank zeigt seit ${dShort(a.drift_since)} ${money(Math.abs(a.drift_cents))} ${a.drift_cents > 0 ? "mehr" : "weniger"}, als die abgerufenen Buchungen erklären. Vermutlich fehlt eine Buchung oder ist doppelt. Der angezeigte Kontostand stammt von der Bank und stimmt; betroffen sind Auswertung und Budgets.</p>
@@ -399,6 +400,7 @@ export function accountSheet(a) {
   };
   if ($("#ac-bal", sh.el)) $("#ac-bal", sh.el).onclick = () => { sh.close(); balanceSheet(a); };
   if ($("#ac-loan", sh.el)) $("#ac-loan", sh.el).onclick = () => { sh.close(); loanSheet(a); };
+  if ($("#ac-hold", sh.el)) $("#ac-hold", sh.el).onclick = () => { sh.close(); holdingsSheet(a); };
   if ($("#ac-drift", sh.el)) $("#ac-drift", sh.el).onclick = async () => {
     await api(`accounts/${a.id}/balance-check/reset`, { method: "POST" }); sh.close(); toast("Hinweis ausgeblendet"); rerender();
   };
@@ -489,4 +491,99 @@ export function balanceSheet(a) {
     await api(`accounts/${a.id}/balance`, { method: "POST", body: { balance_cents: cents, date: $("#bal-date", sh.el).value } });
     sh.close(); toast(`${word} gespeichert`); rerender();
   };
+}
+
+/* ------------------------------------------------------------------ Depot-Positionen */
+const QTY = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 8 });
+const PRICE = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+const parseQty = (text) => {
+  const t = String(text || "").trim().replace(/\./g, "").replace(",", ".");
+  const n = Number(t);
+  return t && Number.isFinite(n) && n > 0 ? n : null;
+};
+
+export async function holdingsSheet(a) {
+  const sh = openSheet(html`${sheetHead(`Positionen ${a.name}`)}<div class="progress"><div class="spinner"></div><span>Lade …</span></div>`.s);
+  let data;
+  try { data = await api(`accounts/${a.id}/holdings`); } catch (e) { sh.set(html`${sheetHead(`Positionen ${a.name}`)}<p>${e.message}</p>`.s); return; }
+  const manual = data.items.some((i) => i.source === "hand");
+  sh.set(html`${sheetHead(`Positionen ${a.name}`)}
+    <div class="big-amount">${money(data.total_cents)}</div>
+    ${data.gain_cents !== null ? html`<p class="small ${data.gain_cents < 0 ? "" : "pos"}" style="margin-top:-6px">${money(data.gain_cents, { plus: true })} gegenüber Einstand ${money(data.cost_cents)}</p>` : ""}
+    ${data.items.length ? html`<ul class="list">${data.items.map((i) => html`<li class="row ${i.source === "hand" ? "" : "static"}" data-hid="${i.id}">
+        <span class="title">${i.name}</span><span class="sub">${QTY.format(i.quantity)} ${i.kind === "krypto" ? "" : "Stück"}${i.price ? ` × ${PRICE.format(i.price)} €` : ""}${i.price_date ? ` · ${dShort(i.price_date)}` : ""}${i.source === "bank" ? " · von der Bank" : ""}${i.error ? ` · ${i.error}` : ""}</span>
+        <span class="amount">${i.value_cents === null ? "–" : money(i.value_cents)}${i.gain_cents !== null ? html`<small>${money(i.gain_cents, { plus: true })}</small>` : ""}</span></li>`)}</ul>`
+      : html`<p class="small muted">Noch keine Positionen. Bei einem Depot mit FinTS-Abruf kommen sie mit dem nächsten Bankabruf. Sonst trag sie hier ein: Wertpapier oder Kryptowährung suchen, Stückzahl angeben. Den Kurs holt Kassensturz dann alle paar Stunden aus dem Netz (Yahoo Finance, CoinGecko); dabei gehen nur die Kürzel hinaus, keine Stückzahlen oder Beträge.</p>`}
+    ${data.prices_at ? html`<p class="small muted">Kurse zuletzt geholt: ${dShort(data.prices_at.slice(0, 10))}, ${data.prices_at.slice(11, 16)} Uhr</p>` : ""}
+    <div class="actions"><button class="btn primary" id="ho-add">Position hinzufügen</button>
+      ${manual ? html`<button class="btn" id="ho-prices">Kurse jetzt holen</button>` : ""}</div>`.s);
+  $("#ho-add", sh.el).onclick = () => { sh.close(); holdingSheet(a, null); };
+  if ($("#ho-prices", sh.el)) $("#ho-prices", sh.el).onclick = async () => {
+    const r = await api("holdings/prices", { method: "POST" });
+    toast(r.failed ? `${r.updated} Kurse geholt, ${r.failed} nicht` : `${r.updated} Kurse geholt`);
+    sh.close(); holdingsSheet(a); rerender();
+  };
+  on(sh.el, "[data-hid]", "click", (_e, row) => {
+    const item = data.items.find((i) => i.id === Number(row.dataset.hid));
+    if (item && item.source === "hand") { sh.close(); holdingSheet(a, item); }
+  });
+}
+
+function holdingSheet(a, item) {
+  const isNew = !item;
+  let picked = null;
+  const sh = openSheet(html`${sheetHead(isNew ? "Position hinzufügen" : item.name)}
+    ${isNew ? html`<div class="field-row">
+        <label class="field"><span>Art</span><select id="ho-kind"><option value="wertpapier">Aktie, ETF, Fonds</option><option value="krypto">Kryptowährung</option></select></label>
+        <label class="field"><span>Suche</span><input class="input" id="ho-q" placeholder="ISIN, WKN oder Name" autofocus></label>
+      </div>
+      <div class="actions" style="margin-top:0"><button class="btn small" id="ho-search">Suchen</button></div>
+      <ul class="list" id="ho-hits"></ul>
+      <p class="small" id="ho-picked"></p>` : html`<p class="small muted">${item.isin || item.symbol}</p>`}
+    <div class="field-row">
+      <label class="field"><span>Stückzahl</span><input class="input" id="ho-qty" inputmode="decimal" value="${isNew ? "" : QTY.format(item.quantity).replace(/\./g, "")}"></label>
+      <label class="field"><span>Einstand gesamt (optional)</span><input class="input" id="ho-cost" inputmode="decimal" value="${isNew ? "" : toInput(item.cost_cents)}" placeholder="z. B. 2.500,00"></label>
+    </div>
+    <p class="small muted" style="margin-top:-6px">Mit dem Einstand zeigt Kassensturz Gewinn oder Verlust der Position.</p>
+    <div class="actions"><button class="btn primary" id="ho-save">${isNew ? "Hinzufügen" : "Speichern"}</button>
+      ${!isNew ? html`<button class="btn danger" id="ho-del">Position löschen</button>` : ""}</div>`.s);
+  const search = async () => {
+    const q = $("#ho-q", sh.el).value.trim();
+    if (q.length < 2) { fieldError($("#ho-q", sh.el), "Mindestens zwei Zeichen"); return; }
+    $("#ho-hits", sh.el).innerHTML = html`<li class="row static"><span class="title">Suche …</span></li>`.s;
+    try {
+      const r = await api(`holdings/search?kind=${$("#ho-kind", sh.el).value}&q=${encodeURIComponent(q)}`);
+      $("#ho-hits", sh.el).innerHTML = r.items.length ? r.items.map((h, n) => html`<li class="row" data-n="${n}"><span class="title">${h.name}</span><span class="sub">${h.code}${h.exchange ? ` · ${h.exchange}` : ""}</span></li>`.s).join("")
+        : html`<li class="row static"><span class="title">Nichts gefunden</span></li>`.s;
+      on($("#ho-hits", sh.el), "[data-n]", "click", (_e, row) => {
+        picked = r.items[Number(row.dataset.n)];
+        $("#ho-hits", sh.el).innerHTML = "";
+        $("#ho-picked", sh.el).textContent = `Gewählt: ${picked.name} (${picked.code}${picked.exchange ? `, ${picked.exchange}` : ""})`;
+        $("#ho-qty", sh.el).focus();
+      });
+    } catch (e) { $("#ho-hits", sh.el).innerHTML = ""; toast(e.message, { error: true }); }
+  };
+  if (isNew) {
+    $("#ho-search", sh.el).onclick = search;
+    $("#ho-q", sh.el).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); search(); } };
+    $("#ho-kind", sh.el).onchange = () => { picked = null; $("#ho-picked", sh.el).textContent = ""; $("#ho-hits", sh.el).innerHTML = ""; };
+  }
+  $("#ho-save", sh.el).onclick = async () => {
+    const quantity = parseQty($("#ho-qty", sh.el).value);
+    if (quantity === null) { fieldError($("#ho-qty", sh.el), "Bitte eine Stückzahl größer als 0"); return; }
+    const costText = $("#ho-cost", sh.el).value.trim();
+    const cost_cents = costText ? Math.abs(parseMoney(costText) || 0) || null : null;
+    try {
+      if (isNew) {
+        if (!picked) { fieldError($("#ho-q", sh.el), "Bitte erst suchen und einen Treffer wählen"); return; }
+        await api(`accounts/${a.id}/holdings`, { method: "POST", body: { kind: $("#ho-kind", sh.el).value, symbol: picked.symbol, isin: picked.isin, name: picked.name, quantity, cost_cents } });
+      } else {
+        await api(`holdings/${item.id}`, { method: "PATCH", body: { quantity, cost_cents } });
+      }
+      sh.close(); toast("Position gespeichert"); rerender(); holdingsSheet(a);
+    } catch (e) { toast(e.message, { error: true }); }
+  };
+  if ($("#ho-del", sh.el)) confirmButton($("#ho-del", sh.el), "Wirklich löschen?", async () => {
+    await api(`holdings/${item.id}`, { method: "DELETE" }); sh.close(); toast("Position gelöscht"); rerender(); holdingsSheet(a);
+  });
 }

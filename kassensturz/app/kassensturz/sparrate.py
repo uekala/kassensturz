@@ -88,7 +88,9 @@ def apply(db: Database, today: date | None = None) -> int:
     marks = ",".join("?" * len(KINDS))
     due = db.query(
         f"SELECT id FROM accounts WHERE kind IN ({marks}) "
-        "AND archived = 0 AND saving_cents > 0 AND saving_next IS NOT NULL AND saving_next <= ?", (*KINDS, today.isoformat()))
+        "AND archived = 0 AND saving_cents > 0 AND saving_next IS NOT NULL AND saving_next <= ? "
+        # Ein Depot mit Positionen bekommt seinen Wert aus Stückzahl und Kurs, nicht aus der Sparrate.
+        "AND id NOT IN (SELECT account_id FROM holdings)", (*KINDS, today.isoformat()))
     added = 0
     for found in due:
         # Sperrt zuerst und liest dann neu, damit zwei Läufe dieselbe Einzahlung nicht doppelt aufschreiben.
