@@ -113,7 +113,8 @@ Sparkassen, Volks- und Raiffeisenbanken, ING, DKB, comdirect und viele weitere b
 
 **Produkt-ID:** Seit 2019 akzeptieren Banken nur registrierte Programme. Die Registrierung bei der Deutschen Kreditwirtschaft
 ist kostenlos (Formular auf [fints.org](https://www.fints.org/de/hersteller/produktregistrierung)); die Zuteilung kann bis zu
-zwei Wochen dauern. Die erhaltene ID trägst du in der Konfiguration der App unter `fints_product_id` ein.
+zwei Wochen dauern. Die erhaltene ID trägst du in der Konfiguration der App unter `fints_product_id` ein. Ohne Home Assistant
+(Docker, Unraid) setzt du sie als Umgebungsvariable `KASSENSTURZ_FINTS_PRODUCT_ID`; sie hat Vorrang vor `options.json`.
 
 **Bankzugang anlegen:** Unter *Konten → Bank verbinden → FinTS*. Du brauchst die Bankleitzahl (Stelle 5 bis 12 deiner IBAN),
 deinen Anmeldenamen aus dem Online-Banking und die FinTS-Serveradresse deiner Bank. Für ING, DKB, comdirect und die

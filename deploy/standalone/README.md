@@ -92,6 +92,17 @@ Was dann gilt:
 - Der Zahlungskalender für Home Assistant ist über den Proxy nicht abrufbar. Läuft Home Assistant auf einem
   anderen Rechner, entfällt er in dieser Variante.
 
+### FinTS-Produkt-ID
+
+Für den Bankabruf per FinTS braucht jede Installation eine eigene, kostenlos registrierte Produkt-ID der Deutschen
+Kreditwirtschaft ([fints.org](https://www.fints.org/de/hersteller/produktregistrierung)). In `.env` eintragen:
+
+```
+KASSENSTURZ_FINTS_PRODUCT_ID=deine-produkt-id
+```
+
+Die Variable hat Vorrang vor `fints_product_id` in `data/options.json`.
+
 ### Home Assistant anbinden
 
 Sensoren, Benachrichtigungen und Events gehen an Home Assistant, wenn beide Werte in `.env` gesetzt sind:
