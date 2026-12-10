@@ -168,10 +168,13 @@ void main() {
       tester,
       Scaffold(body: ServerAccountsPage(controller: controller)),
     );
-    // Keine zweite Karte über den Gruppen, deren Zahl sich mit der Gruppe beißt.
-    expect(find.text('Kredite'), findsNothing);
-    expect(find.text('Kredite  3', findRichText: true), findsOneWidget);
+    // Nur die Kachel der Gruppe, keine zweite Karte, deren Zahl sich mit der
+    // Gruppe beißt; der Tilgungsplan steht hinter der Kachel.
+    expect(find.text('Kredite'), findsOneWidget);
+    expect(find.text('3 Konten'), findsOneWidget);
     expect(find.textContaining('2 Kredite ·'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('kontengruppe-kredite')));
+    await tester.pumpAndSettle();
     expect(
       find.text('Restschuld, Rate und Laufzeit der 2 Kredite'),
       findsOneWidget,

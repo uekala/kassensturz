@@ -201,14 +201,18 @@ void main() {
     );
 
     expect(find.text('Vermögen'), findsOneWidget);
-    expect(find.textContaining('nur für dich'), findsOneWidget);
-    expect(find.textContaining('gemeinsam'), findsWidgets);
 
     // Ein Konto mit Bankanbindung hat nichts zu öffnen.
+    await _openGroup(tester, 'alltag');
+    expect(find.textContaining('gemeinsam'), findsWidgets);
     await tester.tap(find.text('Erfundenes Giro'));
     await tester.pumpAndSettle();
     expect(find.text('Wert eintragen'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
+    await _openGroup(tester, 'depots');
+    expect(find.textContaining('nur für dich'), findsOneWidget);
     await tester.tap(find.text('Erfundenes Depot'));
     await tester.pumpAndSettle();
     expect(find.text('Wert eintragen'), findsOneWidget);
@@ -264,7 +268,7 @@ void main() {
     expect(find.text('Du schuldest Ben'), findsOneWidget);
   });
 
-  testWidgets('accounts stand under their group with its sum and fold away', (
+  testWidgets('each group is a tile with its sum and opens its accounts', (
     tester,
   ) async {
     final controller = (await tester.runAsync(() => _controller(_server())))!;
@@ -277,29 +281,24 @@ void main() {
       ),
     );
 
-    expect(find.text('Alltag  1', findRichText: true), findsOneWidget);
-    expect(find.text('Depots  1', findRichText: true), findsOneWidget);
-    expect(find.text('Rücklagen  1', findRichText: true), findsNothing);
+    // Die Kacheln stehen statt der Konten auf der Seite.
+    expect(find.byKey(const ValueKey('kontengruppe-alltag')), findsOneWidget);
+    expect(find.byKey(const ValueKey('kontengruppe-depots')), findsOneWidget);
+    expect(find.text('Rücklagen'), findsNothing);
     expect(find.text('15.000,00 €'), findsWidgets);
-    final alltag = tester.getTopLeft(
-      find.text('Alltag  1', findRichText: true),
-    );
-    final depots = tester.getTopLeft(
-      find.text('Depots  1', findRichText: true),
-    );
-    expect(alltag.dy, lessThan(depots.dy));
+    expect(find.text('Erfundenes Giro'), findsNothing);
     expect(
-      tester.getTopLeft(find.text('Erfundenes Giro')).dy,
-      lessThan(depots.dy),
+      tester.getTopLeft(find.text('Alltag')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text('Depots')).dy),
     );
 
-    await tester.tap(find.text('Depots  1', findRichText: true));
-    await tester.pumpAndSettle();
-    expect(find.text('Erfundenes Depot'), findsNothing);
-    expect(find.text('Erfundenes Giro'), findsOneWidget);
-
-    await tester.tap(find.text('Depots  1', findRichText: true));
-    await tester.pumpAndSettle();
+    await _openGroup(tester, 'depots');
     expect(find.text('Erfundenes Depot'), findsOneWidget);
+    expect(find.text('Erfundenes Giro'), findsNothing);
   });
+}
+
+Future<void> _openGroup(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(ValueKey('kontengruppe-$key')));
+  await tester.pumpAndSettle();
 }
