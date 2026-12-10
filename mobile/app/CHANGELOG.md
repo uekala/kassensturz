@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.74
+
+- Konten: Kredite stehen nur noch an einer Stelle, in der Gruppe *Kredite*. Die eigene Karte darüber mit einer
+  anderen Anzahl entfällt; der Weg zu den Tilgungsplänen steht jetzt oben in der Gruppe. Eine Kreditkarte im Minus
+  zählt weiter zur Gruppe, hat aber keinen Tilgungsplan. Ohne Kredit bleibt die Karte zum Anlegen oben stehen.
+  Läuft mit jeder Kassensturz-Version.
+
 ## 0.3.73
 
 - Depots: Ein Tipp auf ein Depot zeigt seine Positionen mit Stückzahl, Kurs, Wert und Gewinn gegenüber dem Einstand.
