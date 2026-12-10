@@ -21,6 +21,7 @@ from . import (
     categorize,
     inbox,
     options,
+    periods,
     routes_accounts,
     routes_banks,
     routes_categories,
@@ -201,6 +202,8 @@ async def lifespan(_app):
     if moved:
         logging.getLogger("kassensturz").info("Neue Zuordnungsregeln: %d Buchungen neu zugeordnet", moved)
     inbox.ensure_folder()
+    if periods.migrate_to_auto(db):
+        log.info("Monat rechnen nach: jetzt automatisch (Gehaltsmonat, sobald ein Gehalt erkannt ist)")
     if options.load().get("web_pin_reset") and web_lock.reset(db):
         log.warning("PIN der Weboberfläche zurückgesetzt (Option web_pin_reset). Bitte die Option wieder ausschalten.")
     if not os.environ.get("KASSENSTURZ_NO_BACKGROUND"):

@@ -78,6 +78,7 @@ export async function renderSettings(view, _params, seq) {
   ]);
   if (seq !== renderSeq) return;
   const p = s.profile || {};
+  const basisChoice = s.month_basis_choice || s.month_basis || "auto";
   // Handys ohne Person fallen erst auf, wenn es eigene Konten gibt: Dann sehen sie nur noch die gemeinsamen.
   const unassigned = store.accounts.some((a) => a.owner_person_id) ? devices.items.filter((d) => !d.revoked_at && !d.person_id).length : 0;
   view.innerHTML = html`
@@ -98,9 +99,11 @@ export async function renderSettings(view, _params, seq) {
         <label class="check"><input type="checkbox" id="s-reserve" ${s.deduct_reserve ? raw("checked") : ""}><span>Rücklage für viertel-, halb- und jährliche Kosten von „frei verfügbar“ abziehen
           <span class="muted small">Lass das aus, wenn du dafür schon Geld auf einem Tagesgeld- oder Sparkonto zurücklegst.</span></span></label>
         <div class="section-head" style="margin-top:22px"><h2>Monat rechnen nach</h2></div>
-        <label class="check"><input type="radio" name="s-basis" value="calendar" ${s.month_basis !== "salary" ? raw("checked") : ""}><span>Kalendermonat
-          <span class="muted small">Vom 1. bis zum Monatsletzten.</span></span></label>
-        <label class="check"><input type="radio" name="s-basis" value="salary" ${s.month_basis === "salary" ? raw("checked") : ""}><span>Gehaltsmonat
+        <label class="check"><input type="radio" name="s-basis" value="auto" ${basisChoice === "auto" ? raw("checked") : ""}><span>Automatisch
+          <span class="muted small">Gehaltsmonat, sobald Kassensturz einen Gehaltseingang kennt, sonst Kalendermonat. Gerade: ${s.month_basis === "salary" ? "Gehaltsmonat" : "Kalendermonat"}.</span></span></label>
+        <label class="check"><input type="radio" name="s-basis" value="calendar" ${basisChoice === "calendar" ? raw("checked") : ""}><span>Kalendermonat
+          <span class="muted small">Vom 1. bis zum Monatsletzten. Mitten im Monat fehlt dann oft noch das Gehalt.</span></span></label>
+        <label class="check"><input type="radio" name="s-basis" value="salary" ${basisChoice === "salary" ? raw("checked") : ""}><span>Gehaltsmonat
           <span class="muted small">Von Gehaltseingang zu Gehaltseingang. Das Gehalt vom 30. November zählt zum Dezember, die Ausgaben bis zum nächsten Gehalt auch. Gilt für Auswertung, Budgets und Monatsbericht, auch in der App.</span></span></label>
         <div class="actions"><button class="btn primary" id="s-save">Speichern</button></div>
       </section>
@@ -305,7 +308,7 @@ export async function renderSettings(view, _params, seq) {
   $("#s-save").onclick = async () => {
     await api("settings", { method: "PUT", body: { profile: { name: $("#s-name").value, street: $("#s-street").value, city: $("#s-city").value, email: $("#s-email").value },
       buffer_cents: Math.abs(parseMoney($("#s-buffer").value) || 0), deduct_reserve: $("#s-reserve").checked,
-      month_basis: ($('[name="s-basis"]:checked') || {}).value || "calendar" } });
+      month_basis: ($('[name="s-basis"]:checked') || {}).value || "auto" } });
     toast("Gespeichert");
   };
   // Beides ordnet Buchungen neu zu und lässt sich nicht zurückholen: zweimal tippen wie bei jedem anderen Löschen.

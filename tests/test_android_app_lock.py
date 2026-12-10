@@ -49,6 +49,10 @@ def test_prepares_activity_permission_and_themes(tmp_path):
         assert subprocess.run([sys.executable, str(script), str(main)], check=False).returncode == 0
     activity = (main / "kotlin" / "de" / "MainActivity.kt").read_text(encoding="utf-8")
     assert activity.count("FlutterFragmentActivity") == 2 and "FlutterActivity\n" not in activity
+    # Kein Vorschaubild mit Beträgen in der Liste der offenen Apps (ab Android 13), genau einmal eingetragen
+    assert activity.count("setRecentsScreenshotEnabled(false)") == 1
+    assert activity.count("import android.os.Build\n") == 1 and activity.count("import android.os.Bundle\n") == 1
+    assert activity.index("import android.os.Bundle") < activity.index("class MainActivity")
     manifest = (main / "AndroidManifest.xml").read_text(encoding="utf-8")
     assert manifest.count("android.permission.USE_BIOMETRIC") == 1
     for name in ("values", "values-night"):
@@ -61,6 +65,8 @@ def test_unknown_template_fails_loudly(tmp_path):
         tool.fragment_activity("class MainActivity : Activity()")
     with pytest.raises(tool.AppLockSetupError):
         tool.appcompat_themes("<resources></resources>")
+    with pytest.raises(tool.AppLockSetupError):
+        tool.hidden_recents("import x\n\nclass MainActivity : FlutterFragmentActivity() {\n    // eigener Inhalt\n}\n")
     main = _project(tmp_path)
     (main / "kotlin" / "de" / "MainActivity.kt").unlink()
     script = TOOL / "configure-android-app-lock.py"

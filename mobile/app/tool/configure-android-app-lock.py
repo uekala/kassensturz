@@ -8,6 +8,10 @@ needs three things the Flutter template does not bring:
 * the permission ``USE_BIOMETRIC``,
 * an AppCompat theme on the activity.
 
+It also keeps the app out of the screenshots of the recent-apps list
+(Android 13 and newer), so no amounts show up there. Own screenshots
+still work.
+
 The script is idempotent and fails loudly when the template changed in a way
 it does not understand.
 """
@@ -34,6 +38,34 @@ def fragment_activity(code: str) -> str:
     if count != 2:
         raise AppLockSetupError(f"MainActivity.kt hat eine unerwartete Form ({count} Ersetzungen).")
     return code
+
+
+RECENTS_BODY = """ {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Kein Vorschaubild in der Liste der offenen Apps: Dort stünden sonst die Beträge.
+        // Eigene Bildschirmfotos bleiben möglich.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
+    }
+}
+"""
+
+
+def hidden_recents(code: str) -> str:
+    """Return MainActivity.kt that hides the app in the recent-apps screenshots."""
+    if "setRecentsScreenshotEnabled" in code:
+        return code
+    code, count = re.subn(r"class MainActivity\s*:\s*FlutterFragmentActivity\(\)[ \t]*\n?\Z",
+                          "class MainActivity : FlutterFragmentActivity()" + RECENTS_BODY, code.rstrip() + "\n")
+    if count != 1:
+        raise AppLockSetupError("MainActivity.kt hat schon einen eigenen Inhalt; Vorschaubild nicht abgedeckt.")
+    imports = [line for line in ("import android.os.Build", "import android.os.Bundle") if line not in code]
+    opening = re.search(r"^import .*$", code, re.MULTILINE)
+    if opening is None:
+        raise AppLockSetupError("MainActivity.kt hat keine Importe.")
+    return code[: opening.start()] + "".join(line + "\n" for line in imports) + code[opening.start() :]
 
 
 def biometric_permission(manifest: str) -> str:
@@ -64,7 +96,8 @@ def main(argv: list[str]) -> int:
         activities = list(root.rglob("MainActivity.kt"))
         if len(activities) != 1:
             raise AppLockSetupError(f"Erwartet genau eine MainActivity.kt, gefunden: {len(activities)}.")
-        activities[0].write_text(fragment_activity(activities[0].read_text(encoding="utf-8")), encoding="utf-8")
+        activity = fragment_activity(activities[0].read_text(encoding="utf-8"))
+        activities[0].write_text(hidden_recents(activity), encoding="utf-8")
 
         manifest = root / "AndroidManifest.xml"
         if not manifest.is_file():
@@ -79,7 +112,7 @@ def main(argv: list[str]) -> int:
     except AppLockSetupError as error:
         print(f"App-Sperre nicht vorbereitet: {error}", file=sys.stderr)
         return 1
-    print("Android: MainActivity, Berechtigung und Themes für die App-Sperre vorbereitet.")
+    print("Android: MainActivity, Berechtigung und Themes für die App-Sperre vorbereitet, Vorschaubild abgedeckt.")
     return 0
 
 
