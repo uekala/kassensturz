@@ -100,9 +100,9 @@ Girokonten, die Kontoart lässt sich jederzeit ändern.
 Welche Banken Enable Banking anbindet, siehst du in der Bankauswahl. Manche stehen unter dem Land ihres Sitzes, PayPal
 etwa unter Luxemburg. Für Banken, die dort fehlen, bleibt der Datei-Import; für Advanzia siehe unten.
 
-**Klarna:** Der Eintrag „Klarna“ unter Deutschland liefert nur das Klarna-Konto bzw. das Klarna-Guthaben. Wer Klarna
-nur zum Kauf auf Rechnung oder auf Raten nutzt, hat dort kein Zahlungskonto; die Anmeldung mit E-Mail und Postleitzahl klappt
-dann nicht. Diese Käufe kommen per CSV-Import (siehe Tabelle unten).
+**Klarna:** Enable Banking führt Klarna nur unter Schweden. Mit einem deutschen Klarna-Zugang klappt die Anmeldung
+dort nicht (E-Mail und Postleitzahl werden abgelehnt), und auch sonst liefert diese Schnittstelle nur das Klarna-Konto,
+nicht die Käufe auf Rechnung oder Raten. Klarna kommt deshalb per CSV-Import (siehe Tabelle unten).
 
 Der private Schlüssel liegt nur auf dem Gerät und ist von Backups ausgenommen; nach einer
 Wiederherstellung lädst du ihn einfach neu hoch.
