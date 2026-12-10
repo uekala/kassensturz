@@ -1,5 +1,9 @@
 # Änderungen der Mobile-App
 
+## 0.3.76
+
+- VL-Verträge: Ein Tipp auf einen VL-Vertrag zeigt seine Positionen wie beim Depot. Dort legst du den Fonds mit
+  Anteilen an; der Kurs kommt aus dem Netz, die Sparrate kauft jeden Monat Anteile dazu. Braucht Kassensturz 0.3.128.
 ## 0.3.75
 
 - Große Kacheln statt langer Listen. Konten: eine Kachel je Gruppe (Alltag, Rücklagen, Depots, Immobilien,
