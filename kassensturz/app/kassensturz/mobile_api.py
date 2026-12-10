@@ -141,6 +141,18 @@ CAPABILITIES = (
     "incomes",
     # Ähnliche Empfänger zusammengefasst; Schreibweisen ansehen, trennen und wieder zusammenfassen
     "payee.group",
+    # Einstellungen wie im Web: Angaben für Kündigungen, Puffer, Monatsart, Ähnlichkeit (GET/PUT /api/v1/settings)
+    "settings",
+    # Personen des Haushalts anlegen, ändern, entfernen und ihre Budgets (/api/v1/persons)
+    "persons",
+    # Zahlungskalender ein- und ausschalten, Adresse erneuern (/api/v1/calendar)
+    "calendar",
+    # Gekoppelte Geräte ansehen und andere abmelden (/api/v1/devices)
+    "devices",
+    # Alle sichtbaren Buchungen als CSV (/api/v1/export.csv)
+    "export",
+    # Sicherung prüfen und Wiederherstellung proben (/api/v1/health/...)
+    "health.check",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",

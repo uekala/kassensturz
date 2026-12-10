@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.3.144
+
+- App wie Web, Schritt 1: Was bisher nur in den Einstellungen der Weboberfläche ging, geht jetzt auch in der App
+  unter „Mehr → Verwaltung“: Angaben für Kündigungen, Sicherheitspuffer, Rücklage und „Monat rechnen nach“
+  (`/api/v1/settings`), Personen des Haushalts anlegen, ändern, entfernen und ihre eigenen Budgets
+  (`/api/v1/persons`), ähnliche Empfänger mit Schwelle, Gruppen, Trennen und Wieder-Zusammenfassen
+  (`/api/v1/payees/groups`), Zahlungskalender (`/api/v1/calendar`), gekoppelte Geräte ansehen und andere abmelden
+  (`/api/v1/devices`), alle sichtbaren Buchungen als CSV (`/api/v1/export.csv`), Zustand, Sicherung prüfen und
+  Wiederherstellung proben (`/api/v1/health/...`). Eingetragene Ausgleichszahlungen lassen sich im Haushalt wieder
+  entfernen. Neue Fähigkeiten `settings`, `persons`, `calendar`, `devices`, `export`, `health.check`; ein Kinderhandy
+  bekommt keine davon.
+- Bewusst nur im Web: Bank-PIN und Bankzugänge, PIN-Sperre und Privatmodus des Webs, ein neues Handy koppeln und einer
+  Person zuordnen, die komplette Sicherung und die Datenbank herunterladen, Beispieldaten.
+- App 0.3.91: Verwaltung mit Kacheln für diese Bereiche.
+
 ## 0.3.143
 
 - Alltagsausgaben je Kategorie: Für jede Kategorie zählt der mittlere Monat (Median) der letzten sechs vollen Monate

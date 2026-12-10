@@ -46,6 +46,7 @@ from .mobile_security import (
     request_rate_limit_key,
     socket_peer,
 )
+from .mobile_settings import router as mobile_settings_router
 from .web import _err
 
 log = logging.getLogger("kassensturz")
@@ -239,6 +240,7 @@ class _Static(StaticFiles):
 
 app.mount("/static", _Static(directory=STATIC), name="static")
 app.include_router(mobile_api_router)
+app.include_router(mobile_settings_router)
 
 
 
