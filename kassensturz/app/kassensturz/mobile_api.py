@@ -99,6 +99,8 @@ CAPABILITIES = (
     "accounts.overdraft",
     # Prognose je Girokonto mit Bestandteilen (GET /api/v1/accounts/{id}/forecast)
     "accounts.forecast",
+    # Regelmäßige Umbuchungen anlegen, bestätigen, ausschließen (GET/POST /api/v1/transfers)
+    "transfers",
     # Änderungsprotokoll lesen
     "changes",
     # Umsätze und Auswertung nach „Ich“ und „Gemeinsam“ trennen
@@ -2014,6 +2016,91 @@ def account_forecast(account_id: str, request: Request):
     if result is None:
         return _not_found("Girokonto")
     return result
+
+
+def _transfer_answer(device, call, *args):
+    from . import transfers
+
+    try:
+        result = call(get_db(), _view(device), *args)
+    except transfers.TransferError as error:
+        return _error(error.status, "not_found" if error.status == 404 else "invalid_request", error.message)
+    services.schedule_refresh()
+    return {"item": result, **transfers.overview(_view(device))}
+
+
+@router.get("/api/v1/transfers")
+def transfer_overview(request: Request):
+    """Regelmäßige Umbuchungen zwischen eigenen Konten: von Hand angelegte und erkannte, mit ihrem Stand."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    from . import transfers
+
+    return transfers.overview(_view(device))
+
+
+@router.post("/api/v1/transfers")
+async def create_transfer(request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    from . import transfers
+
+    answer = _transfer_answer(device, transfers.create, payload)
+    if isinstance(answer, dict):
+        audit.note(transfers.describe(answer["item"]))
+    return answer
+
+
+@router.post("/api/v1/transfers/exclude")
+async def exclude_transfer(request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    from . import transfers
+
+    answer = _transfer_answer(device, transfers.exclude, payload)
+    if isinstance(answer, dict):
+        item = answer["item"]
+        audit.note(f"Umbuchung {item['source']} an {item['target']} zählt nicht mehr in der Prognose")
+    return answer
+
+
+@router.patch("/api/v1/transfers/{rule_id}")
+async def update_transfer(rule_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(rule_id)
+    payload = await _json_object(request)
+    if parsed is None or payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    from . import transfers
+
+    answer = _transfer_answer(device, transfers.update, parsed, payload)
+    if isinstance(answer, dict):
+        audit.note(transfers.describe(answer["item"]))
+    return answer
+
+
+@router.delete("/api/v1/transfers/{rule_id}")
+def delete_transfer(rule_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(rule_id)
+    if parsed is None:
+        return _not_found("Umbuchung")
+    from . import transfers
+
+    return _transfer_answer(device, transfers.delete, parsed)
 
 
 @router.put("/api/v1/accounts/{account_id}/loan/payee")
