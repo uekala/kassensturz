@@ -43,8 +43,13 @@ class _ContractsViewState extends State<ContractsView> {
       animation: widget.controller,
       builder: (context, _) {
         final controller = widget.controller;
+        // Einkommen stehen im eigenen Bereich, sobald der Server sie dort führt.
         final contracts = controller.contracts
-            .where((contract) => contract.running)
+            .where(
+              (contract) =>
+                  contract.running &&
+                  !(controller.canEditIncomes && contract.isIncome),
+            )
             .toList();
         final monthly = contracts
             .where((contract) => contract.kind == 'expense')

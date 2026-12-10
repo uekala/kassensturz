@@ -407,6 +407,20 @@ Auf der Übersicht trägst du einen Betrag ein. Kassensturz rechnet, als würdes
 
 Die Antwort ist eine Rechnung aus deinen bisherigen Zahlen, keine Beratung.
 
+## Mehrere Einkommen
+
+Jeder regelmäßige Eingang ist ein eigenes Einkommen: zwei Arbeitgeber, ein Nebenjob, eine Rente. Kassensturz erkennt
+sie pro Absender. Ein Eingang in der Kategorie Gehalt ist schon nach zwei Monaten erkannt und darf schwanken (Stunden,
+Zulagen); erwartet wird dann die Mitte der letzten drei Eingänge.
+
+In der App stehen alle unter *Planung → Einkommen*. Dort trägst du auch einen Eingang selbst ein, den Kassensturz
+noch nicht kennt, etwa einen neuen Arbeitgeber. Mit dem Absender, wie er in der Buchung steht, findet Kassensturz die
+Eingänge danach selbst; eine schon erkannte Reihe derselben Buchungen zählt dann nicht mehr doppelt.
+
+Einer davon ist das **Hauptgehalt**, ohne Wahl der größte Eingang ab 200 €. Nach ihm richten sich „frei bis zum
+nächsten Gehalt“ und „Kann ich mir das leisten?“. Die anderen Eingänge beenden diesen Zeitraum nicht, sondern zählen
+darin als feste Einnahme mit. Ein anderes Hauptgehalt wählst du in der App, wenn du auf den Eingang tippst.
+
 ## Kalendermonat oder Gehaltsmonat
 
 Unter *Einstellungen → Monat rechnen nach* wählst du, wie ein Monat in Auswertung, Budgets, Monatsabschluss und
