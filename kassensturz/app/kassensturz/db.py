@@ -275,6 +275,23 @@ CREATE TABLE IF NOT EXISTS holdings(
 );
 CREATE INDEX IF NOT EXISTS holdings_account ON holdings(account_id);
 
+-- Wertpapierbewegungen aus einem Transaktionsexport (Trade Republic), eine je Kauf, Verkauf oder Sparplan.
+-- Die Positionen des Depots (holdings, source 'datei') sind ihre Summe je Wertpapier; source_id ist die
+-- Transaktions-ID aus dem Export, damit überlappende Exporte nichts doppelt zählen.
+CREATE TABLE IF NOT EXISTS depot_trades(
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL,
+  source_id TEXT NOT NULL,
+  on_date TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'wertpapier',
+  symbol TEXT NOT NULL,
+  name TEXT,
+  shares REAL NOT NULL,
+  cost_cents INTEGER,
+  created TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS depot_trades_key ON depot_trades(account_id, source_id);
+
 -- Selbsttest: Passt die Änderung des Bankstands zu den neu abgerufenen Buchungen?
 CREATE TABLE IF NOT EXISTS balance_checks(
   id INTEGER PRIMARY KEY,
@@ -520,7 +537,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {
@@ -540,6 +557,7 @@ _SCOPED_VIEWS = {
                 "(SELECT id FROM main.transactions WHERE account_id IN ({accounts}))",
     "valuations": "SELECT * FROM main.valuations WHERE account_id IN ({accounts})",
     "holdings": "SELECT * FROM main.holdings WHERE account_id IN ({accounts})",
+    "depot_trades": "SELECT * FROM main.depot_trades WHERE account_id IN ({accounts})",
     "balance_checks": "SELECT * FROM main.balance_checks WHERE account_id IN ({accounts})",
     "expected_incomes": "SELECT * FROM main.expected_incomes WHERE account_id IN ({accounts})",
     "planned_expenses": "SELECT * FROM main.planned_expenses WHERE account_id IN ({accounts})",
