@@ -130,6 +130,81 @@ class _PayeePageState extends State<PayeePage> {
     if (saved == true) _load();
   }
 
+  Future<void> _separate(String name, {required bool separate}) async {
+    final error = await widget.controller.separatePayee(
+      name,
+      separate: separate,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ?? (separate ? 'Getrennt.' : 'Wieder zusammengefasst.'),
+        ),
+      ),
+    );
+    if (error == null) _load();
+  }
+
+  /// Welche Schreibweisen hier als ein Empfänger zählen, je mit „Trennen“.
+  /// Ein getrennter Empfänger lässt sich wieder zusammenfassen.
+  List<Widget> _grouping(Map<String, dynamic> data, TextTheme textTheme) {
+    if (!widget.controller.canGroupPayees) return const [];
+    final variants = _maps(data['variants']);
+    if (data['separated'] == true) {
+      return [
+        const SizedBox(height: 26),
+        const SectionTitle('Ähnliche Namen'),
+        const SizedBox(height: 6),
+        Text(
+          'Dieser Empfänger steht für sich und wird nicht mit ähnlichen '
+          'Namen zusammengefasst.',
+          style: textTheme.bodySmall,
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => _separate(
+              data['name']?.toString() ?? widget.name,
+              separate: false,
+            ),
+            child: const Text('Wieder zusammenfassen'),
+          ),
+        ),
+      ];
+    }
+    if (variants.length < 2) return const [];
+    return [
+      const SizedBox(height: 26),
+      const SectionTitle('Zusammengefasst'),
+      const SizedBox(height: 6),
+      Text(
+        'Diese Schreibweisen zählen als ein Empfänger. Gehört eine nicht '
+        'dazu, trenne sie.',
+        style: textTheme.bodySmall,
+      ),
+      const SizedBox(height: 6),
+      for (final variant in variants)
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${variant['name']} (${_int(variant['count'])})',
+                style: textTheme.bodyMedium,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  _separate(variant['name']?.toString() ?? '', separate: true),
+              child: const Text('Trennen'),
+            ),
+          ],
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
@@ -210,6 +285,7 @@ class _PayeePageState extends State<PayeePage> {
                   style: textTheme.bodySmall,
                 ),
               ],
+              ..._grouping(data, textTheme),
             ],
           ],
         ),
