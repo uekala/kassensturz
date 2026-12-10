@@ -67,7 +67,7 @@ export function bindCalendar(box) {
 const GROUPS = ["du", "verbindungen", "kategorien", "steuer", "daten"];
 
 export async function renderSettings(view, _params, seq) {
-  const [s, rules, learned, devices, sharing, changes, cal] = await Promise.all([
+  const [s, rules, learned, devices, sharing, changes, cal, pg] = await Promise.all([
     api("settings"),
     api("rules"),
     api("learned"),
@@ -75,6 +75,7 @@ export async function renderSettings(view, _params, seq) {
     api("household/sharing"),
     api("changes?limit=6"),
     api("calendar"),
+    api("payees/groups").catch(() => ({ similarity: 90, groups: [], group_count: 0, separate: [] })),
   ]);
   if (seq !== renderSeq) return;
   const p = s.profile || {};
@@ -174,6 +175,19 @@ export async function renderSettings(view, _params, seq) {
           <span class="sub">${l.category_name || "–"}${l.sign === "in" ? ", Eingänge" : ""}</span>
           <span class="amount"><button class="btn small" data-ldel="${l.id}">Vergessen</button></span></li>`)}</ul>`
           : html`<p class="small muted">Noch nichts gelernt. Ändere bei einer Buchung die Kategorie, dann merkt sich Kassensturz den Empfänger und ordnet ähnliche Buchungen genauso zu.</p>`}
+      </section>
+      <section class="section">
+        <div class="section-head"><h2>Ähnliche Empfänger</h2></div>
+        <p class="small muted">Sehr ähnliche Namen zählen als ein Empfänger, etwa „REWE Markt GmbH 1234“ und „REWE MARKT GMBH Duisburg“. Das gilt für die Empfänger-Seite in der App, „An wen am meisten“ und die Auswertung. Verträge, Einkommen und Gelerntes bleiben beim genauen Namen. Namen wie „Stadt …“, „Sparkasse …“ oder PayPal werden nie über das erste Wort zusammengefasst.</p>
+        <label class="field"><span>Zusammenfassen ab</span><select class="input" id="pg-sim">
+          ${[[0, "Aus, jeder Name für sich"], [85, "85 % ähnlich"], [90, "90 % ähnlich (Standard)"], [95, "95 % ähnlich"], [100, "Nur gleiche Namen mit anderem Zusatz"]].map(([v, l]) => html`<option value="${v}" ${pg.similarity === v ? raw("selected") : ""}>${l}</option>`)}
+        </select></label>
+        ${pg.groups.length ? html`<ul class="list">${pg.groups.slice(0, 40).map((g) => html`<li class="row static"><span class="title">${g.name}</span>
+          <span class="sub">${g.variants.map((v, i) => html`${i ? " · " : ""}${v.name} (${v.count}) <button class="link-btn" data-pg-split="${v.name}">trennen</button>`)}</span></li>`)}</ul>
+          ${pg.group_count > 40 ? html`<p class="small muted">Die ersten 40 von ${pg.group_count} Gruppen.</p>` : ""}`
+          : html`<p class="small muted">Gerade ist nichts zusammengefasst.</p>`}
+        ${pg.separate.length ? html`<h3 class="sheet-sub">Getrennt</h3><ul class="list">${pg.separate.map((g) => html`<li class="row static"><span class="title">${g.name}</span>
+          <span class="amount"><button class="btn small" data-pg-join="${g.name}">Wieder zusammenfassen</button></span></li>`)}</ul>` : ""}
       </section>
       <section class="section">
         <div class="section-head"><h2>Kategorien</h2><button class="link-btn" id="k-add">Unterkategorie hinzufügen</button></div>
@@ -314,6 +328,16 @@ export async function renderSettings(view, _params, seq) {
   // Beides ordnet Buchungen neu zu und lässt sich nicht zurückholen: zweimal tippen wie bei jedem anderen Löschen.
   $$("[data-rdel]", view).forEach((button) => confirmButton(button, "Wirklich entfernen?", async () => { const r = await api(`rules/${button.dataset.rdel}`, { method: "DELETE" }); toast(`Regel entfernt, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); }));
   $$("[data-ldel]", view).forEach((button) => confirmButton(button, "Wirklich vergessen?", async () => { const r = await api(`learned/${button.dataset.ldel}`, { method: "DELETE" }); toast(`Vergessen, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); }));
+  $("#pg-sim").onchange = async (e) => {
+    try { await api("settings", { method: "PUT", body: { payee_similarity: Number(e.target.value) } }); toast("Gespeichert"); } catch (err) { toast(err.message, { error: true }); }
+    rerender();
+  };
+  const separate = async (name, value) => {
+    try { await api("payees/separate", { method: "POST", body: { name, separate: value } }); toast(value ? "Getrennt" : "Wieder zusammengefasst"); } catch (err) { toast(err.message, { error: true }); }
+    rerender();
+  };
+  on(view, "[data-pg-split]", "click", (_e, el) => separate(el.dataset.pgSplit, true));
+  on(view, "[data-pg-join]", "click", (_e, el) => separate(el.dataset.pgJoin, false));
   $("#r-add").onclick = () => ruleSheet();
   $("#k-add").onclick = () => categorySheet();
   $("#d-recat").onclick = async () => { const r = await api("recategorize", { method: "POST" }); toast(`${r.recategorized} Buchungen neu zugeordnet`); };
