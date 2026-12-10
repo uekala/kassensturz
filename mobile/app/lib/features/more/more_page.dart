@@ -7,6 +7,7 @@ import '../../core/networking/mobile_pairing_payload.dart';
 import '../../core/privacy.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/update/update_check.dart';
+import 'admin_page.dart';
 import 'categories_page.dart';
 import 'pairing_scanner_page.dart';
 
@@ -399,6 +400,18 @@ class _MorePageState extends State<MorePage> {
                         MaterialPageRoute(
                           builder: (_) =>
                               CategoriesPage(controller: widget.controller),
+                        ),
+                      ),
+                    ),
+                  if (widget.controller.canAdminister)
+                    KlarTile(
+                      icon: Icons.tune_rounded,
+                      title: 'Verwaltung',
+                      subtitle: 'Personen, Kalender, Geräte, Daten',
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              AdminPage(controller: widget.controller),
                         ),
                       ),
                     ),

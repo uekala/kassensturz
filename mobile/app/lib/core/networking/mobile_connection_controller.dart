@@ -74,6 +74,12 @@ class MobileConnectionController extends ChangeNotifier {
   static const splitCapability = 'transactions.split';
   static const driftCapability = 'accounts.drift';
   static const holdingsCapability = 'holdings';
+  static const settingsCapability = 'settings';
+  static const personsCapability = 'persons';
+  static const calendarCapability = 'calendar';
+  static const devicesCapability = 'devices';
+  static const exportCapability = 'export';
+  static const healthCheckCapability = 'health.check';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -1377,6 +1383,62 @@ class MobileConnectionController extends ChangeNotifier {
     await _clearLocalSessionIfExpired(error);
     _notifyIfMounted();
     return describeMobileError(error);
+  }
+
+  bool get canEditSettings =>
+      _capabilities.contains(settingsCapability) && !isReadOnly;
+  bool get canManagePersons =>
+      _capabilities.contains(personsCapability) && !isReadOnly;
+  bool get canManageCalendar =>
+      _capabilities.contains(calendarCapability) && !isReadOnly;
+  bool get canManageDevices =>
+      _capabilities.contains(devicesCapability) && !isReadOnly;
+  bool get canExport => _capabilities.contains(exportCapability) && !isReadOnly;
+  bool get canCheckBackups =>
+      _capabilities.contains(healthCheckCapability) && !isReadOnly;
+
+  /// Ob es in der App eine Verwaltung wie im Web gibt.
+  bool get canAdminister =>
+      canEditSettings ||
+      canManagePersons ||
+      canManageCalendar ||
+      canManageDevices ||
+      canExport ||
+      canCheckBackups;
+
+  /// Ein Aufruf an den Server für Seiten ohne eigene Methode: Antwort oder Meldung.
+  /// Schreibt er etwas ([reload]), lädt die App danach die Zahlen neu.
+  Future<({Map<String, dynamic>? data, String? error})> request(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, dynamic>? body,
+    bool reload = false,
+  }) async {
+    if (_session == null) {
+      return (
+        data: null,
+        error: describeMobileError(const MobileSessionExpiredException()),
+      );
+    }
+    try {
+      final data = method == 'GET'
+          ? await _read(() => _apiClient.call(method, path, query: query))
+          : await _apiClient.call(method, path, query: query, body: body);
+      if (reload) await loadFinancialData();
+      return (data: data, error: null);
+    } catch (error) {
+      return (data: null, error: await _describeFailure(error));
+    }
+  }
+
+  /// Die Buchungen als CSV-Datei, wie im Web unter „Daten“.
+  Future<({Uint8List? bytes, String? error})> exportCsv() async {
+    try {
+      return (bytes: await _apiClient.exportCsv(), error: null);
+    } catch (error) {
+      return (bytes: null, error: await _describeFailure(error));
+    }
   }
 
   /// Setzt das Monatsbudget einer Kategorie oder entfernt es mit null. Gibt bei Erfolg
