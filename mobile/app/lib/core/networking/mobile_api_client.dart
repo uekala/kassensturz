@@ -641,6 +641,28 @@ class MobileApiClient {
     );
   }
 
+  /// Legt einen Eintrag von Hand an, etwa ein Einkommen, das der Server noch
+  /// nicht erkannt hat. Ein positiver Betrag ist eine Einnahme.
+  Future<Map<String, dynamic>> createContract(Map<String, dynamic> fields) {
+    if (fields.isEmpty) {
+      throw const FormatException('Die Angaben fehlen.');
+    }
+    return _authenticatedJson(
+      method: 'POST',
+      path: '/api/v1/contracts',
+      body: fields,
+    );
+  }
+
+  /// Löscht einen selbst angelegten Eintrag; einen erkannten blendet der Server aus.
+  Future<Map<String, dynamic>> deleteContract(String key) {
+    if (key.isEmpty) throw const FormatException('Der Eintrag fehlt.');
+    return _authenticatedJson(
+      method: 'DELETE',
+      path: '/api/v1/contracts/${Uri.encodeComponent(key)}',
+    );
+  }
+
   /// Ändert den Status eines Vertrags oder nimmt seine Preisänderung zur Kenntnis.
   Future<Map<String, dynamic>> updateContract(
     String key,

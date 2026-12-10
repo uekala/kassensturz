@@ -130,6 +130,8 @@ CAPABILITIES = (
     "accounts.drift",
     # Positionen eines Depots (Wertpapiere, ETFs, Krypto) ansehen und von Hand pflegen, Kurse holen
     "holdings",
+    # Einkommen ansehen, von Hand anlegen, ändern, löschen und das Hauptgehalt wählen
+    "incomes",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -2072,6 +2074,39 @@ async def update_contract(key: str, request: Request):
         return _write_error(error)
     services.schedule_refresh()
     return {"contract": contract}
+
+
+@router.post("/api/v1/contracts")
+async def create_contract(request: Request):
+    """Einen Eintrag von Hand anlegen, etwa ein Einkommen, das Kassensturz noch nicht erkannt hat."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    try:
+        contract = mobile_write.create_contract(get_db(), payload)
+    except mobile_write.MobileWriteError as error:
+        return _write_error(error)
+    services.schedule_refresh()
+    return {"contract": contract}
+
+
+@router.delete("/api/v1/contracts/{key:path}")
+def delete_contract(key: str, request: Request):
+    """Einen selbst angelegten Eintrag löschen oder einen erkannten ausblenden."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    if not household.sees_contract(get_db(), device.person_id, key):
+        return _not_found("Vertrag")
+    try:
+        mobile_write.delete_contract(get_db(), key)
+    except mobile_write.MobileWriteError as error:
+        return _write_error(error)
+    services.schedule_refresh()
+    return {"ok": True}
 
 
 @router.post("/api/v1/contracts/{key:path}/letter")

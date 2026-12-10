@@ -35,10 +35,18 @@ void main() {
 
     expect(categories.map((category) => category.id), [5, 6, 7]);
     expect(categories[1].parentId, 5);
-    expect(contracts.single.name, 'Strom');
-    expect(contracts.single.monthlyCents, -6500);
-    expect(contracts.single.running, isTrue);
-    expect(contracts.single.cancellationDeadline, isNull);
+    expect(contracts.first.name, 'Strom');
+    expect(contracts.first.monthlyCents, -6500);
+    expect(contracts.first.running, isTrue);
+    expect(contracts.first.cancellationDeadline, isNull);
+    expect(contracts.first.mainIncome, isFalse);
+    final incomes = contracts.where((contract) => contract.isIncome).toList();
+    expect(incomes.map((income) => income.name), [
+      'Stadt Duisburg',
+      'Stadt Krefeld',
+    ]);
+    expect(incomes.map((income) => income.mainIncome), [true, false]);
+    expect(incomes[1].matchPattern, 'Stadt Krefeld');
   });
 
   test('a response without a list is rejected instead of shown as empty', () {

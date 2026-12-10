@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/networking/mobile_connection_controller.dart';
 import '../more/contracts_page.dart';
+import 'income_page.dart';
 
-/// Budgets und Verträge hinter einem Tab.
+/// Budgets, Verträge und Einkommen hinter einem Tab.
 class PlanningPage extends StatefulWidget {
   const PlanningPage({
     required this.controller,
@@ -19,15 +20,16 @@ class PlanningPage extends StatefulWidget {
 }
 
 class _PlanningPageState extends State<PlanningPage> {
-  bool _showContracts = false;
+  /// 0 Budgets, 1 Verträge, 2 Einkommen.
+  int _shown = 0;
 
-  /// Verträge werden beim ersten Öffnen vom Server geladen.
-  bool _contractsOpened = false;
+  /// Verträge und Einkommen werden beim ersten Öffnen vom Server geladen.
+  final Set<int> _opened = {0};
 
-  void _select(Set<bool> selection) {
+  void _select(Set<int> selection) {
     setState(() {
-      _showContracts = selection.first;
-      if (_showContracts) _contractsOpened = true;
+      _shown = selection.first;
+      _opened.add(_shown);
     });
   }
 
@@ -39,24 +41,29 @@ class _PlanningPageState extends State<PlanningPage> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
           child: SizedBox(
             width: double.infinity,
-            child: SegmentedButton<bool>(
+            child: SegmentedButton<int>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: false, label: Text('Budgets')),
-                ButtonSegment(value: true, label: Text('Verträge')),
+                ButtonSegment(value: 0, label: Text('Budgets')),
+                ButtonSegment(value: 1, label: Text('Verträge')),
+                ButtonSegment(value: 2, label: Text('Einkommen')),
               ],
-              selected: {_showContracts},
+              selected: {_shown},
               onSelectionChanged: _select,
             ),
           ),
         ),
         Expanded(
           child: IndexedStack(
-            index: _showContracts ? 1 : 0,
+            index: _shown,
             children: [
               widget.budgets,
-              if (_contractsOpened)
+              if (_opened.contains(1))
                 _Contracts(controller: widget.controller)
+              else
+                const SizedBox.shrink(),
+              if (_opened.contains(2))
+                _Contracts(controller: widget.controller, income: true)
               else
                 const SizedBox.shrink(),
             ],
@@ -68,33 +75,37 @@ class _PlanningPageState extends State<PlanningPage> {
 }
 
 class _Contracts extends StatelessWidget {
-  const _Contracts({required this.controller});
+  const _Contracts({required this.controller, this.income = false});
 
   final MobileConnectionController controller;
+
+  /// Einkommen statt Verträgen zeigen.
+  final bool income;
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final what = income ? 'Einkommen' : 'Verträge';
         if (!controller.isConnected) {
-          return const _Notice(
-            'Verträge siehst du, sobald die App mit deinem Server '
+          return _Notice(
+            '$what siehst du, sobald die App mit deinem Server '
             'verbunden ist.',
           );
         }
         if (controller.isReadOnly) {
-          return const _Notice(
-            'Verträge sehen nur die Erwachsenen im Haushalt.',
-          );
+          return _Notice('$what sehen nur die Erwachsenen im Haushalt.');
         }
         if (!controller.canWriteTransactions) {
-          return const _Notice(
-            'Bitte aktualisiere Kassensturz in Home Assistant, um Verträge '
+          return _Notice(
+            'Bitte aktualisiere Kassensturz in Home Assistant, um $what '
             'zu sehen.',
           );
         }
-        return ContractsView(controller: controller);
+        return income
+            ? IncomeView(controller: controller)
+            : ContractsView(controller: controller);
       },
     );
   }

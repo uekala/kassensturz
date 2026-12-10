@@ -178,6 +178,7 @@ Future<ScriptedTransport> _pumpConnectedApp(WidgetTester tester) async {
 
 void main() {
   _contractTests();
+  _incomeTests();
   _affordTests();
   _savingsTests();
   testWidgets('privacy mode hides every amount and brings them back', (
@@ -558,5 +559,66 @@ void _contractTests() {
       (r) => r.uri.path.endsWith('/letter'),
     );
     expect(jsonDecode(special.body!), {'mode': 'sonder'});
+  });
+}
+
+void _incomeTests() {
+  testWidgets('several incomes are listed, one is the main salary', (
+    tester,
+  ) async {
+    final transport = await _pumpConnectedApp(tester);
+    await tester.tap(find.text('Planung').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Verträge'));
+    await tester.pumpAndSettle();
+    // Einkommen stehen nicht mehr zwischen den Verträgen.
+    expect(find.text('Stadt Krefeld'), findsNothing);
+
+    await tester.tap(find.text('Einkommen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Einkommen pro Monat'), findsOneWidget);
+    expect(find.text('3.595,00 €'), findsOneWidget);
+    expect(find.text('2 regelmäßige Eingänge'), findsOneWidget);
+    expect(find.text('Stadt Duisburg'), findsOneWidget);
+    expect(find.text('Stadt Krefeld'), findsOneWidget);
+    expect(find.text('Hauptgehalt'), findsOneWidget);
+
+    await tester.tap(find.text('Stadt Krefeld'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Als Hauptgehalt festlegen'));
+    await tester.pumpAndSettle();
+    final patch = transport.requests.lastWhere((r) => r.method == 'PATCH');
+    expect(patch.uri.path, '/api/v1/contracts/manual%3Akrefeld');
+    expect(jsonDecode(patch.body!), {'main_income': true});
+
+    await tester.tap(find.text('Einkommen eintragen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Von wem, z. B. Stadt Krefeld'),
+      'Nebenjob',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Betrag, der ankommt (netto)'),
+      '520',
+    );
+    await tester.tap(find.text('Eintragen'));
+    await tester.pumpAndSettle();
+    final post = transport.requests.lastWhere(
+      (r) => r.method == 'POST' && r.uri.path == '/api/v1/contracts',
+    );
+    expect(jsonDecode(post.body!), {
+      'name': 'Nebenjob',
+      'amount_cents': 52000,
+      'interval': 'monatlich',
+      'match_pattern': null,
+    });
+    expect(find.text('Einkommen eingetragen'), findsOneWidget);
+
+    await tester.tap(find.text('Stadt Krefeld'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+    final delete = transport.requests.lastWhere((r) => r.method == 'DELETE');
+    expect(delete.uri.path, '/api/v1/contracts/manual%3Akrefeld');
   });
 }

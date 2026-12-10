@@ -34,6 +34,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const budgetCapability = 'budgets.write';
   static const ownBudgetCapability = 'budgets.own';
   static const contractCapability = 'contracts.write';
+  static const incomeCapability = 'incomes';
   static const affordCapability = 'afford';
   static const taxCapability = 'tax';
   static const receiptsCapability = 'receipts';
@@ -613,6 +614,9 @@ class MobileConnectionController extends ChangeNotifier {
   /// True, sobald der Server Vertragsänderungen annimmt und Schreiben erstellt.
   bool get canEditContracts => _capabilities.contains(contractCapability);
 
+  /// Der Server kennt mehrere Einkommen mit Hauptgehalt und nimmt welche von Hand an.
+  bool get canEditIncomes => _capabilities.contains(incomeCapability);
+
   /// True, sobald der Server Budgetänderungen aus der App annimmt.
   bool get canEditBudgets => _capabilities.contains(budgetCapability);
 
@@ -1142,6 +1146,27 @@ class MobileConnectionController extends ChangeNotifier {
     final error = await _write(
       () => _apiClient.updateContract(key, changes),
       capability: contractCapability,
+    );
+    if (error == null) await loadContracts();
+    return error;
+  }
+
+  /// Legt einen Eintrag (etwa ein Einkommen) von Hand an und lädt die Liste neu.
+  /// Gibt bei Erfolg null zurück, sonst die anzuzeigende Meldung.
+  Future<String?> createContract(Map<String, dynamic> fields) async {
+    final error = await _write(
+      () => _apiClient.createContract(fields),
+      capability: incomeCapability,
+    );
+    if (error == null) await loadContracts();
+    return error;
+  }
+
+  /// Löscht einen selbst angelegten Eintrag oder blendet einen erkannten aus.
+  Future<String?> deleteContract(String key) async {
+    final error = await _write(
+      () => _apiClient.deleteContract(key),
+      capability: incomeCapability,
     );
     if (error == null) await loadContracts();
     return error;

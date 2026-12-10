@@ -26,6 +26,11 @@ LOOKBACK_DAYS = 430
 INCOME_SPREAD = 3
 # Weicht der letzte Eingang nach lauter gleichen um mehr als diesen Anteil ab, gilt er als Sonderzahlung.
 INCOME_ONE_OFF = 0.25
+# Ein Eingang in der Kategorie Gehalt ist nach zwei Monaten erkannt, sonst erst nach drei.
+SALARY_MIN_MONTHS = 2
+# Welcher Eingang das Hauptgehalt ist. Ohne Angabe ist es der größte laufende Eingang.
+MAIN_INCOME_SETTING = "main_income"
+MAIN_INCOME_MIN_CENTS = 20000
 # Ein Eingang höchstens so viele Tage vor dem Monatsletzten zählt als „zum Monatsende“ (Wochenende, Feiertage).
 MONTH_END_DAYS = 4
 
@@ -69,8 +74,12 @@ def _pretty(name: str) -> str:
     return name[:60] or "Unbekannt"
 
 
-def _analyze(txs: list[dict], tol_ratio: float) -> dict | None:
-    """Prüft eine Buchungsfolge auf Regelmäßigkeit und stabile Beträge."""
+def _analyze(txs: list[dict], tol_ratio: float, salary: bool = False) -> dict | None:
+    """Prüft eine Buchungsfolge auf Regelmäßigkeit und stabile Beträge.
+
+    ``salary``: Die Eingänge stehen in der Kategorie Gehalt. Dann reichen zwei Monate, und ein schwankender
+    Betrag (Stunden, Zulagen, Nebenjob) ist kein Grund, die Reihe zu verwerfen; erwartet wird die Mitte der
+    letzten drei Eingänge."""
     by_day: dict[str, list[int]] = defaultdict(list)
     for t in txs:
         by_day[t["booking_date"]].append(t["amount_cents"])
@@ -89,6 +98,8 @@ def _analyze(txs: list[dict], tol_ratio: float) -> dict | None:
     gaps = [(b - a).days for a, b in itertools.pairwise(dates)]
     best = None
     for name, length, tol, min_n, _months in INTERVALS:
+        if salary and name == "monatlich":
+            min_n = SALARY_MIN_MONTHS
         if len(dates) < min_n:
             continue
         ok = 0
@@ -110,7 +121,7 @@ def _analyze(txs: list[dict], tol_ratio: float) -> dict | None:
     within = sum(1 for a in recent if abs(a - med_amt) <= tol_abs) / len(recent)
     before_last = recent[:-1]
     stable_before = len(before_last) >= 2 and max(before_last) - min(before_last) <= max(100, abs(statistics.median(before_last)) * 0.03)
-    if within < 0.6 and not stable_before:
+    if within < 0.6 and not stable_before and not salary:
         return None
     last_amount = amounts[-1]
     prev_amount = None
@@ -171,7 +182,7 @@ def detect(db: Database) -> dict:
     since = (date.today() - timedelta(days=LOOKBACK_DAYS)).isoformat()
     txs = db.query(
         "SELECT t.id, t.account_id, t.booking_date, t.amount_cents, t.counterparty, t.purpose, t.creditor_id, t.mandate_ref, "
-        "t.category_id, t.is_transfer, c.kind AS cat_kind FROM transactions t LEFT JOIN categories c ON c.id = t.category_id "
+        "t.category_id, t.is_transfer, c.kind AS cat_kind, c.builtin_key AS cat_key FROM transactions t LEFT JOIN categories c ON c.id = t.category_id "
         "JOIN accounts a ON a.id = t.account_id WHERE a.archived = 0 AND t.booking_date >= ? ORDER BY t.booking_date",
         (since,),
     )
@@ -185,13 +196,15 @@ def detect(db: Database) -> dict:
     found: dict[str, tuple[dict, list[dict]]] = {}
     for key, group in groups.items():
         tol = 0.30 if key.startswith("cred:") else 0.12
+        salary = False
         if key.endswith(":in"):
             group = _regular_income(group)
+            salary = sum(t["cat_key"] == "gehalt" for t in group) * 2 > len(group)
         # Bei mehreren Buchungen desselben Zahlungspartners am selben Tag
         # zuerst nach Einzelbeträgen clustern. Eine Gesamtsumme pro Tag kann
         # sonst unterschiedliche Abos oder Käufe zu einer Zahlung verfälschen.
         has_same_day_bookings = len({t["booking_date"] for t in group}) < len(group)
-        res = None if has_same_day_bookings else _analyze(group, tol)
+        res = None if has_same_day_bookings else _analyze(group, tol, salary)
         if res:
             found[key] = (res, group)
             continue
@@ -270,7 +283,15 @@ def _link_manual(db: Database) -> None:
         if not hits:
             continue
         ids = [h["id"] for h in hits]
-        db.execute(f"UPDATE transactions SET contract_key = ? WHERE id IN ({','.join('?' * len(ids))})", (c["key"], *ids))
+        marks = ','.join('?' * len(ids))
+        # Hatte Kassensturz dieselben Buchungen schon als eigene Reihe erkannt, zählt nur noch der Eintrag von Hand.
+        # Sonst stünde ein Gehalt doppelt in Prognose und Einkommen.
+        before = {r["contract_key"] for r in db.query(
+            f"SELECT DISTINCT contract_key FROM transactions WHERE contract_key IS NOT NULL AND id IN ({marks})", ids)}
+        db.execute(f"UPDATE transactions SET contract_key = ? WHERE id IN ({marks})", (c["key"], *ids))
+        for key in before - {c["key"]}:
+            if not key.startswith("manual:") and not db.scalar("SELECT 1 FROM transactions WHERE contract_key = ?", (key,)):
+                db.execute("UPDATE contracts SET active = 0 WHERE key = ? AND manual = 0", (key,))
         last = max(hits, key=lambda h: h["booking_date"])
         upd = {"last_date": last["booking_date"], "count": len(hits), "amount_cents": last["amount_cents"]}
         if c["interval"] in INTERVAL_BY_NAME:
@@ -306,6 +327,25 @@ def list_contracts(db: Database) -> list[dict]:
         "LEFT JOIN accounts a ON a.id = k.account_id ORDER BY k.kind DESC, ABS(k.amount_cents) DESC"
     )
     return [enrich(r) for r in rows]
+
+
+def incomes(contracts: list[dict], on: date) -> list[dict]:
+    """Die laufenden Eingänge, größter zuerst."""
+    return sorted((c for c in contracts if c["kind"] == "income" and is_running(c, on)),
+                  key=lambda c: -(c.get("monthly_cents") or 0))
+
+
+def main_income_key(db, contracts: list[dict], on: date | None = None) -> str | None:
+    """Das Hauptgehalt: der gewählte Eingang, sonst der größte ab 200 € im Monat.
+
+    Nach ihm richtet sich „bis zum nächsten Gehalt“. Weitere Eingänge (zweiter Arbeitgeber, Nebenjob) zählen als
+    Einnahme im Zeitraum mit, beenden ihn aber nicht."""
+    running = incomes(contracts, on or date.today())
+    chosen = getattr(db, "parent", db).get_setting(MAIN_INCOME_SETTING)
+    if chosen and any(c["key"] == chosen for c in running):
+        return chosen
+    big = [c for c in running if (c.get("amount_cents") or 0) >= MAIN_INCOME_MIN_CENTS]
+    return big[0]["key"] if big else None
 
 
 def is_running(c: dict, on: date) -> bool:
