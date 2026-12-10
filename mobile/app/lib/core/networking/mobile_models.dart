@@ -197,6 +197,7 @@ class ServerTransaction {
     this.receiptCount = 0,
     this.warrantyUntil,
     this.suggestedCategoryId,
+    this.categoryLocked = false,
   });
 
   factory ServerTransaction.fromJson(Map<String, dynamic> json) {
@@ -225,6 +226,7 @@ class ServerTransaction {
       receiptCount: json['receipt_count'] is int
           ? json['receipt_count'] as int
           : 0,
+      categoryLocked: json['category_locked'] == true,
     );
   }
 
@@ -255,6 +257,9 @@ class ServerTransaction {
 
   /// Kategorie, die der Server beim Sortieren vorschlägt; null ohne klaren Hinweis.
   final int? suggestedCategoryId;
+
+  /// Von Hand zugeordnet: Kassensturz ändert die Kategorie nicht mehr selbst.
+  final bool categoryLocked;
 }
 
 /// Neue Umsätze, seit dieses Gerät sie zuletzt als gelesen markiert hat.
