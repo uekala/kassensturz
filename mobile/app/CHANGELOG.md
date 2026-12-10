@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.82
+
+- Zuordnen: „Sonstige Einnahmen“ und „Sonstiges“ lassen sich wählen, ohne dass die Buchung gleich wieder in der
+  Liste steht (Fix im Add-on 0.3.134).
+
 ## 0.3.81
 
 - Begriffe wie im Web: „Buchung speichern“ statt „Auf dem Server speichern“, „Von den Budgets noch übrig“ statt
