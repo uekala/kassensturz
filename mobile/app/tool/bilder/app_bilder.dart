@@ -321,13 +321,27 @@ void main() {
       await phone.shot('31-aenderungen');
       await phone.back();
     }
-    if (await phone.open(find.text('Autokredit'), 'Tilgungsplan')) {
-      await phone.shot('30-tilgungsplan');
+    // Die Konten stehen hinter der Kachel ihrer Gruppe.
+    if (await phone.open(
+      find.byKey(const ValueKey('kontengruppe-kredite')),
+      'Gruppe Kredite',
+    )) {
+      await phone.shot('30-gruppe-kredite');
+      if (await phone.open(find.text('Autokredit'), 'Tilgungsplan')) {
+        await phone.shot('30-tilgungsplan');
+        await phone.back();
+      }
       await phone.back();
     }
-    if (await phone.open(find.text('Depot'), 'Depot')) {
-      expect(find.text('Erfundener Welt-ETF'), findsOneWidget);
-      await phone.shot('32-depot-positionen');
+    if (await phone.open(
+      find.byKey(const ValueKey('kontengruppe-depots')),
+      'Gruppe Depots',
+    )) {
+      if (await phone.open(find.text('Depot'), 'Depot')) {
+        expect(find.text('Erfundener Welt-ETF'), findsOneWidget);
+        await phone.shot('32-depot-positionen');
+        await phone.back();
+      }
       await phone.back();
     }
     phone.done();

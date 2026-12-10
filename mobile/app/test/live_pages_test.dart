@@ -265,20 +265,28 @@ void main() {
     await tester.tap(find.text('Konten').last);
     await tester.pumpAndSettle();
     expect(find.text('Vermögen'), findsOneWidget);
-    expect(find.textContaining('Depots 12.345,67'), findsOneWidget);
-    expect(find.textContaining('Kredite −5.000,00'), findsOneWidget);
+    expect(find.text('12.345,67 €'), findsOneWidget);
+    expect(find.text('−5.000,00 €'), findsOneWidget);
+    // Mit Veränderung braucht das Depot kein Datum des Stands.
+    await tester.tap(find.byKey(const ValueKey('kontengruppe-depots')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Depot · Stand'), findsNothing);
+    expect(find.textContaining('seit 01.10.2026'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Das Laufzeitende des Kredits steht erst im Tilgungsplan.
     await tester.scrollUntilVisible(
-      find.text('Testkredit'),
+      find.byKey(const ValueKey('kontengruppe-kredite')),
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.textContaining('Saldo nicht bestätigt'), findsOneWidget);
-    // Mit Veränderung braucht das Depot kein Datum des Stands; das
-    // Laufzeitende des Kredits steht erst im Tilgungsplan.
-    expect(find.textContaining('Depot · Stand'), findsNothing);
-    expect(find.textContaining('seit 01.10.2026'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('kontengruppe-kredite')));
+    await tester.pumpAndSettle();
+    expect(find.text('Testkredit'), findsOneWidget);
     expect(find.textContaining('Kredit · Stand 10.11.2026'), findsOneWidget);
     expect(find.textContaining('läuft bis'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Einstellungen'));
     await tester.pumpAndSettle();
@@ -427,19 +435,24 @@ void _savingsTests() {
     await _pumpConnectedApp(tester);
     await tester.tap(find.text('Planung').last);
     await tester.pumpAndSettle();
+    final scrollable = find
+        .descendant(
+          of: find.byType(ServerBudgetPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.scrollUntilVisible(
-      find.text('Jahreskosten'),
+      find.text('162,50 € im Monat bis 21.06.2027'),
       200,
-      scrollable: find
-          .descendant(
-            of: find.byType(ServerBudgetPage),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+      scrollable: scrollable,
     );
     expect(find.text('Testurlaub'), findsOneWidget);
     expect(find.text('1.200,00 € von 2.500,00 €'), findsOneWidget);
-    expect(find.text('162,50 € im Monat bis 21.06.2027'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Testversicherung'),
+      200,
+      scrollable: scrollable,
+    );
     expect(find.text('Testversicherung'), findsOneWidget);
     expect(find.textContaining('zurückgelegt haben'), findsOneWidget);
   });
