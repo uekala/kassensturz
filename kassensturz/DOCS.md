@@ -77,7 +77,10 @@ Alltagsausgaben, bis zum nächsten Gehalt (mindestens eine Woche). Rutscht es in
 einen Hinweis mit Datum und tiefstem Stand. „Überziehung droht“ heißt: Ein Dispo-Rahmen ist eingetragen, oder schon
 die festen Zahlungen ziehen das Konto ins Minus. „Rechnerisch knapp“ ist nur ein Hinweis: Erst die üblichen
 Alltagsausgaben des Kontos ziehen es ins Minus, etwa bei einem Konto, das du ab und zu von Hand auffüllst. Beim Konto
-lässt sich die Warnung abschalten. Ist ein Girokonto heute schon im Minus, kommt der Hinweis immer. Verträge ohne Konto zählen in dieser Rechnung nicht. Ein Minus bleibt im Vermögen unter „Alltag“; in der App steht der
+lässt sich die Warnung abschalten. Ist ein Girokonto heute schon im Minus, kommt der Hinweis immer. Verträge ohne Konto zählen in dieser Rechnung nicht. Ein Klick auf den Hinweis oder „Prognose“ beim Konto zeigt, woraus
+sich die Rechnung zusammensetzt. Trifft die Automatik die Ausgaben eines Kontos nicht, trägst du beim Konto „Ausgaben im
+Monat“ von Hand ein (0 für keine). Käufe in „Sparen & Investieren“ und Raten ohne erkannten Vertrag stehen dort als
+„Sparen und Raten“ getrennt vom Alltag; sie zählen weiter in der Prognose. Ein Minus bleibt im Vermögen unter „Alltag“; in der App steht der
 genutzte Dispo zusätzlich bei den Krediten.
 
 ## Bankabruf per Open Banking

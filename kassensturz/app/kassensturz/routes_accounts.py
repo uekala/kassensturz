@@ -32,7 +32,7 @@ ACCOUNT_FIELDS = ("name", "kind", "iban", "bank", "settlement_pattern", "in_fore
                   "owner_person_id", "allowance_cents", "allowance_interval", "loan_rate_milli", "loan_payment_cents",
                   "loan_balloon_cents", "loan_amount_cents",
                   "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id", "asset_details", "saving_cents", "saving_next",
-                  "overdraft_cents", "overdraft_rate_milli", "forecast_warn")
+                  "overdraft_cents", "overdraft_rate_milli", "forecast_warn", "everyday_override_cents")
 
 
 def _clean_account(data: dict) -> dict:

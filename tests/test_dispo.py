@@ -27,7 +27,7 @@ def test_status_counts_used_available_and_interest():
            "overdraft_rate_milli": 12_000}
     assert dispo.status(acc) == {"limit_cents": 200_000, "rate_milli": 12_000, "used_cents": 50_000,
                                  "available_cents": 150_000, "over_cents": 0, "interest_month_cents": 500,
-                                 "warn": True}
+                                 "warn": True, "everyday_override_cents": None}
     plus = dispo.status({**acc, "balance_now": 30_000})
     assert (plus["used_cents"], plus["available_cents"], plus["interest_month_cents"]) == (0, 230_000, 0)
     no_rate = dispo.status({**acc, "overdraft_cents": None, "overdraft_rate_milli": None})
@@ -211,3 +211,43 @@ def test_breakdown_explains_the_forecast(client, db):
     assert client.get(f"/api/accounts/{tg}/forecast").status_code == 404
     off = giro(db, name="KS-Nebenbei", in_forecast=0)
     assert client.get(f"/api/accounts/{off}/forecast").json()["ready"] is False
+
+
+def test_saving_and_loan_payments_are_their_own_part(db):
+    from kassensturz import analytics
+
+    acc = giro(db, name="KS-Verrechnung", balance=23)
+    sparen = db.scalar("SELECT id FROM categories WHERE builtin_key = 'sparen'")
+    today = date.today()
+    for i in (1, 2, 3):
+        m = month_start(add_months(today, -i))
+        db.insert("transactions", {"account_id": acc, "booking_date": (m + timedelta(days=4 + i)).isoformat(),
+                                   "amount_cents": -30_000 - i * 1_000, "category_id": sparen, "counterparty": f"KS-Broker {i}"})
+    everyday(db, acc, 12_000)
+    parts = analytics.daily_parts(db, [acc])
+    assert parts["saving"] > 0 and parts["everyday"] > 0
+    assert parts["total"] == parts["everyday"] + parts["saving"] == analytics.variable_daily_rate(db, [acc])
+    fc = services.build_summary(db)["forecast"]
+    assert fc["saving_daily_cents"] == parts["saving"] and fc["variable_daily_cents"] == parts["total"]
+
+
+def test_monthly_amount_by_hand_replaces_the_automatic_rate(client, db):
+    from kassensturz import analytics
+
+    acc = giro(db, name="KS-Verrechnung", balance=23)
+    other = giro(db, name="KS-Haupt", balance=500_000)
+    everyday(db, acc, 60_000)
+    everyday(db, other, 30_000)
+    before = analytics.variable_daily_rate(db, [acc, other])
+    assert client.patch(f"/api/accounts/{acc}", json={"everyday_override_cents": 0}).status_code == 200
+    assert analytics.daily_parts(db, [acc]) == {"everyday": 0, "saving": 0, "total": 0, "override_cents": 0}
+    assert analytics.variable_daily_rate(db, [acc, other]) == analytics.variable_daily_rate(db, [other]) < before
+    # Ohne Alltag reicht das Geld: kein Hinweis mehr.
+    assert dispo_alerts(db) == []
+    data = client.get(f"/api/accounts/{acc}/forecast").json()
+    assert (data["override_cents"], data["daily_rate_cents"]) == (0, 0)
+    assert client.patch(f"/api/accounts/{acc}", json={"everyday_override_cents": 36_500}).status_code == 200
+    assert analytics.daily_parts(db, [acc])["everyday"] == 1_200
+    assert client.patch(f"/api/accounts/{acc}", json={"everyday_override_cents": -1}).status_code == 400
+    assert client.patch(f"/api/accounts/{acc}", json={"everyday_override_cents": None}).status_code == 200
+    assert analytics.daily_parts(db, [acc])["override_cents"] is None
