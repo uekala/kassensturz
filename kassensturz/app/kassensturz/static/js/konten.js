@@ -345,6 +345,7 @@ export function accountSheet(a) {
         <label class="field"><span>Dispozins in % pro Jahr</span><input class="input" id="ac-od-rate" inputmode="decimal" value="${a.overdraft_rate_milli === null || a.overdraft_rate_milli === undefined ? "" : PCT.format(a.overdraft_rate_milli / 1000)}" placeholder="z. B. 11,9"></label>
       </div>
       <p class="small muted" style="margin-top:-6px">Steht im Kontoauszug oder im Online-Banking. Kassensturz zeigt dann, was bis zum Ende des Rahmens noch geht, was das Minus im Monat ungefähr kostet, und warnt, wenn das Konto nach der Prognose bis zum nächsten Gehalt ins Minus oder über den Rahmen rutscht.</p>
+      <label class="check"><input type="checkbox" id="ac-od-warn" ${a.forecast_warn === 0 ? "" : raw("checked")}><span>Warnen, wenn das Konto nach der Prognose ins Minus rutscht</span></label>
     </div>
     <div id="ac-saving" ${SAVING_KINDS.has(a.kind) ? "" : raw("hidden")}>
       <div class="field-row">
@@ -398,6 +399,7 @@ export function accountSheet(a) {
       if (odPct !== null && !(odPct >= 0 && odPct <= 30)) { toast("Der Dispozins ist keine Zahl zwischen 0 und 30"); return; }
       body.overdraft_rate_milli = odPct === null ? null : Math.round(odPct * 1000);
       body.overdraft_cents = Math.abs(parseMoney($("#ac-od", sh.el).value) || 0) || null;
+      body.forecast_warn = $("#ac-od-warn", sh.el).checked ? 1 : 0;
     }
     if (body.kind === "kredit") {
       const rate = $("#ac-rate", sh.el).value.trim().replace("%", "").trim();
@@ -417,7 +419,7 @@ export function accountSheet(a) {
   };
   $("#ac-kind", sh.el).onchange = (e) => {
     const kind = e.target.value;
-    if (isNew) $("#ac-fc", sh.el).checked = !SAVINGS_KINDS.has(kind);
+    if (isNew || (SAVINGS_KINDS.has(kind) && !SAVINGS_KINDS.has(a.kind))) $("#ac-fc", sh.el).checked = !SAVINGS_KINDS.has(kind);
     $("#ac-due-field", sh.el).hidden = !MATURING_KINDS.has(kind);
     $("#ac-pocket", sh.el).hidden = kind !== "taschengeld";
     $("#ac-saving", sh.el).hidden = !SAVING_KINDS.has(kind);

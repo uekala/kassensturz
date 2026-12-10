@@ -38,6 +38,7 @@ Future<void> showAccountEditSheet(
   bool overdraft = false,
   int? overdraftCents,
   int? overdraftRateMilli,
+  bool forecastWarn = true,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -57,6 +58,7 @@ Future<void> showAccountEditSheet(
       overdraft: overdraft,
       overdraftCents: overdraftCents,
       overdraftRateMilli: overdraftRateMilli,
+      forecastWarn: forecastWarn,
     ),
   ),
 );
@@ -75,6 +77,7 @@ class AccountEditSheet extends StatefulWidget {
     this.overdraft = false,
     this.overdraftCents,
     this.overdraftRateMilli,
+    this.forecastWarn = true,
     super.key,
   });
 
@@ -102,6 +105,9 @@ class AccountEditSheet extends StatefulWidget {
   final int? overdraftCents;
   final int? overdraftRateMilli;
 
+  /// Ob Kassensturz warnt, wenn das Konto nach der Prognose ins Minus rutscht.
+  final bool forecastWarn;
+
   @override
   State<AccountEditSheet> createState() => _AccountEditSheetState();
 }
@@ -119,6 +125,7 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   late final TextEditingController _details;
   late final TextEditingController _odLimit;
   late final TextEditingController _odRate;
+  late bool _warn = widget.forecastWarn;
   int? _assetId;
   DateTime? _end;
   String _kind = 'giro';
@@ -351,6 +358,9 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
       if (rate != widget.overdraftRateMilli) {
         changes['overdraft_rate_milli'] = rate;
       }
+      if (_warn != widget.forecastWarn) {
+        changes['forecast_warn'] = _warn;
+      }
     }
     if (changes.isEmpty) {
       Navigator.of(context).pop();
@@ -567,6 +577,16 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                 'und warnt, wenn das Konto bis zum nächsten Gehalt ins Minus '
                 'rutscht.',
                 style: textTheme.bodySmall,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _warn,
+                onChanged: _saving ? null : (on) => setState(() => _warn = on),
+                title: const Text('Warnen, wenn es ins Minus rutscht'),
+                subtitle: const Text(
+                  'Aus für Konten, die du von Hand auffüllst. Ein Minus '
+                  'heute meldet Kassensturz trotzdem.',
+                ),
               ),
             ],
             if (!_isNew && widget.loan && _assetOptions.isNotEmpty) ...[
