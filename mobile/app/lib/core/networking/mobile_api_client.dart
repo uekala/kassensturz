@@ -857,6 +857,36 @@ class MobileApiClient {
     );
   }
 
+  /// Ein Aufruf an die Schnittstelle der App, für Seiten ohne eigene Methode.
+  /// Nur Pfade unter /api/v1/ und nur die üblichen Verben.
+  Future<Map<String, dynamic>> call(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, dynamic>? body,
+  }) {
+    const verbs = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'};
+    if (!verbs.contains(method) ||
+        !path.startsWith('/api/v1/') ||
+        path.contains('..') ||
+        path.contains('?')) {
+      throw const FormatException('Ungültige Anfrage.');
+    }
+    return _authenticatedJson(
+      method: method,
+      path: path,
+      query: query,
+      body: body,
+    );
+  }
+
+  /// Alle Buchungen, die dieses Handy sieht, als CSV.
+  Future<Uint8List> exportCsv() => _authenticatedBinary(
+    method: 'GET',
+    path: '/api/v1/export.csv',
+    maximumResponseBytes: 4 * maximumReceiptBytes,
+  );
+
   Future<void> deleteReceipt(int receiptId) async {
     if (receiptId <= 0) throw const FormatException('Der Beleg ist ungültig.');
     await _authenticatedJson(
