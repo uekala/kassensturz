@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.3.139
+## 0.3.138
 
 - Dispo-Warnungen nach der Prognose rechnen nur noch bis zum nächsten Gehalt (mindestens eine Woche) statt 45 Tage
   und haben zwei Stufen: „Überziehung droht“ (Warnung), wenn ein Dispo-Rahmen eingetragen ist oder schon die festen
@@ -13,7 +13,22 @@
   anders ein. Bisher blieb der Haken bei einer Umstellung von Hand stehen.
 - Enable Banking: Das „Extra-Konto“ (ING) wird als Tagesgeld erkannt, auch wenn die Bank es als Girokonto meldet.
 - Text der Hinweise: kein doppelter Punkt mehr nach dem Datum.
-- App 0.3.86: Schalter „Warnen, wenn es ins Minus rutscht“ beim Girokonto.
+- App 0.3.85: Schalter „Warnen, wenn es ins Minus rutscht“ beim Girokonto.
+
+## 0.3.137
+
+- Ähnliche Empfänger werden zusammengefasst: „REWE Markt GmbH 1234“ und „REWE MARKT GMBH Duisburg“ zählen als ein
+  Empfänger. Zusammengefasst wird, wenn ein Name der Anfang des anderen ist (Wort für Wort), wenn nur Leerzeichen
+  fehlen oder wenn sich genau ein langes Wort um einen Tippfehler unterscheidet (Standard: 90 % ähnlich).
+  Namen, bei denen erst das zweite Wort zählt („Stadt Duisburg“ und „Stadt Krefeld“, „Sparkasse …“, „Finanzamt …“),
+  und Zahlungsdienste wie PayPal oder SumUp werden nie über das erste Wort zusammengefasst.
+- Gilt für die Empfänger-Seite der App, „An wen am meisten“ in der Übersicht, „Woher kommt das Mehr“ in der
+  Auswertung und das Erkennen großer Einzelausgaben. Verträge, Einkommen und Gelerntes bleiben beim genauen Namen.
+- Falsch zusammengefasst? Unter Einstellungen → Kategorien & Regeln → „Ähnliche Empfänger“ und auf der
+  Empfänger-Seite der App lässt sich jede Schreibweise trennen und wieder zusammenfassen. Die Schwelle ist dort
+  einstellbar (aus, 85, 90, 95 %).
+- App 0.3.84: Empfänger-Seite zeigt, welche Schreibweisen zusammengefasst sind, mit „Trennen“ und „Wieder
+  zusammenfassen“ (Fähigkeit `payee.group`).
 
 ## 0.3.136
 
