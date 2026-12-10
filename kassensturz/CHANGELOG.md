@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.3.129
+
+- Mehrere Einkommen: Kassensturz führt jeden regelmäßigen Eingang als eigenes Einkommen, und einer ist das
+  Hauptgehalt (ohne Wahl der größte ab 200 €). „Frei bis zum nächsten Gehalt“ rechnet bis zum Hauptgehalt; ein
+  zweiter Arbeitgeber oder Nebenjob mitten im Monat beendet den Zeitraum nicht mehr, sondern zählt darin als Einnahme.
+- Eingänge in der Kategorie Gehalt sind schon nach zwei Monaten erkannt und dürfen im Betrag schwanken.
+- App-Schnittstelle: Einträge von Hand anlegen (`POST /api/v1/contracts`), löschen oder ausblenden
+  (`DELETE /api/v1/contracts/{key}`), selbst angelegte ändern und das Hauptgehalt wählen (`PATCH` mit
+  `main_income`). Neue Fähigkeit `incomes`. Ein Eintrag von Hand mit Suchbegriff ersetzt eine schon erkannte Reihe
+  derselben Buchungen, statt sie doppelt zu zählen.
+- App 0.3.77: neuer Bereich *Planung → Einkommen* mit allen Eingängen, Hauptgehalt, Einkommen eintragen, ändern und
+  löschen. Die Verträge zeigen keine Einnahmen mehr.
+
 ## 0.3.128
 
 - VL-Verträge können Positionen haben wie ein Depot, etwa der Fonds eines VL-Sparplans bei der FNZ Bank (kein FinTS):

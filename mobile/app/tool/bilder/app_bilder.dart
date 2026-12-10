@@ -293,13 +293,17 @@ void main() {
     await phone.shot('12-planung-unten');
     await phone.tab('Verträge');
     await phone.shot('14-vertraege');
-    final contracts =
-        _body('anna', '/api/v1/contracts')['items'] as List<dynamic>;
-    final name = (contracts.first as Map<String, dynamic>)['name'].toString();
+    final contracts = (_body('anna', '/api/v1/contracts')['items'] as List)
+        .cast<Map<String, dynamic>>();
+    // Einkommen stehen nicht bei den Verträgen, sondern in ihrem eigenen Bereich.
+    final expense = contracts.firstWhere((c) => c['kind'] != 'income');
+    final name = expense['name'].toString();
     if (await phone.open(find.text(name), 'Vertrag $name')) {
       await phone.shot('15-vertrag');
       await phone.back();
     }
+    await phone.tab('Einkommen');
+    await phone.shot('15b-einkommen');
     phone.done();
   });
 

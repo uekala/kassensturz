@@ -40,7 +40,8 @@ def test_contract_changes_are_validated(db, monkeypatch):
     _contract(db)
     with https_client() as client:
         headers = paired_headers(client)
-        for body in ({}, {"status": "weg"}, {"name": "Neu"}, {"price_change_ack": False},
+        for body in ({}, {"status": "weg"}, {"name": ""}, {"amount_cents": 1200}, {"price_change_ack": False},
+                     {"main_income": True}, {"interval": "täglich"}, {"customer_no": "x"},
                      {"status": "confirmed", "notes": "x"}):
             assert client.patch(f"/api/v1/contracts/{KEY}", json=body, headers=headers).status_code == 400, body
         assert client.patch("/api/v1/contracts/manual:gibtsnicht", json={"status": "confirmed"},
@@ -89,3 +90,82 @@ def test_letter_requests_are_validated(db, monkeypatch):
         assert r.json()["profile_complete"] is False
         assert client.post("/api/v1/contracts/manual:nix/letter", json={}, headers=headers).status_code == 404
         assert client.post(f"/api/v1/contracts/{KEY}/letter", json={}).status_code == 401
+
+
+def _account(db):
+    return db.insert("accounts", {"name": "Girokonto", "kind": "giro", "created": "2026-01-01T00:00:00"})
+
+
+def _income(db, account_id, who, cents, back_months, purpose="Bezuege"):
+    from kassensturz.util import add_months, last_bank_day
+    first = date.today().replace(day=1)
+    gehalt = db.scalar("SELECT id FROM categories WHERE builtin_key = 'gehalt'")
+    for back in range(back_months, 0, -1):
+        day = last_bank_day(add_months(first, -back))
+        db.insert("transactions", {"account_id": account_id, "booking_date": day.isoformat(), "amount_cents": cents,
+                                   "counterparty": who, "purpose": purpose, "category_id": gehalt,
+                                   "created": "2026-01-01T00:00:00"})
+
+
+def test_two_employers_are_two_incomes_and_one_is_the_main_salary(db, monkeypatch):
+    """Zwei Arbeitgeber zum Monatsende: Beide stehen als Einkommen in der App, das größere ist das Hauptgehalt.
+    Der zweite ist schon nach zwei Monaten erkannt und darf schwanken."""
+    reset_mobile_guards(monkeypatch)
+    account_id = _account(db)
+    _income(db, account_id, "Stadt Beispielstadt", 285000, 6)
+    from kassensturz.util import add_months, last_bank_day
+    first = date.today().replace(day=1)
+    gehalt = db.scalar("SELECT id FROM categories WHERE builtin_key = 'gehalt'")
+    for back, cents in ((2, 61000), (1, 74500)):
+        db.insert("transactions", {"account_id": account_id, "amount_cents": cents, "counterparty": "Stadt Musterhausen",
+                                   "booking_date": last_bank_day(add_months(first, -back)).isoformat(),
+                                   "purpose": "Entgelt", "category_id": gehalt, "created": "2026-01-01T00:00:00"})
+    with https_client() as client:
+        headers = paired_headers(client)
+        body = client.get("/api/v1/contracts", headers=headers).json()
+        incomes = {c["name"]: c for c in body["items"] if c["kind"] == "income" and c["running"]}
+        assert set(incomes) == {"Stadt Beispielstadt", "Stadt Musterhausen"}
+        assert incomes["Stadt Beispielstadt"]["main_income"] is True
+        assert incomes["Stadt Musterhausen"]["main_income"] is False
+        assert body["main_income"] == incomes["Stadt Beispielstadt"]["key"]
+
+        second = incomes["Stadt Musterhausen"]["key"]
+        r = client.patch(f"/api/v1/contracts/{second}", json={"main_income": True}, headers=headers)
+        assert r.status_code == 200 and r.json()["contract"]["main_income"] is True
+        body = client.get("/api/v1/contracts", headers=headers).json()
+        assert body["main_income"] == second
+
+
+def test_an_income_can_be_added_changed_and_deleted_from_the_app(db, monkeypatch):
+    reset_mobile_guards(monkeypatch)
+    account_id = _account(db)
+    _income(db, account_id, "Stadt Musterhausen", 74500, 2, purpose="Entgelt Nebenjob")
+    with https_client() as client:
+        headers = paired_headers(client)
+        for body in ({"name": "X"}, {"name": "X", "amount_cents": 0}, {"name": "X", "amount_cents": 100, "interval": "nie"},
+                     {"name": "X", "amount_cents": 100, "account_id": 999}, {"name": "X", "amount_cents": 100, "notes": "y"}):
+            assert client.post("/api/v1/contracts", json=body, headers=headers).status_code == 400, body
+        r = client.post("/api/v1/contracts", json={
+            "name": "Nebenjob", "amount_cents": 70000, "next_due": "2026-12-30", "match_pattern": "Musterhausen",
+            "account_id": account_id}, headers=headers)
+        assert r.status_code == 200, r.text
+        income = r.json()["contract"]
+        assert (income["kind"], income["interval"], income["manual"], income["running"]) == ("income", "monatlich", True, True)
+        # Der Suchbegriff verknüpft die Buchung; der Betrag folgt dem letzten Eingang.
+        assert income["amount_cents"] == 74500
+        assert db.scalar("SELECT COUNT(*) FROM transactions WHERE contract_key = ?", (income["key"],)) == 2
+        # Die schon erkannte Reihe derselben Buchungen zählt nicht mehr mit, sonst stünde das Geld doppelt da.
+        running = [c for c in client.get("/api/v1/contracts", headers=headers).json()["items"]
+                   if c["kind"] == "income" and c["running"]]
+        assert [c["key"] for c in running] == [income["key"]]
+
+        r = client.patch(f"/api/v1/contracts/{income['key']}", json={"name": "Stadt (Nebenjob)", "main_income": True},
+                         headers=headers)
+        assert r.status_code == 200 and r.json()["contract"]["name"] == "Stadt (Nebenjob)"
+        assert r.json()["contract"]["main_income"] is True
+
+        assert client.delete(f"/api/v1/contracts/{income['key']}", headers=headers).status_code == 200
+        assert db.scalar("SELECT 1 FROM contracts WHERE key = ?", (income["key"],)) is None
+        assert db.scalar("SELECT COUNT(*) FROM transactions WHERE contract_key = ?", (income["key"],)) == 0
+        assert db.get_setting("main_income") is None
+        assert client.delete("/api/v1/contracts/manual:weg", headers=headers).status_code == 404

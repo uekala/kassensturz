@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import uuid
 from datetime import date, timedelta
 from typing import Any
 
@@ -688,7 +689,7 @@ def list_categories(db: Database) -> dict:
     }
 
 
-def _contract_item(contract: dict, reference: date) -> dict:
+def _contract_item(contract: dict, reference: date, main_key: str | None = None) -> dict:
     return {
         "key": contract["key"],
         "name": contract.get("name"),
@@ -700,28 +701,34 @@ def _contract_item(contract: dict, reference: date) -> dict:
         "status": contract.get("status"),
         "running": bool(contracts.is_running(contract, reference)),
         "category_name": contract.get("category_name"),
+        "account_id": contract.get("account_id"),
         "account_name": contract.get("account_name"),
         "cancellation_deadline": contract.get("deadline"),
         "price_change_cents": contract.get("price_change_cents"),
         "manual": bool(contract.get("manual")),
+        "match_pattern": contract.get("match_pattern"),
+        # Nach dem Hauptgehalt richtet sich „bis zum nächsten Gehalt“; nur ein Eingang trägt es.
+        "main_income": main_key is not None and contract["key"] == main_key,
     }
 
 
 def list_contracts(db: Database, *, today: date | None = None, view=None) -> dict:
-    """Erkannte und manuelle Verträge ohne Anbieterkontakt oder Kundendaten."""
+    """Erkannte und manuelle Verträge und Eingänge ohne Anbieterkontakt oder Kundendaten."""
     reference = today or date.today()
     contracts.detect(db)
-    items = [
-        _contract_item(contract, reference)
-        for contract in contracts.list_contracts(view or db)
-        if contract.get("status") != "ignored"
-    ]
-    return {"items": items}
+    rows = contracts.list_contracts(view or db)
+    main_key = contracts.main_income_key(db, rows, reference)
+    items = [_contract_item(contract, reference, main_key) for contract in rows if contract.get("status") != "ignored"]
+    return {"items": items, "main_income": main_key}
 
 
 CONTRACT_STATUSES = ("detected", "confirmed", "ignored", "cancelled")
 LETTER_MODES = ("ordentlich", "sonder", "termin")
 MAX_CONTRACT_KEY = 200
+MAX_CONTRACT_NAME = 60
+MAX_CONTRACT_CENTS = 10_000_000
+# Was nur ein selbst angelegter Eintrag ändern darf; ein erkannter folgt den Buchungen.
+MANUAL_FIELDS = {"name", "amount_cents", "interval", "next_due", "match_pattern", "account_id"}
 
 
 def _contract(db: Database, key: str) -> dict:
@@ -733,13 +740,82 @@ def _contract(db: Database, key: str) -> dict:
     return row
 
 
-def update_contract(db: Database, key: str, payload: dict, *, today: date | None = None) -> dict:
-    """Status ändern oder eine Preiserhöhung als gesehen markieren."""
-    contract = _contract(db, key)
-    allowed = {"status", "price_change_ack"}
-    if not payload or set(payload) - allowed:
-        raise _invalid("Erlaubt sind nur status und price_change_ack.")
+def _manual_fields(db: Database, payload: dict, kind: str | None) -> dict:
+    """Prüft die Angaben eines selbst angelegten Eintrags. ``kind`` ist die Art eines vorhandenen Eintrags;
+    der Betrag behält dann sein Vorzeichen."""
     data: dict = {}
+    if "name" in payload:
+        name = payload["name"]
+        if not isinstance(name, str) or not " ".join(name.split()):
+            raise _invalid("Der Name fehlt.")
+        data["name"] = data["counterparty"] = " ".join(name.split())[:MAX_CONTRACT_NAME]
+    if "amount_cents" in payload:
+        cents = payload["amount_cents"]
+        if isinstance(cents, bool) or not isinstance(cents, int) or cents == 0 or abs(cents) > MAX_CONTRACT_CENTS:
+            raise _invalid("Der Betrag ist ungültig.")
+        if kind and (cents > 0) != (kind == "income"):
+            raise _invalid("Aus einer Einnahme wird keine Ausgabe.")
+        data["amount_cents"] = cents
+    if "interval" in payload:
+        if payload["interval"] not in contracts.INTERVAL_BY_NAME:
+            raise _invalid("Unbekannter Rhythmus.")
+        data["interval"] = payload["interval"]
+    if "next_due" in payload:
+        try:
+            data["next_due"] = date.fromisoformat(str(payload["next_due"])).isoformat()
+        except ValueError:
+            raise _invalid("Das Datum ist ungültig.") from None
+    if "match_pattern" in payload:
+        pattern = payload["match_pattern"]
+        if pattern is not None and not isinstance(pattern, str):
+            raise _invalid("Der Suchbegriff ist ungültig.")
+        data["match_pattern"] = " ".join((pattern or "").split())[:MAX_CONTRACT_NAME] or None
+    if "account_id" in payload:
+        account_id = payload["account_id"]
+        if account_id is not None and (isinstance(account_id, bool) or not isinstance(account_id, int)
+                                       or not db.scalar("SELECT 1 FROM accounts WHERE id = ?", (account_id,))):
+            raise _invalid("Das Konto gibt es nicht.")
+        data["account_id"] = account_id
+    return data
+
+
+def create_contract(db: Database, payload: dict, *, today: date | None = None) -> dict:
+    """Legt einen Eintrag von Hand an, etwa ein Einkommen, das Kassensturz noch nicht erkannt hat.
+
+    Ein Suchbegriff (Absender oder Verwendungszweck) verknüpft ihn mit den passenden Buchungen."""
+    if not isinstance(payload, dict) or set(payload) - MANUAL_FIELDS:
+        raise _invalid("Unbekannte Angaben.")
+    for field in ("name", "amount_cents"):
+        if field not in payload:
+            raise _invalid("Name und Betrag sind nötig.")
+    reference = today or date.today()
+    data = _manual_fields(db, {"interval": "monatlich", "next_due": reference.isoformat(), **payload}, None)
+    kind = "income" if data["amount_cents"] > 0 else "expense"
+    category = db.scalar("SELECT id FROM categories WHERE builtin_key = ?", ("gehalt",)) if kind == "income" else None
+    key = "manual:" + uuid.uuid4().hex[:10]
+    db.insert("contracts", {
+        **data, "key": key, "kind": kind, "category_id": category, "status": "confirmed", "active": 1, "manual": 1,
+        "count": 0, "updated": now_iso(),
+    })
+    contracts.detect(db)
+    return _item(db, key, reference)
+
+
+def _item(db: Database, key: str, reference: date) -> dict:
+    rows = contracts.list_contracts(db)
+    row = next((c for c in rows if c["key"] == key), None)
+    return _contract_item(row, reference, contracts.main_income_key(db, rows, reference))
+
+
+def update_contract(db: Database, key: str, payload: dict, *, today: date | None = None) -> dict:
+    """Status ändern, eine Preiserhöhung als gesehen markieren, einen Eingang zum Hauptgehalt machen
+    oder einen selbst angelegten Eintrag ändern."""
+    contract = _contract(db, key)
+    allowed = {"status", "price_change_ack", "main_income"} | (MANUAL_FIELDS if contract["manual"] else set())
+    if not payload or set(payload) - allowed:
+        raise _invalid("Erlaubt sind nur status, price_change_ack und main_income"
+                       + (" sowie die Angaben des Eintrags." if contract["manual"] else "."))
+    data: dict = _manual_fields(db, {k: v for k, v in payload.items() if k in MANUAL_FIELDS}, contract["kind"])
     if "status" in payload:
         status = payload["status"]
         if status not in CONTRACT_STATUSES:
@@ -751,10 +827,30 @@ def update_contract(db: Database, key: str, payload: dict, *, today: date | None
         if payload["price_change_ack"] is not True:
             raise _invalid("price_change_ack muss true sein.")
         data["price_change_ack"] = contract["amount_cents"]
-    data["updated"] = now_iso()
-    db.update("contracts", "key", key, data)
-    row = next((c for c in contracts.list_contracts(db) if c["key"] == key), None)
-    return _contract_item(row, today or date.today())
+    if "main_income" in payload:
+        if payload["main_income"] is not True or contract["kind"] != "income":
+            raise _invalid("Nur ein Eingang kann das Hauptgehalt sein.")
+        db.set_setting(contracts.MAIN_INCOME_SETTING, key)
+    if data:
+        data["updated"] = now_iso()
+        db.update("contracts", "key", key, data)
+    if "match_pattern" in data:
+        contracts.detect(db)
+    return _item(db, key, today or date.today())
+
+
+def delete_contract(db: Database, key: str) -> None:
+    """Einen selbst angelegten Eintrag löschen. Ein erkannter wird nur ausgeblendet, sonst käme er
+    mit dem nächsten Abruf wieder."""
+    contract = _contract(db, key)
+    with db.tx():
+        if contract["manual"]:
+            db.execute("UPDATE transactions SET contract_key = NULL WHERE contract_key = ?", (key,))
+            db.execute("DELETE FROM contracts WHERE key = ?", (key,))
+        else:
+            db.update("contracts", "key", key, {"status": "ignored", "updated": now_iso()})
+    if db.get_setting(contracts.MAIN_INCOME_SETTING) == key:
+        db.set_setting(contracts.MAIN_INCOME_SETTING, None)
 
 
 def contract_letter(db: Database, key: str, payload: dict, *, today: date | None = None) -> dict:

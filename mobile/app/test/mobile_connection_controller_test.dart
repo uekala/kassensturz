@@ -356,7 +356,8 @@ void main() {
     expect(transport.count('GET', '/api/v1/contracts'), 0);
     await controller.loadContracts();
 
-    expect(controller.contracts.single.name, 'Strom');
+    expect(controller.contracts.first.name, 'Strom');
+    expect(controller.contracts, hasLength(3));
     expect(controller.contractsError, isNull);
     controller.dispose();
   });
