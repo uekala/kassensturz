@@ -323,7 +323,7 @@ export async function accountForecastSheet(id) {
       ${row("Feste Zahlungen", f.fixed_out_cents)}
       ${row("Umbuchungen herein", f.transfers_in_cents)}
       ${row("Umbuchungen hinaus", f.transfers_out_cents)}
-      ${row("Alltagsausgaben", f.everyday_cents, `${money(f.daily_rate_cents)} am Tag`)}
+      ${row("Alltagsausgaben", f.everyday_cents, f.override_cents !== null && f.override_cents !== undefined ? `${money(f.override_cents)} im Monat, von Hand festgelegt` : `${money(f.daily_rate_cents)} am Tag${f.daily_saving_cents ? `, davon ${money(f.daily_saving_cents)} Sparen und Raten` : ""}`)}
       ${row("Stand am Ende", f.end_cents)}
       ${f.low ? html`<dt>Tiefster Stand</dt><dd>${money(f.low.cents)} am ${dShort(f.low.date)}</dd>` : ""}
       ${a.overdraft && a.overdraft.limit_cents ? html`<dt>Dispo-Rahmen</dt><dd>${money(a.overdraft.limit_cents)}</dd>` : ""}
@@ -384,6 +384,8 @@ export function accountSheet(a) {
         <label class="field"><span>Dispozins in % pro Jahr</span><input class="input" id="ac-od-rate" inputmode="decimal" value="${a.overdraft_rate_milli === null || a.overdraft_rate_milli === undefined ? "" : PCT.format(a.overdraft_rate_milli / 1000)}" placeholder="z. B. 11,9"></label>
       </div>
       <p class="small muted" style="margin-top:-6px">Steht im Kontoauszug oder im Online-Banking. Kassensturz zeigt dann, was bis zum Ende des Rahmens noch geht, was das Minus im Monat ungefähr kostet, und warnt, wenn das Konto nach der Prognose bis zum nächsten Gehalt ins Minus oder über den Rahmen rutscht.</p>
+      <label class="field"><span>Ausgaben im Monat für die Prognose (leer: aus den Buchungen)</span><input class="input" id="ac-od-every" inputmode="decimal" value="${a.everyday_override_cents === null || a.everyday_override_cents === undefined ? "" : toInput(a.everyday_override_cents)}" placeholder="automatisch"></label>
+      <p class="small muted" style="margin-top:-6px">Für Konten, deren Ausgaben die Automatik nicht trifft, etwa ein Verrechnungskonto, das du von Hand auffüllst: 0 heißt keine Ausgaben.</p>
       <label class="check"><input type="checkbox" id="ac-od-warn" ${a.forecast_warn === 0 ? "" : raw("checked")}><span>Warnen, wenn das Konto nach der Prognose ins Minus rutscht</span></label>
     </div>
     <div id="ac-saving" ${SAVING_KINDS.has(a.kind) ? "" : raw("hidden")}>
@@ -439,6 +441,8 @@ export function accountSheet(a) {
       body.overdraft_rate_milli = odPct === null ? null : Math.round(odPct * 1000);
       body.overdraft_cents = Math.abs(parseMoney($("#ac-od", sh.el).value) || 0) || null;
       body.forecast_warn = $("#ac-od-warn", sh.el).checked ? 1 : 0;
+      const every = $("#ac-od-every", sh.el).value.trim();
+      body.everyday_override_cents = every === "" ? null : Math.abs(parseMoney(every) || 0);
     }
     if (body.kind === "kredit") {
       const rate = $("#ac-rate", sh.el).value.trim().replace("%", "").trim();

@@ -234,12 +234,54 @@ def _daily_rate(data: dict, today: date) -> int:
     return int(sum(-e["amount_cents"] for e in es) / days)
 
 
+# Sparen, Investieren und Kreditraten ohne erkannten Vertrag: kein Alltag, aber Geld, das trotzdem abfließt.
+SAVING_CATEGORY_KEYS = ("sparen", "kredite")
+
+
+def saving_category_ids(db: Database) -> set[int]:
+    """Die Kategorien „Sparen & Investieren“ und „Kredite & Raten“ samt eigenen Unterkategorien."""
+    marks = ",".join("?" * len(SAVING_CATEGORY_KEYS))
+    found = {r["id"] for r in db.query(f"SELECT id FROM categories WHERE builtin_key IN ({marks})", SAVING_CATEGORY_KEYS)}
+    while True:
+        more = {r["id"] for r in db.query("SELECT id, parent_id FROM categories") if r["parent_id"] in found} - found
+        if not more:
+            return found
+        found |= more
+
+
+def overrides(db: Database, account_ids: list[int]) -> dict[int, int]:
+    """Von Hand festgelegte Ausgaben je Monat für Konten, deren Alltag die Automatik nicht trifft."""
+    if not account_ids:
+        return {}
+    rows = db.query(f"SELECT id, everyday_override_cents FROM accounts WHERE id IN ({','.join('?' * len(account_ids))}) "
+                    "AND everyday_override_cents IS NOT NULL", tuple(account_ids))
+    return {r["id"]: int(r["everyday_override_cents"]) for r in rows}
+
+
+def daily_parts(db: Database, account_ids: list[int], today: date | None = None) -> dict:
+    """Tägliche Ausgaben ohne Verträge und Umbuchungen, aufgeteilt in Alltag und „Sparen und Raten“.
+
+    Zusammen ergeben sie die Rate der Prognose. Ein Konto mit festgelegtem Betrag zählt mit diesem Betrag
+    (je Monat, auf den Tag umgerechnet) statt mit seinen Buchungen."""
+    today = today or date.today()
+    fixed = overrides(db, account_ids)
+    auto = [i for i in account_ids if i not in fixed]
+    total = saving = 0
+    if auto:
+        data = _everyday_entries(db, auto, today)
+        total = _daily_rate(data, today)
+        cats = saving_category_ids(db)
+        saving = min(total, _daily_rate({**data, "entries": [e for e in data["entries"] if e["category_id"] in cats]}, today))
+    manual = sum(round(c * 12 / 365) for c in fixed.values())
+    return {"everyday": total - saving + manual, "saving": saving, "total": total + manual,
+            "override_cents": sum(fixed.values()) if fixed else None}
+
+
 def variable_daily_rate(db: Database, account_ids: list[int]) -> int:
     """Typische tägliche Ausgaben ohne Verträge, Umbuchungen und große Einzelausgaben (Cent, positiv)."""
     if not account_ids:
         return 0
-    today = date.today()
-    return _daily_rate(_everyday_entries(db, account_ids, today), today)
+    return daily_parts(db, account_ids)["total"]
 
 
 def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today: date | None = None, payees: bool = True) -> dict:
@@ -318,7 +360,8 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
                       key=lambda x: (x["date"], x["amount_cents"]))
     # Geplante Einmalausgaben: stehen fest wie eine Abbuchung, gehören aber zu keinem Vertrag.
     plans = planned.upcoming(db, ids, today + timedelta(days=1), end)
-    rate = variable_daily_rate(db, ids)
+    parts = daily_parts(db, ids) if ids else {"total": 0, "everyday": 0, "saving": 0}
+    rate = parts["total"]
 
     # Zeitraum bis zum nächsten Hauptgehalt (oder Monatsende). Ein zweiter Arbeitgeber oder ein Nebenjob mitten im
     # Monat beendet ihn nicht, sein Eingang zählt im Zeitraum als feste Einnahme mit.
@@ -374,6 +417,8 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
         "fixed_in_cents": fixed_in,
         "planned_out_cents": planned_out,
         "variable_daily_cents": rate,
+        # Davon Sparen, Investieren und Kreditraten ohne erkannten Vertrag; der Rest ist Alltag.
+        "saving_daily_cents": parts["saving"],
         "variable_expected_cents": rate * days_left,
         "everyday": everyday(db, ids, today),
         "buffer_cents": buffer,

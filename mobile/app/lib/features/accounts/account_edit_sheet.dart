@@ -39,6 +39,7 @@ Future<void> showAccountEditSheet(
   int? overdraftCents,
   int? overdraftRateMilli,
   bool forecastWarn = true,
+  int? everydayOverrideCents,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -59,6 +60,7 @@ Future<void> showAccountEditSheet(
       overdraftCents: overdraftCents,
       overdraftRateMilli: overdraftRateMilli,
       forecastWarn: forecastWarn,
+      everydayOverrideCents: everydayOverrideCents,
     ),
   ),
 );
@@ -78,6 +80,7 @@ class AccountEditSheet extends StatefulWidget {
     this.overdraftCents,
     this.overdraftRateMilli,
     this.forecastWarn = true,
+    this.everydayOverrideCents,
     super.key,
   });
 
@@ -108,6 +111,9 @@ class AccountEditSheet extends StatefulWidget {
   /// Ob Kassensturz warnt, wenn das Konto nach der Prognose ins Minus rutscht.
   final bool forecastWarn;
 
+  /// Ausgaben je Monat von Hand statt aus den Buchungen; null heißt automatisch.
+  final int? everydayOverrideCents;
+
   @override
   State<AccountEditSheet> createState() => _AccountEditSheetState();
 }
@@ -126,6 +132,13 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   late final TextEditingController _odLimit;
   late final TextEditingController _odRate;
   late bool _warn = widget.forecastWarn;
+  late final _every = TextEditingController(
+    text: switch (widget.everydayOverrideCents) {
+      null => '',
+      0 => '0',
+      final int cents => (cents / 100).toStringAsFixed(2).replaceAll('.', ','),
+    },
+  );
   int? _assetId;
   DateTime? _end;
   String _kind = 'giro';
@@ -169,6 +182,7 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     _details.dispose();
     _odLimit.dispose();
     _odRate.dispose();
+    _every.dispose();
     super.dispose();
   }
 
@@ -360,6 +374,21 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
       }
       if (_warn != widget.forecastWarn) {
         changes['forecast_warn'] = _warn;
+      }
+      final everyText = _every.text.trim();
+      final every = everyText.isEmpty
+          ? null
+          : everyText == '0'
+          ? 0
+          : parseAmountToCents(everyText);
+      if (everyText.isNotEmpty && every == null) {
+        setState(
+          () => _error = 'Bitte gib die Ausgaben im Monat als Betrag ein.',
+        );
+        return;
+      }
+      if (every != widget.everydayOverrideCents) {
+        changes['everyday_override_cents'] = every;
       }
     }
     if (changes.isEmpty) {
@@ -577,6 +606,20 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                 'und warnt, wenn das Konto bis zum nächsten Gehalt ins Minus '
                 'rutscht.',
                 style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _every,
+                enabled: !_saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Ausgaben im Monat (leer: automatisch)',
+                  helperText:
+                      'Für Konten, die du von Hand auffüllst; 0: keine.',
+                  suffixText: '€',
+                ),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

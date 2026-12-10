@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.140
+
+- Alltagsausgaben aufgeteilt: Käufe in „Sparen & Investieren“ und Raten in „Kredite & Raten“, die kein erkannter
+  Vertrag sind, stehen als „Sparen und Raten“ getrennt vom Alltag (Prognose: `saving_daily_cents`, Aufschlüsselung
+  je Konto: `daily_everyday_cents`, `daily_saving_cents`). Sie fließen trotzdem ab und zählen weiter in der Prognose;
+  die Summe bleibt gleich.
+- Ausgaben je Monat von Hand je Girokonto (`everyday_override_cents`, Web und App): ersetzt die Rate aus den
+  Buchungen in der Prognose dieses Kontos und in der Gesamtprognose. 0 heißt keine Ausgaben, etwa für ein
+  Verrechnungskonto, das du von Hand auffüllst; leer heißt wieder automatisch.
+- App 0.3.87: Feld „Ausgaben im Monat“ beim Girokonto, Aufteilung in der Prognose-Seite.
+
 ## 0.3.139
 
 - Prognose je Girokonto zum Nachrechnen: Ein Klick auf einen Dispo-Hinweis (Web: Übersicht; App: „Aufschlüsselung“)
