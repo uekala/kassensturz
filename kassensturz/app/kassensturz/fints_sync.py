@@ -405,6 +405,8 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
                 continue  # Depots: Bestand statt Umsätze, siehe _sync_depots
             if ops and not (ops.get(FinTSOperations.GET_TRANSACTIONS) or ops.get(FinTSOperations.GET_TRANSACTIONS_XML)):
                 continue
+            if via_open_banking(db, sa.iban):
+                continue
             acc = _ensure_account(db, conn, sa, meta)
             if acc["archived"]:
                 continue
@@ -438,6 +440,15 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
     db.update("connections", "id", conn["id"], {"client_state": state, "tan_mechanism": client.get_current_tan_mechanism(),
                                                 "tan_medium": client.selected_tan_medium})
     return summary
+
+
+def via_open_banking(db, iban: str | None) -> bool:
+    """Ob ein Konto seine Umsätze schon über Open Banking bekommt und nicht an einem FinTS-Zugang hängt.
+
+    Dann lässt FinTS es aus. So kann ein FinTS-Zugang nur für das Depot dazukommen (etwa bei der DKB), ohne
+    dass die Umsätze des Girokontos doppelt abgerufen werden."""
+    return bool(iban) and bool(db.scalar(
+        "SELECT 1 FROM accounts WHERE iban = ? AND eb_session_id IS NOT NULL AND connection_id IS NULL", (iban,)))
 
 
 # FinTS-Kontoarten 30–39: Depot

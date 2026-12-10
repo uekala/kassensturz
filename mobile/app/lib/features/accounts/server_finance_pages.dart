@@ -382,7 +382,8 @@ VoidCallback? _accountTap(
       onEditValue: editable ? editValue : null,
     );
   }
-  if (account['type'] == 'depot' && controller.canShowHoldings) {
+  if ((account['type'] == 'depot' || account['type'] == 'vl') &&
+      controller.canShowHoldings) {
     return () => showHoldingsPage(
       context,
       controller: controller,
