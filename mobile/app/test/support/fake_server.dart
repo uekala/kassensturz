@@ -141,6 +141,7 @@ const fullCapabilities = [
   'categories.learn',
   'afford',
   'review',
+  'incomes',
 ];
 
 /// Antwortet wie ein Kassensturz-Server 0.3.0 mit einem Bargeldkonto und einem
@@ -307,7 +308,7 @@ MobileHttpResponse serverAnswer(
       },
     });
   }
-  if (path == '/api/v1/contracts') {
+  if (path == '/api/v1/contracts' && request.method == 'GET') {
     return jsonResponse(200, {
       'items': [
         {
@@ -326,8 +327,43 @@ MobileHttpResponse serverAnswer(
           'price_change_cents': -300,
           'manual': false,
         },
+        {
+          'key': 'name:stadt duisburg:in',
+          'name': 'Stadt Duisburg',
+          'kind': 'income',
+          'interval': 'monatlich',
+          'amount_cents': 285000,
+          'monthly_cents': 285000,
+          'next_due': '2026-11-30',
+          'status': 'detected',
+          'running': true,
+          'account_name': 'Girokonto',
+          'manual': false,
+          'main_income': true,
+        },
+        {
+          'key': 'manual:krefeld',
+          'name': 'Stadt Krefeld',
+          'kind': 'income',
+          'interval': 'monatlich',
+          'amount_cents': 74500,
+          'monthly_cents': 74500,
+          'next_due': '2026-11-30',
+          'status': 'confirmed',
+          'running': true,
+          'manual': true,
+          'match_pattern': 'Stadt Krefeld',
+          'main_income': false,
+        },
       ],
+      'main_income': 'name:stadt duisburg:in',
     });
+  }
+  if (path == '/api/v1/contracts' && request.method == 'POST') {
+    return jsonResponse(200, {'contract': <String, Object>{}});
+  }
+  if (path.startsWith('/api/v1/contracts/') && request.method == 'DELETE') {
+    return jsonResponse(200, {'ok': true});
   }
   if (path.startsWith('/api/v1/contracts/') && request.method == 'PATCH') {
     return jsonResponse(200, {'contract': <String, Object>{}});

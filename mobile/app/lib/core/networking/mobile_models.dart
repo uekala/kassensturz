@@ -121,6 +121,9 @@ class ServerContract {
     this.cancellationDeadline,
     this.priceChangeCents,
     this.manual = false,
+    this.mainIncome = false,
+    this.accountId,
+    this.matchPattern,
   });
 
   factory ServerContract.fromJson(Map<String, dynamic> json) => ServerContract(
@@ -140,6 +143,9 @@ class ServerContract {
         ? json['price_change_cents'] as int
         : null,
     manual: json['manual'] == true,
+    mainIncome: json['main_income'] == true,
+    accountId: json['account_id'] is int ? json['account_id'] as int : null,
+    matchPattern: _optionalString(json, 'match_pattern'),
   );
 
   static List<ServerContract> listFrom(Map<String, dynamic> response) =>
@@ -162,6 +168,16 @@ class ServerContract {
   /// Vertrag wurde teurer. Null, wenn es nichts zu zeigen gibt.
   final int? priceChangeCents;
   final bool manual;
+
+  /// Das Hauptgehalt: Nach ihm richtet sich „bis zum nächsten Gehalt“. Höchstens
+  /// ein Eingang trägt es.
+  final bool mainIncome;
+  final int? accountId;
+
+  /// Suchbegriff, mit dem ein selbst angelegter Eintrag seine Buchungen findet.
+  final String? matchPattern;
+
+  bool get isIncome => kind == 'income';
 }
 
 class ServerTransaction {
