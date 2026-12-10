@@ -148,3 +148,35 @@ def test_without_booked_rates_every_month_is_missing(db):
     assert b["missing"] == ["2027-01", "2027-02", "2027-03"]
     fresh = loans.overview(db, kredit(db, on="2027-03-20"), today=TODAY)["booked"]
     assert (fresh["expected"], fresh["missing"]) == (0, [])
+
+
+def test_web_lists_loans_and_links_the_rate_to_a_payee(client, db):
+    """Wie in der App: Kredite-Übersicht und Rate per Empfänger verknüpfen, jetzt auch im Web."""
+    from datetime import timedelta
+
+    from kassensturz.db import now_iso
+
+    acc = kredit(db, on=date.today().replace(day=1).isoformat())
+    giro = db.insert("accounts", {"name": "KS-Girokonto", "kind": "giro"})
+    day = (date.today() - timedelta(days=3)).isoformat()
+    rate = db.insert("transactions", {"account_id": giro, "booking_date": day, "amount_cents": -100_000,
+                                      "counterparty": "KS-Autobank", "created": now_iso()})
+    db.insert("transactions", {"account_id": giro, "booking_date": day, "amount_cents": -4_500,
+                               "counterparty": "KS-Bäcker", "created": now_iso()})
+    income = db.insert("transactions", {"account_id": giro, "booking_date": day, "amount_cents": 200_000,
+                                        "counterparty": "KS-Arbeitgeber", "created": now_iso()})
+
+    overview = client.get("/api/loans").json()
+    assert [i["id"] for i in overview["items"]] == [acc] and overview["payment_cents"] == 100_000
+
+    choices = client.get(f"/api/accounts/{acc}/loan/payees").json()["items"]
+    assert choices[0]["counterparty"] == "KS-Autobank" and choices[0]["matches"] is True
+    assert "KS-Arbeitgeber" not in [c["counterparty"] for c in choices]
+    assert client.get(f"/api/accounts/{giro}/loan/payees").status_code == 404
+
+    linked = client.put(f"/api/accounts/{acc}/loan/payee", json={"transaction_id": rate})
+    assert linked.status_code == 200 and linked.json()["payee"] == "KS-Autobank"
+    assert client.get("/api/loans").json()["items"][0]["payee"] == "KS-Autobank"
+    assert client.put(f"/api/accounts/{acc}/loan/payee", json={"transaction_id": income}).status_code == 400
+    assert client.put(f"/api/accounts/{acc}/loan/payee", json={"transaction_id": 99999}).status_code == 404
+    assert client.put(f"/api/accounts/{acc}/loan/payee", json={"transaction_id": None}).json()["payee"] is None

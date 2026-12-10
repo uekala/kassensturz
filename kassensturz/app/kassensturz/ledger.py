@@ -338,10 +338,12 @@ def entries(db: Database, start: str | None = None, end: str | None = None, acco
             out.append(t)
             continue
         rest = t["amount_cents"] - sum(p["amount_cents"] for p in parts)
+        # Von Hand oder per Regel als Umbuchung markiert (nicht über die Kategorie): Dann sind auch die Teile Umbuchung.
+        marked = bool(t["is_transfer"]) and t["cat_kind"] != "transfer"
         for p in parts:
             e = dict(t)
             e.update({"amount_cents": p["amount_cents"], "category_id": p["category_id"], "cat_kind": p["cat_kind"],
-                      "cat_parent": p["cat_parent"], "is_transfer": 1 if p["cat_kind"] == "transfer" else 0})
+                      "cat_parent": p["cat_parent"], "is_transfer": 1 if marked or p["cat_kind"] == "transfer" else 0})
             out.append(e)
         if rest:
             e = dict(t)

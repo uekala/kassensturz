@@ -428,7 +428,8 @@ Eingänge danach selbst; eine schon erkannte Reihe derselben Buchungen zählt da
 
 Einer davon ist das **Hauptgehalt**, ohne Wahl der größte Eingang ab 200 €. Nach ihm richten sich „frei bis zum
 nächsten Gehalt“ und „Kann ich mir das leisten?“. Die anderen Eingänge beenden diesen Zeitraum nicht, sondern zählen
-darin als feste Einnahme mit. Ein anderes Hauptgehalt wählst du in der App, wenn du auf den Eingang tippst.
+darin als feste Einnahme mit. Ein anderes Hauptgehalt wählst du in der App oder im Web unter Verträge, wenn du
+auf den Eingang tippst.
 
 ## Kalendermonat oder Gehaltsmonat
 
@@ -778,7 +779,8 @@ Dafür einmal unter *Einstellungen* Name und Anschrift eintragen. Die Schreiben 
 
 In jeder Buchung gibt es den Abschnitt „Steuer und Belege“.
 
-**Kassenbon fotografieren** (Handy-App: Plus-Knopf → Kamera-Symbol, oder lange auf das App-Symbol drücken): Kassensturz
+**Kassenbon fotografieren** (Handy-App: Plus-Knopf → Kamera-Symbol, oder lange auf das App-Symbol drücken; im Web unter
+Umsätze → *Kassenbon lesen* mit einem Foto oder PDF): Kassensturz
 liest Betrag, Datum und Geschäft vom Bon und sucht Buchungen über genau diesen Betrag zwei Tage vor bis sechs Tage nach dem
 Datum des Bons (Kartenzahlungen bucht die Bank oft später). Ein Tipp hängt das Foto als Beleg an. Gibt es keine passende
 Buchung, trägt *Als Bar-Ausgabe eintragen* den Bon mit Betrag, Datum und Geschäft auf ein Konto ohne Bankabruf ein, mit

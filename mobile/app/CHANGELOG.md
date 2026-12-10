@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.81
+
+- Begriffe wie im Web: „Buchung speichern“ statt „Auf dem Server speichern“, „Von den Budgets noch übrig“ statt
+  „Noch verfügbar“.
+- Einstellungen haben ein Zahnrad als Symbol. Der farbige Punkt daran erscheint nur noch, wenn der Server nicht
+  erreichbar ist.
+
 ## 0.3.79
 
 - Datenschutz: In der Liste der offenen Apps zeigt Kassensturz kein Vorschaubild mehr, dort standen sonst alle

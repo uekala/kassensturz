@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, umsaetze. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, D, ICON, NF, NF0, api, catName, childCats, confirmButton, dFull, fmtDay, fmtMonth, html, money, on, openSheet, parseMoney, raw, sheetHead, store, toInput, toast, topCats } from "./core.js";
+import { $, $$, D, ICON, NF, NF0, api, catName, childCats, confirmButton, dFull, fieldError, fmtDay, fmtMonth, html, money, on, openSheet, parseMoney, raw, sheetHead, store, toInput, toast, todayIso, topCats } from "./core.js";
 import { pickImportFile } from "./import.js";
 import { projectPickSheet } from "./projekte.js";
 import { renderSeq, rerender } from "./router.js";
@@ -8,7 +8,7 @@ import { expectedNewSheet } from "./uebersicht.js";
 import { contractSheet } from "./vertraege.js";
 
 /* ------------------------------------------------------------------ Umsätze */
-export const txState = { offset: 0, items: [] };
+export const txState = { offset: 0, items: [], selecting: false, selected: new Set() };
 export const TX_FILTERS = ["q", "account", "category", "month", "kind", "contract", "project"];
 export async function renderTransactions(view, params, seq) {
   const months = [];
@@ -21,7 +21,8 @@ export async function renderTransactions(view, params, seq) {
   const catOptions = topCats().map((c) => html`<option value="${c.id}" ${String(c.id) === params.category ? raw("selected") : ""}>${c.name}</option>${childCats(c.id).map((ch) => html`<option value="${ch.id}" ${String(ch.id) === params.category ? raw("selected") : ""}>\u00a0\u00a0${ch.name}</option>`)}`);
   view.innerHTML = html`
     <div class="page-head"><h1>Umsätze</h1>
-      <button class="btn small" id="tx-import">${raw(ICON.file)}Datei importieren</button></div>
+      <span class="head-actions"><button class="btn small" id="tx-bon">Kassenbon lesen</button>
+      <button class="btn small" id="tx-import">${raw(ICON.file)}Datei importieren</button></span></div>
     <div class="filters">
       <label class="search">${raw(ICON.search)}<input id="tx-q" type="search" placeholder="Suchen nach Name, Zweck oder Betrag" value="${params.q || ""}" aria-label="Suchen"></label>
       <select id="tx-account" aria-label="Konto"><option value="">Alle Konten</option>${store.accounts.map((a) => html`<option value="${a.id}" ${String(a.id) === params.account ? raw("selected") : ""}>${a.name}</option>`)}</select>
@@ -31,10 +32,15 @@ export async function renderTransactions(view, params, seq) {
     <div class="filters"><div class="segmented" role="group" aria-label="Art">${kinds.map(([v, l]) => html`<button data-kind="${v}" aria-pressed="${(params.kind || "") === v}">${l}</button>`)}</div></div>
     ${params.contract ? html`<p class="small">Gefiltert nach Vertrag. <a href="#/umsaetze">Filter entfernen</a></p>` : ""}
     ${params.project ? html`<p class="small" id="tx-project-note">Gefiltert nach Projekt. <a href="#/umsaetze">Filter entfernen</a></p>` : ""}
-    <p class="small muted"><span id="tx-summary"></span> <button class="link-btn" id="tx-to-project" hidden>Alle Treffer einem Projekt zuordnen</button></p>
+    <p class="small muted"><span id="tx-summary"></span> <button class="link-btn" id="tx-select">Mehrere auswählen</button> <button class="link-btn" id="tx-to-project" hidden>Alle Treffer einem Projekt zuordnen</button></p>
     <p class="small" id="tx-triage" hidden><button class="link-btn" id="tx-triage-go"></button></p>
     <div id="tx-list"></div>
-    <div class="actions" id="tx-more-wrap" hidden><button class="btn" id="tx-more">Weitere laden</button></div>`.s;
+    <div class="actions" id="tx-more-wrap" hidden><button class="btn" id="tx-more">Weitere laden</button></div>
+    <div class="bulk-bar" id="tx-bulk" hidden role="region" aria-label="Auswahl"><span id="tx-bulk-count"></span>
+      <button class="btn small primary" id="tx-bulk-cat" disabled>Kategorie</button><button class="btn small" id="tx-bulk-project" disabled>Projekt</button>
+      <button class="btn small" id="tx-bulk-done">Fertig</button></div>`.s;
+  txState.selecting = false;
+  txState.selected.clear();
   const update = (patch) => {
     const p = { ...params, ...patch };
     Object.keys(p).forEach((k) => { if (p[k] === "" || p[k] === undefined) delete p[k]; });
@@ -50,7 +56,12 @@ export async function renderTransactions(view, params, seq) {
   on(view, "[data-kind]", "click", (_e, el) => { $$("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", b === el)); update({ kind: el.dataset.kind }); });
   $("#tx-more").onclick = () => loadTx(params, false);
   $("#tx-import").onclick = () => pickImportFile();
+  $("#tx-bon").onclick = () => pickBon();
   $("#tx-to-project").onclick = () => projectPickSheet(params);
+  $("#tx-select").onclick = () => setSelecting(!txState.selecting);
+  $("#tx-bulk-done").onclick = () => setSelecting(false);
+  $("#tx-bulk-cat").onclick = () => bulkCategorySheet();
+  $("#tx-bulk-project").onclick = () => bulkProjectSheet();
   $("#tx-triage-go").onclick = () => triageSheet();
   api("triage?limit=1").then((d) => {
     if (seq !== undefined && seq !== renderSeq || !$("#tx-triage") || !d.total) return;
@@ -86,7 +97,120 @@ export async function loadTx(params, reset, seq) {
     out += txRow(t).s;
   });
   list.innerHTML = out + "</ul>";
-  on(list, "[data-tx]", "click", (_e, el) => txSheet(txState.items.find((x) => x.id === Number(el.dataset.tx))));
+  list.classList.toggle("selecting", txState.selecting);
+  markSelected();
+  on(list, "[data-tx]", "click", (_e, el) => {
+    const id = Number(el.dataset.tx);
+    if (!txState.selecting) { txSheet(txState.items.find((x) => x.id === id)); return; }
+    if (txState.selected.has(id)) txState.selected.delete(id); else if (txState.selected.size < 200) txState.selected.add(id);
+    markSelected();
+  });
+}
+
+// Kassenbon lesen wie in der App: Betrag, Datum und Geschäft erkennen, an eine passende Buchung hängen oder als
+// Barzahlung buchen. Das Foto wird erst gespeichert, wenn es an einer Buchung hängt.
+function pickBon() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/jpeg,image/png,image/webp,application/pdf";
+  input.onchange = () => { if (input.files[0]) scanBon(input.files[0]); };
+  input.click();
+}
+async function attachBon(txId, file) {
+  const form = new FormData();
+  form.append("file", file);
+  await api(`transactions/${txId}/receipts`, { method: "POST", form });
+}
+export async function scanBon(file) {
+  const form = new FormData();
+  form.append("file", file);
+  toast("Kassenbon wird gelesen …");
+  let r;
+  try { r = await api("receipts/scan", { method: "POST", form }); } catch (e) { toast(e.message, { error: true }); return; }
+  const accounts = r.accounts || [];
+  const sh = openSheet(html`${sheetHead("Kassenbon")}
+    ${r.text_found ? html`<p>${r.merchant || "Geschäft nicht erkannt"}: <b>${r.amount_cents ? money(-r.amount_cents) : "Betrag nicht erkannt"}</b>${r.date ? html`, ${dFull(r.date)}` : ""}</p>`
+      : html`<p class="muted">Auf dem Bild war kein Text zu lesen. Du kannst die Angaben unten selbst eintragen.</p>`}
+    <h3>Passende Buchung</h3>
+    ${r.matches.length ? html`<ul class="list">${r.matches.map((m) => html`<li><button class="row" data-bon-tx="${m.id}"><span class="title">${m.counterparty || m.purpose || "Buchung"}</span>
+        <span class="sub">${dFull(m.booking_date)}, ${m.account_name}</span><span class="amount">${money(m.amount_cents)}</span></button></li>`)}</ul>
+      <p class="small muted">Antippen hängt den Bon als Beleg an diese Buchung.</p>`
+      : html`<p class="small muted">Keine Buchung mit diesem Betrag in den Tagen um den Bon.</p>`}
+    <h3>Als Barzahlung buchen</h3>
+    ${accounts.length ? html`<label class="field"><span>Konto</span><select id="bon-acc">${accounts.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label>
+      <label class="field"><span>Geschäft</span><input class="input" id="bon-name" value="${r.merchant || ""}" maxlength="140"></label>
+      <label class="field"><span>Betrag</span><input class="input" id="bon-amount" inputmode="decimal" value="${toInput(r.amount_cents)}"></label>
+      <label class="field"><span>Datum</span><input class="input" id="bon-date" type="date" value="${r.date || todayIso()}"></label>
+      <div class="actions"><button class="btn primary" id="bon-book">Buchen und Bon anhängen</button></div>`
+      : html`<p class="small muted">Dafür braucht es ein Konto ohne Bankabruf, etwa „Bargeld“. Leg es unter Konten an.</p>`}`.s);
+  on(sh.el, "[data-bon-tx]", "click", async (_e, el) => {
+    try { await attachBon(Number(el.dataset.bonTx), file); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close();
+    toast("Bon an die Buchung gehängt");
+    rerender();
+  });
+  const book = $("#bon-book", sh.el);
+  if (book) book.onclick = async () => {
+    const cents = parseMoney($("#bon-amount", sh.el).value);
+    if (!cents) { fieldError($("#bon-amount", sh.el), "Bitte einen Betrag eintragen."); return; }
+    const name = $("#bon-name", sh.el).value.trim();
+    if (!name) { fieldError($("#bon-name", sh.el), "Bitte das Geschäft eintragen."); return; }
+    book.disabled = true;
+    try {
+      const made = await api("transactions", { method: "POST", body: {
+        account_id: Number($("#bon-acc", sh.el).value), booking_date: $("#bon-date", sh.el).value,
+        amount_cents: -Math.abs(cents), counterparty: name } });
+      await attachBon(made.id, file);
+    } catch (e) { toast(e.message, { error: true }); book.disabled = false; return; }
+    sh.close();
+    toast("Barzahlung gebucht, Bon angehängt");
+    rerender();
+  };
+}
+
+// Mehrere Buchungen auswählen und auf einmal einer Kategorie oder einem Projekt zuordnen, wie in der App.
+function markSelected() {
+  $$("#tx-list [data-tx]").forEach((el) => {
+    const on_ = txState.selected.has(Number(el.dataset.tx));
+    el.classList.toggle("selected", on_);
+    if (txState.selecting) el.setAttribute("aria-pressed", on_); else el.removeAttribute("aria-pressed");
+  });
+  const n = txState.selected.size;
+  if (!$("#tx-bulk")) return;
+  $("#tx-bulk").hidden = !txState.selecting;
+  $("#tx-bulk-count").textContent = n ? `${n} ${n === 1 ? "Buchung" : "Buchungen"} ausgewählt` : "Buchungen antippen zum Auswählen";
+  $("#tx-bulk-cat").disabled = !n;
+  $("#tx-bulk-project").disabled = !n;
+  $("#tx-select").textContent = txState.selecting ? "Auswahl beenden" : "Mehrere auswählen";
+}
+function setSelecting(on_) {
+  txState.selecting = on_;
+  txState.selected.clear();
+  $("#tx-list").classList.toggle("selecting", on_);
+  markSelected();
+}
+async function bulkSave(body, sh) {
+  let r;
+  try { r = await api("transactions/bulk", { method: "POST", body: { ids: [...txState.selected], ...body } }); }
+  catch (e) { toast(e.message, { error: true }); return; }
+  sh.close();
+  toast(r.changed ? `${r.changed} ${r.changed === 1 ? "Buchung" : "Buchungen"} geändert` : "Nichts zu ändern");
+  rerender();
+}
+function bulkCategorySheet() {
+  const n = txState.selected.size;
+  const sh = openSheet(html`${sheetHead(`${n} ${n === 1 ? "Buchung" : "Buchungen"} zuordnen`)}${categoryPicker(null)}`.s);
+  bindCategoryPicker(sh.el, (id) => bulkSave({ category_id: id }, sh));
+}
+async function bulkProjectSheet() {
+  const list = (await api("projects")).items.filter((p) => !p.archived);
+  const n = txState.selected.size;
+  const sh = openSheet(html`${sheetHead(`${n} ${n === 1 ? "Buchung" : "Buchungen"} einem Projekt zuordnen`)}
+    ${list.length ? html`<ul class="list">${list.map((p) => html`<li><button class="row" data-bulk-project="${p.id}"><span class="title">${p.name}</span><span class="sub">${p.count} ${p.count === 1 ? "Buchung" : "Buchungen"}</span></button></li>`)}</ul>`
+      : html`<p class="muted">Noch keine Projekte. Lege eines unter Planung → Projekte an.</p>`}
+    <div class="actions"><button class="btn" id="bulk-unassign">Aus dem Projekt nehmen</button></div>`.s);
+  on(sh.el, "[data-bulk-project]", "click", (_e, el) => bulkSave({ project_id: Number(el.dataset.bulkProject) }, sh));
+  $("#bulk-unassign", sh.el).onclick = () => bulkSave({ project_id: null }, sh);
 }
 // Zuordnen im Stapel: eine Buchung nach der anderen, die größten zuerst.
 export async function triageSheet() {
