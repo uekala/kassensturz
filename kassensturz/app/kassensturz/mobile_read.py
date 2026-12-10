@@ -15,6 +15,7 @@ from . import (
     expected,
     mobile_write,
     options,
+    payees,
     periods,
     planned,
     savings,
@@ -485,6 +486,9 @@ def get_payee(db: Database, name: Any, *, today: date | None = None) -> dict:
     if len(key) < 2:
         raise MobileQueryError("name")
     today = today or date.today()
+    # Sehr ähnliche Namen zählen als derselbe Empfänger (siehe payees.py), getrennte stehen für sich.
+    grouping = payees.groups(db)
+    group = grouping.canon(key)
     rows = [
         r for r in db.query(
             "SELECT t.id, t.counterparty, t.booking_date, t.amount_cents FROM transactions AS t "
@@ -492,7 +496,7 @@ def get_payee(db: Database, name: Any, *, today: date | None = None) -> dict:
             "WHERE a.archived = 0 AND t.is_transfer = 0 AND t.counterparty IS NOT NULL "
             "ORDER BY t.booking_date DESC, t.id DESC"
         )
-        if counterparty_key(r["counterparty"]) == key
+        if grouping.of(r["counterparty"]) == group
     ]
     this_month = today.strftime("%Y-%m")
     this_year = str(today.year)
@@ -528,8 +532,18 @@ def get_payee(db: Database, name: Any, *, today: date | None = None) -> dict:
         recent = [by_id[i] for i in ids if i in by_id]
     names = [r["counterparty"] for r in rows]
     shown = max(set(names), key=names.count) if names else name.strip()
+    # Die Schreibweisen, die hier zusammengefasst sind, je normiertem Namen die häufigste.
+    spelled: dict[str, dict[str, int]] = {}
+    for n in names:
+        variant = spelled.setdefault(counterparty_key(n), {})
+        variant[n] = variant.get(n, 0) + 1
+    variants = sorted(
+        ({"name": _text(max(v.items(), key=lambda kv: kv[1])[0], MAX_COUNTERPARTY_LENGTH), "count": sum(v.values())}
+         for v in spelled.values()), key=lambda v: -v["count"])
     return {
         "name": _text(shown, MAX_COUNTERPARTY_LENGTH),
+        "variants": variants if len(variants) > 1 else [],
+        "separated": key in grouping.separate,
         "count": len(rows),
         "first_date": rows[-1]["booking_date"] if rows else None,
         "month_cents": month_cents,

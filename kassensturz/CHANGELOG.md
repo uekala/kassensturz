@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.3.137
+
+- Ähnliche Empfänger werden zusammengefasst: „REWE Markt GmbH 1234“ und „REWE MARKT GMBH Duisburg“ zählen als ein
+  Empfänger. Zusammengefasst wird, wenn ein Name der Anfang des anderen ist (Wort für Wort), wenn nur Leerzeichen
+  fehlen oder wenn sich genau ein langes Wort um einen Tippfehler unterscheidet (Standard: 90 % ähnlich).
+  Namen, bei denen erst das zweite Wort zählt („Stadt Duisburg“ und „Stadt Krefeld“, „Sparkasse …“, „Finanzamt …“),
+  und Zahlungsdienste wie PayPal oder SumUp werden nie über das erste Wort zusammengefasst.
+- Gilt für die Empfänger-Seite der App, „An wen am meisten“ in der Übersicht, „Woher kommt das Mehr“ in der
+  Auswertung und das Erkennen großer Einzelausgaben. Verträge, Einkommen und Gelerntes bleiben beim genauen Namen.
+- Falsch zusammengefasst? Unter Einstellungen → Kategorien & Regeln → „Ähnliche Empfänger“ und auf der
+  Empfänger-Seite der App lässt sich jede Schreibweise trennen und wieder zusammenfassen. Die Schwelle ist dort
+  einstellbar (aus, 85, 90, 95 %).
+- App 0.3.84: Empfänger-Seite zeigt, welche Schreibweisen zusammengefasst sind, mit „Trennen“ und „Wieder
+  zusammenfassen“ (Fähigkeit `payee.group`).
+
 ## 0.3.136
 
 - Trade Republic: Der Transaktionsexport aus der Trade-Republic-App (CSV) wird erkannt, beim Hochladen im Web, in der
