@@ -128,7 +128,8 @@ def test_loan_list_without_loans_and_debt_free_date(db, monkeypatch):
     with https_client() as client:
         anna = pair(client, s["anna"], "Annas Handy")
         assert client.get("/api/v1/loans", headers=anna).json() == {
-            "items": [], "rest_cents": 0, "payment_cents": 0, "interest_cents": 0, "debt_free_on": None}
+            "items": [], "rest_cents": 0, "payment_cents": 0, "interest_cents": 0, "debt_free_on": None,
+            "overdrafts": {"items": [], "used_cents": 0, "limit_cents": 0, "interest_month_cents": 0}}
         loan = db.insert("accounts", {"name": "KS-Klein", "kind": "kredit", "loan_rate_milli": 0, "loan_payment_cents": 10000})
         ledger.record_valuation(db, loan, -30000, date.today().isoformat())
         data = client.get("/api/v1/loans", headers=anna).json()

@@ -70,7 +70,7 @@ export async function renderAccounts(view, _params, seq) {
         ${worth.count ? html`<div class="worth"><span class="label">Vermögen</span><div class="big-amount">${money(worth.total)}</div>
           <p class="small muted">${worth.parts.map(([l, c]) => `${l} ${money(c)}`).join(" · ")}</p>${spark}</div>` : ""}
         ${accounts.length ? html`<ul class="list">${accounts.map((a) => html`<li><button class="row" data-acc="${a.id}" style="${a.archived ? "opacity:.55" : ""}">
-          <span class="title">${a.name}${a.archived ? " (archiviert)" : ""}${!a.in_forecast && !a.archived && !VALUE_KINDS.has(a.kind) && a.kind !== "taschengeld" ? html` <span class="chip neutral">nicht in Prognose</span>` : ""}${a.drift_cents ? html` <span class="chip warn">passt nicht</span>` : ""}${a.owner_person_id ? html` <span class="chip neutral">${personName(a.owner_person_id)}</span>` : ""}</span>
+          <span class="title">${a.name}${a.archived ? " (archiviert)" : ""}${!a.in_forecast && !a.archived && !VALUE_KINDS.has(a.kind) && a.kind !== "taschengeld" ? html` <span class="chip neutral">nicht in Prognose</span>` : ""}${a.drift_cents ? html` <span class="chip warn">passt nicht</span>` : ""}${a.dispo && a.dispo.used_cents ? html` <span class="chip ${a.dispo.over_cents ? "crit" : "warn"}">${a.dispo.over_cents ? "über Dispo" : "im Dispo"}</span>` : ""}${a.owner_person_id ? html` <span class="chip neutral">${personName(a.owner_person_id)}</span>` : ""}</span>
           <span class="sub">${VALUE_KINDS.has(a.kind) ? source(a) : `${KIND_LABEL[a.kind] || a.kind}, ${source(a)}`}</span>
           <span class="amount">${a.balance_known ? money(a.balance_now) : html`<span class="chip warn">${VALUE_KINDS.has(a.kind) ? "Wert fehlt" : "Stand fehlt"}</span>`}<small>${VALUE_KINDS.has(a.kind) ? (a.balance_known ? `Stand ${dShort(a.balance_date)}` : "") : `${a.tx_count} Buchungen`}</small></span></button></li>`)}</ul>`
           : html`<p class="muted">Noch keine Konten. Verbinde eine Bank oder importiere eine Datei.</p>`}
@@ -290,6 +290,16 @@ export function ebEditSheet(s) {
   });
 }
 
+// Dispo eines Girokontos in einem Satz: Rahmen, was noch geht, was das Minus kostet.
+export function dispoLine(d) {
+  const parts = [];
+  if (d.limit_cents) parts.push(`Dispo ${money(d.limit_cents)}`);
+  if (d.available_cents !== null && d.available_cents !== undefined) parts.push(d.over_cents ? `${money(d.over_cents)} über dem Rahmen` : `noch ${money(d.available_cents)} verfügbar`);
+  if (d.used_cents && d.interest_month_cents) parts.push(`kostet etwa ${money(d.interest_month_cents)} Zinsen im Monat`);
+  else if (d.used_cents && d.rate_milli === null) parts.push("Dispozins fehlt");
+  return parts.join(" · ");
+}
+
 export function accountSheet(a) {
   const isNew = !a;
   a = a || { name: "", kind: "giro", iban: "", settlement_pattern: "", in_forecast: 1, archived: 0 };
@@ -298,6 +308,7 @@ export function accountSheet(a) {
       <div class="actions" style="margin-top:0">${a.kind === "depot" || a.kind === "vl" ? html`<button class="btn small" id="ac-hold">Positionen${a.holdings_count ? ` (${a.holdings_count})` : ""}</button>` : ""}
       ${a.holdings_count ? "" : html`<button class="btn small" id="ac-bal">${a.kind === "kredit" ? "Restschuld eintragen" : VALUE_KINDS.has(a.kind) ? "Wert eintragen" : "Kontostand eintragen"}</button>`}
       ${a.kind === "kredit" ? html`<button class="btn small" id="ac-loan">Tilgungsplan</button>` : html`<a class="btn small" href="#/umsaetze?account=${a.id}" data-close>Buchungen ansehen</a>`}</div>
+      ${a.dispo && (a.dispo.limit_cents || a.dispo.used_cents) ? html`<p class="small muted" style="margin:4px 0 10px">${dispoLine(a.dispo)}</p>` : ""}
       ${a.drift_cents ? html`<div class="alert warning" style="margin:10px 0"><div><strong>Kontostand passt nicht zu den Buchungen</strong>
         <p class="small">Die Bank zeigt seit ${dShort(a.drift_since)} ${money(Math.abs(a.drift_cents))} ${a.drift_cents > 0 ? "mehr" : "weniger"}, als die abgerufenen Buchungen erklären. Vermutlich fehlt eine Buchung oder ist doppelt. Der angezeigte Kontostand stammt von der Bank und stimmt; betroffen sind Auswertung und Budgets.</p>
         <button class="btn small" id="ac-drift">Geprüft, Hinweis ausblenden</button></div></div>` : ""}` : ""}
@@ -323,6 +334,13 @@ export function accountSheet(a) {
         <label class="field"><span>Anzahlung</span><input class="input" id="ac-down" inputmode="decimal" value="${toInput(a.loan_down_cents)}" placeholder="optional"></label>
       </div>
       <p class="small muted" style="margin-top:-6px">Mit Zins und Rate rechnet Kassensturz den Tilgungsplan: Restschuld, Enddatum, Zinsen und was eine Sondertilgung bringt. Mit Kreditbetrag und Beginn reicht das sogar ohne eingetragene Restschuld.</p>
+    </div>
+    <div id="ac-dispo" ${a.kind === "giro" ? "" : raw("hidden")}>
+      <div class="field-row">
+        <label class="field"><span>Dispo-Rahmen</span><input class="input" id="ac-od" inputmode="decimal" value="${toInput(a.overdraft_cents)}" placeholder="z. B. 2.000,00"></label>
+        <label class="field"><span>Dispozins in % pro Jahr</span><input class="input" id="ac-od-rate" inputmode="decimal" value="${a.overdraft_rate_milli === null || a.overdraft_rate_milli === undefined ? "" : PCT.format(a.overdraft_rate_milli / 1000)}" placeholder="z. B. 11,9"></label>
+      </div>
+      <p class="small muted" style="margin-top:-6px">Steht im Kontoauszug oder im Online-Banking. Kassensturz zeigt dann, was bis zum Ende des Rahmens noch geht, was das Minus im Monat ungefähr kostet, und warnt, wenn das Konto nach der Prognose ins Minus oder über den Rahmen rutscht.</p>
     </div>
     <div id="ac-saving" ${SAVING_KINDS.has(a.kind) ? "" : raw("hidden")}>
       <div class="field-row">
@@ -370,6 +388,13 @@ export function accountSheet(a) {
       body.asset_details = $("#ac-details", sh.el).value.trim() || null;
     }
     if (!isNew) body.archived = $("#ac-arch", sh.el).checked ? 1 : 0;
+    if (body.kind === "giro") {
+      const odRate = $("#ac-od-rate", sh.el).value.trim().replace("%", "").trim();
+      const odPct = odRate === "" ? null : Number(odRate.replace(",", "."));
+      if (odPct !== null && !(odPct >= 0 && odPct <= 30)) { toast("Der Dispozins ist keine Zahl zwischen 0 und 30"); return; }
+      body.overdraft_rate_milli = odPct === null ? null : Math.round(odPct * 1000);
+      body.overdraft_cents = Math.abs(parseMoney($("#ac-od", sh.el).value) || 0) || null;
+    }
     if (body.kind === "kredit") {
       const rate = $("#ac-rate", sh.el).value.trim().replace("%", "").trim();
       const pct = rate === "" ? null : Number(rate.replace(",", "."));
@@ -395,6 +420,7 @@ export function accountSheet(a) {
     $("#ac-loss", sh.el).hidden = kind !== "fahrzeug" && kind !== "immobilie";
     $("#ac-asset-row", sh.el).hidden = kind !== "kredit";
     $("#ac-loan-terms", sh.el).hidden = kind !== "kredit";
+    $("#ac-dispo", sh.el).hidden = kind !== "giro";
     $("#ac-fc-row", sh.el).style.display = kind === "taschengeld" ? "none" : "";
     $("#ac-due-label", sh.el).textContent = kind === "kredit" ? "Läuft bis" : "Fällig am";
   };
