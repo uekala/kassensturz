@@ -239,8 +239,11 @@ List<Widget> forecastBreakdown(
     Text('Alltagsausgaben dieses Kontos', style: textTheme.titleMedium),
     const SizedBox(height: 4),
     Text(
-      '$basis, ohne Verträge, Umbuchungen und große Einzelausgaben. Etwa '
-      '${formatEuro(_int(every['month_cents']) / 100)} im Monat.',
+      every['explain'] is String
+          ? 'Alles ohne Verträge, Umbuchungen und große Einzelausgaben. '
+                '${every['explain']}'
+          : '$basis, ohne Verträge, Umbuchungen und große Einzelausgaben. '
+                'Etwa ${formatEuro(_int(every['month_cents']) / 100)} im Monat.',
       style: textTheme.bodySmall,
     ),
     for (final c in _maps(every['categories']))

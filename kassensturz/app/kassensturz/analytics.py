@@ -309,29 +309,38 @@ def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today
     rate = _daily_rate(data, today)
     labels = [m.strftime("%Y-%m") for m in data["full"]]
     sums = _month_sums(data["entries"])
+    def days_in(m: str) -> int:
+        return calendar.monthrange(int(m[:4]), int(m[5:7]))[1]
+
     if labels:
-        used = [e for e in data["entries"] if e["booking_date"][:7] in labels]
-        scale = 1 / len(labels)
-        # Der mittlere Monat trägt die Rate; bei zwei Monaten ist es ihr Schnitt.
-        ranked = sorted(labels, key=lambda m: sums.get(m, 0) / calendar.monthrange(int(m[:4]), int(m[5:7]))[1])
+        # Der mittlere Monat trägt die Rate; bei zwei Monaten ist es ihr Schnitt. Kategorien und Empfänger kommen
+        # aus genau diesen Monaten, auf 30 Tage gerechnet, damit sie zusammen die Rate ergeben.
+        ranked = sorted(labels, key=lambda m: sums.get(m, 0) / days_in(m))
         middle = ranked[len(ranked) // 2] if len(ranked) % 2 else None
+        counted = [middle] if middle else labels
+        used = [e for e in data["entries"] if e["booking_date"][:7] in counted]
+        weight = {m: 30 / (days_in(m) * len(counted)) for m in counted}
     else:
+        counted = []
         used = data["entries"]
         days = max(14, (today - max(data["first"], data["start"])).days + 1)
-        scale = 30 / days
         middle = None
+
+    def share(e: dict) -> float:
+        return weight[e["booking_date"][:7]] if labels else 30 / days
     cats, top = category_tree(db)
     by_cat = defaultdict(int)
     by_payee: dict[str, dict] = {}
     spelled: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     grouping = payee_groups.groups(db)
     for e in used:
-        by_cat[top.get(e["category_id"], e["category_id"])] += -e["amount_cents"]
+        by_cat[top.get(e["category_id"], e["category_id"])] += -e["amount_cents"] * share(e)
         name = " ".join((e["counterparty"] or "").split())
         key = grouping.of(name) or "-"
         item = by_payee.setdefault(key, {"key": key, "name": name or "Ohne Bezeichnung", "cents": 0, "count": 0,
                                          "can_exclude": key != "-"})
         item["cents"] += -e["amount_cents"]
+        item["month"] = item.get("month", 0) + -e["amount_cents"] * share(e)
         item["count"] += 1
         spelled[key][name] += 1
     for key, item in by_payee.items():
@@ -339,23 +348,47 @@ def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today
         if spelled[key] and item["name"] != "Ohne Bezeichnung":
             item["name"] = max(spelled[key].items(), key=lambda kv: kv[1])[0] or item["name"]
     categories = sorted(({"id": cid, "name": cats[cid]["name"] if cid in cats else "Ohne Kategorie",
-                          "month_cents": int(cents * scale)} for cid, cents in by_cat.items()), key=lambda c: -c["month_cents"])
+                          "month_cents": round(cents)} for cid, cents in by_cat.items()), key=lambda c: -c["month_cents"])
     out = {
         "month_cents": rate * 30,
         "basis": "months" if labels else "days",
-        "months": [{"month": m, "cents": sums.get(m, 0), "used": m == middle} for m in sorted(labels)],
+        "months": [{"month": m, "cents": sums.get(m, 0), "used": m in counted} for m in sorted(labels)],
         "categories": [c for c in categories if c["month_cents"] > 0],
+        "explain": _everyday_explain(sorted(labels), counted, sums, rate * 30),
     }
     if payees:
-        ranked_payees = sorted(by_payee.values(), key=lambda i: -i["cents"])
-        out["payees"] = [{**i, "month_cents": int(i["cents"] * scale)} for i in ranked_payees[:EVERYDAY_PAYEES_SHOWN]]
-        left = defaultdict(int)
+        ranked_payees = sorted(by_payee.values(), key=lambda i: -i["month"])
+        out["payees"] = [{k: v for k, v in i.items() if k != "month"} | {"month_cents": round(i["month"])}
+                         for i in ranked_payees[:EVERYDAY_PAYEES_SHOWN]]
+        left = defaultdict(float)
         for e in data["excluded"]:
-            if not labels or e["booking_date"][:7] in labels:
-                left[grouping.of(e["counterparty"])] += -e["amount_cents"]
-        out["excluded"] = [{**i, "month_cents": int(left.get(grouping.canon(i["key"]), 0) * scale)}
+            if not labels or e["booking_date"][:7] in counted:
+                left[grouping.of(e["counterparty"])] += -e["amount_cents"] * share(e)
+        out["excluded"] = [{**i, "month_cents": round(left.get(grouping.canon(i["key"]), 0))}
                            for i in excluded_payees(db)]
     return out
+
+
+def _month_label(m: str) -> str:
+    return f"{MONTH_NAMES[int(m[5:7]) - 1]} {m[:4]}"
+
+
+def _everyday_explain(labels: list[str], counted: list[str], sums: dict[str, int], month_cents: int) -> str:
+    """Ein Satz, wie aus den Monaten die Alltagsausgaben der Prognose werden."""
+    def named(m: str) -> str:
+        return f"{_month_label(m)} ({euro(sums.get(m, 0))})"
+
+    tail = f"Auf 30 Tage gerechnet sind das {euro(month_cents)} im Monat."
+    if not labels:
+        return f"Es gibt noch keinen vollen Monat, gerechnet wird mit dem bisherigen Schnitt pro Tag. {tail}"
+    if len(labels) == 1:
+        return f"Gerechnet wird mit dem letzten vollen Monat, {named(labels[0])}. {tail}"
+    if len(counted) == 1:
+        others = [named(m) for m in labels if m not in counted]
+        return (f"Gerechnet wird mit {named(counted[0])}, dem mittleren der letzten drei vollen Monate. "
+                f"{' und '.join(others)} zählen nicht, damit ein besonders teurer oder sparsamer Monat die Prognose "
+                f"nicht verzerrt. {tail} Die Kategorien darunter sind aus {_month_label(counted[0])}.")
+    return f"Gerechnet wird mit dem Schnitt aus {' und '.join(named(m) for m in counted)}. {tail}"
 
 
 def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
