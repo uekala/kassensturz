@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.3.138
+
+- Dispo-Warnungen nach der Prognose rechnen nur noch bis zum nächsten Gehalt (mindestens eine Woche) statt 45 Tage
+  und haben zwei Stufen: „Überziehung droht“ (Warnung), wenn ein Dispo-Rahmen eingetragen ist oder schon die festen
+  Zahlungen das Konto ins Minus ziehen; „rechnerisch knapp“ (nur Hinweis), wenn erst die üblichen Alltagsausgaben des
+  Kontos es ins Minus ziehen. Das passierte bisher bei jedem Konto, das von Hand aufgefüllt wird, etwa einem
+  Verrechnungskonto beim Broker, weil die Prognose nur regelmäßige Eingänge kennt.
+- Je Girokonto lassen sich die Warnungen nach der Prognose abschalten (Web und App, Feld `forecast_warn`). Ein Minus
+  heute meldet Kassensturz trotzdem; ohne Rahmen heißt der Hinweis „ist im Minus“.
+- Wird ein Konto zum Spar- oder Tagesgeldkonto, zählt es nicht mehr zur Prognose, außer du stellst es ausdrücklich
+  anders ein. Bisher blieb der Haken bei einer Umstellung von Hand stehen.
+- Enable Banking: Das „Extra-Konto“ (ING) wird als Tagesgeld erkannt, auch wenn die Bank es als Girokonto meldet.
+- Text der Hinweise: kein doppelter Punkt mehr nach dem Datum.
+- App 0.3.85: Schalter „Warnen, wenn es ins Minus rutscht“ beim Girokonto.
+
 ## 0.3.137
 
 - Ähnliche Empfänger werden zusammengefasst: „REWE Markt GmbH 1234“ und „REWE MARKT GMBH Duisburg“ zählen als ein
