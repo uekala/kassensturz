@@ -101,4 +101,48 @@ void main() {
     );
     expect(find.textContaining('Mittlerer Monat'), findsNothing);
   });
+
+  testWidgets('hand-filled account and yearly payments are explained', (
+    tester,
+  ) async {
+    Map<String, dynamic>? picked;
+    final data = {
+      ..._data,
+      'topup': true,
+      'everyday': {
+        ...(_data['everyday']! as Map<String, Object>),
+        'rare': [
+          {
+            'name': 'Erfundene Versicherung AG',
+            'cents': 38000,
+            'date': '2026-10-15',
+            'next_due': '2027-10-15',
+            'account_id': 4,
+          },
+        ],
+      },
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ListView(
+              children: forecastBreakdown(
+                context,
+                data,
+                onRare: (r) => picked = r,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('füllst du von Hand auf'), findsOneWidget);
+    expect(find.text('Erfundene Versicherung AG'), findsOneWidget);
+    await tester.ensureVisible(find.text('Als Vertrag'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Als Vertrag'));
+    expect(picked?['next_due'], '2027-10-15');
+  });
 }

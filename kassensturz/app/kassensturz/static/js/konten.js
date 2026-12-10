@@ -330,8 +330,12 @@ export async function accountForecastSheet(id) {
       ${a.overdraft && a.overdraft.limit_cents ? html`<dt>Dispo-Rahmen</dt><dd>${money(a.overdraft.limit_cents)}</dd>` : ""}
     </dl>
     <h3>Alltagsausgaben dieses Kontos</h3>
-    <p class="small muted">Alles ohne Verträge, Umbuchungen und große Einzelausgaben. ${f.everyday.explain}</p>
+    ${f.topup ? html`<p class="note">Dieses Konto füllst du von Hand auf, ein regelmäßiger Eingang fehlt. Deshalb rechnet die Prognose hier nur mit den festen Zahlungen, nicht mit Alltagsausgaben pro Tag. Soll doch ein Betrag zählen, trag ihn unter „Konto bearbeiten“ als Ausgaben im Monat ein.</p>` : ""}
+    <p class="small muted">Alles ohne Verträge, Umbuchungen und große Einzelausgaben. ${f.everyday.explain || ""}${f.topup ? " Für dieses Konto nur zur Information." : ""}</p>
     ${f.everyday.categories.length ? html`<table class="map-table">${f.everyday.categories.map((c) => html`<tr><td>${c.name}</td><td class="num">${money(c.month_cents)} im Monat</td></tr>`)}</table>` : ""}
+    ${(f.everyday.rare || []).length ? html`<h3>Vielleicht ein Jahresbeitrag</h3>
+      <p class="small muted">Kam in sechs Monaten nur einmal und zählt deshalb nicht im Alltag. Als Vertrag steht die Zahlung an ihrem Tag in der Prognose.</p>
+      <table class="map-table">${f.everyday.rare.map((r, i) => html`<tr><td>${r.name}<br><span class="small muted">${dShort(r.date)}</span></td><td class="num">${money(-r.cents)}</td><td><button class="btn small" data-rare="${i}">Als Vertrag, jährlich</button></td></tr>`)}</table>` : ""}
     <h3>Verlauf</h3>
     <table class="map-table">${shown.filter((d, i) => d.payments.length || i === shown.length - 1 || (f.low && d.date === f.low.date)).map((d) => html`<tr><td>${dShort(d.date)}</td><td>${d.payments.length ? d.payments.map((p) => `${p.name} ${money(p.amount_cents, { plus: p.amount_cents > 0 })}`).join(", ") : html`<span class="muted">nur Alltag</span>`}</td><td class="num ${d.balance_cents < 0 ? "neg" : ""}">${money(d.balance_cents)}</td></tr>`)}</table>
     <label class="check"><input type="checkbox" id="fc-warn" ${f.warn ? raw("checked") : ""}><span>Warnen, wenn dieses Konto nach der Prognose ins Minus rutscht</span></label>
@@ -340,6 +344,15 @@ export async function accountForecastSheet(id) {
     try { await api(`accounts/${id}`, { method: "PATCH", body: { forecast_warn: e.target.checked ? 1 : 0 } }); toast("Gespeichert"); rerender(); }
     catch (err) { toast(err.message, { error: true }); }
   };
+  on(sh.el, "[data-rare]", "click", async (_e, el) => {
+    const r = f.everyday.rare[Number(el.dataset.rare)];
+    try {
+      await api("contracts", { method: "POST", body: { name: r.name, amount_cents: -r.cents, interval: "jährlich", next_due: r.next_due,
+        account_id: r.account_id, category_id: r.category_id, match_pattern: r.name } });
+    } catch (err) { toast(err.message, { error: true }); return; }
+    toast(`${r.name} steht jetzt als jährlicher Vertrag in der Prognose.`);
+    sh.close(); await rerender(); accountForecastSheet(id);
+  });
   $("#fc-tr", sh.el).onclick = () => { sh.close(); transfersSheet(); };
   $("#fc-edit", sh.el).onclick = () => { const acc = store.accounts.find((x) => x.id === id); sh.close(); if (acc) accountSheet(acc); };
 }
