@@ -103,7 +103,8 @@ def _by_amount(series: dict) -> list[tuple[tuple[int, int], list[dict], str]]:
     return out
 
 
-def standing_transfers(db: Database, account_ids: list[int], start: date, end: date, today: date | None = None) -> list[dict]:
+def standing_transfers(db: Database, account_ids: list[int], start: date, end: date, today: date | None = None,
+                       raw: bool = False) -> list[dict]:
     """Regelmäßige Überträge von Prognose-Konten auf eigene Konten außerhalb der Prognose, als Zahlungen.
 
     Die Sparrate aufs Tagesgeld oder die Monatsrate an eine Kreditkarte, die nicht in der Prognose zählt, ist
@@ -112,6 +113,16 @@ def standing_transfers(db: Database, account_ids: list[int], start: date, end: d
     Vormonat oder schon in diesem. Liegt das Ziel selbst in der Prognose, bleibt es eine Umbuchung."""
     if not account_ids:
         return []
+    found = _detected_transfers(db, account_ids, start, end, today)
+    if raw:
+        return found
+    from . import transfers
+
+    # Von Hand angelegte, bestätigte und ausgeschlossene Umbuchungen (siehe transfers.py).
+    return transfers.apply(db, found, account_ids, start, end)
+
+
+def _detected_transfers(db: Database, account_ids: list[int], start: date, end: date, today: date | None) -> list[dict]:
     today = today or date.today()
     first = month_start(add_months(today, -TRANSFER_MONTHS))
     marks = ",".join("?" * len(account_ids))

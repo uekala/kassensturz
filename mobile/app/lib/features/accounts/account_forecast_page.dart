@@ -4,6 +4,7 @@ import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'transfers_page.dart';
 
 /// Öffnet die Prognose eines Girokontos mit allen Bestandteilen.
 Future<void> showAccountForecastPage(
@@ -112,6 +113,21 @@ class _AccountForecastPageState extends State<AccountForecastPage> {
                 title: const Text('Warnen, wenn es ins Minus rutscht'),
                 subtitle: const Text(
                   'Aus für Konten, die du von Hand auffüllst.',
+                ),
+              ),
+            if (widget.controller.canManageTransfers)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await showTransfersPage(
+                      context,
+                      controller: widget.controller,
+                    );
+                    if (mounted) await _load();
+                  },
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Regelmäßige Umbuchungen'),
                 ),
               ),
           ],

@@ -763,6 +763,12 @@ andere Karten gehört dort hinein, was die Bank bei der Abbuchung in den Text sc
 „Kreditkartenabrechnung“. Bleibt das Feld leer, zählt die Zahlung an die Karte als Ausgabe und die Einkäufe mit der Karte
 zählen noch einmal.
 
+**Regelmäßige Umbuchungen in der Prognose:** Überweist du jeden Monat von einem eigenen Konto auf ein anderes, erkennt
+Kassensturz das aus den Buchungen und rechnet es in der Prognose je Konto mit. Unter Konten → „Umbuchungen“ (App:
+Prognose eines Girokontos → „Regelmäßige Umbuchungen“) siehst du alle erkannten Reihen und kannst sie bestätigen,
+ausschließen oder eine eigene anlegen (von, an, Betrag, Tag, Rhythmus) – etwa für ein Konto, das du ab jetzt fest
+auffüllst. Eine eigene Regel zwischen denselben Konten ersetzt die erkannte Reihe, damit nichts doppelt zählt.
+
 ## Suchen und mehrere Buchungen zuordnen
 
 Die Suche in der App und in der Weboberfläche findet Empfänger, Verwendungszweck und Notiz, und auch Beträge: „12,99“
