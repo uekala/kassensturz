@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.126
+
+- Unraid und Docker ohne Home Assistant: Die FinTS-Produkt-ID steht jetzt als maskiertes Feld
+  `KASSENSTURZ_FINTS_PRODUCT_ID` in der Unraid-Vorlage und in `deploy/standalone/docker-compose.yml`. Die Variable
+  wirkte schon vorher und hat Vorrang vor `fints_product_id` in `options.json`. Fehlt die ID, nennt die Meldung beim
+  Bankabruf jetzt auch die Umgebungsvariable.
+
 ## 0.3.125
 
 - Marktwert-Schätzung: Die geplante Aufgabe kann zusätzlich den recherchierten Wertverlust pro Jahr liefern

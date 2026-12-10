@@ -33,6 +33,16 @@ wget -O /boot/config/plugins/dockerMan/templates-user/my-kassensturz.xml \
 Danach unter *Docker → Add Container → Template* `kassensturz` wählen. Ein langes **Passwort** eintragen und
 anwenden. `KASSENSTURZ_HOST` (erweiterte Ansicht) bleibt `127.0.0.1`.
 
+Für den Bankabruf per FinTS zusätzlich die **FinTS-Produkt-ID** eintragen. Jeder Betreiber registriert dafür
+eine eigene ID, kostenlos bei der Deutschen Kreditwirtschaft
+([Produktregistrierung auf fints.org](https://www.fints.org/de/hersteller/produktregistrierung)); die Zuteilung
+kann bis zu zwei Wochen dauern. Das Feld ist maskiert, die ID gehört nicht in Screenshots oder Protokolle.
+Wer nur Open Banking oder Kontoauszüge nutzt, lässt es leer. Prüfen, ob sie im Container ankommt:
+
+```bash
+docker exec kassensturz sh -c 'test -n "$KASSENSTURZ_FINTS_PRODUCT_ID" && echo gesetzt || echo fehlt'
+```
+
 ## 3. Zugriff von anderen Geräten über Tailscale
 
 1. Das Plugin *Tailscale* aus den Community Apps installieren und den Server anmelden.
