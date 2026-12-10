@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 from . import contracts as contracts_mod
 from . import ledger, periods, planned, savings, sharing
+from . import payees as payee_groups
 from .db import Database
 from .util import add_months, counterparty_key, euro, month_end, month_start
 
@@ -45,8 +46,9 @@ def one_offs(db: Database, today: date | None = None) -> dict[int, dict]:
         (-ONE_OFF_MIN_CENTS, start.isoformat(), today.isoformat()))
     rows = [r for r in rows if r["cat_kind"] != "transfer"]
     months = defaultdict(set)
+    grouping = payee_groups.groups(db)
     for r in rows:
-        r["payee"] = counterparty_key(r["counterparty"])
+        r["payee"] = grouping.of(r["counterparty"])
         if r["payee"]:
             months[r["payee"]].add(r["booking_date"][:7])
     return {r["id"]: r for r in rows if not r["payee"] or len(months[r["payee"]]) < 2}
@@ -195,11 +197,12 @@ def _everyday_entries(db: Database, account_ids: list[int], today: date) -> dict
     once = planned.paid_tx_ids(db) | set(one_offs(db, today))
     if once:
         es = [e for e in es if e["id"] not in once]
-    out_keys = {i["key"] for i in excluded_payees(db)}
+    grouping = payee_groups.groups(db)
+    out_keys = {grouping.canon(i["key"]) for i in excluded_payees(db)}
     left_out = []
     if out_keys:
-        left_out = [e for e in es if counterparty_key(e["counterparty"]) in out_keys]
-        es = [e for e in es if counterparty_key(e["counterparty"]) not in out_keys]
+        left_out = [e for e in es if grouping.of(e["counterparty"]) in out_keys]
+        es = [e for e in es if grouping.of(e["counterparty"]) not in out_keys]
     first_s = db.scalar(f"SELECT MIN(booking_date) FROM transactions WHERE account_id IN ({','.join('?' * len(account_ids))})",
                         tuple(account_ids)) if account_ids else None
     first = date.fromisoformat(first_s) if first_s else today
@@ -267,14 +270,21 @@ def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today
     cats, top = category_tree(db)
     by_cat = defaultdict(int)
     by_payee: dict[str, dict] = {}
+    spelled: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    grouping = payee_groups.groups(db)
     for e in used:
         by_cat[top.get(e["category_id"], e["category_id"])] += -e["amount_cents"]
         name = " ".join((e["counterparty"] or "").split())
-        key = counterparty_key(name) or "-"
+        key = grouping.of(name) or "-"
         item = by_payee.setdefault(key, {"key": key, "name": name or "Ohne Bezeichnung", "cents": 0, "count": 0,
                                          "can_exclude": key != "-"})
         item["cents"] += -e["amount_cents"]
         item["count"] += 1
+        spelled[key][name] += 1
+    for key, item in by_payee.items():
+        # Ähnliche Schreibweisen stehen zusammen; gezeigt wird die häufigste.
+        if spelled[key] and item["name"] != "Ohne Bezeichnung":
+            item["name"] = max(spelled[key].items(), key=lambda kv: kv[1])[0] or item["name"]
     categories = sorted(({"id": cid, "name": cats[cid]["name"] if cid in cats else "Ohne Kategorie",
                           "month_cents": int(cents * scale)} for cid, cents in by_cat.items()), key=lambda c: -c["month_cents"])
     out = {
@@ -289,8 +299,9 @@ def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today
         left = defaultdict(int)
         for e in data["excluded"]:
             if not labels or e["booking_date"][:7] in labels:
-                left[counterparty_key(e["counterparty"])] += -e["amount_cents"]
-        out["excluded"] = [{**i, "month_cents": int(left.get(i["key"], 0) * scale)} for i in excluded_payees(db)]
+                left[grouping.of(e["counterparty"])] += -e["amount_cents"]
+        out["excluded"] = [{**i, "month_cents": int(left.get(grouping.canon(i["key"]), 0) * scale)}
+                           for i in excluded_payees(db)]
     return out
 
 
@@ -621,6 +632,7 @@ def category_reasons(db: Database, month: str, top_ids: list, earlier: int = 3) 
     names: dict = defaultdict(lambda: defaultdict(int))
     counts: dict = defaultdict(int)
     active: set[str] = set()
+    grouping = payee_groups.groups(db)
     for label in labels:
         lo, hi = periods.bounds(db, label)
         for e in sharing.spending(db, lo.isoformat(), hi.isoformat()):
@@ -633,7 +645,7 @@ def category_reasons(db: Database, month: str, top_ids: list, earlier: int = 3) 
             if t not in wanted:
                 continue
             name = (e.get("counterparty") or "").strip() or "Ohne Empfänger"
-            key = counterparty_key(name) or name.lower()
+            key = grouping.of(name) or name.lower()
             sums[t][key][label] += cents
             if label == month:
                 # Angezeigt wird der Name, wie er in diesem Monat gebucht ist.
