@@ -564,7 +564,8 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
               Text(
                 'Steht im Kontoauszug oder im Online-Banking. Kassensturz '
                 'zeigt dann, was noch verfügbar ist und was ein Minus kostet, '
-                'und warnt, bevor das Konto ins Minus rutscht.',
+                'und warnt, wenn das Konto bis zum nächsten Gehalt ins Minus '
+                'rutscht.',
                 style: textTheme.bodySmall,
               ),
             ],

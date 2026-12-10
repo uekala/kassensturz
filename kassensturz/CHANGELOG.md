@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.139
+
+- Dispo-Warnungen ruhiger: „… rutscht ins Minus“ nach der Prognose kommt nur noch für Girokonten mit eingetragenem
+  Dispo-Rahmen und rechnet nur bis zum nächsten Gehalt (mindestens eine Woche), nicht mehr 45 Tage. Bisher warnte
+  Kassensturz bei jedem Girokonto, auch bei Verrechnungskonten ohne Dispo, und ein Konto, das von Hand aufgefüllt
+  wird, lief in der Rechnung langsam ins Minus, weil nur regelmäßige Eingänge zählen.
+- Ein Girokonto, das heute im Minus ist, meldet sich weiter; ohne Rahmen heißt der Hinweis „ist im Minus“.
+- Text der Hinweise: kein doppelter Punkt mehr nach dem Datum.
+- App 0.3.86: Hinweistext beim Dispo angepasst; die Hinweise selbst kommen vom Server.
+
 ## 0.3.136
 
 - Trade Republic: Der Transaktionsexport aus der Trade-Republic-App (CSV) wird erkannt, beim Hochladen im Web, in der

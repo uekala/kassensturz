@@ -133,6 +133,10 @@ def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]
         series = projections(db, accounts, fc, today)
     except Exception:
         series = {}
+    # Die Prognose je Konto kennt nur regelmäßige Zahlungen. Wer ein Konto ab und zu von Hand auffüllt, sieht
+    # sonst jedes Konto langsam ins Minus laufen. Darum zählt sie nur bis zum nächsten Gehalt (mindestens eine
+    # Woche) und warnt nur bei Konten, für die ein Dispo-Rahmen eingetragen ist.
+    until = max(fc.get("period_end") or today.isoformat(), (today + timedelta(days=7)).isoformat())
     week = _week(today)
     out = []
     for a in accounts:
@@ -140,14 +144,15 @@ def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]
         if not st or not a.get("balance_known"):
             continue
         limit, now = st["limit_cents"], int(a["balance_now"])
-        future = series.get(a["id"]) or []
+        future = [(d, v) for d, v in series.get(a["id"]) or [] if d <= until]
         low = min(future, key=lambda x: x[1]) if future else None
         beyond = next((d for d, v in future if v < -limit), None) if limit else None
         cost = ""
         if st["interest_month_cents"]:
             cost = f" Bei {_pct(st['rate_milli'])} Dispozins kostet das etwa {euro(st['interest_month_cents'])} im Monat."
         elif st["rate_milli"] is None:
-            cost = " Trag beim Konto den Dispozins ein, dann rechnet Kassensturz aus, was das kostet."
+            cost = (" Trag beim Konto den Dispozins ein, dann rechnet Kassensturz aus, was das kostet." if limit else
+                    " Trag beim Konto Dispo-Rahmen und Dispozins ein, dann rechnet Kassensturz aus, was das kostet.")
         if now < 0:
             if limit and now < -limit:
                 out.append({"key": f"dispo-over:{a['id']}:{week}", "level": "critical", "dispo": a["id"],
@@ -161,7 +166,9 @@ def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]
                 level = "critical"
                 text += f" Nach der Prognose reicht der Dispo am {_day(beyond)} nicht mehr."
             out.append({"key": f"dispo-now:{a['id']}:{week}", "level": level, "dispo": a["id"],
-                        "title": f"{a['name']} ist im Dispo", "text": text + cost})
+                        "title": f"{a['name']} ist im {'Dispo' if limit else 'Minus'}", "text": text + cost})
+            continue
+        if not limit:
             continue
         dip = next(((d, v) for d, v in future if v < 0), None)
         if not dip:
@@ -169,8 +176,8 @@ def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]
         if beyond:
             out.append({"key": f"dispo-soon-over:{a['id']}:{week}", "level": "critical", "dispo": a["id"],
                         "title": f"{a['name']} rutscht über den Dispo hinaus",
-                        "text": f"Nach der Prognose am {_day(beyond)}; tiefster Stand {euro(low[1])} am {_day(low[0])}, "
-                                f"der Rahmen ist {euro(limit)}. Rechtzeitig Geld umbuchen."})
+                        "text": f"Laut Prognose ab {_day(beyond)}, am tiefsten am {_day(low[0])} mit {euro(low[1])}. "
+                                f"Der Rahmen ist {euro(limit)}. Rechtzeitig Geld umbuchen."})
             continue
         rate_hint = ""
         if st["rate_milli"]:
@@ -178,7 +185,7 @@ def alerts(db: Database, summary: dict, today: date | None = None) -> list[dict]
                          f"{euro(monthly_interest(-low[1], st['rate_milli']))} im Monat.")
         out.append({"key": f"dispo-soon:{a['id']}:{week}", "level": "warning", "dispo": a["id"],
                     "title": f"{a['name']} rutscht ins Minus",
-                    "text": f"Nach der Prognose am {_day(dip[0])}; tiefster Stand {euro(low[1])} am {_day(low[0])}."
+                    "text": f"Laut Prognose ab {_day(dip[0])}, am tiefsten am {_day(low[0])} mit {euro(low[1])}."
                             + rate_hint + " Eine Umbuchung vorher spart Dispozinsen."})
     return out
 

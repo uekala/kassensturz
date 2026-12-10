@@ -73,8 +73,10 @@ Online-Banking; der Bankabruf liefert sie nicht). Das Konto zeigt dann, was bis 
 ein Minus ungefähr an Zinsen im Monat kostet; die Bank rechnet taggenau und bucht meist zum Quartalsende ab. Zusätzlich
 zur Warnung für alle Konten zusammen rechnet Kassensturz für jedes Girokonto in der Prognose eine eigene Prognose:
 Verträge und geplante Ausgaben dieses Kontos, regelmäßige Überträge (auch zwischen eigenen Konten) und seine
-Alltagsausgaben. Rutscht es ins Minus oder über den Rahmen, gibt es einen Hinweis mit Datum und tiefstem Stand.
-Verträge ohne Konto zählen in dieser Rechnung nicht. Ein Minus bleibt im Vermögen unter „Alltag“; in der App steht der
+Alltagsausgaben, bis zum nächsten Gehalt (mindestens eine Woche). Rutscht es ins Minus oder über den Rahmen, gibt es
+einen Hinweis mit Datum und tiefstem Stand. Diese Warnung gibt es nur für Konten mit eingetragenem Dispo-Rahmen: Ein
+Konto, das du ab und zu von Hand auffüllst, liefe in der Rechnung sonst langsam ins Minus. Ist ein Girokonto heute
+schon im Minus, kommt der Hinweis immer. Verträge ohne Konto zählen in dieser Rechnung nicht. Ein Minus bleibt im Vermögen unter „Alltag“; in der App steht der
 genutzte Dispo zusätzlich bei den Krediten.
 
 ## Bankabruf per Open Banking
