@@ -46,10 +46,12 @@ anderen Monat des letzten halben Jahres wiederholt (die Küche, die Anzahlung f�
 weiter im Kontostand und in den Budgets des Monats; *Ohne N große Einzelausgaben* unter dem Betrag listet sie auf. Die
 Budget-Vorschläge lassen sie ebenfalls weg. Steht so etwas noch bevor, gehört es zu den geplanten Ausgaben.
 
-**Woraus der Alltag besteht:** *So setzt sich das zusammen* unter dem Betrag öffnet die Rechnung: die letzten drei vollen
-Monate mit ihrer Summe (gerechnet wird mit dem mittleren, damit ein einzelner teurer Monat die Prognose nicht umwirft),
-dazu die Kategorien und die zwölf Empfänger mit den größten Summen aus genau diesem Monat, auf 30 Tage gerechnet – sie
-ergeben zusammen die Zahl der Prognose. Passt die Zahl nicht, liegt es fast immer an
+**Woraus der Alltag besteht:** *So setzt sich das zusammen* unter dem Betrag öffnet die Rechnung: die letzten vollen
+Monate (bis zu sechs) mit ihrer Summe, je Kategorie den üblichen Monat (den mittleren Wert dieser Monate; zusammen
+ergeben sie die Zahl der Prognose) und die zwölf Empfänger mit den größten Summen im Schnitt. Was nur in einem Monat
+anfällt, etwa eine Jahresversicherung, zählt so nicht im Alltag. Sieht so eine Zahlung nach Jahresbeitrag aus, bietet
+die Prognose eines Girokontos an, sie als jährlichen Vertrag anzulegen. Ein Konto, das du nur von Hand auffüllst,
+rechnet in seiner eigenen Prognose ohne Alltagsausgaben, nur mit den festen Zahlungen. Passt die Zahl nicht, liegt es fast immer an
 einem dieser Empfänger:
 
 - Es ist ein Übertrag auf ein eigenes Konto: in den Umsätzen der Kategorie „Umbuchung“ zuordnen.
