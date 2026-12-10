@@ -98,6 +98,62 @@ def _tx_page(db, items: list[dict], total: dict) -> dict:
     return {"items": items, "total": total["n"], "sum_in": total["sin"], "sum_out": total["sout"]}
 
 
+MAX_BULK_IDS = 200
+
+
+@router.post("/api/transactions/bulk")
+def bulk_update(body: dict = Body(...)):
+    """Mehrere Buchungen auf einmal einer Kategorie oder einem Projekt zuordnen, wie in der App.
+
+    Erwartet ``ids`` und genau eines von ``category_id`` oder ``project_id`` (null nimmt aus dem Projekt)."""
+    fields = set(body) - {"ids"}
+    if fields not in ({"category_id"}, {"project_id"}):
+        _err(400, "Erwartet werden ids und genau eines von category_id oder project_id.")
+    raw_ids = body.get("ids")
+    if (not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > MAX_BULK_IDS
+            or any(isinstance(i, bool) or not isinstance(i, int) or i <= 0 for i in raw_ids)):
+        _err(400, f"Bitte 1 bis {MAX_BULK_IDS} Buchungen auswählen.")
+    ids = list(dict.fromkeys(raw_ids))
+    db = get_db()
+    rows = {r["id"]: r for r in db.query(
+        f"SELECT id, category_id, rule_ref FROM transactions WHERE id IN ({','.join('?' * len(ids))})", tuple(ids))}
+    if len(rows) != len(ids):
+        _err(404, "Buchung nicht gefunden.")
+    changed = 0
+    if "category_id" in body:
+        cat = db.one("SELECT * FROM categories WHERE id = ?", (body["category_id"],)) if (
+            isinstance(body["category_id"], int) and not isinstance(body["category_id"], bool)) else None
+        if not cat:
+            _err(400, "Bitte eine Kategorie wählen.")
+        data = {"category_id": cat["id"], "category_locked": 1, "is_transfer": 1 if cat["kind"] == "transfer" else 0,
+                "rule_ref": "manual"}
+        with db.tx():
+            for tx_id in ids:
+                if rows[tx_id]["category_id"] == cat["id"] and rows[tx_id]["rule_ref"] == "manual":
+                    continue
+                db.update("transactions", "id", tx_id, data)
+                changed += 1
+        what = f"Kategorie „{cat['name']}“"
+    else:
+        project_id = body["project_id"]
+        try:
+            if project_id is None:
+                projects.unassign(db, ids)
+            else:
+                projects.assign(db, project_id, ids)
+        except projects.ProjectError as error:
+            _err(error.status, error.message)
+        changed = len(ids)
+        name = db.scalar("SELECT name FROM projects WHERE id = ?", (project_id,)) if project_id else None
+        what = f"Projekt „{name}“" if name else "aus dem Projekt genommen"
+    if changed:
+        audit.note(f"{changed} Buchungen auf einmal: {what}")
+        _changed()
+    else:
+        audit.skip()
+    return {"changed": changed}
+
+
 @router.patch("/api/transactions/{tx_id}")
 def update_transaction(tx_id: int, body: dict = Body(...)):
     db = get_db()

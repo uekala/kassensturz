@@ -272,6 +272,64 @@ def loan_plan(aid: int, extra_cents: int = 0):
         _err(error.status, error.message)
 
 
+@router.get("/api/loans")
+def loan_summary():
+    """Alle Kredite auf einen Blick, wie in der App: Restschuld, Raten, Ende, Fortschritt."""
+    db = get_db()
+    return loans.summary(db, db)
+
+
+@router.get("/api/accounts/{aid}/loan/payees")
+def loan_payee_choices(aid: int):
+    """Empfänger der Abbuchungen der letzten 120 Tage, an die die Rate gehen könnte.
+
+    Wer genau die Monatsrate bekommen hat, steht vorne, dann wer am häufigsten abbucht."""
+    db = get_db()
+    acc = db.one("SELECT loan_payment_cents FROM accounts WHERE id = ? AND kind = 'kredit'", (aid,))
+    if not acc:
+        _err(404, "Kredit nicht gefunden.")
+    rows = db.query(
+        "SELECT t.id, t.counterparty, t.amount_cents, t.booking_date FROM transactions t JOIN accounts a ON a.id = t.account_id "
+        "WHERE a.kind != 'kredit' AND t.amount_cents < 0 AND TRIM(COALESCE(t.counterparty, '')) != '' "
+        "AND t.booking_date >= date('now', '-120 days') ORDER BY t.booking_date DESC, t.id DESC")
+    payment = acc["loan_payment_cents"] or 0
+    seen: dict[str, dict] = {}
+    for r in rows:
+        key = " ".join(r["counterparty"].lower().split())
+        item = seen.setdefault(key, {"transaction_id": r["id"], "counterparty": r["counterparty"], "count": 0,
+                                     "last_cents": -r["amount_cents"], "last_date": r["booking_date"], "matches": False})
+        item["count"] += 1
+        if payment and -r["amount_cents"] == payment:
+            item["matches"] = True
+    items = sorted(seen.values(), key=lambda i: (not i["matches"], -i["count"], i["counterparty"].lower()))
+    return {"items": items[:30]}
+
+
+@router.put("/api/accounts/{aid}/loan/payee")
+def link_loan_payee(aid: int, body: dict = Body(...)):
+    """Verknüpft einen Kredit mit dem Empfänger einer Buchung; ``{"transaction_id": null}`` löst die Verknüpfung."""
+    db = get_db()
+    if set(body) != {"transaction_id"}:
+        _err(400, "Erwartet wird genau das Feld transaction_id.")
+    tx_id = body["transaction_id"]
+    payee = None
+    if tx_id is not None:
+        row = db.one("SELECT amount_cents, counterparty FROM transactions WHERE id = ?", (tx_id,)) if (
+            isinstance(tx_id, int) and not isinstance(tx_id, bool)) else None
+        if row is None:
+            _err(404, "Buchung nicht gefunden.")
+        if row["amount_cents"] >= 0 or not (row["counterparty"] or "").strip():
+            _err(400, "Verknüpfen lässt sich nur eine Abbuchung mit Empfänger.")
+        payee = row["counterparty"]
+    try:
+        _name, sentence = loans.link_payee(db, aid, payee)
+    except loans.LoanError as error:
+        _err(error.status, error.message)
+    audit.note(sentence, aid)
+    _changed()
+    return loans.overview(db, aid)
+
+
 @router.delete("/api/accounts/{aid}")
 def delete_account(aid: int):
     db = get_db()

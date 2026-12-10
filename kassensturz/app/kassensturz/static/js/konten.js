@@ -7,7 +7,9 @@ import { renderSeq, rerender } from "./router.js";
 
 /* ------------------------------------------------------------------ Konten & Bankzugänge */
 export async function renderAccounts(view, _params, seq) {
-  const [conns, settings, eb, box, networth] = await Promise.all([api("connections"), api("settings"), api("eb"), api("inbox"), api("networth")]);
+  const hasLoans = store.accounts.some((a) => a.kind === "kredit" && !a.archived);
+  const [conns, settings, eb, box, networth, loanList] = await Promise.all([api("connections"), api("settings"), api("eb"), api("inbox"), api("networth"),
+    hasLoans ? api("loans") : Promise.resolve(null)]);
   if (seq !== renderSeq) return;
   const accounts = store.accounts;
   const source = (a) => {
@@ -76,6 +78,7 @@ export async function renderAccounts(view, _params, seq) {
           : html`<p class="muted">Noch keine Konten. Verbinde eine Bank oder importiere eine Datei.</p>`}
         <div class="actions"><button class="btn small" id="a-new">Konto ohne Import anlegen</button></div>
       </section>
+      ${loanList && loanList.items.length ? raw(loansHtml(loanList)) : ""}
       <section class="section">
         <div class="section-head"><h2>Eingangsordner</h2>${box.path ? html`<button class="link-btn" id="ib-scan">Jetzt prüfen</button>` : ""}</div>
         ${!box.path ? html`<p class="small muted">Ausgeschaltet. In der Konfiguration der App lässt sich unter „Eingangsordner“ ein Pfad eintragen.</p>`
@@ -125,6 +128,7 @@ export async function renderAccounts(view, _params, seq) {
     rerender();
   };
   on(view, "[data-acc]", "click", (_e, el) => accountSheet(accounts.find((a) => a.id === Number(el.dataset.acc))));
+  on(view, "[data-loan]", "click", (_e, el) => loanSheet(accounts.find((a) => a.id === Number(el.dataset.loan))));
   on(view, "[data-conn]", "click", (_e, el) => connectionSheet(conns.find((c) => c.id === Number(el.dataset.conn))));
   on(view, "[data-sync]", "click", (_e, el) => syncSheet(conns.find((c) => c.id === Number(el.dataset.sync))));
   on(view, "[data-eb-sync]", "click", (_e, el) => ebSyncSheet(eb.sessions.find((s) => s.id === Number(el.dataset.ebSync))));
@@ -448,6 +452,44 @@ export function bookedHtml(p) {
     <p class="small">Für ${months(b.missing)} ist keine Abbuchung über ${money(p.payment_cents)}${to} gebucht. Nach den gebuchten Raten wären es heute ${money(-b.rest_cents)} statt ${money(-p.today_cents)}.${other}</p></div>`.s;
 }
 
+// Alle Kredite auf einen Blick, wie in der App: Restschuld, Raten im Monat, schuldenfrei, je Kredit der Fortschritt.
+export function loansHtml(l) {
+  const row = (i) => {
+    const pct = i.start_cents && i.paid_off_cents !== null ? Math.min(100, Math.round(i.paid_off_cents / Math.abs(i.start_cents) * 100)) : null;
+    const facts = [i.payment_cents ? `${money(i.payment_cents)} im Monat` : "Rate fehlt",
+      i.end_date ? `fertig ${fmtMonth.format(D(i.end_date))}` : "", i.payee ? `an ${i.payee}` : "Rate nicht verknüpft"].filter(Boolean).join(", ");
+    return html`<li><button class="row" data-loan="${i.id}">
+      <span class="title">${i.name}${i.missing_rates ? html` <span class="chip warn">${i.missing_rates === 1 ? "1 Rate fehlt" : `${i.missing_rates} Raten fehlen`}</span>` : ""}${!i.ready ? html` <span class="chip neutral">Angaben fehlen</span>` : ""}</span>
+      <span class="sub">${facts}${pct !== null ? html`<span class="meter" style="display:block;margin-top:8px"><span class="fill" style="width:${pct}%"></span></span>` : ""}</span>
+      <span class="amount">${i.rest_cents !== null ? money(-Math.abs(i.rest_cents)) : "–"}<small>${pct !== null ? `${pct} % getilgt` : ""}</small></span></button></li>`;
+  };
+  return html`<section class="section">
+    <div class="section-head"><h2>Kredite</h2><span class="small muted">${l.debt_free_on ? `schuldenfrei ${fmtMonth.format(D(l.debt_free_on))}` : ""}</span></div>
+    <p class="small muted">Restschuld ${money(-Math.abs(l.rest_cents))}${l.payment_cents ? `, zusammen ${money(l.payment_cents)} Raten im Monat` : ""}${l.interest_cents ? `, noch ${money(l.interest_cents)} Zinsen` : ""}.</p>
+    <ul class="list">${l.items.map(row)}</ul></section>`.s;
+}
+
+// Wohin die Rate geht: Jede Abbuchung an diesen Empfänger zählt als Rate des Kredits.
+async function payeeSheet(a, current) {
+  let data;
+  try { data = await api(`accounts/${a.id}/loan/payees`); } catch (err) { toast(err.message, { error: true }); return; }
+  const sh = openSheet(html`${sheetHead(`Rate von ${a.name}`)}
+    <p class="small muted">Wähl, an wen die Rate abgebucht wird. Jede Abbuchung an diesen Empfänger zählt dann als Rate, auch wenn der Betrag mal abweicht. Oben stehen Empfänger, die genau die Monatsrate bekommen haben.</p>
+    ${data.items.length ? html`<ul class="list">${data.items.map((i) => html`<li><button class="row" data-payee-tx="${i.transaction_id}">
+      <span class="title">${i.counterparty}${i.matches ? html` <span class="chip">passt zur Rate</span>` : ""}</span>
+      <span class="sub">${i.count === 1 ? "1 Abbuchung" : `${i.count} Abbuchungen`} in 120 Tagen, zuletzt ${dShort(i.last_date)}</span>
+      <span class="amount">${money(-i.last_cents)}</span></button></li>`)}</ul>`
+      : html`<p class="muted">In den letzten 120 Tagen gibt es keine Abbuchung mit Empfänger.</p>`}
+    ${current ? html`<div class="actions"><button class="btn" id="py-clear">Verknüpfung lösen</button></div>` : ""}`.s);
+  const save = async (txId) => {
+    try { await api(`accounts/${a.id}/loan/payee`, { method: "PUT", body: { transaction_id: txId } }); }
+    catch (err) { toast(err.message, { error: true }); return; }
+    sh.close(); toast(txId === null ? "Verknüpfung gelöst" : "Rate verknüpft"); loanSheet(a);
+  };
+  on(sh.el, "[data-payee-tx]", "click", (_e, el) => save(Number(el.dataset.payeeTx)));
+  if ($("#py-clear", sh.el)) $("#py-clear", sh.el).onclick = () => save(null);
+}
+
 // Tilgungsplan eines Kredits: Restschuld heute, Enddatum, Zinsen, Sondertilgung, Plan je Jahr.
 export async function loanSheet(a) {
   let p;
@@ -479,7 +521,10 @@ export async function loanSheet(a) {
           <tbody>${p.years.slice(0, 40).map((y) => html`<tr><td>${y.year}</td><td>${money(y.paid_cents)}</td><td>${money(y.interest_cents)}</td><td>${money(y.rest_cents)}</td></tr>`)}</tbody></table>` : ""}
         <p class="small muted">Gerechnet mit monatlicher Verrechnung und gleichbleibendem Zins. Die Bank rechnet taggenau; verbindlich ist ihr Auszug.</p>
         <div class="actions">${p.months_since_entry ? html`<button class="btn primary" id="ln-take">Geschätzte Restschuld übernehmen</button>` : ""}<button class="btn" id="ln-bal">Restschuld eintragen</button><button class="btn" id="ln-edit">Angaben ändern</button></div>`;
-  const sh = openSheet(html`${sheetHead(`Tilgungsplan ${a.name}`)}${body}`.s);
+  const payee = html`<p class="small" style="margin-top:14px">Rate geht an: <strong>${p.payee || "noch nicht verknüpft"}</strong>
+    <button class="link-btn" id="ln-payee">${p.payee ? "Ändern" : "Empfänger wählen"}</button></p>`;
+  const sh = openSheet(html`${sheetHead(`Tilgungsplan ${a.name}`)}${body}${payee}`.s);
+  $("#ln-payee", sh.el).onclick = () => { sh.close(); payeeSheet(a, p.payee); };
   $("#ln-edit", sh.el).onclick = () => { sh.close(); accountSheet(a); };
   if ($("#ln-bal", sh.el)) $("#ln-bal", sh.el).onclick = () => { sh.close(); balanceSheet(a); };
   if ($("#ln-take", sh.el)) $("#ln-take", sh.el).onclick = async () => {
