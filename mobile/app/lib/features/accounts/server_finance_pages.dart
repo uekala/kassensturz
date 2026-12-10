@@ -12,6 +12,7 @@ import '../more/household_page.dart';
 import '../more/manage_sheets.dart';
 import '../projects/projects_page.dart';
 import 'account_edit_sheet.dart';
+import 'account_forecast_page.dart';
 import 'account_value_sheet.dart';
 import 'holdings_page.dart';
 import 'loan_sheet.dart';
@@ -423,6 +424,13 @@ VoidCallback? _accountTap(
       name: _string(account['name'], 'Kredit'),
       onEditValue: editable ? editValue : null,
     );
+  }
+  if (account['type'] == 'giro' &&
+      account['in_forecast'] == true &&
+      account['balance_known'] == true &&
+      controller.canShowAccountForecast) {
+    return () =>
+        showAccountForecastPage(context, controller: controller, accountId: id);
   }
   if ((account['type'] == 'depot' || account['type'] == 'vl') &&
       controller.canShowHoldings) {

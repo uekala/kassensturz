@@ -22,6 +22,7 @@ String planActionLabel(String action, {required bool expense}) =>
     switch (action) {
       'ack' => 'Geprüft',
       'reset_drift' => 'Abweichung zurücksetzen',
+      'forecast' => 'Aufschlüsselung',
       'paid' => 'Bezahlt',
       'received' => 'Ist angekommen',
       'drop' => expense ? 'Entfällt' : 'Kommt nicht mehr',
@@ -34,6 +35,13 @@ String planActionLabel(String action, {required bool expense}) =>
   final match = RegExp(r'^(planned|expected)-due:(\d+):').firstMatch(key);
   if (match == null) return null;
   return (kind: match.group(1)!, id: int.parse(match.group(2)!));
+}
+
+/// Das Girokonto eines Dispo-Hinweises (`dispo-…:<Konto>:<Woche>`), oder null.
+int? dispoAccountOfAlert(Map<String, dynamic> alert) {
+  final key = alert['key']?.toString() ?? '';
+  final match = RegExp(r'^dispo-[a-z-]+:(\d+):').firstMatch(key);
+  return match == null ? null : int.parse(match.group(1)!);
 }
 
 /// Das Konto eines Hinweises zum Kontostand (`drift:<Konto>:<Cent>`), oder null.
