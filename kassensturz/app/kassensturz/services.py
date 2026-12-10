@@ -15,6 +15,7 @@ from . import (
     card_bills,
     charging,
     contracts,
+    dispo,
     expected,
     fints_sync,
     freshness,
@@ -146,6 +147,7 @@ def alerts(db: Database, summary: dict) -> list[dict]:
     # Zuerst, worauf alles Weitere beruht: ob die Zahlen überhaupt aktuell sind.
     out += freshness.alerts(db, summary.get("freshness") or freshness.summary(db, summary["accounts"], today), today)
     out += card_debt_hints(db, summary, today)
+    out += dispo.alerts(db, summary, today)
     if fc["accounts"] and fc["low_point"]["cents"] < threshold:
         d = date.fromisoformat(fc["low_point"]["date"])
         out.append({"key": f"low:{today.isocalendar()[0]}-{today.isocalendar()[1]}", "level": "critical",

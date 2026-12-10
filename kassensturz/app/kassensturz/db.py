@@ -490,7 +490,9 @@ MIGRATIONS = {
                  # Sachwert: Beschreibung für die Schätzung, Tag der letzten Schätzung, geschätzter Wert am Kreditende
                  ("asset_details", "TEXT"), ("estimate_on", "TEXT"), ("asset_end_cents", "INTEGER"),
                  # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
-                 ("saving_cents", "INTEGER"), ("saving_next", "TEXT")],
+                 ("saving_cents", "INTEGER"), ("saving_next", "TEXT"),
+                 # Girokonto: Dispo-Rahmen und Dispozins in Tausendstel Prozent pro Jahr, siehe dispo.py
+                 ("overdraft_cents", "INTEGER"), ("overdraft_rate_milli", "INTEGER")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
     # Summe nachgetragener alter Buchungen seit diesem Abruf; der Selbsttest zählt sie nicht als neu
     "balance_checks": [("backfill_cents", "INTEGER DEFAULT 0")],

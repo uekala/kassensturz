@@ -147,7 +147,7 @@ def standing_transfers(db: Database, account_ids: list[int], start: date, end: d
         last = items[-1]
         # Der Tag wandert mit Wochenenden; die Mitte der bisherigen Tage trifft ihn am ehesten.
         day = int(statistics.median(int(r["booking_date"][8:10]) for r in regular))
-        item = {"key": key, "name": f"Übertrag an {targets[target]['name']}",
+        item = {"key": key, "name": f"Übertrag an {targets[target]['name']}", "target_id": target,
                 "amount_cents": last["amount_cents"], "kind": "transfer", "account_id": source, "interval": "monatlich"}
         cursor = month_start(today)
         while cursor <= end:
