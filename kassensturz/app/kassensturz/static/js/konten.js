@@ -66,7 +66,7 @@ export async function renderAccounts(view, _params, seq) {
   view.innerHTML = html`
     <div class="page-head"><h1>Konten</h1>
       <div class="actions" style="margin:0"><button class="btn small" id="a-import">${raw(ICON.file)}Datei importieren</button><button class="btn small" id="a-fg-check">Mit Finanzguru abgleichen</button>
-      <button class="btn small" id="a-bank">${raw(ICON.bank)}Bank verbinden</button></div></div>
+      <button class="btn small" id="a-bank">${raw(ICON.bank)}Bank verbinden</button><button class="btn small" id="a-transfers">Umbuchungen</button></div></div>
     <div class="cols"><div>
       <section class="section" style="border-top:0">
         ${worth.count ? html`<div class="worth"><span class="label">Vermögen</span><div class="big-amount">${money(worth.total)}</div>
@@ -118,6 +118,7 @@ export async function renderAccounts(view, _params, seq) {
   $("#a-import").onclick = () => pickImportFile();
   $("#a-fg-check").onclick = () => pickImportFile("compare");
   $("#a-bank").onclick = () => bankChooser(eb);
+  $("#a-transfers").onclick = () => transfersSheet();
   $("#a-new").onclick = () => accountSheet(null);
   if ($("#fints-add")) $("#fints-add").onclick = () => connectionSheet(null);
   if ($("#eb-setup")) $("#eb-setup").onclick = () => ebSetupSheet();
@@ -334,12 +335,64 @@ export async function accountForecastSheet(id) {
     <h3>Verlauf</h3>
     <table class="map-table">${shown.filter((d, i) => d.payments.length || i === shown.length - 1 || (f.low && d.date === f.low.date)).map((d) => html`<tr><td>${dShort(d.date)}</td><td>${d.payments.length ? d.payments.map((p) => `${p.name} ${money(p.amount_cents, { plus: p.amount_cents > 0 })}`).join(", ") : html`<span class="muted">nur Alltag</span>`}</td><td class="num ${d.balance_cents < 0 ? "neg" : ""}">${money(d.balance_cents)}</td></tr>`)}</table>
     <label class="check"><input type="checkbox" id="fc-warn" ${f.warn ? raw("checked") : ""}><span>Warnen, wenn dieses Konto nach der Prognose ins Minus rutscht</span></label>
-    <div class="actions"><button class="btn" id="fc-edit">Konto bearbeiten</button><button class="btn" data-close>Schließen</button></div>`.s);
+    <div class="actions"><button class="btn" id="fc-tr">Umbuchungen</button><button class="btn" id="fc-edit">Konto bearbeiten</button><button class="btn" data-close>Schließen</button></div>`.s);
   $("#fc-warn", sh.el).onchange = async (e) => {
     try { await api(`accounts/${id}`, { method: "PATCH", body: { forecast_warn: e.target.checked ? 1 : 0 } }); toast("Gespeichert"); rerender(); }
     catch (err) { toast(err.message, { error: true }); }
   };
+  $("#fc-tr", sh.el).onclick = () => { sh.close(); transfersSheet(); };
   $("#fc-edit", sh.el).onclick = () => { const acc = store.accounts.find((x) => x.id === id); sh.close(); if (acc) accountSheet(acc); };
+}
+
+// Regelmäßige Umbuchungen zwischen eigenen Konten: von Hand anlegen, erkannte bestätigen oder ausschließen.
+const INTERVALS = { 1: "monatlich", 3: "vierteljährlich", 6: "halbjährlich", 12: "jährlich" };
+export async function transfersSheet() {
+  let t;
+  try { t = await api("transfers"); } catch (e) { toast(e.message, { error: true }); return; }
+  const accs = store.accounts.filter((x) => !x.archived);
+  const STATE = { counted: "zählt", confirmed: "bestätigt", excluded: "ausgeschlossen", replaced: "ersetzt durch eigene" };
+  const opts = (sel) => accs.map((x) => html`<option value="${x.id}" ${x.id === sel ? raw("selected") : ""}>${x.name}</option>`);
+  const sh = openSheet(html`${sheetHead("Regelmäßige Umbuchungen")}
+    <p class="small muted">${t.text}</p>
+    <h3>Eigene</h3>
+    ${t.rules.length ? html`<ul class="list">${t.rules.map((r) => html`<li><div class="row"><span class="title">${r.source} → ${r.target}</span>
+      <span class="sub">${INTERVALS[r.months]} am ${r.day}., ab ${dShort(r.start_on)}${r.end_on ? ` bis ${dShort(r.end_on)}` : ""}</span>
+      <span class="amount">${money(r.cents)} <button class="btn small danger" data-tr-del="${r.id}">Entfernen</button></span></div></li>`)}</ul>` : html`<p class="muted">Noch keine.</p>`}
+    <h3>Erkannt</h3>
+    ${t.detected.length ? html`<ul class="list">${t.detected.map((d, i) => html`<li><div class="row"><span class="title">${d.source} → ${d.target}</span>
+      <span class="sub">${money(d.cents)} um den ${d.day}., ${STATE[d.state] || d.state}</span>
+      <span class="amount">${d.state === "counted" ? html`<button class="btn small" data-tr-ok="${i}">Bestätigen</button> <button class="btn small" data-tr-out="${i}">Ausschließen</button>`
+        : d.state === "excluded" || d.state === "confirmed" ? html`<button class="btn small" data-tr-del="${d.rule_id}">${d.state === "excluded" ? "Wieder zählen" : "Bestätigung lösen"}</button>` : ""}</span></div></li>`)}</ul>`
+      : html`<p class="muted">Kassensturz hat keine regelmäßige Umbuchung erkannt.</p>`}
+    <h3>Neu</h3>
+    <div class="field-row">
+      <label class="field"><span>Von</span><select id="tr-src">${opts(null)}</select></label>
+      <label class="field"><span>An</span><select id="tr-dst">${opts(accs[1] ? accs[1].id : null)}</select></label>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>Betrag</span><input class="input" id="tr-amt" inputmode="decimal" placeholder="z. B. 500,00"></label>
+      <label class="field"><span>Am Tag</span><input class="input" id="tr-day" inputmode="numeric" value="1"></label>
+      <label class="field"><span>Rhythmus</span><select id="tr-int">${Object.entries(INTERVALS).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select></label>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>Ab</span><input class="input" type="date" id="tr-start" value="${todayIso()}"></label>
+      <label class="field"><span>Bis (optional)</span><input class="input" type="date" id="tr-end"></label>
+    </div>
+    <div class="actions"><button class="btn primary" id="tr-add">Anlegen</button><button class="btn" data-close>Schließen</button></div>`.s);
+  const after = async (call, msg) => {
+    try { await call(); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close(); toast(msg); rerender(); transfersSheet();
+  };
+  on(sh.el, "[data-tr-del]", "click", (_e, el) => after(() => api(`transfers/${el.dataset.trDel}`, { method: "DELETE" }), "Entfernt"));
+  on(sh.el, "[data-tr-out]", "click", (_e, el) => after(() => api("transfers/exclude", { method: "POST", body: { detected_key: t.detected[Number(el.dataset.trOut)].key } }), "Zählt nicht mehr"));
+  on(sh.el, "[data-tr-ok]", "click", (_e, el) => {
+    const d = t.detected[Number(el.dataset.trOk)];
+    after(() => api("transfers", { method: "POST", body: { source_id: d.source_id, target_id: d.target_id, cents: d.cents, day: d.day, start_on: todayIso(), detected_key: d.key } }), "Bestätigt");
+  });
+  $("#tr-add", sh.el).onclick = () => after(() => api("transfers", { method: "POST", body: {
+    source_id: Number($("#tr-src", sh.el).value), target_id: Number($("#tr-dst", sh.el).value),
+    cents: Math.abs(parseMoney($("#tr-amt", sh.el).value) || 0), day: Number($("#tr-day", sh.el).value) || 1,
+    months: Number($("#tr-int", sh.el).value), start_on: $("#tr-start", sh.el).value || todayIso(), end_on: $("#tr-end", sh.el).value || null } }), "Angelegt");
 }
 
 export function accountSheet(a) {
