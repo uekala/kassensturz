@@ -106,6 +106,40 @@ void main() {
     });
   });
 
+  testWidgets('a giro gets its overdraft limit and rate', (tester) async {
+    final writes = <RecordedRequest>[];
+    final transport = ScriptedTransport((request) {
+      if (request.method == 'PATCH') {
+        writes.add(request);
+        return jsonResponse(200, {'account': null});
+      }
+      return serverAnswer(request, capabilities: _capabilities);
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      AccountEditSheet(
+        controller: controller,
+        accountId: 7,
+        name: 'Erfundenes Giro',
+        overdraft: true,
+        overdraftCents: 100000,
+      ),
+    );
+
+    expect(find.text('1000,00'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), '2.000');
+    await tester.enterText(find.byType(TextField).at(2), '12,5');
+    await tester.tap(find.text('Speichern'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(writes.single.body!), {
+      'overdraft_cents': 200000,
+      'overdraft_rate_milli': 12500,
+    });
+  });
+
   testWidgets('hiding an account asks first', (tester) async {
     final writes = <RecordedRequest>[];
     final transport = ScriptedTransport((request) {

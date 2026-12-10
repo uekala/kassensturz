@@ -108,6 +108,10 @@ class ServerAccountsPage extends StatelessWidget {
               depreciationMilli: account['depreciation_milli'] is int
                   ? account['depreciation_milli'] as int
                   : null,
+              overdraft:
+                  account['type'] == 'giro' && controller.canEditOverdraft,
+              overdraftCents: _overdraftValue(account, 'limit_cents'),
+              overdraftRateMilli: _overdraftValue(account, 'rate_milli'),
             )
           : null,
     );
@@ -340,6 +344,40 @@ class ServerAccountsPage extends StatelessWidget {
   }
 }
 
+int? _overdraftValue(Map<String, dynamic> account, String key) {
+  final overdraft = account['overdraft'];
+  return overdraft is Map && overdraft[key] is int
+      ? overdraft[key] as int
+      : null;
+}
+
+/// Dispo eines Girokontos in der Zeile: was noch geht und was das Minus kostet.
+String? overdraftLine(Object? overdraft) {
+  if (overdraft is! Map) return null;
+  final limit = overdraft['limit_cents'];
+  final used = overdraft['used_cents'] is int
+      ? overdraft['used_cents'] as int
+      : 0;
+  final over = overdraft['over_cents'] is int
+      ? overdraft['over_cents'] as int
+      : 0;
+  final available = overdraft['available_cents'];
+  final interest = overdraft['interest_month_cents'];
+  if (limit is! int && used <= 0) return null;
+  return [
+    if (over > 0)
+      '${formatEuro(over / 100)} über dem Dispo'
+    else if (available is int)
+      'noch ${formatEuro(available / 100)} verfügbar'
+    else
+      'im Dispo',
+    if (used > 0 && interest is int && interest > 0)
+      'ca. ${formatEuro(interest / 100)} Zinsen im Monat'
+    else if (used > 0 && overdraft['rate_milli'] == null)
+      'Dispozins fehlt',
+  ].join(' · ');
+}
+
 /// Was der Tilgungsplan-Eintrag in der Gruppe „Kredite“ verrät. Die Summe steht
 /// schon über der Gruppe; zur Gruppe zählt auch eine Kreditkarte im Minus, die
 /// keinen Tilgungsplan hat. Darum keine eigene Zahl, die sich mit der Gruppe beißt.
@@ -473,6 +511,7 @@ class _AccountPanel extends StatelessWidget {
             '${formatShortDate(previousDate)}',
       if (due.isNotEmpty && type != 'kredit')
         'fällig am ${formatShortDate(due)}',
+      if (overdraftLine(account['overdraft']) case final String line) line,
       if (account['depreciation_milli'] case final int loss when loss > 0)
         'verliert ${formatPercentMilli(loss)} % im Jahr',
       if (account['depreciation_milli'] case final int gain when gain < 0)
