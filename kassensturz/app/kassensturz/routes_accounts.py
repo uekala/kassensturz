@@ -9,6 +9,7 @@ from . import (
     allowance,
     audit,
     categorize,
+    holdings,
     household,
     ledger,
     loans,
@@ -240,6 +241,8 @@ def set_balance(aid: int, body: dict = Body(...)):
     acc = db.one("SELECT kind FROM accounts WHERE id = ?", (aid,))
     if not acc:
         _err(404, "Konto nicht gefunden.")
+    if holdings.has_holdings(db, aid):
+        _err(409, "Der Wert dieses Depots ist die Summe seiner Positionen. Ändere die Stückzahl einer Position.")
     cents = ledger.signed_value(acc["kind"], int(cents))
     name = db.scalar("SELECT name FROM accounts WHERE id = ?", (aid,))
     word = "Restschuld" if acc["kind"] == "kredit" else "Wert" if acc["kind"] in ledger.VALUE_KINDS else "Kontostand"

@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.73
+
+- Depots: Ein Tipp auf ein Depot zeigt seine Positionen mit Stückzahl, Kurs, Wert und Gewinn gegenüber dem Einstand.
+  Positionen von der Bank (FinTS) kommen mit jedem Abruf; für Trade Republic und Krypto legst du sie selbst an:
+  Wertpapier nach ISIN, WKN oder Name suchen oder Kryptowährung wählen, Stückzahl eintragen. *Kurse jetzt holen*
+  aktualisiert die Kurse sofort. Braucht Kassensturz 0.3.127; ältere Versionen zeigen wie bisher *Wert eintragen*.
 ## 0.3.72
 
 - Konten: Die Liste ist nach Alltag, Rücklagen, Depots, Immobilien, Sachwerte und Kredite gegliedert, jede Gruppe

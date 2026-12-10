@@ -8,7 +8,7 @@ import time
 import uuid
 from datetime import date, timedelta
 
-from . import ledger, options, secrets_store
+from . import holdings, ledger, options, secrets_store
 from .db import get_db, now_iso
 from .importers import row_from_mt940
 
@@ -401,6 +401,8 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
         for sa in sepa_accounts:
             meta = by_iban.get(sa.iban, {})
             ops = meta.get("supported_operations") or {}
+            if meta and _is_depot(meta):
+                continue  # Depots: Bestand statt Umsätze, siehe _sync_depots
             if ops and not (ops.get(FinTSOperations.GET_TRANSACTIONS) or ops.get(FinTSOperations.GET_TRANSACTIONS_XML)):
                 continue
             acc = _ensure_account(db, conn, sa, meta)
@@ -431,10 +433,95 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
             summary["accounts"].append({"id": acc["id"], "name": acc["name"], "added": r["added"]})
             summary["added"] += r["added"]
             summary["skipped"] += r["skipped"]
+        _sync_depots(job, client, db, conn, info, background, summary)
     state = client.deconstruct(including_private=False)
     db.update("connections", "id", conn["id"], {"client_state": state, "tan_mechanism": client.get_current_tan_mechanism(),
                                                 "tan_medium": client.selected_tan_medium})
     return summary
+
+
+# FinTS-Kontoarten 30–39: Depot
+def _is_depot(meta: dict) -> bool:
+    from fints.client import FinTSOperations
+
+    ops = meta.get("supported_operations") or {}
+    if ops:
+        return bool(ops.get(FinTSOperations.GET_HOLDINGS))
+    try:
+        return 30 <= int(meta.get("type") or 0) <= 39
+    except (TypeError, ValueError):
+        return False
+
+
+def _holding_rows(result) -> list[dict]:
+    """Positionen aus der Antwort von ``get_holdings``.
+
+    Ohne TAN liefert python-fints fertige ``Holding``-Einträge. Nach einer TAN-Freigabe kommen dagegen die
+    rohen Antwortsegmente (HIWPD) zurück; die werden hier selbst gelesen."""
+    from fints.utils import MT535_Miniparser
+
+    parsed = []
+    for item in result or []:
+        raw = getattr(item, "holdings", None)
+        if raw is None:
+            parsed.append(item)
+            continue
+        text = raw.decode("iso-8859-1") if isinstance(raw, bytes) else str(raw)
+        lines = text.splitlines()
+        if lines and not lines[0].strip():
+            del lines[0]
+        try:
+            parsed.extend(MT535_Miniparser().parse(lines))
+        except Exception as exc:
+            log.info("Depotbestand nicht lesbar: %s", exc)
+    return [row for row in (holdings.from_fints(h) for h in parsed) if row]
+
+
+def _sync_depots(job: Job, client, db, conn: dict, info: dict, background: bool, summary: dict) -> None:
+    """Fragt den Bestand aller Depots dieses Zugangs ab (HKWPD) und setzt ihre Positionen.
+
+    Ein Fehler hier hält den Abruf der Umsätze nicht auf; er steht dann in ``summary["depot_errors"]``."""
+    from fints.client import FinTSOperations
+    from fints.models import SEPAAccount
+
+    bank_ops = (info.get("bank") or {}).get("supported_operations") or {}
+    if bank_ops and not bank_ops.get(FinTSOperations.GET_HOLDINGS):
+        return
+    for meta in info.get("accounts", []):
+        if not _is_depot(meta) or not meta.get("account_number"):
+            continue
+        ident = meta.get("bank_identifier")
+        blz = getattr(ident, "bank_code", None) or bank_access(conn)[0]
+        account = SEPAAccount(meta.get("iban"), None, meta["account_number"], meta.get("subaccount_number"), blz)
+        acc = _ensure_depot(db, conn, meta)
+        if acc["archived"]:
+            continue
+        try:
+            job.set_step(f"Lade Depotbestand für {acc['name']} …")
+            rows = _holding_rows(_resolve(client, client.get_holdings(account), job, background))
+        except JobCancelled:
+            raise
+        except Exception as exc:
+            log.info("Depotbestand nicht abgerufen: %s", exc)
+            summary.setdefault("depot_errors", []).append({"id": acc["id"], "name": acc["name"], "error": _explain(exc)[:200]})
+            continue
+        holdings.store_bank(db, acc["id"], rows)
+        summary["accounts"].append({"id": acc["id"], "name": acc["name"], "added": 0, "holdings": len(rows)})
+
+
+def _ensure_depot(db, conn: dict, meta: dict) -> dict:
+    """Das Depot zu einer Depotnummer dieses Zugangs; beim ersten Abruf wird es angelegt."""
+    ref = f"depot:{meta['account_number']}" + (f":{meta['subaccount_number']}" if meta.get("subaccount_number") else "")
+    acc = db.one("SELECT * FROM accounts WHERE connection_id = ? AND fints_ref = ?", (conn["id"], ref))
+    if acc:
+        return acc
+    name = (meta.get("product_name") or "").strip() or "Depot"
+    aid = db.insert("accounts", {
+        "name": f"{name} {conn['name']}".strip() if conn["name"] not in name else name,
+        "kind": "depot", "iban": meta.get("iban") or None, "bank": conn["name"], "connection_id": conn["id"],
+        "fints_ref": ref, "currency": meta.get("currency") or "EUR", "in_forecast": 0, "created": now_iso(),
+    })
+    return db.one("SELECT * FROM accounts WHERE id = ?", (aid,))
 
 
 def _ensure_account(db, conn: dict, sa, meta: dict) -> dict:

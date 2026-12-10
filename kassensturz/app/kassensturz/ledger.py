@@ -259,6 +259,8 @@ def accounts_with_balance(db: Database, include_archived: bool = False) -> list[
         drift = balance_drift(db, a["id"])
         a["drift_cents"], a["drift_since"] = (drift["cents"], drift["since"]) if drift else (None, None)
         a["value_prev_cents"] = a["value_prev_date"] = None
+        # Depot mit Positionen: Der Wert kommt aus Stückzahl und Kurs, nicht von Hand.
+        a["holdings_count"] = int(db.scalar("SELECT COUNT(*) FROM holdings WHERE account_id = ?", (a["id"],)) or 0)
         if a["kind"] in VALUE_KINDS and a["balance_date"]:
             prev = db.one("SELECT on_date, value_cents FROM valuations WHERE account_id = ? AND on_date < ? "
                           "ORDER BY on_date DESC LIMIT 1", (a["id"], a["balance_date"]))
@@ -354,6 +356,7 @@ def delete_account(db: Database, account_id: int) -> None:
         db.execute("DELETE FROM transactions WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM imports WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM valuations WHERE account_id = ?", (account_id,))
+        db.execute("DELETE FROM holdings WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM balance_checks WHERE account_id = ?", (account_id,))
         db.execute("UPDATE goals SET account_id = NULL WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))

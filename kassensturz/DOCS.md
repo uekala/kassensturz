@@ -285,12 +285,23 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
   Wertsteigerung); Wert am Kreditende und Wertverlust dürfen fehlen (`12:1850000::12000`). Beim nächsten Abruf trägt
   Kassensturz den Wert ein und übernimmt den Wertverlust, der von dort weiterrechnet. Ohne Angabe bleibt der
   eingetragene Wertverlust. Kassensturz selbst liest keine Portale aus.
+- **Depot mit Positionen** (ab 0.3.127): Tipp im Konto auf *Positionen*. Ein Depot, das per FinTS abgerufen wird (etwa ING,
+  comdirect, Sparkasse), bekommt seinen Bestand beim normalen Bankabruf: Wertpapier, Stückzahl, Kurs, Wert und, wenn die
+  Bank ihn meldet, den Einstand. Kassensturz legt das Depot dabei selbst an. Hast du es vorher von Hand angelegt,
+  archiviere oder lösche das alte. Für Depots ohne FinTS (etwa Trade Republic, Scalable) und für Krypto trägst du die
+  Positionen selbst ein: Wertpapier nach ISIN, WKN oder Name suchen oder Kryptowährung wählen, Stückzahl und auf Wunsch
+  den Einstand angeben. Den Kurs holt Kassensturz alle sechs Stunden und auf Knopfdruck aus dem Netz, Wertpapiere über
+  Yahoo Finance (Kurse in fremder Währung umgerechnet in Euro), Krypto über CoinGecko. Dabei gehen nur die Kürzel hinaus,
+  keine Stückzahlen, Beträge oder Kontodaten. Krypto legst du am besten in ein eigenes Konto der Art Depot, etwa
+  „Krypto“. Der Wert des Depots ist dann die Summe der Positionen, jeden Tag im Verlauf; *Wert eintragen* und die
+  Sparrate entfallen. Kauf oder Verkauf trägst du über die Stückzahl nach. Ist ein Kurs nicht zu bekommen, bleibt der
+  letzte stehen und die Position nennt den Grund. In der App: Tipp auf das Depot.
 - **Festgeld und Kredit** haben ein Datum für Fälligkeit bzw. Laufzeitende. 30 Tage vorher erscheint ein Hinweis.
 - **Sparkonto** verhält sich wie Tagesgeld und kann Umsätze haben.
 
 Alle diese Konten zählen zum Vermögen, aber nicht zu „frei verfügbar“ und zur Prognose. Die Kontenseite teilt das Vermögen
 in Alltag, Rücklagen, Depots, Immobilien, Sachwerte und Kredite und zeigt den Verlauf der letzten Monate. Einzelne Wertpapiere und
-Kurse kennt Kassensturz nicht; für Kredite gibt es einen Tilgungsplan (siehe *Kredite mit Tilgungsplan*).
+Kurse zeigt ein Depot unter *Positionen*; für Kredite gibt es einen Tilgungsplan (siehe *Kredite mit Tilgungsplan*).
 
 ## Haushalt: zu zweit oder als Familie
 

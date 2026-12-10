@@ -77,6 +77,12 @@ LABELS: dict[tuple[str, str], str] = {
     ("PATCH", "/api/accounts/{aid}"): "Konto geändert",
     ("POST", "/api/accounts/{aid}/balance"): "Kontostand eingetragen",
     ("DELETE", "/api/accounts/{aid}"): "Konto gelöscht",
+    ("POST", "/api/accounts/{aid}/holdings"): "Depot-Position angelegt",
+    ("POST", "/api/v1/accounts/{account_id}/holdings"): "Depot-Position angelegt",
+    ("PATCH", "/api/v1/holdings/{holding_id}"): "Depot-Position geändert",
+    ("DELETE", "/api/v1/holdings/{holding_id}"): "Depot-Position gelöscht",
+    ("PATCH", "/api/holdings/{hid}"): "Depot-Position geändert",
+    ("DELETE", "/api/holdings/{hid}"): "Depot-Position gelöscht",
     ("POST", "/api/import/commit"): "Datei importiert",
     ("POST", "/api/import/finanzguru/commit"): "Finanzguru-Export übernommen",
     ("POST", "/api/charging/import"): "Ladevorgänge aus Ladecockpit übernommen",
@@ -169,6 +175,8 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/contracts/{key:path}/cancellation-source-check"),
     ("POST", "/api/letter"), ("POST", "/api/eb/auth"), ("POST", "/api/lock/unlock"), ("POST", "/api/lock/lock"), ("POST", "/api/v1/banks/renew"),
     ("POST", "/api/v1/receipts/scan"),
+    # Kurse holen ändert nur Werte, die ohnehin von selbst neu kommen.
+    ("POST", "/api/holdings/prices"), ("POST", "/api/v1/holdings/prices"),
 })
 
 _REQUEST: ContextVar[dict | None] = ContextVar("kassensturz_audit", default=None)

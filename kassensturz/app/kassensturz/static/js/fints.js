@@ -113,7 +113,8 @@ export function syncSheet(conn) {
     } else if (j.state === "done") {
       const r = j.result || { accounts: [], added: 0 };
       sh.set(html`${sheetHead("Abruf fertig")}<p>${r.added ? `${r.added} neue Buchungen` : "Keine neuen Buchungen"} auf ${r.accounts.length} ${r.accounts.length === 1 ? "Konto" : "Konten"}.</p>
-        <ul class="list">${r.accounts.map((a) => html`<li class="row static"><span class="title">${a.name}</span><span class="amount">${a.added} neu</span></li>`)}</ul>
+        <ul class="list">${r.accounts.map((a) => html`<li class="row static"><span class="title">${a.name}</span><span class="amount">${a.holdings !== undefined ? `${a.holdings} ${a.holdings === 1 ? "Position" : "Positionen"}` : `${a.added} neu`}</span></li>`)}</ul>
+        ${(r.depot_errors || []).map((d) => html`<p class="small muted">Depot ${d.name}: ${d.error}</p>`)}
         <div class="actions"><button class="btn primary" data-close>Fertig</button></div>`.s);
       rerender();
     } else if (j.state === "error" && /PIN/.test(j.error || "") && !/gesperrt/.test(j.error || "")) {
