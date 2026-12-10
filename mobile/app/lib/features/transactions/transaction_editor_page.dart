@@ -692,7 +692,7 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
                 _saving
                     ? 'Wird gespeichert …'
                     : _error == null
-                    ? 'Auf dem Server speichern'
+                    ? 'Buchung speichern'
                     : 'Erneut versuchen',
               ),
             ),

@@ -35,6 +35,7 @@ export async function renderContracts(view, _params, seq) {
       chips.push(html`<span class="chip ${urgency}">${label}</span>`);
     }
     if (c.status === "cancelled") chips.push(html`<span class="chip neutral">gekündigt${c.cancel_effective ? " zum " + dShort(c.cancel_effective) : ""}</span>`);
+    if (c.main_income) chips.push(html`<span class="chip">Hauptgehalt</span>`);
     const sub = c.active ? `${c.interval}, nächste ${relDay(c.next_due)}` : `zuletzt ${dShort(c.last_date)}`;
     const monthly = c.interval !== "monatlich" && c.monthly_cents ? html`<small>≈ ${money(c.monthly_cents)} im Monat</small>` : "";
     return html`<li><button class="row" data-contract="${c.key}"><span class="title">${c.name} ${chips}</span><span class="sub">${sub}${c.category_name ? ", " + c.category_name : ""}</span>
@@ -60,7 +61,7 @@ export async function renderContracts(view, _params, seq) {
       ${section("Laufend", running, "nach Betrag")}
       ${section("Gekündigt", cancelled)}
     </div><div>
-      ${section("Regelmäßige Einnahmen", income)}
+      ${section("Regelmäßige Einnahmen", income, income.length > 1 ? "Das Hauptgehalt bestimmt „bis zum nächsten Gehalt“" : "")}
       ${section("Nicht mehr abgebucht", ended)}
       ${ignored.length ? html`<section class="section"><details><summary class="link-btn">${ignored.length} ausgeblendete Zahlungen</summary><ul class="list">${ignored.map(row)}</ul></details></section>` : ""}
     </div></div>`.s;
@@ -78,6 +79,7 @@ export function contractSheet(c) {
   const sh = openSheet(html`
     ${sheetHead(c.name)}
     <div class="big-amount ${c.kind === "income" ? "pos" : ""}">${money(c.amount_cents, { plus: true })}</div>
+    ${c.main_income ? html`<p class="small muted">Hauptgehalt: „Frei verfügbar“ rechnet bis zu diesem Eingang.</p>` : ""}
     ${priceBox}
     <dl class="facts">
       <dt>Rhythmus</dt><dd>${intervalFact}</dd>
@@ -90,6 +92,7 @@ export function contractSheet(c) {
       ${c.count ? html`<a class="btn small" href="#/umsaetze?contract=${encodeURIComponent(c.key)}" id="c-tx">Buchungen ansehen</a>` : ""}
       ${c.kind === "expense" && c.status !== "cancelled" ? html`<button class="btn small" id="c-letter">Kündigung schreiben</button>` : ""}
       ${c.status === "detected" ? html`<button class="btn small" id="c-confirm">Ist ein Vertrag</button>` : ""}
+      ${c.kind === "income" && c.active && c.status !== "ignored" && !c.main_income ? html`<button class="btn small" id="c-main">Als Hauptgehalt festlegen</button>` : ""}
       <button class="btn small" id="c-hide">${c.manual ? "Löschen" : c.status === "ignored" ? "Wieder einblenden" : "Kein Vertrag, ausblenden"}</button>
     </div>
     <details style="margin-top:18px" ${c.customer_no || c.contract_end || c.status === "cancelled" ? raw("open") : ""}><summary class="link-btn">Vertragsdaten und Kündigung</summary>
@@ -166,6 +169,7 @@ export function contractSheet(c) {
     cancel_effective: $("#c-cancelled", sh.el).checked ? $("#c-eff", sh.el).value : "",
   }, "Vertrag gespeichert");
   if ($("#c-confirm", sh.el)) $("#c-confirm", sh.el).onclick = () => patch({ status: "confirmed" }, "Als Vertrag bestätigt");
+  if ($("#c-main", sh.el)) $("#c-main", sh.el).onclick = () => patch({ main_income: true }, "Hauptgehalt festgelegt");
   if (c.manual) confirmButton($("#c-hide", sh.el), "Wirklich löschen?", () => patch(null, "Vertrag gelöscht"));
   else $("#c-hide", sh.el).onclick = () => patch({ status: c.status === "ignored" ? "detected" : "ignored" }, c.status === "ignored" ? "Wieder eingeblendet" : "Ausgeblendet");
   if ($("#c-ack", sh.el)) $("#c-ack", sh.el).onclick = () => patch({ price_change_ack: true }, "Preisänderung bestätigt");

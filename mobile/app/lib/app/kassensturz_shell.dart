@@ -567,23 +567,26 @@ class _ShellHeader extends StatelessWidget {
                   minimumSize: const Size(44, 44),
                   side: BorderSide(color: klar.ink, width: 1.5),
                 ),
-                icon: const Icon(Icons.tune_rounded, size: 20),
+                icon: const Icon(Icons.settings_outlined, size: 20),
               ),
-              Positioned(
-                right: 0,
-                top: 0,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: online ? klar.brand : klar.warn,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: klar.surface, width: 2),
+              // Der Punkt meldet nur ein Problem: keine Verbindung zum Server.
+              // Ein dauerhafter Punkt sah aus wie eine ungelesene Nachricht.
+              if (!online)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: klar.warn,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: klar.surface, width: 2),
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ],

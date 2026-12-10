@@ -34,8 +34,13 @@ def list_contracts():
         "AND c.status NOT IN ('cancelled', 'ignored') "
         "ORDER BY e.prepared_at ASC, e.id ASC"
     )
+    # Das Hauptgehalt: Nach ihm richtet sich „frei bis zum nächsten Gehalt“, wie in der App wählbar.
+    main_key = contracts.main_income_key(db, cons, today)
+    for c in cons:
+        c["main_income"] = main_key is not None and c["key"] == main_key
     return {
         "items": cons,
+        "main_income": main_key,
         "pending_cancellations": pending_cancellations,
         "fixed_monthly_cents": analytics.fixed_costs_monthly(running),
         "income_monthly_cents": sum(c["monthly_cents"] for c in running if c["kind"] == "income"),
@@ -49,6 +54,10 @@ def update_contract(key: str, body: dict = Body(...)):
     c = db.one("SELECT * FROM contracts WHERE key = ?", (key,))
     if not c:
         _err(404, "Vertrag nicht gefunden.")
+    if "main_income" in body:
+        if body["main_income"] is not True or c["kind"] != "income":
+            _err(400, "Nur ein Eingang kann das Hauptgehalt sein.")
+        db.set_setting(contracts.MAIN_INCOME_SETTING, key)
     data = {k: (body[k] if body[k] != "" else None) for k in CONTRACT_FIELDS if k in body}
     if body.get("price_change_ack"):
         data["price_change_ack"] = c["amount_cents"]

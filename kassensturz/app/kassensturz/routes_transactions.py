@@ -1,12 +1,14 @@
 """HTTP-Routen: Buchungen, Belege, Aufteilungen. Aus main.py ausgelagert; main.py bindet sie ein."""
 from __future__ import annotations
 
+import uuid
 from datetime import date
 
 from fastapi import APIRouter, Body, File, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 
-from . import audit, categorize, charging, mobile_read, papers, projects
+from . import audit, categorize, charging, mobile_read, mobile_write, papers, projects, receipt_scan
 from .db import get_db, now_iso
 from .util import search_amount
 from .web import _changed, _err
@@ -98,6 +100,62 @@ def _tx_page(db, items: list[dict], total: dict) -> dict:
     return {"items": items, "total": total["n"], "sum_in": total["sin"], "sum_out": total["sout"]}
 
 
+MAX_BULK_IDS = 200
+
+
+@router.post("/api/transactions/bulk")
+def bulk_update(body: dict = Body(...)):
+    """Mehrere Buchungen auf einmal einer Kategorie oder einem Projekt zuordnen, wie in der App.
+
+    Erwartet ``ids`` und genau eines von ``category_id`` oder ``project_id`` (null nimmt aus dem Projekt)."""
+    fields = set(body) - {"ids"}
+    if fields not in ({"category_id"}, {"project_id"}):
+        _err(400, "Erwartet werden ids und genau eines von category_id oder project_id.")
+    raw_ids = body.get("ids")
+    if (not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > MAX_BULK_IDS
+            or any(isinstance(i, bool) or not isinstance(i, int) or i <= 0 for i in raw_ids)):
+        _err(400, f"Bitte 1 bis {MAX_BULK_IDS} Buchungen auswählen.")
+    ids = list(dict.fromkeys(raw_ids))
+    db = get_db()
+    rows = {r["id"]: r for r in db.query(
+        f"SELECT id, category_id, rule_ref FROM transactions WHERE id IN ({','.join('?' * len(ids))})", tuple(ids))}
+    if len(rows) != len(ids):
+        _err(404, "Buchung nicht gefunden.")
+    changed = 0
+    if "category_id" in body:
+        cat = db.one("SELECT * FROM categories WHERE id = ?", (body["category_id"],)) if (
+            isinstance(body["category_id"], int) and not isinstance(body["category_id"], bool)) else None
+        if not cat:
+            _err(400, "Bitte eine Kategorie wählen.")
+        data = {"category_id": cat["id"], "category_locked": 1, "is_transfer": 1 if cat["kind"] == "transfer" else 0,
+                "rule_ref": "manual"}
+        with db.tx():
+            for tx_id in ids:
+                if rows[tx_id]["category_id"] == cat["id"] and rows[tx_id]["rule_ref"] == "manual":
+                    continue
+                db.update("transactions", "id", tx_id, data)
+                changed += 1
+        what = f"Kategorie „{cat['name']}“"
+    else:
+        project_id = body["project_id"]
+        try:
+            if project_id is None:
+                projects.unassign(db, ids)
+            else:
+                projects.assign(db, project_id, ids)
+        except projects.ProjectError as error:
+            _err(error.status, error.message)
+        changed = len(ids)
+        name = db.scalar("SELECT name FROM projects WHERE id = ?", (project_id,)) if project_id else None
+        what = f"Projekt „{name}“" if name else "aus dem Projekt genommen"
+    if changed:
+        audit.note(f"{changed} Buchungen auf einmal: {what}")
+        _changed()
+    else:
+        audit.skip()
+    return {"changed": changed}
+
+
 @router.patch("/api/transactions/{tx_id}")
 def update_transaction(tx_id: int, body: dict = Body(...)):
     db = get_db()
@@ -159,6 +217,55 @@ async def add_receipt(tx_id: int, file: UploadFile = File(...)):
         return papers.add_receipt(get_db(), tx_id, file.filename, data)
     except papers.PaperError as exc:
         _err(404 if "nicht gefunden" in str(exc) else 400, str(exc))
+
+
+# Konten, auf die man eine Barzahlung von Hand buchen kann: ohne Bankabruf und keine Wertkonten.
+_NO_RECEIPT_KINDS = ("depot", "festgeld", "vl", "immobilie", "fahrzeug", "kredit")
+
+
+def _manual_accounts(db) -> list[dict]:
+    rows = db.query("SELECT id, name, kind, connection_id, eb_session_id, archived FROM accounts WHERE archived = 0 "
+                    f"AND kind NOT IN ({','.join('?' * len(_NO_RECEIPT_KINDS))}) ORDER BY kind = 'bargeld' DESC, name",
+                    _NO_RECEIPT_KINDS)
+    return [{"id": r["id"], "name": r["name"], "kind": r["kind"]} for r in rows
+            if mobile_write.account_accepts_manual_entries(r)]
+
+
+@router.post("/api/receipts/scan")
+async def scan_receipt(file: UploadFile = File(...)):
+    """Einen Kassenbon lesen wie in der App: Betrag, Datum, Geschäft und passende Buchungen. Gespeichert wird nichts."""
+    data = await file.read(papers.MAX_RECEIPT_BYTES + 1)
+    try:
+        # Die Texterkennung dauert ein paar Sekunden; sie läuft neben der Ereignisschleife.
+        text = await run_in_threadpool(receipt_scan.read_text, data)
+    except receipt_scan.ScanError as exc:
+        _err(exc.status, exc.message)
+    db = get_db()
+    found = receipt_scan.result(db, text)
+    ids = found.pop("match_ids")
+    rows = {r["id"]: r for r in db.query(
+        "SELECT t.id, t.booking_date, t.amount_cents, t.counterparty, t.purpose, a.name AS account_name "
+        f"FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE t.id IN ({','.join('?' * len(ids))})",
+        tuple(ids))} if ids else {}
+    found["matches"] = [rows[i] for i in ids if i in rows]
+    found["accounts"] = _manual_accounts(db)
+    return found
+
+
+@router.post("/api/transactions")
+def create_transaction(body: dict = Body(...)):
+    """Eine Buchung von Hand anlegen, etwa eine Barzahlung zu einem Kassenbon. Nur auf Konten ohne Bankabruf."""
+    payload = {k: body.get(k) for k in ("account_id", "booking_date", "amount_cents", "counterparty", "purpose",
+                                        "category_id") if body.get(k) is not None}
+    payload["client_request_id"] = "web-" + uuid.uuid4().hex
+    try:
+        tx, _created = mobile_write.create_transaction(get_db(), payload)
+    except mobile_write.MobileWriteError as exc:
+        _err(exc.status, exc.message)
+    row = get_db().one("SELECT * FROM transactions WHERE id = ?", (tx["id"],))
+    audit.note(f"Buchung angelegt: {audit.tx_label(row)}", row["account_id"])
+    _changed()
+    return {"id": tx["id"]}
 
 
 @router.get("/api/receipts/{receipt_id}")

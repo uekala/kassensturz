@@ -102,3 +102,36 @@ def test_photo_is_read_through_the_app_route(client, db, monkeypatch):
         # Das Foto wird nicht als Beleg gespeichert.
         assert db.scalar("SELECT COUNT(*) FROM receipts") == 0
         assert db.scalar("SELECT COUNT(*) FROM audit_log WHERE route LIKE '%scan%'") == 0
+
+
+def test_web_reads_a_bon_and_books_it_as_cash_with_the_photo(client, db, monkeypatch):
+    giro = db.insert("accounts", {"name": "Testkonto", "kind": "giro"})
+    cash = db.insert("accounts", {"name": "Geldbörse", "kind": "bargeld"})
+    db.insert("accounts", {"name": "Erfundener Kredit", "kind": "kredit"})
+    ledger.import_rows(db, giro, [{"booking_date": "2026-12-03", "amount_cents": -1567,
+                                   "counterparty": "Erfundener Markt", "purpose": "b"}], "datei")
+    monkeypatch.setattr(receipt_scan, "date", type("D", (date,), {"today": staticmethod(lambda: TODAY)}))
+    monkeypatch.setattr(receipt_scan, "extract_text", lambda data: BON if data == b"bon" else "")
+    bad = client.post("/api/receipts/scan", files={"file": ("leer.png", b"", "image/png")})
+    assert bad.status_code == 400
+    r = client.post("/api/receipts/scan", files={"file": ("bon.png", b"bon", "image/png")})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["amount_cents"] == 1567 and body["date"] == "2026-12-03"
+    assert [m["purpose"] for m in body["matches"]] == ["b"]
+    # Zum Buchen nur Konten ohne Bankabruf und ohne Wertkonten; Bargeld zuerst.
+    assert [a["name"] for a in body["accounts"]] == ["Geldbörse", "Testkonto"]
+    assert db.scalar("SELECT COUNT(*) FROM receipts") == 0
+
+    made = client.post("/api/transactions", json={"account_id": cash, "booking_date": "2026-12-03",
+                                                  "amount_cents": -1567, "counterparty": "Erfundener Markt"})
+    assert made.status_code == 200, made.text
+    tx = db.one("SELECT * FROM transactions WHERE id = ?", (made.json()["id"],))
+    assert tx["account_id"] == cash and tx["amount_cents"] == -1567 and tx["source"] == "manual"
+    assert db.scalar("SELECT COUNT(*) FROM audit_log WHERE text LIKE 'Buchung angelegt%'") == 1
+    # Auf ein Konto mit Bankabruf geht das nicht.
+    conn = db.insert("connections", {"name": "Bank", "blz": "1", "login": "x", "server": "https://bank.invalid"})
+    db.execute("UPDATE accounts SET connection_id = ? WHERE id = ?", (conn, giro))
+    refused = client.post("/api/transactions", json={"account_id": giro, "booking_date": "2026-12-03",
+                                                     "amount_cents": -100, "counterparty": "X"})
+    assert refused.status_code == 409

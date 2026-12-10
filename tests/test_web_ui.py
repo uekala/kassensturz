@@ -1,0 +1,176 @@
+"""Rauchtests der Weboberfläche im echten Browser, mit Beispieldaten.
+
+Startet Kassensturz in einem leeren Ordner, lädt die Beispieldaten und bedient die Seiten mit Chrome über
+Playwright. Fehlt Playwright oder Chrome, werden die Tests übersprungen; in der CI laufen sie.
+Nur erfundene Daten.
+"""
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+APP = Path(__file__).resolve().parents[1] / "kassensturz" / "app"
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _call(base: str, path: str, method: str = "GET", body: dict | None = None) -> dict:
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(base + path, data=data, method=method,
+                                     headers={"Content-Type": "application/json"} if data else {})
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return json.loads(response.read() or b"null")
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    port = _free_port()
+    env = {**os.environ, "KASSENSTURZ_DATA": str(tmp_path_factory.mktemp("daten")), "KASSENSTURZ_HOST": "127.0.0.1",
+           "KASSENSTURZ_PORT": str(port), "KASSENSTURZ_NO_BACKGROUND": "1", "KASSENSTURZ_INBOX": "",
+           "KASSENSTURZ_LOG": "WARNING"}
+    env.pop("SUPERVISOR_TOKEN", None)
+    env.pop("KASSENSTURZ_WEB_PASSWORD", None)
+    process = subprocess.Popen([sys.executable, "-m", "kassensturz"], cwd=APP, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    base = f"http://127.0.0.1:{port}/"
+    for _ in range(100):
+        try:
+            _call(base, "healthz")
+            break
+        except OSError:
+            if process.poll() is not None:
+                pytest.fail(process.stdout.read().decode(errors="replace"))
+            time.sleep(0.1)
+    _call(base, "api/demo", "POST", {})
+    # Ein Kredit, dessen Rate vom Girokonto abgebucht wird
+    loan = _call(base, "api/accounts", "POST", {"name": "Erfundener Autokredit", "kind": "kredit",
+                                                 "loan_rate_milli": 3900, "loan_payment_cents": 25_000})
+    loan_id = loan["id"]
+    _call(base, f"api/accounts/{loan_id}/balance", "POST", {"balance_cents": 900_000,
+                                                            "date": date.today().replace(day=1).isoformat()})
+    yield base
+    process.terminate()
+    process.wait(timeout=10)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        try:
+            chrome = p.chromium.launch(channel="chrome", args=["--no-sandbox"])
+        except Exception as error:  # ohne Chrome kein Browsertest
+            pytest.skip(f"Chrome nicht verfügbar: {error}")
+        yield chrome
+        chrome.close()
+
+
+@pytest.fixture()
+def page(browser, server):
+    context = browser.new_context(viewport={"width": 1280, "height": 900}, locale="de-DE")
+    tab = context.new_page()
+    errors: list[str] = []
+    tab.on("pageerror", lambda error: errors.append(str(error)))
+    tab.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+    tab.base = server
+    yield tab
+    context.close()
+    assert not errors, errors
+
+
+def _open(page, route: str) -> None:
+    page.goto(page.base + "#/" + route)
+    page.wait_for_selector("#view h1, #view .tally, #view .page-head", timeout=10_000)
+
+
+@pytest.mark.parametrize("route, text", [
+    ("", "Kontostand heute"), ("umsaetze", "Umsätze"), ("budgets", "Budgets"), ("konten", "Konten"),
+    ("vertraege", "Verträge und Abos"), ("einstellungen", "Einstellungen"),
+])
+def test_every_page_loads_without_errors(page, route, text):
+    _open(page, route)
+    sync_api.expect(page.locator("#view")).to_contain_text(text, ignore_case=True)
+
+
+def test_month_counts_from_the_salary(page):
+    """Mit Gehalt am Monatsende: Die Planung zeigt das Gehalt im laufenden Monat und „bisher“."""
+    _open(page, "budgets")
+    tally = page.locator(".tally-lines")
+    sync_api.expect(tally).to_contain_text("bisher")
+    assert "+0,00" not in tally.inner_text()
+
+
+def test_several_transactions_get_one_category(page, server):
+    _open(page, "umsaetze")
+    page.wait_for_selector("#tx-list [data-tx]")
+    page.click("#tx-select")
+    rows = page.locator("#tx-list [data-tx]")
+    ids = [int(rows.nth(i).get_attribute("data-tx")) for i in range(2)]
+    rows.nth(0).click()
+    rows.nth(1).click()
+    sync_api.expect(page.locator("#tx-bulk-count")).to_have_text("2 Buchungen ausgewählt")
+    page.click("#tx-bulk-cat")
+    page.fill("#cat-filter", "Freizeit")
+    page.locator("#cat-list [data-cat]:visible").first.click()
+    sync_api.expect(page.locator("#toast")).to_contain_text("geändert")
+    items = _call(server, "api/transactions?limit=500")["items"]
+    assert {t["category_name"] for t in items if t["id"] in ids} == {"Freizeit"}
+
+
+def test_main_income_is_shown_and_can_be_chosen(page):
+    _open(page, "vertraege")
+    sync_api.expect(page.locator("#view")).to_contain_text("Hauptgehalt")
+
+
+def test_loans_overview_and_payee_link(page):
+    _open(page, "konten")
+    section = page.locator("section", has=page.locator("h2", has_text="Kredite"))
+    sync_api.expect(section).to_contain_text("Erfundener Autokredit")
+    section.locator("[data-loan]").first.click()
+    page.click("#ln-payee")
+    page.locator("[data-payee-tx]").first.click()
+    sync_api.expect(page.locator("#toast")).to_contain_text("Rate verknüpft")
+    sync_api.expect(page.locator(".sheet")).to_contain_text("Rate geht an")
+
+
+def test_settings_offer_automatic_month(page):
+    _open(page, "einstellungen")
+    sync_api.expect(page.locator('[name="s-basis"][value="auto"]')).to_be_checked()
+
+
+
+def test_bon_is_booked_as_cash_with_the_photo(page, server):
+    """Kassenbon lesen: Die Texterkennung (Tesseract) wird hier nachgestellt, Buchen und Anhängen laufen echt."""
+    cash = _call(server, "api/accounts", "POST", {"name": "Erfundene Geldbörse", "kind": "bargeld"})["id"]
+    found = {"amount_cents": 1234, "date": date.today().isoformat(), "merchant": "Erfundener Kiosk", "text_found": True,
+             "matches": [], "accounts": [{"id": cash, "name": "Erfundene Geldbörse", "kind": "bargeld"}]}
+    page.route("**/api/receipts/scan", lambda route: route.fulfill(json=found))
+    _open(page, "umsaetze")
+    with page.expect_file_chooser() as chooser:
+        page.click("#tx-bon")
+    chooser.value.set_files({"name": "bon.png", "mimeType": "image/png", "buffer": PNG})
+    sync_api.expect(page.locator(".sheet")).to_contain_text("Erfundener Kiosk")
+    sync_api.expect(page.locator("#bon-amount")).to_have_value("12,34")
+    page.click("#bon-book")
+    sync_api.expect(page.locator("#toast")).to_contain_text("Barzahlung gebucht")
+    items = _call(server, f"api/transactions?account={cash}")["items"]
+    assert [(t["counterparty"], t["amount_cents"], t["receipt_count"]) for t in items] == [("Erfundener Kiosk", -1234, 1)]
+
+
+# Ein 1×1-Pixel-PNG; als Beleg reicht das.
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")

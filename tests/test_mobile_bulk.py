@@ -52,3 +52,27 @@ def test_bulk_category_project_and_errors(client, db, monkeypatch):
 
         texts = [c["text"] for c in mobile.get("/api/v1/changes", headers=headers).json()["items"]]
         assert any("2 Buchungen auf einmal: Kategorie" in t for t in texts)
+
+
+def test_bulk_in_the_web(client, db):
+    """Dasselbe in der Weboberfläche: Kategorie oder Projekt für mehrere Buchungen auf einmal."""
+    ids, category, transfer = _setup(db)
+    r = client.post("/api/transactions/bulk", json={"ids": ids[:2], "category_id": category})
+    assert r.status_code == 200 and r.json()["changed"] == 2
+    rows = db.query("SELECT category_id, category_locked, rule_ref, is_transfer FROM transactions WHERE id IN (?, ?)", tuple(ids[:2]))
+    assert all((x["category_id"], x["category_locked"], x["rule_ref"], x["is_transfer"]) == (category, 1, "manual", 0) for x in rows)
+    # Schon so zugeordnet: nichts zu ändern
+    assert client.post("/api/transactions/bulk", json={"ids": ids[:2], "category_id": category}).json()["changed"] == 0
+    assert client.post("/api/transactions/bulk", json={"ids": [ids[2]], "category_id": transfer}).json()["changed"] == 1
+    assert db.scalar("SELECT is_transfer FROM transactions WHERE id = ?", (ids[2],)) == 1
+
+    project = client.post("/api/projects", json={"name": "Erfundenes Projekt"}).json()["id"]
+    assert client.post("/api/transactions/bulk", json={"ids": ids[:2], "project_id": project}).json()["changed"] == 2
+    assert db.scalar("SELECT COUNT(*) FROM project_tx WHERE project_id = ?", (project,)) == 2
+    assert client.post("/api/transactions/bulk", json={"ids": ids[:1], "project_id": None}).status_code == 200
+    assert db.scalar("SELECT COUNT(*) FROM project_tx WHERE project_id = ?", (project,)) == 1
+
+    for bad in ({"ids": ids}, {"ids": ids, "category_id": category, "project_id": project}, {"ids": [], "category_id": category},
+                {"ids": [True], "category_id": category}, {"ids": ids, "category_id": None}, {"ids": list(range(1, 202)), "category_id": category}):
+        assert client.post("/api/transactions/bulk", json=bad).status_code == 400, bad
+    assert client.post("/api/transactions/bulk", json={"ids": [999999], "category_id": category}).status_code == 404
