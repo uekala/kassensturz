@@ -20,7 +20,7 @@ KINDS = ("giro",)
 # Sollzins in Tausendstel Prozent pro Jahr, wie beim Kredit: 11,9 % sind 11900.
 MAX_RATE_MILLI = 30_000
 MAX_LIMIT_CENTS = 10_000_000  # 100.000 €
-FIELDS = ("overdraft_cents", "overdraft_rate_milli", "forecast_warn")
+FIELDS = ("overdraft_cents", "overdraft_rate_milli", "forecast_warn", "everyday_override_cents")
 
 
 class DispoError(ValueError):
@@ -42,6 +42,14 @@ def clean(kind: str | None, data: dict) -> dict:
             raise DispoError("Der Dispo-Rahmen ist ungültig. Erlaubt sind bis zu 100.000 €.")
         else:
             out["overdraft_cents"] = value
+    if "everyday_override_cents" in data:
+        value = data["everyday_override_cents"]
+        if value in (None, ""):
+            out["everyday_override_cents"] = None
+        elif isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_LIMIT_CENTS:
+            raise DispoError("Die Ausgaben im Monat sind ungültig.")
+        else:
+            out["everyday_override_cents"] = value
     if "forecast_warn" in data:
         value = data["forecast_warn"]
         if value not in (True, False, 0, 1):
@@ -83,6 +91,8 @@ def status(account: dict) -> dict | None:
         "interest_month_cents": monthly_interest(used, rate),
         # Warnungen nach der Prognose an (Standard) oder für dieses Konto abgeschaltet
         "warn": account.get("forecast_warn") is None or bool(account.get("forecast_warn")),
+        # Ausgaben je Monat von Hand statt aus den Buchungen; None heißt automatisch
+        "everyday_override_cents": account.get("everyday_override_cents"),
     }
 
 
@@ -126,7 +136,8 @@ def projections(db: Database, accounts: list[dict], forecast: dict, today: date 
                                       "kind": "transfer", "amount_cents": -int(t["amount_cents"])})
     out = {}
     for a in giros:
-        rate = analytics.variable_daily_rate(db, [a["id"]])
+        parts = analytics.daily_parts(db, [a["id"]], today)
+        rate = parts["total"]
         per_day: dict[str, int] = defaultdict(int)
         for i in items[a["id"]]:
             per_day[i["date"]] += i["amount_cents"]
@@ -137,7 +148,7 @@ def projections(db: Database, accounts: list[dict], forecast: dict, today: date 
             fixed += per_day.get(day, 0)
             series.append((day, bal))
             fixed_series.append((day, fixed))
-        out[a["id"]] = {"rate": rate, "items": sorted(items[a["id"]], key=lambda i: (i["date"], i["amount_cents"])),
+        out[a["id"]] = {"rate": rate, "parts": parts, "items": sorted(items[a["id"]], key=lambda i: (i["date"], i["amount_cents"])),
                         "series": series, "fixed_series": fixed_series}
     return out
 
@@ -297,6 +308,11 @@ def breakdown(db: Database, account_id: int, today: date | None = None) -> dict 
         "transfers_in_cents": total(lambda i: i["amount_cents"] > 0 and i["kind"] == "transfer"),
         "transfers_out_cents": total(lambda i: i["amount_cents"] < 0 and i["kind"] == "transfer"),
         "daily_rate_cents": rate,
+        # Davon Alltag und „Sparen und Raten“ (Sparen, Investieren, Kreditraten ohne Vertrag) pro Tag
+        "daily_everyday_cents": int((plan.get("parts") or {}).get("everyday") or 0),
+        "daily_saving_cents": int((plan.get("parts") or {}).get("saving") or 0),
+        # Von Hand festgelegte Ausgaben je Monat statt der Automatik; None: aus den Buchungen
+        "override_cents": account.get("everyday_override_cents"),
         "everyday_cents": -rate * len(shown),
         "everyday": {"month_cents": every["month_cents"], "basis": every["basis"], "months": every["months"],
                      "categories": every["categories"], "payees": every.get("payees", [])},
