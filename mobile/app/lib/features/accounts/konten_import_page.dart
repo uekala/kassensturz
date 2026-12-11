@@ -6,12 +6,13 @@ import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'finanzguru_page.dart';
 import 'statement_import.dart';
 
 // Konten und Import wie in der Weboberfläche: Bankverbindungen über Open Banking,
-// Eingangsordner, Dateien mit eigener Spaltenzuordnung, ausgeblendete Konten.
-// Der Open-Banking-Schlüssel, FinTS-Zugänge mit Bank-PIN und der Umstieg von
-// Finanzguru bleiben bewusst in der Weboberfläche.
+// Eingangsordner, Dateien mit eigener Spaltenzuordnung, Umstieg von
+// Finanzguru, ausgeblendete Konten. Der Open-Banking-Schlüssel und
+// FinTS-Zugänge mit Bank-PIN bleiben bewusst in der Weboberfläche.
 
 String _text(dynamic value) => value == null ? '' : value.toString();
 List<Map<String, dynamic>> _list(dynamic value) => value is List
@@ -50,6 +51,20 @@ Future<bool> _confirm(
   return answer ?? false;
 }
 
+/// Öffnet zur gelesenen Datei die passende Seite: Finanzguru-Umzug oder
+/// Spaltenzuordnung.
+Future<void> openAnalysis(
+  BuildContext context,
+  MobileConnectionController controller,
+  Map<String, dynamic> analysis,
+) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => analysis['kind'] == 'finanzguru'
+        ? FinanzguruPage(controller: controller, analysis: analysis)
+        : ImportMappingPage(controller: controller, analysis: analysis),
+  ),
+);
+
 /// Eine Datei wählen und mit eigener Spaltenzuordnung importieren.
 Future<void> importWithMapping(
   BuildContext context,
@@ -72,12 +87,7 @@ Future<void> importWithMapping(
     _toast(context, result.error ?? 'Die Datei ließ sich nicht lesen.');
     return;
   }
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) =>
-          ImportMappingPage(controller: controller, analysis: result.data!),
-    ),
-  );
+  await openAnalysis(context, controller, result.data!);
 }
 
 /// Kachelseite „Konten & Import“ in der Verwaltung.
@@ -180,12 +190,7 @@ class _KontenImportPageState extends State<KontenImportPage> {
       _toast(context, result.error ?? 'Die Datei ließ sich nicht lesen.');
       return;
     }
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            ImportMappingPage(controller: _c, analysis: result.data!),
-      ),
-    );
+    await openAnalysis(context, _c, result.data!);
     if (mounted) await _load();
   }
 
@@ -329,6 +334,26 @@ class _KontenImportPageState extends State<KontenImportPage> {
                       },
                 icon: const Icon(Icons.table_chart_outlined),
                 label: const Text('Datei wählen'),
+              ),
+              const SizedBox(height: 24),
+            ],
+            if (_c.canMoveFromFinanzguru) ...[
+              const SectionTitle('Von Finanzguru umziehen'),
+              Text(
+                'Den Export aus Finanzguru (Excel oder CSV) wählen: Konten und '
+                'Kategorien zuordnen, abgleichen und übernehmen.',
+                style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        await importWithMapping(context, _c);
+                        if (mounted) await _load();
+                      },
+                icon: const Icon(Icons.move_down_rounded),
+                label: const Text('Export wählen'),
               ),
               const SizedBox(height: 24),
             ],

@@ -55,6 +55,12 @@ Future<void> importStatement(
     result = answer.result;
   }
   if (result == null &&
+      controller.canMoveFromFinanzguru &&
+      (answer.error ?? '').contains('Finanzguru')) {
+    await importWithMapping(context, controller, file: file);
+    return;
+  }
+  if (result == null &&
       controller.canMapImport &&
       (answer.error ?? '').contains('Spalten')) {
     final map = await showDialog<bool>(
