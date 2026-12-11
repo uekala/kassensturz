@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.99
+
+- Von Finanzguru umziehen geht jetzt auch in der App: unter Verwaltung → Konten & Import → „Export wählen“, oder die
+  Datei einfach mit Kassensturz teilen. Konten und Kategorien zuordnen, „Nur abgleichen“ zeigt, ob Kassensturz alles
+  hat, dann übernehmen. Gehört zu Kassensturz 0.3.155.
+
 ## 0.3.98
 
 - Alltag in der Prognose: Betrag selbst festlegen, „Alltag aus“ oder wieder automatisch. Gehört zu Kassensturz 0.3.152.
