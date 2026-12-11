@@ -6,6 +6,7 @@ import 'package:kassensturz_mobile/core/design/app_theme.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
 import 'package:kassensturz_mobile/features/accounts/konten_import_page.dart';
+import 'package:kassensturz_mobile/features/dashboard/plans.dart';
 
 import 'support/fake_server.dart';
 
@@ -166,6 +167,11 @@ void main() {
     expect(c.canDeleteAccounts && c.canUseInbox, isTrue);
     expect(c.canMapImport && c.canConnectBanks, isTrue);
     expect(c.canManageImports, isTrue);
+  });
+
+  test('Unbekannte Aktionen des Servers werden kein Knopf', () {
+    expect(knownPlanActions, contains('forecast'));
+    expect(knownPlanActions, isNot(contains('etwas_neues')));
   });
 
   testWidgets('Bank trennen nach Rückfrage, ausgeblendete Konten sichtbar', (

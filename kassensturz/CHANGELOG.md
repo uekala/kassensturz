@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.148
+
+- „Kontostand wird knapp“ sagt jetzt, wie viel davon eine Kreditkarte in Raten ausmacht, die ganz mitzählt, und
+  was ohne sie bliebe. Liegt es nur an ihr, ist es eine Warnung statt „kritisch“.
+- App: Unbekannte Aktionen an einem Hinweis erscheinen nicht mehr als Knopf mit dem rohen Namen (etwa „forecast“
+  in Apps vor 0.3.86).
+- App 0.3.95.
+
 ## 0.3.147
 
 - App wie Web, Schritt 4: Konten und Import, in der App unter „Mehr → Verwaltung → Konten & Import“.
