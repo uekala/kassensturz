@@ -1,6 +1,8 @@
 """Abgleich mit dem Finanzguru-Export vor dem Kündigen. Nur erfundene Daten; ändert nichts."""
 from datetime import date
 
+import pytest
+
 from kassensturz import finanzguru, ledger
 
 TODAY = date(2026, 11, 20)
@@ -197,3 +199,23 @@ def test_balance_off_by_one_booking_after_the_date_is_a_shift(db):
     a = finanzguru.compare(db, {"rows": rows}, {ref: card}, today=TODAY)["accounts"][0]
     assert a["balance"]["difference_cents"] == 10729 and a["balance"]["shift"]["amount_cents"] == -10729
     assert a["problems"] == []
+
+
+def test_take_only_the_missing_bookings(db):
+    acc = setup(db)
+    cat = db.scalar("SELECT id FROM categories WHERE builtin_key IS NULL ORDER BY id LIMIT 1")
+    name = db.scalar("SELECT name FROM categories WHERE id = ?", (cat,))
+    rows = [*rows_matching(), fg("2026-11-15", -38800, "Erfundenes Möbelhaus"), fg("2026-11-16", 2500, "Erfundene Person")]
+    rows[-2]["main"] = name
+    before = db.scalar("SELECT COUNT(*) FROM transactions")
+    r = finanzguru.compare(db, {"rows": rows}, today=TODAY)
+    assert r["accounts"][0]["missing_count"] == 2 and r["accounts"][0]["missing_sum_cents"] == -36300
+    done = finanzguru.take_missing(db, {"rows": rows}, None, [IBAN], filename="fg.xlsx", today=TODAY)
+    assert done["added"] == 2 and done["accounts"][0]["account_id"] == acc
+    assert db.scalar("SELECT COUNT(*) FROM transactions") == before + 2
+    assert db.scalar("SELECT source FROM transactions WHERE amount_cents = -38800") == "finanzguru"
+    assert finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]["missing_count"] == 0
+    # Ein zweites Mal fehlt nichts mehr
+    with pytest.raises(ValueError):
+        finanzguru.take_missing(db, {"rows": rows}, None, [IBAN], today=TODAY)
+    assert db.scalar("SELECT COUNT(*) FROM transactions") == before + 2
