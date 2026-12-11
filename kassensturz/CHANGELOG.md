@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.3.145
+
+- App wie Web, Schritt 2: Übersicht, Umsätze und Projekte.
+  - Alltag in der Prognose: neue Kachel „Alltag“ mit Monaten, Kategorien und Empfängern; Empfänger herausnehmen und
+    wieder mitzählen (`/api/v1/forecast/everyday`, Fähigkeit `everyday`).
+  - Hinweis zu einer Kreditkarte in Raten: „Aus der Prognose nehmen“ (Konto-Feld `in_forecast`) oder „So lassen“
+    (`/api/v1/hints/dismiss`, Fähigkeit `hints`).
+  - Geplante Ausgaben ändern (`PATCH /api/v1/planned/{id}`); Geplantes und Erwartetes mit der passenden Buchung
+    abhaken (`{"tx_id"}`, die Übersicht liefert dazu `candidates`; Fähigkeit `plans.edit`).
+  - Buchung: „Automatisch zuordnen“ löst eine von Hand gewählte Kategorie (`POST /api/v1/transactions/{id}/reset`,
+    Feld `category_locked` in der Liste), „Regel daraus“ schlägt einen Suchbegriff vor (`…/suggest-rule`).
+  - Projekte ändern, abschließen, wieder öffnen, löschen und alle Treffer einer Suche zuordnen
+    (`DELETE /api/v1/projects/{id}`, `POST …/assign`, Fähigkeit `projects.manage`).
+  - Offene Ladevorgänge einer Abbuchung zuordnen (`/api/v1/charging/unlinked`, `…/suggestions`, `…/link`).
+- App 0.3.92.
+
 ## 0.3.144
 
 - App wie Web, Schritt 1: Was bisher nur in den Einstellungen der Weboberfläche ging, geht jetzt auch in der App
