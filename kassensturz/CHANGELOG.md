@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.149
+
+- Überträge zwischen eigenen Konten werden auch ohne Gegen-IBAN erkannt: Steht auf einem anderen eigenen Konto
+  binnen vier Tagen derselbe Betrag mit anderem Vorzeichen und demselben Namen, sind beide Buchungen Umbuchungen.
+  Vorher zählte etwa ein Übertrag vom CSV-Konto (1822) auf ein Open-Banking-Konto als Ausgabe unter „Kredite & Raten“,
+  wenn für den eigenen Namen dort etwas gelernt war. Fehlt der Name auf einer Seite, gilt das erst ab 500 €.
+- Kommt die Gegenbuchung erst mit einem späteren Import, wird die erste Hälfte nachträglich mit umgestellt.
+- Eine Zahlung an den eigenen Namen in genau der Höhe der letzten Kreditkartenabrechnung (bis 45 Tage danach) gilt
+  als Ausgleich der Karte, auch ohne „Advanzia“ im Text. Die Einkäufe zählen schon auf der Karte.
+- Der Bestand wird einmal neu zugeordnet; von Hand gesetzte Kategorien bleiben.
+
 ## 0.3.148
 
 - „Kontostand wird knapp“ sagt jetzt, wie viel davon eine Kreditkarte in Raten ausmacht, die ganz mitzählt, und
