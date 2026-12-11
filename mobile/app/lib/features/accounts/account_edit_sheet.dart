@@ -464,6 +464,39 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     if (picked != null && mounted) setState(() => _end = picked);
   }
 
+  /// Wie „Konto löschen“ im Web: mit allen Buchungen, nach ausdrücklicher Rückfrage.
+  Future<void> _delete() async {
+    final id = widget.accountId;
+    if (id == null) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Konto löschen?'),
+        content: Text(
+          '„${widget.name}“ wird mit allen Buchungen gelöscht. Das lässt '
+          'sich nicht rückgängig machen. Nur ausblenden behält die Buchungen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Endgültig löschen'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _finish(
+      widget.controller
+          .request('DELETE', '/api/v1/accounts/$id', reload: true)
+          .then((r) => r.error),
+      'Konto gelöscht.',
+    );
+  }
+
   Future<void> _hide() async {
     final id = widget.accountId;
     if (id == null) return;
@@ -473,8 +506,8 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
         title: const Text('Konto ausblenden?'),
         content: Text(
           '„${widget.name}“ verschwindet aus der App und zählt nicht mehr '
-          'mit. Die Buchungen bleiben erhalten; einblenden lässt es sich in '
-          'der Weboberfläche von Kassensturz.',
+          'mit. Die Buchungen bleiben erhalten; einblenden lässt es sich unter '
+          '„Verwaltung → Konten & Import“.',
         ),
         actions: [
           TextButton(
@@ -752,6 +785,16 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                 child: TextButton(
                   onPressed: _saving ? null : _hide,
                   child: const Text('Konto ausblenden'),
+                ),
+              ),
+            if (!_isNew && widget.controller.canDeleteAccounts)
+              Center(
+                child: TextButton(
+                  onPressed: _saving ? null : _delete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: KlarColors.of(context).warn,
+                  ),
+                  child: const Text('Konto löschen'),
                 ),
               ),
           ],
