@@ -37,6 +37,7 @@ from . import (
 )
 from .db import close_db, get_db
 from .mobile_api import router as mobile_api_router
+from .mobile_contracts import router as mobile_contracts_router
 from .mobile_extras import router as mobile_extras_router
 from .mobile_security import (
     InMemoryRateLimiter,
@@ -243,6 +244,7 @@ app.mount("/static", _Static(directory=STATIC), name="static")
 app.include_router(mobile_api_router)
 app.include_router(mobile_settings_router)
 app.include_router(mobile_extras_router)
+app.include_router(mobile_contracts_router)
 
 
 
@@ -381,7 +383,7 @@ async def only_ingress(request: Request, call_next):
             policy = ("account-value", 20, 60)
         if policy is None and request.method.upper() == "PUT" and request.url.path.startswith("/api/v1/budgets/"):
             policy = ("budget-write", 60, 60)
-        if policy is None and request.method.upper() in ("PATCH", "POST") and request.url.path.startswith("/api/v1/contracts/"):
+        if policy is None and request.method.upper() in ("PATCH", "POST", "PUT") and request.url.path.startswith("/api/v1/contracts/"):
             policy = ("contract-write", 30, 60)
         if policy is None and request.method.upper() != "GET" and request.url.path.startswith(
                 ("/api/v1/projects", "/api/v1/goals", "/api/v1/categories", "/api/v1/learned")):
