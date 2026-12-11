@@ -74,7 +74,17 @@ ScriptedTransport _server() => ScriptedTransport((request) {
           'automatic': true,
           'window': {'from': '2026-06-01', 'to': '2026-12-01'},
           'last_own': '2026-12-01',
-          'balance': null,
+          'balance': {
+            'date': '2026-12-01',
+            'finanzguru_cents': -601920,
+            'kassensturz_cents': -591191,
+            'difference_cents': 10729,
+            'shift': {
+              'date': '2026-12-03',
+              'amount_cents': -10729,
+              'counterparty': 'Erfundene Sollzinsen',
+            },
+          },
           'problems': ['1 Buchung aus Finanzguru fehlt in Kassensturz.'],
           'missing': [
             {
@@ -175,6 +185,7 @@ void main() {
     expect(find.textContaining('in Finanzguru doppelt'), findsOneWidget);
     expect(find.textContaining('2 Geldeingänge'), findsOneWidget);
     expect(find.textContaining('3 Raten'), findsOneWidget);
+    expect(find.textContaining('Erfundene Sollzinsen'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Zurück zur Zuordnung'));
     await tester.pumpAndSettle();
