@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kassensturz_mobile/core/design/app_appearance.dart';
 import 'package:kassensturz_mobile/core/design/app_theme.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
@@ -19,7 +20,11 @@ const _adult = [
   'accounts.value',
 ];
 
-Map<String, dynamic> _overview({bool child = false, bool split = true}) => {
+Map<String, dynamic> _overview({
+  bool child = false,
+  bool split = true,
+  bool customized = false,
+}) => {
   'as_of': '2026-11-10T12:00:00+00:00',
   'accounts': [
     {
@@ -31,6 +36,12 @@ Map<String, dynamic> _overview({bool child = false, bool split = true}) => {
       'group': 'depots',
       'ownership': 'mine',
       'value_editable': true,
+      if (customized) ...{
+        'account_category_id': 4,
+        'account_category_name': 'Langfristig',
+        'account_icon': 'depot',
+        'in_net_worth': false,
+      },
     },
     {
       'id': 2,
@@ -73,12 +84,16 @@ ScriptedTransport _server({
   List<String> capabilities = _adult,
   bool child = false,
   bool split = true,
+  bool customized = false,
   void Function(RecordedRequest request)? onRequest,
 }) => ScriptedTransport((request) {
   onRequest?.call(request);
   final path = request.uri.path;
   if (path == '/api/v1/overview') {
-    return jsonResponse(200, _overview(child: child, split: split));
+    return jsonResponse(
+      200,
+      _overview(child: child, split: split, customized: customized),
+    );
   }
   if (path == '/api/v1/me' && child) {
     // Der Server teilt dem Handy eines Kindes in seiner Identität mit, dass es nur liest.
@@ -125,6 +140,27 @@ Future<void> _pump(WidgetTester tester, Widget Function() page) async {
 }
 
 void main() {
+  testWidgets(
+    'a custom account group appears in tiles and the list, outside net worth',
+    (tester) async {
+      final controller = (await tester.runAsync(
+        () => _controller(_server(customized: true)),
+      ))!;
+      addTearDown(controller.dispose);
+      addTearDown(() => AppAppearance.set(accountList: false));
+      await _pump(tester, () => ServerAccountsPage(controller: controller));
+      expect(
+        find.byKey(const ValueKey('kontengruppe-category-4')),
+        findsOneWidget,
+      );
+      expect(find.text('16.200,00 €'), findsNothing);
+      await tester.tap(find.text('Liste'));
+      await tester.pumpAndSettle();
+      expect(find.text('Langfristig'), findsOneWidget);
+      expect(find.textContaining('Außerhalb des Vermögens'), findsOneWidget);
+      expect(find.text('Erfundenes Depot'), findsOneWidget);
+    },
+  );
   test('the split into own and shared needs a household of adults', () async {
     final yes = await _controller(_server());
     expect(yes.canFilterParts, isTrue);
@@ -200,7 +236,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Vermögen'), findsOneWidget);
+    expect(find.text('Nettovermögen'), findsOneWidget);
 
     // Ein Konto mit Bankanbindung hat nichts zu öffnen.
     await _openGroup(tester, 'alltag');
@@ -247,7 +283,7 @@ void main() {
     );
 
     expect(find.text('Dein Geld'), findsOneWidget);
-    expect(find.text('Vermögen'), findsNothing);
+    expect(find.text('Nettovermögen'), findsNothing);
     expect(find.textContaining('Alltag'), findsNothing);
     expect(find.text('Wer hat was geändert?'), findsNothing);
 
