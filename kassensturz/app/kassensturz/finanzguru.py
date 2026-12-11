@@ -978,6 +978,7 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         closing = _closing_balance(rows)
         if closing:
             cents, day = closing
+            last_cents, last_day = cents, day
             if day > end:
                 # Verglichen wird am Ende des Zeitraums: Was Finanzguru danach schon hat, darf Kassensturz noch fehlen.
                 cents -= sum(r["amount_cents"] for r in rows if end < r["booking_date"] <= day)
@@ -988,8 +989,17 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
                                "difference_cents": None if mine is None else mine - cents}
             if mine is not None and mine != cents:
                 shift = _shifted_booking(db, target, day, mine - cents)
+                later = None
+                if not shift and last_day > day and last_day <= today.isoformat():
+                    # Beim Rückrechnen fehlen Kassensturz Zeilen, die den Stand bei der Bank gar nicht ändern (bei
+                    # PayPal die Gegenbuchung der Karte zu einem Kauf). Stimmt der letzte Stand, ist nichts verloren.
+                    now = ledger.balance_series(db, [target], date.fromisoformat(last_day), date.fromisoformat(last_day))
+                    if now and now[-1][1] == last_cents:
+                        later = {"date": last_day, "cents": last_cents}
                 if shift:
                     item["balance"]["shift"] = shift
+                elif later:
+                    item["balance"]["later"] = later
                 else:
                     item["problems"].append("Der Kontostand weicht von Finanzguru ab.")
     checked = [i for i in out if i["target"] != "skip"]
