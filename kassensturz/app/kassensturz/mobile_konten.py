@@ -1,7 +1,7 @@
 """Konten, Eingangsordner, Import mit Spaltenzuordnung und Open Banking in der App, wie in der Weboberfläche.
 
-Bewusst nicht hier: der Schlüssel für Enable Banking (Open-Banking-Zugang einrichten), FinTS-Zugänge mit
-Bank-PIN und der einmalige Umstieg von Finanzguru. Das bleibt in der Weboberfläche.
+Bewusst nicht hier: der Schlüssel für Enable Banking (Open-Banking-Zugang einrichten) und FinTS-Zugänge mit
+Bank-PIN. Das bleibt in der Weboberfläche. Der Umstieg von Finanzguru steht in ``mobile_finanzguru``.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from . import (
     importers,
     inbox,
     ledger,
+    mobile_finanzguru,
     mobile_import,
     openbanking,
     routes_import,
@@ -32,8 +33,6 @@ router = APIRouter()
 
 MAPPABLE = ("date", "value_date", "amount", "debit", "credit", "counterparty", "purpose", "iban", "booking_text",
             "balance", "status")
-FINANZGURU_WEB = ("Den Export aus Finanzguru importierst du in der Weboberfläche; dort ordnest du Konten und "
-                  "Kategorien zu.")
 
 
 # --- Konten löschen und wieder einblenden ---------------------------------------------------
@@ -149,10 +148,12 @@ async def import_analyze(request: Request, filename: str = Query(default="", max
         res, _profile = mobile_import._analyze(db, bytes(data), filename)
     except mobile_import.MobileImportError as error:
         return _error(error.status, "invalid_request", error.message)
-    if res.get("kind") == "finanzguru":
-        return _error(400, "invalid_request", FINANZGURU_WEB)
+    if res.get("kind") == "finanzguru" and not mobile_finanzguru.sees_everything(db, device.person_id):
+        return _error(403, "not_possible", mobile_finanzguru.HIDDEN)
     token = uuid.uuid4().hex
     _imports[token] = {"data": bytes(data), "filename": filename, "created": time.time(), "device": device.id}
+    if res.get("kind") == "finanzguru":
+        return mobile_finanzguru.start(db, device, token, res)
     res["account_id"] = routes_import._match_account(db, res, res.get("signature"))
     return _public(device, res, token)
 
@@ -237,10 +238,12 @@ async def inbox_analyze(request: Request):
     except Exception:
         return _error(400, "invalid_request", "Die Datei ließ sich nicht lesen.")
     token = out.get("token")
-    if out.get("kind") == "finanzguru":
+    if out.get("kind") == "finanzguru" and not mobile_finanzguru.sees_everything(get_db(), device.person_id):
         _imports.pop(token, None)
-        return _error(400, "invalid_request", FINANZGURU_WEB)
+        return _error(403, "not_possible", mobile_finanzguru.HIDDEN)
     _imports[token]["device"] = device.id
+    if out.get("kind") == "finanzguru":
+        return {**out, **mobile_finanzguru.choices_for_app(get_db())}
     if out.get("account_id") is not None and not household.sees_account(get_db(), device.person_id, out["account_id"]):
         out["account_id"] = None
     out["fields"] = list(MAPPABLE)

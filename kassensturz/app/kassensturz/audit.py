@@ -204,6 +204,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/v1/accounts/{account_id}"): "Konto gelöscht",
     ("POST", "/api/v1/accounts/{account_id}/show"): "Konto wieder eingeblendet",
     ("POST", "/api/v1/import/commit"): "Datei importiert",
+    ("POST", "/api/v1/import/finanzguru/commit"): "Finanzguru-Export vom Handy übernommen",
     ("POST", "/api/v1/inbox/scan"): "Eingangsordner geprüft",
     ("DELETE", "/api/v1/inbox/{filename}"): "Datei aus dem Eingangsordner gelöscht",
     ("POST", "/api/v1/banks/connect/complete"): "Bank über Open Banking verbunden",
@@ -225,6 +226,7 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/v1/contracts/{key:path}/research"), ("POST", "/api/v1/contracts/{key:path}/source-check"),
     ("POST", "/api/v1/contracts/{key:path}/page-evidence"),
     ("POST", "/api/v1/import/analyze"), ("POST", "/api/v1/import/remap"), ("POST", "/api/v1/inbox/analyze"),
+    ("POST", "/api/v1/import/finanzguru/preview"), ("POST", "/api/v1/import/finanzguru/compare"),
     ("POST", "/api/v1/banks/connect"),
     ("POST", "/api/receipts/scan"),
     # Kurse holen ändert nur Werte, die ohnehin von selbst neu kommen.

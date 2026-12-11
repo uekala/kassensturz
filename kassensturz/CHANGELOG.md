@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.155
+
+- Handy-App 0.3.99: Den Export aus Finanzguru übernimmst und gleichst du jetzt auch in der App ab, wie in der
+  Weboberfläche (Konten und Kategorien zuordnen, „Nur abgleichen“, übernehmen). Weil der Export alle Konten enthält,
+  geht das nur mit einem Handy, das alle Konten sieht. Neue Fähigkeit `import.finanzguru`.
+
 ## 0.3.154
 
 - Abgleich mit Finanzguru: Buchungen, die Kassensturz einst aus dem Finanzguru-Export übernommen hat, zählen jetzt als

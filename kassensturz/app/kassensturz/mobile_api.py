@@ -173,6 +173,8 @@ CAPABILITIES = (
     "inbox",
     # Datei mit Spaltenzuordnung importieren (/api/v1/import/analyze, …/remap, …/commit)
     "import.mapping",
+    # Umstieg von Finanzguru: Export zuordnen, abgleichen, übernehmen (/api/v1/import/finanzguru/...)
+    "import.finanzguru",
     # Neue Bank über Open Banking verbinden und Verbindungen trennen (/api/v1/banks, …/connect)
     "banks.connect",
 )
