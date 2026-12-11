@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.102
+
+- Abgleich mit Finanzguru: Knopf „fehlende übernehmen“ je Konto, nach Rückfrage. Danach läuft der Abgleich neu.
+  Gehört zu Kassensturz 0.3.158.
+
 ## 0.3.101
 
 - Abgleich mit Finanzguru: Liegt der Kontostand um genau eine Buchung daneben, die nur an einem anderen Tag gebucht
