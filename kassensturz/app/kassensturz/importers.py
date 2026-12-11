@@ -608,6 +608,12 @@ def _advanzia_pdf(data: bytes) -> dict:
         raise ValueError("Die PDF ließ sich nicht lesen.") from exc
     if not text.strip():
         raise ValueError("Die PDF enthält keinen Text, vermutlich ein Scan. Lade die Abrechnung aus dem Portal herunter.")
+    if advanzia_pdf.is_export(text):
+        preset = next(p for p in PRESETS if p["id"] == "advanzia")
+        res = _result("advanzia_pdf", "Advanzia-Umsatzexport (PDF)", advanzia_pdf.rows_from_export(text), {}, preset)
+        if not res["rows"]:
+            res["error"] = "Im Umsatzexport stehen keine Buchungen."
+        return res
     if not advanzia_pdf.looks_like_advanzia(text):
         raise ValueError("PDF-Dateien liest Kassensturz nur als Monatsabrechnung der Advanzia-Kreditkarte "
                          "(gebührenfrei.de). Exportiere die Umsätze anderer Banken als CSV.")

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.150
+
+- Advanzia: Der Umsatzexport aus dem Portal (PDF mit „Exported date range“ und den Spalten Date, Counterparty,
+  Description, Category, Amount) lässt sich importieren, auch vom Handy. Vorher kam „Datei nicht lesbar“, weil
+  Kassensturz als PDF nur die Monatsabrechnung kannte. Einkäufe zählen negativ, Einzahlungen und Erstattungen positiv.
+- Ausgleich der Kreditkarte: Ein Betrag, der auf den Cent genau vom Girokonto abgeht und binnen vier Tagen auf der
+  Karte ankommt, ist eine Umbuchung an die Karte, egal welcher Name auf beiden Seiten steht. Auf der Karte gilt
+  „Einzahlung“ bzw. „payment“ als Ausgleich.
+
 ## 0.3.149
 
 - Überträge zwischen eigenen Konten werden auch ohne Gegen-IBAN erkannt: Steht auf einem anderen eigenen Konto
