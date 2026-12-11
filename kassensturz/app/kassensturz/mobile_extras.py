@@ -72,6 +72,19 @@ async def everyday_payee(request: Request):
     return analytics.everyday_breakdown(view)
 
 
+@router.post("/api/v1/forecast/everyday/fixed")
+async def everyday_fixed(request: Request):
+    """Alltag im Monat selbst festlegen ({"cents": 100000}) oder mit {"cents": null} zurück zur Automatik."""
+    device = _adult(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None or set(payload) != {"cents"} or not analytics.set_everyday_fixed(get_db(), payload["cents"]):
+        return _error(400, "invalid_request", "Ungültiger Betrag.")
+    services.schedule_refresh()
+    return analytics.everyday_breakdown(_view(device))
+
+
 # --- Hinweise ------------------------------------------------------------------
 
 @router.post("/api/v1/hints/dismiss")

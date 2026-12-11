@@ -238,6 +238,15 @@ def everyday_payee(body: dict = Body(...)):
     return analytics.everyday_breakdown(get_db())
 
 
+@router.post("/api/forecast/everyday/fixed")
+def everyday_fixed(body: dict = Body(...)):
+    """Alltag im Monat selbst festlegen ({"cents": 100000}) oder mit {"cents": null} zurück zur Automatik."""
+    if set(body) != {"cents"} or not analytics.set_everyday_fixed(get_db(), body["cents"]):
+        _err(400, "Ungültiger Betrag.")
+    _changed()
+    return analytics.everyday_breakdown(get_db())
+
+
 @router.post("/api/hints/dismiss")
 def hint_dismiss(body: dict = Body(...)):
     """„So lassen“: Ein Hinweis, der eine Entscheidung vorschlägt, kommt danach nicht wieder."""
