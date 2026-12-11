@@ -44,6 +44,14 @@ mobile_version = read_value(ROOT / "mobile" / "app" / "pubspec.yaml", "version")
 if not FLUTTER_VERSION.fullmatch(mobile_version):
     raise SystemExit(f"Invalid Flutter app version: {mobile_version!r}")
 
+mobile_changelog = (ROOT / "mobile" / "app" / "CHANGELOG.md").read_text(encoding="utf-8")
+mobile_headings = re.findall(r"^##\s+(\d+\.\d+\.\d+)(?:\s|$)", mobile_changelog, re.MULTILINE)
+mobile_plain = mobile_version.split("+", 1)[0]
+# Ohne Abschnitt bekam das Release mit dem Tag mobile-v… keine Notizen und blieb ohne APK (0.3.83–0.3.95).
+if not mobile_headings or mobile_headings[0] != mobile_plain:
+    latest = mobile_headings[0] if mobile_headings else "no version heading"
+    raise SystemExit(f"App changelog starts at {latest}, pubspec.yaml says {mobile_plain}")
+
 print(
     f"Kassensturz add-on {addon_version} and Flutter app {mobile_version}: "
     "independent version tracks are valid."

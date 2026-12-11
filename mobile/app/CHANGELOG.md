@@ -1,5 +1,65 @@
 # Änderungen der Mobile-App
 
+## 0.3.96
+
+- Keine Änderung an der App. Seit 0.3.83 blieben die Releases ohne APK, weil hier die Abschnitte
+  fehlten; der Bau selbst lief durch. Mit diesem Release findet Obtainium wieder ein Update.
+
+## 0.3.95
+
+- Gehört zu Kassensturz 0.3.148; die Änderungen stehen dort.
+
+## 0.3.94
+
+- Gehört zu Kassensturz 0.3.147; die Änderungen stehen dort.
+
+## 0.3.93
+
+- Gehört zu Kassensturz 0.3.146; die Änderungen stehen dort.
+
+## 0.3.92
+
+- Gehört zu Kassensturz 0.3.145; die Änderungen stehen dort.
+
+## 0.3.91
+
+- Verwaltung mit Kacheln für diese Bereiche. Gehört zu Kassensturz 0.3.144.
+
+## 0.3.90
+
+- Hinweis für von Hand aufgefüllte Konten, Erklärsatz, Jahresbeiträge mit „Als Vertrag“. Gehört zu Kassensturz
+  0.3.143.
+
+## 0.3.89
+
+- Zeigt diesen Satz in der Prognose eines Girokontos. Gehört zu Kassensturz 0.3.142.
+
+## 0.3.88
+
+- Seite „Umbuchungen“. Gehört zu Kassensturz 0.3.141.
+
+## 0.3.87
+
+- Feld „Ausgaben im Monat“ beim Girokonto, Aufteilung in der Prognose-Seite. Gehört zu Kassensturz 0.3.140.
+
+## 0.3.86
+
+- Seite „Prognose“ für Girokonten, erreichbar über den Hinweis und über das Konto. Gehört zu Kassensturz 0.3.139.
+
+## 0.3.85
+
+- Schalter „Warnen, wenn es ins Minus rutscht“ beim Girokonto. Gehört zu Kassensturz 0.3.138.
+
+## 0.3.84
+
+- Empfänger-Seite zeigt, welche Schreibweisen zusammengefasst sind, mit „Trennen“ und „Wieder zusammenfassen“
+  (Fähigkeit `payee.group`). Gehört zu Kassensturz 0.3.137.
+
+## 0.3.83
+
+- Positionen aus dem Export heißen „aus dem Export“, und „Kurse jetzt holen“ gilt auch für sie. Gehört zu
+  Kassensturz 0.3.136.
+
 ## 0.3.82
 
 - Zuordnen: „Sonstige Einnahmen“ und „Sonstiges“ lassen sich wählen, ohne dass die Buchung gleich wieder in der
