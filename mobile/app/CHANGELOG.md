@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.101
+
+- Abgleich mit Finanzguru: Liegt der Kontostand um genau eine Buchung daneben, die nur an einem anderen Tag gebucht
+  ist (etwa Sollzinsen der Kreditkarte), sagt die App das und zählt es nicht als Abweichung. Gehört zu Kassensturz
+  0.3.157.
+
 ## 0.3.100
 
 - Abgleich mit Finanzguru zeigt, was nur anders gebucht ist: doppelte Buchungen in Finanzguru, Geldeingänge nach

@@ -182,3 +182,18 @@ def test_paypal_installment_with_other_sign(db):
             fg("2026-11-08", 5601, "PayPal", ref=ref, name=ref)]
     a = finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]
     assert a["installment_count"] == 1 and a["missing_count"] == 0 and a["extra_count"] == 0
+
+
+def test_balance_off_by_one_booking_after_the_date_is_a_shift(db):
+    card = db.insert("accounts", {"name": "Erfundene Karte", "kind": "kreditkarte"})
+    ledger.import_rows(db, card, [
+        {"booking_date": f"2026-11-0{d}", "amount_cents": -1000, "counterparty": f"Laden {d}", "purpose": "x"}
+        for d in (1, 2, 3)] + [
+        {"booking_date": "2026-11-10", "amount_cents": -10729, "counterparty": "Sollzinsen", "purpose": "z"}], "datei")
+    ref, name = "f773a799d2129edc", "Master-Card"
+    # Finanzguru bucht die Zinsen schon Ende Oktober, Kassensturz erst mit der Abrechnung am 10.11.
+    rows = [fg("2026-10-30", -10729, "Sollzinsen", -10729, ref=ref, name=name)] + [
+        fg(f"2026-11-0{d}", -1000, f"Laden {d}", -10729 - 1000 * d, ref=ref, name=name) for d in (1, 2, 3)]
+    a = finanzguru.compare(db, {"rows": rows}, {ref: card}, today=TODAY)["accounts"][0]
+    assert a["balance"]["difference_cents"] == 10729 and a["balance"]["shift"]["amount_cents"] == -10729
+    assert a["problems"] == []

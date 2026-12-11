@@ -518,6 +518,14 @@ class FinanzguruCompareView extends StatelessWidget {
               '${_int(balance['difference_cents']) != 0 ? ' (${formatSignedEuro(_int(balance['difference_cents']) / 100)})' : ''}.',
               style: textTheme.bodySmall,
             ),
+          if (balance != null && balance['shift'] is Map)
+            Text(
+              'Das ist ${_text((balance['shift'] as Map)['counterparty']).isEmpty ? 'eine Buchung' : _text((balance['shift'] as Map)['counterparty'])} '
+              '(${formatSignedEuro(_int((balance['shift'] as Map)['amount_cents']) / 100)}): '
+              'Kassensturz bucht sie am ${fgDate((balance['shift'] as Map)['date'])}, '
+              'Finanzguru auf der anderen Seite des Stichtags. Es fehlt nichts.',
+              style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
+            ),
           for (final p in problems)
             Padding(
               padding: const EdgeInsets.only(top: 4),
