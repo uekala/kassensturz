@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.157
+
+- Abgleich mit Finanzguru: Weicht der Kontostand um genau eine Buchung ab, die Kassensturz bis zu 35 Tage nach dem
+  Stichtag bucht und Finanzguru schon davor (oder umgekehrt), ist das ein Datumsversatz, keine Lücke. Beispiel: die
+  Sollzinsen der Advanzia-Karte (107,29 €). Web und App (0.3.101) nennen die Buchung.
+
 ## 0.3.156
 
 - Abgleich mit Finanzguru: Steht eine Buchung in Finanzguru doppelt (gleicher Tag, Betrag und Empfänger) und hat

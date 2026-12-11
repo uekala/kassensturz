@@ -856,6 +856,23 @@ def _drop_funding(missing: list[dict], fg: list[dict]) -> tuple[list[dict], int]
     return keep, dropped
 
 
+# So weit darf eine Buchung (etwa Zinsen auf der Kartenabrechnung) bei Finanzguru und Kassensturz auseinanderliegen.
+SHIFT_DAYS = 35
+
+
+def _shifted_booking(db: Database, account_id: int, day: str, difference: int) -> dict | None:
+    """Erklärt eine Abweichung im Kontostand durch eine einzelne Buchung, die Kassensturz kurz nach dem Stichtag
+    bucht und Finanzguru schon davor (oder umgekehrt). Dann fehlt nichts, nur das Datum ist ein anderes."""
+    d = date.fromisoformat(day)
+    lo, hi = (d - timedelta(days=SHIFT_DAYS)).isoformat(), (d + timedelta(days=SHIFT_DAYS)).isoformat()
+    row = db.one("SELECT booking_date, amount_cents, counterparty, purpose FROM transactions WHERE account_id = ? AND ("
+                 "(booking_date > ? AND booking_date <= ? AND amount_cents = ?) OR "
+                 "(booking_date <= ? AND booking_date >= ? AND amount_cents = ?)) "
+                 "ORDER BY ABS(julianday(booking_date) - julianday(?)) LIMIT 1",
+                 (account_id, day, hi, -difference, day, lo, difference, day))
+    return _short(row) if row else None
+
+
 def _short(r: dict) -> dict:
     return {"date": r["booking_date"], "amount_cents": r["amount_cents"],
             "counterparty": (r.get("counterparty") or r.get("purpose") or "")[:80] or None}
@@ -966,7 +983,11 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
             item["balance"] = {"date": day, "finanzguru_cents": cents, "kassensturz_cents": mine,
                                "difference_cents": None if mine is None else mine - cents}
             if mine is not None and mine != cents:
-                item["problems"].append("Der Kontostand weicht von Finanzguru ab.")
+                shift = _shifted_booking(db, target, day, mine - cents)
+                if shift:
+                    item["balance"]["shift"] = shift
+                else:
+                    item["problems"].append("Der Kontostand weicht von Finanzguru ab.")
     checked = [i for i in out if i["target"] != "skip"]
     return {
         "count": len(past),
