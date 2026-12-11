@@ -177,6 +177,14 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/planned/{item_id}/{action}"): "Geplante Ausgabe abgehakt oder gestrichen",
     ("POST", "/api/v1/expected"): "Erwarteten Eingang angelegt",
     ("POST", "/api/v1/expected/{item_id}/{action}"): "Erwarteten Eingang abgehakt oder abgelegt",
+    ("PUT", "/api/v1/settings"): "Einstellungen geändert",
+    ("POST", "/api/v1/persons"): "Person angelegt",
+    ("PATCH", "/api/v1/persons/{person_id}"): "Person geändert",
+    ("DELETE", "/api/v1/persons/{person_id}"): "Person entfernt",
+    ("PUT", "/api/v1/persons/{person_id}/budgets/{category_id}"): "Eigenes Budget geändert",
+    ("DELETE", "/api/v1/household/settlements/{settlement_id}"): "Ausgleichszahlung entfernt",
+    ("POST", "/api/v1/calendar"): "Zahlungskalender",
+    ("DELETE", "/api/v1/devices/{device_id}"): "Handy widerrufen",
 }
 
 # Anfragen, die nichts ändern, was jemand nachlesen muss: Anmeldung, Vorschauen, Prüfungen, TAN-Antworten.
@@ -190,6 +198,7 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/contracts/{key:path}/cancellation-source-check"),
     ("POST", "/api/letter"), ("POST", "/api/eb/auth"), ("POST", "/api/lock/unlock"), ("POST", "/api/lock/lock"), ("POST", "/api/v1/banks/renew"),
     ("POST", "/api/v1/receipts/scan"),
+    ("POST", "/api/v1/health/backup-check"), ("POST", "/api/v1/health/restore-rehearsal"),
     ("POST", "/api/receipts/scan"),
     # Kurse holen ändert nur Werte, die ohnehin von selbst neu kommen.
     ("POST", "/api/holdings/prices"), ("POST", "/api/v1/holdings/prices"),

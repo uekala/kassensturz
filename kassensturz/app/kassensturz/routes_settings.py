@@ -263,7 +263,11 @@ def health_backup_check():
 
 @router.get("/api/export.csv")
 def export_csv():
-    db = get_db()
+    return export_csv_response(get_db())
+
+
+def export_csv_response(db) -> Response:
+    """Alle Buchungen, die ``db`` sieht, als CSV; die App gibt hier die Sicht ihres Geräts hinein."""
     rows = db.query("SELECT t.id, t.booking_date, t.value_date, a.name AS konto, t.counterparty, t.counterparty_iban, t.purpose, t.amount_cents, "
                     "c.name AS kategorie, t.is_transfer, t.note FROM transactions t JOIN accounts a ON a.id = t.account_id "
                     "LEFT JOIN categories c ON c.id = t.category_id ORDER BY t.booking_date, t.id")
