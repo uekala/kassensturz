@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.3.147
+
+- App wie Web, Schritt 4: Konten und Import, in der App unter „Mehr → Verwaltung → Konten & Import“.
+  - Konto löschen (mit allen Buchungen, nach ausdrücklicher Rückfrage) und ausgeblendete Konten wieder einblenden
+    (`DELETE /api/v1/accounts/{id}`, `/api/v1/accounts/hidden`, `…/show`, Fähigkeit `accounts.delete`). Konten einer
+    anderen Person lassen sich nicht löschen.
+  - Eingangsordner: Dateien ansehen, jetzt prüfen, eine wartende Datei einem Konto zuordnen und importieren oder sie
+    löschen (`/api/v1/inbox`, Fähigkeit `inbox`). Den Pfad auf dem Server bekommt das Handy nicht.
+  - Dateien mit eigener Spaltenzuordnung importieren, wie „Spaltenzuordnung prüfen“ im Web; der normale Import bietet
+    das bei unbekanntem Format direkt an (`/api/v1/import/analyze`, `…/remap`, `…/commit`, Fähigkeit `import.mapping`).
+  - Neue Bank über Open Banking verbinden und Verbindungen trennen (`/api/v1/banks`, `…/connect`, Fähigkeit
+    `banks.connect`). Abgerufen wird erst beim nächsten regulären Abruf.
+- Bewusst weiter nur im Web: Open-Banking-Schlüssel einrichten, FinTS-Zugänge mit Bank-PIN und der einmalige Umstieg
+  von Finanzguru (große Zuordnungstabelle für Konten und Kategorien).
+- App 0.3.94.
+
 ## 0.3.146
 
 - App wie Web, Schritt 3: Verträge.

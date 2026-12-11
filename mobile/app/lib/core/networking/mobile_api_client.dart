@@ -775,6 +775,31 @@ class MobileApiClient {
     return Map<String, dynamic>.from(decoded);
   }
 
+  /// Liest eine Datei für die Spaltenzuordnung; importiert wird noch nichts.
+  Future<Map<String, dynamic>> analyzeImport(
+    String filename,
+    Uint8List bytes,
+  ) async {
+    if (bytes.isEmpty) throw const FormatException('Die Datei ist leer.');
+    if (bytes.length > maximumStatementBytes) {
+      throw const FormatException('Die Datei ist größer als 25 MB.');
+    }
+    final answer = await _authenticatedBinary(
+      method: 'POST',
+      path: '/api/v1/import/analyze',
+      query: {'filename': filename},
+      body: bytes,
+      maximumResponseBytes: 512 * 1024,
+    );
+    final decoded = _decodeJson(answer);
+    if (decoded is! Map) {
+      throw const FormatException(
+        'Der Server hat keine gültige JSON-Antwort geliefert.',
+      );
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   /// Liest einen Kassenbon: Betrag, Datum, Geschäft und passende Buchungen.
   /// Der Server speichert das Foto dabei nicht.
   Future<Map<String, dynamic>> scanReceipt(Uint8List bytes) async {
