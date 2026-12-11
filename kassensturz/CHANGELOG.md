@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.156
+
+- Abgleich mit Finanzguru: Steht eine Buchung in Finanzguru doppelt (gleicher Tag, Betrag und Empfänger) und hat
+  Kassensturz sie einmal, fehlt nichts.
+- Abgleich mit Finanzguru, PayPal: Geld von Personen zeigt Finanzguru vor der PayPal-Gebühr, Kassensturz danach
+  (etwa 423 € gegen 412,12 €). Das gilt jetzt als dieselbe Buchung, eine Gebührenzeile in Finanzguru ebenso.
+- Abgleich mit Finanzguru, PayPal: Raten und „Später bezahlen“ bucht Finanzguru als Gutschrift, Kassensturz als
+  Zahlung an „PayPal (Europe)“. Gleicher Betrag mit anderem Vorzeichen zählt jetzt als vorhanden.
+- Handy-App 0.3.100 zeigt diese Fälle im Abgleich.
+
 ## 0.3.155
 
 - Handy-App 0.3.99: Den Export aus Finanzguru übernimmst und gleichst du jetzt auch in der App ab, wie in der

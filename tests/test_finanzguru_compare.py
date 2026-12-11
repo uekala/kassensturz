@@ -142,3 +142,43 @@ def test_paypal_funding_and_rows_once_taken_from_finanzguru(db):
     a = finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]
     assert a["funding_count"] == 1 and a["extra_count"] == 0
     assert a["missing_count"] == 1 and a["missing"][0]["amount_cents"] == 1500
+
+
+def test_booking_twice_in_finanzguru_is_not_missing(db):
+    setup(db)
+    rows = [*rows_matching(), fg("2026-11-12", -5000, "Erfundenes Kino")]  # Finanzguru hat den Kinobesuch doppelt
+    a = finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]
+    assert a["double_count"] == 1 and a["missing_count"] == 0 and a["problems"] == []
+    # anderer Empfänger: zählt als fehlend
+    other = [*rows_matching(), fg("2026-11-12", -5000, "Anderes Kino")]
+    assert finanzguru.compare(db, {"rows": other}, today=TODAY)["accounts"][0]["missing_count"] == 1
+
+
+def test_paypal_money_received_net_of_fee(db):
+    pp = db.insert("accounts", {"name": "Mein PayPal", "kind": "paypal", "eb_uid": "erfunden-pp"})
+    ref = "person@example.org"
+    ledger.import_rows(db, pp, [
+        {"booking_date": "2026-11-02", "amount_cents": -1000, "counterparty": "Laden A", "purpose": "a"},
+        {"booking_date": "2026-11-03", "amount_cents": 41212, "counterparty": "erfundene person", "purpose": "b"},
+        {"booking_date": "2026-11-05", "amount_cents": 2400, "counterparty": "Zweite Person", "purpose": "c"},
+    ], "openbanking")
+    rows = [fg("2026-11-02", -1000, "Laden A", ref=ref, name=ref),
+            fg("2026-11-03", 42300, "Erfundene Person", ref=ref, name=ref),
+            fg("2026-11-03", -1088, "PayPal", ref=ref, name=ref),  # Gebühr als eigene Zeile
+            fg("2026-11-05", 2500, "Zweite Person", ref=ref, name=ref)]  # ohne Gebührenzeile
+    a = finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]
+    assert a["fee_count"] == 2 and a["missing_count"] == 0 and a["extra_count"] == 0
+
+
+def test_paypal_installment_with_other_sign(db):
+    pp = db.insert("accounts", {"name": "Mein PayPal", "kind": "paypal", "eb_uid": "erfunden-pp"})
+    ref = "person@example.org"
+    ledger.import_rows(db, pp, [
+        {"booking_date": "2026-11-02", "amount_cents": -1000, "counterparty": "Laden A", "purpose": "a"},
+        {"booking_date": "2026-11-06", "amount_cents": -5601, "counterparty": "PayPal (Europe) S.a r.l. et Cie",
+         "purpose": "Rate"},
+    ], "openbanking")
+    rows = [fg("2026-11-02", -1000, "Laden A", ref=ref, name=ref),
+            fg("2026-11-08", 5601, "PayPal", ref=ref, name=ref)]
+    a = finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]
+    assert a["installment_count"] == 1 and a["missing_count"] == 0 and a["extra_count"] == 0
