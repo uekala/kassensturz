@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
+import 'contract_detail_page.dart';
 
 /// Einzelheiten eines Vertrags mit den Aktionen, die der Server erlaubt.
 Future<void> showContractSheet(
@@ -69,6 +71,20 @@ class _ContractSheetState extends State<ContractSheet> {
         builder: (_) => CancellationLetterPage(
           controller: widget.controller,
           contract: _contract,
+        ),
+      ),
+    );
+  }
+
+  void _openDetails() {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => ContractDetailPage(
+          controller: widget.controller,
+          contractKey: _contract.key,
+          name: _contract.name,
         ),
       ),
     );
@@ -147,6 +163,13 @@ class _ContractSheetState extends State<ContractSheet> {
               ),
               const SizedBox(height: 8),
             ],
+            if (widget.controller.canManageContracts) ...[
+              OutlinedButton(
+                onPressed: _saving ? null : _openDetails,
+                child: const Text('Vertragsdaten und Kündigungen'),
+              ),
+              const SizedBox(height: 8),
+            ],
             if (change != null && change != 0) ...[
               OutlinedButton(
                 onPressed: _saving
@@ -205,6 +228,7 @@ class _CancellationLetterPageState extends State<CancellationLetterPage> {
   bool _loading = false;
   String? _error;
   Map<String, dynamic>? _letter;
+  int? _eventId;
 
   bool get _priceRaised => (widget.contract.priceChangeCents ?? 0) < 0;
 
@@ -258,11 +282,64 @@ class _CancellationLetterPageState extends State<CancellationLetterPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
   }
 
+  /// Wie „E-Mail öffnen“ im Web: Vorgang vermerken, dann die Mail-App öffnen.
+  Future<void> _openMail(String email, String subject, String body) async {
+    setState(() => _loading = true);
+    final result = await widget.controller.request(
+      'POST',
+      '/api/v1/contracts/${Uri.encodeComponent(widget.contract.key)}'
+          '/cancellations',
+      body: {
+        'mode': _mode == 'sonder' ? 'extraordinary' : 'ordinary',
+        if (_mode == 'termin' && _date != null)
+          'notes': 'Kündigung zum ${formatIsoDate(_date!)}',
+      },
+    );
+    if (!mounted) return;
+    final event = result.data?['event'];
+    setState(() {
+      _loading = false;
+      _error = result.error;
+      if (event is Map && event['id'] is int) _eventId = event['id'] as int;
+    });
+    if (result.error != null) return;
+    final uri = Uri(
+      scheme: 'mailto',
+      path: email,
+      query:
+          'subject=${Uri.encodeComponent(subject)}'
+          '&body=${Uri.encodeComponent(body)}',
+    );
+    final opened = await launchUrl(uri);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Keine Mail-App gefunden. Text kopieren und senden.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _confirmSent() async {
+    final eventId = _eventId;
+    if (eventId == null) return;
+    final details = await confirmCancellationStep(
+      context,
+      controller: widget.controller,
+      contractKey: widget.contract.key,
+      eventId: eventId,
+      step: 'sent',
+    );
+    if (details != null && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
     final textTheme = Theme.of(context).textTheme;
     final letter = _letter;
+    final mailBody = letter?['body'];
+    final canMail = widget.controller.canManageContracts;
     final email = letter?['email'];
     final text = letter?['letter'];
     final subject = letter?['subject'];
@@ -360,6 +437,35 @@ class _CancellationLetterPageState extends State<CancellationLetterPage> {
               OutlinedButton(
                 onPressed: () => _copy(email, 'E-Mail-Adresse kopiert'),
                 child: Text('E-Mail-Adresse kopieren ($email)'),
+              ),
+            ],
+            if (canMail &&
+                email is String &&
+                email.isNotEmpty &&
+                subject is String &&
+                mailBody is String) ...[
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => _openMail(email, subject, mailBody),
+                icon: const Icon(Icons.mail_outline),
+                label: const Text('E-Mail öffnen'),
+              ),
+            ],
+            if (canMail && (email is! String || email.isEmpty)) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Für „E-Mail öffnen“ die E-Mail des Anbieters unter '
+                '„Vertragsdaten und Kündigungen“ eintragen.',
+                style: textTheme.bodySmall,
+              ),
+            ],
+            if (_eventId != null) ...[
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _confirmSent,
+                child: const Text(
+                  'Ich habe die Kündigung tatsächlich versendet',
+                ),
               ),
             ],
             const SizedBox(height: 10),
