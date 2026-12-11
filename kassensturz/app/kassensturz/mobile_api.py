@@ -141,6 +141,18 @@ CAPABILITIES = (
     "incomes",
     # Ähnliche Empfänger zusammengefasst; Schreibweisen ansehen, trennen und wieder zusammenfassen
     "payee.group",
+    # Alltagsrate aufschlüsseln, Empfänger herausnehmen (/api/v1/forecast/everyday)
+    "everyday",
+    # Hinweis zu einer Kreditkarte in Raten: aus der Prognose nehmen oder so lassen (/api/v1/hints/dismiss)
+    "hints",
+    # Geplante Ausgaben ändern (PATCH /api/v1/planned/{id}); Geplantes und Erwartetes mit einer Buchung abhaken
+    "plans.edit",
+    # Kategorie wieder automatisch (POST /api/v1/transactions/{id}/reset), Regel vorschlagen (GET …/suggest-rule)
+    "transactions.reset",
+    # Projekt löschen und alle Treffer einer Suche zuordnen (DELETE /api/v1/projects/{id}, POST …/assign)
+    "projects.manage",
+    # Offene Ladevorgänge einer Abbuchung zuordnen (/api/v1/charging/unlinked, …/suggestions, …/link)
+    "charging.link",
     # Einstellungen wie im Web: Angaben für Kündigungen, Puffer, Monatsart, Ähnlichkeit (GET/PUT /api/v1/settings)
     "settings",
     # Personen des Haushalts anlegen, ändern, entfernen und ihre Budgets (/api/v1/persons)
@@ -1497,7 +1509,7 @@ async def create_planned(request: Request):
 
 
 @router.post("/api/v1/planned/{item_id}/{action}")
-def settle_planned(item_id: str, action: str, request: Request):
+async def settle_planned(item_id: str, action: str, request: Request):
     """Eine geplante Ausgabe als bezahlt abhaken oder streichen."""
     device = _authenticated_device(request)
     if isinstance(device, Response):
@@ -1508,7 +1520,16 @@ def settle_planned(item_id: str, action: str, request: Request):
     if item is None:
         return _not_found("Geplante Ausgabe")
     try:
-        (planned.close if action == "paid" else planned.drop)(get_db(), item["id"])
+        # Abhaken mit der Buchung, die es war ({"tx_id": n}, eine der angebotenen), oder ohne.
+        body = await _json_object(request) if action == "paid" else None
+        tx_id = (body or {}).get("tx_id")
+        if tx_id is not None and (isinstance(tx_id, bool) or not isinstance(tx_id, int)
+                                  or tx_id not in {c["tx_id"] for c in item.get("candidates") or []}):
+            return _error(400, "invalid_request", "Diese Buchung passt nicht dazu.")
+        if action == "paid":
+            planned.close(get_db(), item["id"], {"tx_id": tx_id} if tx_id is not None else None)
+        else:
+            planned.drop(get_db(), item["id"])
     except planned.PlannedError as error:
         return _plan_error(error)
     audit.note(f"Geplante Ausgabe {'abgehakt' if action == 'paid' else 'gestrichen'}: {item['label']}", item["account_id"])
@@ -1539,7 +1560,7 @@ async def create_expected(request: Request):
 
 
 @router.post("/api/v1/expected/{item_id}/{action}")
-def settle_expected(item_id: str, action: str, request: Request):
+async def settle_expected(item_id: str, action: str, request: Request):
     """Eine erwartete Einnahme als erhalten abhaken oder streichen."""
     device = _authenticated_device(request)
     if isinstance(device, Response):
@@ -1550,7 +1571,16 @@ def settle_expected(item_id: str, action: str, request: Request):
     if item is None:
         return _not_found("Erwarteter Eingang")
     try:
-        (expected.close if action == "received" else expected.drop)(get_db(), item["id"])
+        # Abhaken mit der Buchung, die es war ({"tx_id": n}, eine der angebotenen), oder ohne.
+        body = await _json_object(request) if action == "received" else None
+        tx_id = (body or {}).get("tx_id")
+        if tx_id is not None and (isinstance(tx_id, bool) or not isinstance(tx_id, int)
+                                  or tx_id not in {c["tx_id"] for c in item.get("candidates") or []}):
+            return _error(400, "invalid_request", "Diese Buchung passt nicht dazu.")
+        if action == "received":
+            expected.close(get_db(), item["id"], {"tx_id": tx_id} if tx_id is not None else None)
+        else:
+            expected.drop(get_db(), item["id"])
     except expected.ExpectedError as error:
         return _plan_error(error)
     audit.note(f"Erwarteten Eingang {'abgehakt' if action == 'received' else 'abgelegt'}: {item['label']}", item["account_id"])

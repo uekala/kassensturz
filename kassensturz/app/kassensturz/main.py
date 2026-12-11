@@ -37,6 +37,7 @@ from . import (
 )
 from .db import close_db, get_db
 from .mobile_api import router as mobile_api_router
+from .mobile_extras import router as mobile_extras_router
 from .mobile_security import (
     InMemoryRateLimiter,
     address_in_networks,
@@ -241,6 +242,7 @@ class _Static(StaticFiles):
 app.mount("/static", _Static(directory=STATIC), name="static")
 app.include_router(mobile_api_router)
 app.include_router(mobile_settings_router)
+app.include_router(mobile_extras_router)
 
 
 

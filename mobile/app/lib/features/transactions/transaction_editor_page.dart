@@ -6,6 +6,7 @@ import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../dashboard/plans.dart';
 import '../charging/charging_widgets.dart';
+import '../more/rules_section.dart';
 import '../payee/payee_page.dart';
 import '../projects/project_section.dart';
 import 'receipts_section.dart';
@@ -247,6 +248,51 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
       if (account.id == _accountId) return account.name;
     }
     return widget.existing?.accountName ?? 'Konto wählen';
+  }
+
+  /// Die von Hand gewählte Kategorie lösen; Kassensturz ordnet wieder selbst zu.
+  Future<void> _resetCategory(ServerTransaction tx) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final result = await widget.controller.request(
+      'POST',
+      '/api/v1/transactions/${tx.id}/reset',
+      reload: true,
+    );
+    if (!mounted) return;
+    if (result.error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(result.error!)));
+      return;
+    }
+    final name = result.data?['category']?.toString();
+    navigator.pop();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          name == null || name.isEmpty
+              ? 'Wieder automatisch zugeordnet'
+              : 'Wieder automatisch zugeordnet: $name',
+        ),
+      ),
+    );
+  }
+
+  /// Eine Regel aus dieser Buchung: Suchbegriff vom Server, Kategorie wählt die Person.
+  Future<void> _suggestRule(ServerTransaction tx) async {
+    final result = await widget.controller.request(
+      'GET',
+      '/api/v1/transactions/${tx.id}/suggest-rule',
+    );
+    if (!mounted) return;
+    final pattern =
+        result.data?['pattern']?.toString() ?? (tx.counterparty ?? '');
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) =>
+          RuleSheet(controller: widget.controller, pattern: pattern),
+    );
   }
 
   String _categoryLabel() {
@@ -576,6 +622,28 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
               value: _categoryLabel(),
               onTap: _saving ? null : _pickCategory,
             ),
+            if (existing != null &&
+                ((existing.categoryLocked && controller.canResetCategory) ||
+                    (controller.canResetCategory && controller.canManageRules)))
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (existing.categoryLocked && controller.canResetCategory)
+                    TextButton.icon(
+                      onPressed: _saving
+                          ? null
+                          : () => _resetCategory(existing),
+                      icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                      label: const Text('Automatisch zuordnen'),
+                    ),
+                  if (controller.canResetCategory && controller.canManageRules)
+                    TextButton.icon(
+                      onPressed: _saving ? null : () => _suggestRule(existing),
+                      icon: const Icon(Icons.rule_rounded, size: 18),
+                      label: const Text('Regel daraus'),
+                    ),
+                ],
+              ),
             if (existing != null && controller.canSplit)
               SplitSection(controller: controller, transactionId: existing.id),
             if (isExpense &&
