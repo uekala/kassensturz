@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.159
+
+- PayPal-Aktivitätsbericht (CSV von paypal.com): Die Zeilen, die einen Kauf nur finanzieren (Abbuchung vom
+  Bankkonto, Kreditkarte, PayPal-Käuferkredit „Später bezahlen“, Währungsumrechnung), zählen als Umbuchung und nicht
+  mehr als Einnahme oder Ausgabe. Auf einem PayPal-Konto, das selbst abruft, trägt der Bericht nur nach, was der Abruf
+  nicht liefert (vor allem Käufe mit „Später bezahlen“ und ihre Erstattungen); Finanzierungszeilen fallen dort weg,
+  und eine Buchung gilt schon als vorhanden, wenn der Abruf denselben Betrag bis zu zwei Tage daneben hat.
+  Bestehende Buchungen werden einmal neu zugeordnet (Regeln Version 9).
+
 ## 0.3.158
 
 - Abgleich mit Finanzguru: Fehlen Buchungen, die die Bank nicht liefert (etwa PayPal-Käufe mit „Später bezahlen“,
