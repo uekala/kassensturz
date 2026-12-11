@@ -100,3 +100,25 @@ def test_account_kept_by_file_is_no_obstacle_but_gaps_still_count(db):
     ledger.import_rows(db, card, [{"booking_date": "2026-11-05", "amount_cents": -700, "counterparty": "Auch da",
                                    "purpose": "y"}], "datei")
     assert finanzguru.compare(db, {"rows": gap}, {"f773a799d2129edc": card}, today=TODAY)["accounts"][0]["missing_count"] == 1
+
+
+def test_card_without_iban_finds_the_only_credit_card(db):
+    setup(db)
+    card = db.insert("accounts", {"name": "Erfundene Kartenbank", "kind": "kreditkarte"})
+    rows = [*rows_matching(), fg("2026-11-10", -900, "Laden", ref="f773a799d2129edc", name="Master-Card")]
+    r = finanzguru.compare(db, {"rows": rows}, today=TODAY)
+    assert r["accounts"][1]["target"] == card
+    assert finanzguru.preview(db, {"rows": rows, "skipped": 0})["accounts"][1]["target"] == card
+    db.insert("accounts", {"name": "Zweite Karte", "kind": "kreditkarte"})
+    assert finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][1]["target"] is None
+
+
+def test_balance_is_compared_where_the_window_ends(db):
+    acc = setup(db)
+    db.execute("UPDATE accounts SET balance_cents = 342301, balance_date = '2026-11-18' WHERE id = ?", (acc,))
+    # Finanzguru hat heute schon eine Buchung, die die Bank Kassensturz noch nicht geliefert hat
+    rows = [*rows_matching(), fg("2026-11-20", -8623, "Ganz frisch", 333678)]
+    a = finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]
+    assert a["balance"] == {"date": "2026-11-18", "finanzguru_cents": 342301, "kassensturz_cents": 342301,
+                            "difference_cents": 0}
+    assert a["problems"] == []
