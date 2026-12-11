@@ -6,6 +6,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import '../accounts/konten_import_page.dart';
 
 // Verwaltung wie in der Weboberfläche unter „Einstellungen“: Angaben, Puffer, Monat,
 // Personen und ihre Budgets, ähnliche Empfänger, Zahlungskalender, Geräte und Daten.
@@ -67,9 +68,10 @@ class AdminPage extends StatelessWidget {
         children: [
           Text(
             'Alles, was du sonst in Home Assistant unter „Einstellungen“ '
-            'erledigst. Bank-PIN und Bankzugänge, die PIN-Sperre des Webs, '
-            'ein neues Handy koppeln und die komplette Sicherung bleiben '
-            'aus Sicherheitsgründen in Home Assistant.',
+            'erledigst. Bank-PIN und FinTS-Zugänge, der Open-Banking-'
+            'Schlüssel, die PIN-Sperre des Webs, ein neues Handy koppeln und '
+            'die komplette Sicherung bleiben aus Sicherheitsgründen in Home '
+            'Assistant.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
@@ -110,6 +112,13 @@ class AdminPage extends StatelessWidget {
                   title: 'Geräte',
                   subtitle: 'Gekoppelte Handys',
                   onTap: () => _open(context, DevicesPage(controller: c)),
+                ),
+              if (c.canManageImports)
+                KlarTile(
+                  icon: Icons.account_balance_rounded,
+                  title: 'Konten & Import',
+                  subtitle: 'Banken, Eingangsordner, Spalten',
+                  onTap: () => _open(context, KontenImportPage(controller: c)),
                 ),
               if (c.canExport || c.canCheckBackups)
                 KlarTile(
