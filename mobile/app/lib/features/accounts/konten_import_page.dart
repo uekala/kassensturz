@@ -228,6 +228,28 @@ class _KontenImportPageState extends State<KontenImportPage> {
                 _error!,
                 style: textTheme.bodySmall?.copyWith(color: klar.warn),
               ),
+            if (_c.canMoveFromFinanzguru) ...[
+              const SectionTitle('Mit Finanzguru abgleichen'),
+              Text(
+                'Den Export aus Finanzguru (Excel oder CSV) wählen. „Nur '
+                'abgleichen“ zeigt, ob Kassensturz alles hat – ohne etwas zu '
+                'ändern. Auf derselben Seite kannst du die Buchungen auch '
+                'übernehmen.',
+                style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        await importWithMapping(context, _c);
+                        if (mounted) await _load();
+                      },
+                icon: const Icon(Icons.compare_arrows_rounded),
+                label: const Text('Finanzguru-Export wählen'),
+              ),
+              const SizedBox(height: 24),
+            ],
             if (_c.canConnectBanks) ...[
               const SectionTitle('Bankverbindungen (Open Banking)'),
               if (_banks != null && _banks!['configured'] != true)
@@ -334,26 +356,6 @@ class _KontenImportPageState extends State<KontenImportPage> {
                       },
                 icon: const Icon(Icons.table_chart_outlined),
                 label: const Text('Datei wählen'),
-              ),
-              const SizedBox(height: 24),
-            ],
-            if (_c.canMoveFromFinanzguru) ...[
-              const SectionTitle('Von Finanzguru umziehen'),
-              Text(
-                'Den Export aus Finanzguru (Excel oder CSV) wählen: Konten und '
-                'Kategorien zuordnen, abgleichen und übernehmen.',
-                style: textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        await importWithMapping(context, _c);
-                        if (mounted) await _load();
-                      },
-                icon: const Icon(Icons.move_down_rounded),
-                label: const Text('Export wählen'),
               ),
               const SizedBox(height: 24),
             ],

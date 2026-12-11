@@ -117,7 +117,7 @@ class AdminPage extends StatelessWidget {
                 KlarTile(
                   icon: Icons.account_balance_rounded,
                   title: 'Konten & Import',
-                  subtitle: 'Banken, Eingangsordner, Spalten',
+                  subtitle: 'Banken, Finanzguru-Abgleich, Dateien',
                   onTap: () => _open(context, KontenImportPage(controller: c)),
                 ),
               if (c.canExport || c.canCheckBackups)
