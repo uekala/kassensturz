@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.151
+
+- Bankabruf: Ein FinTS-Zugang ohne PIN und ohne Konten zu einer Bank, die schon über Open Banking läuft (etwa ein
+  liegengebliebener DKB-Versuch), gilt als doppelt. Er steht mit Hinweis in der Liste, macht den Stand aber nicht mehr
+  zu „Noch nicht alle Banken abgerufen“ und löst keine Abruf-Hinweise aus.
+- Zugänge, die noch nie liefen und keine Konten haben, zählen nicht mehr für die Frage, ob alle Banken abgerufen sind.
+- Heißen zwei Zugänge gleich, nennt die App den Weg dazu, z. B. „DKB (Open Banking)“ und „DKB (FinTS)“.
+
 ## 0.3.150
 
 - Advanzia: Der Umsatzexport aus dem Portal (PDF mit „Exported date range“ und den Spalten Date, Counterparty,
