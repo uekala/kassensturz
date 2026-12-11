@@ -133,3 +133,28 @@ def test_open_banking_connect_and_disconnect(db, monkeypatch):
         assert client.delete(f"/api/v1/banks/{eb}", headers=anna).status_code == 200
         assert db.one("SELECT id FROM eb_sessions WHERE id = ?", (eb,)) is None
         assert db.scalar("SELECT eb_session_id FROM accounts WHERE id = ?", (h["shared"],)) is None
+
+
+def test_low_balance_warning_names_the_card_in_installments(db, monkeypatch):
+    from datetime import date as _date
+
+    from kassensturz import options, services
+
+    giro = db.insert("accounts", {"name": "KS-Giro", "kind": "giro", "in_forecast": 1})
+    card = db.insert("accounts", {"name": "KS-Ratenkarte", "kind": "kreditkarte", "in_forecast": 1})
+    book(db, card, -5, -2000, "KS-Shop")
+    today = _date.today().isoformat()
+    db.update("accounts", "id", giro, {"balance_cents": 50000, "balance_date": today})
+    db.update("accounts", "id", card, {"balance_cents": -450000, "balance_date": today})
+    summary = services.build_summary(db)
+    low = summary["forecast"]["low_point"]["cents"]
+    assert services.card_debt_hints(db, summary)
+    # Nur wegen der Karte unter der Schwelle: Warnung statt kritisch, mit Erklärung.
+    monkeypatch.setattr(options, "load", lambda: {"warn_threshold": (low + 450000) // 100 - 1})
+    alert = next(a for a in services.alerts(db, summary) if a["title"] == "Kontostand wird knapp")
+    assert alert["level"] == "warning"
+    assert "KS-Ratenkarte" in alert["text"] and "ohne sie" in alert["text"]
+    # Auch ohne die Karte zu knapp: bleibt kritisch.
+    monkeypatch.setattr(options, "load", lambda: {"warn_threshold": (low + 450000) // 100 + 100})
+    alert = next(a for a in services.alerts(db, summary) if a["title"] == "Kontostand wird knapp")
+    assert alert["level"] == "critical"

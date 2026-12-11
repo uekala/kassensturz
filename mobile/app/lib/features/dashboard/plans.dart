@@ -17,6 +17,19 @@ const _valueKinds = {
   'taschengeld',
 };
 
+/// Aktionen, die diese App kennt. Eine neuere, unbekannte Aktion des Servers
+/// zeigt die App nicht als Knopf mit dem rohen Namen an.
+const knownPlanActions = {
+  'ack',
+  'reset_drift',
+  'forecast',
+  'card_out',
+  'keep',
+  'paid',
+  'received',
+  'drop',
+};
+
 /// Beschriftung einer Aktion, die der Server an einem Hinweis oder Plan anbietet.
 String planActionLabel(String action, {required bool expense}) =>
     switch (action) {
