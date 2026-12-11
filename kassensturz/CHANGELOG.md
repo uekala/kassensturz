@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.160
+
+- PayPal-Aktivitätsbericht: Zahlungen in fremder Währung (etwa USD bei GitHub oder Shops aus China) kommen mit dem
+  Eurobetrag aus der zugehörigen Währungsumrechnung, statt als „Fremdwährung“ übersprungen zu werden.
+
 ## 0.3.159
 
 - PayPal-Aktivitätsbericht (CSV von paypal.com): Die Zeilen, die einen Kauf nur finanzieren (Abbuchung vom

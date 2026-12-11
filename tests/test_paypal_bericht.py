@@ -55,3 +55,23 @@ def test_report_on_an_account_without_fetch_keeps_everything_and_funding_is_a_tr
     assert len(rows) == 4 and all(r["is_transfer"] == 1 for r in rows)
     spent = db.scalar("SELECT SUM(amount_cents) FROM transactions WHERE account_id = ? AND is_transfer = 0", (acc,))
     assert spent == -38800 - 1999
+
+
+def test_payment_in_foreign_currency_gets_the_euro_amount():
+    def row(what, cur, cents, name, code, rel):
+        amount = f"{cents / 100:.2f}".replace(".", ",")
+        return (f'"23.11.2026","02:43:28","Europe/Berlin","{what}","{cur}","{amount}","0,00","{amount}","0,00","{code}",'
+                f'"","{name}","","","0,00","0,00","","{rel}"')
+
+    report = "\n".join([
+        HEAD,
+        row("Zahlung per PayPal-Käuferkredit", "EUR", 17237, "", "E1", "U1"),
+        row("Allgemeine Währungsumrechnung", "EUR", -17237, "", "E2", "U1"),
+        row("PayPal Express-Zahlung", "USD", -18130, "Erfundener Shop", "U1", ""),
+        row("Allgemeine Währungsumrechnung", "USD", 18130, "", "U2", "U1"),
+    ]).encode("utf-8-sig")
+    res = importers.analyze(report, "Download.CSV")
+    assert res["skipped"] == {"Fremdwährung": 1}
+    shop = [r for r in res["rows"] if r["counterparty"] == "Erfundener Shop"]
+    assert len(shop) == 1 and shop[0]["amount_cents"] == -17237 and not shop[0]["paypal_leg"]
+    assert all(r["paypal_leg"] for r in res["rows"] if not r["counterparty"])
