@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
+import '../../core/networking/mobile_models.dart';
 import '../../core/privacy.dart';
 import '../../core/widgets/klar_widgets.dart';
 
@@ -93,6 +94,73 @@ class _EverydayPageState extends State<EverydayPage> {
     );
   }
 
+  /// Alltag im Monat selbst festlegen; `null` heißt wieder automatisch.
+  Future<void> _setFixed(int? cents) async {
+    setState(() => _busy = true);
+    final result = await widget.controller.request(
+      'POST',
+      '/api/v1/forecast/everyday/fixed',
+      body: {'cents': cents},
+      reload: true,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (result.data != null) _data = result.data;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.error ??
+              (cents == null
+                  ? 'Der Alltag wird wieder automatisch gerechnet'
+                  : cents == 0
+                  ? 'Alltag aus: Die Prognose rechnet nur mit Festem'
+                  : 'Die Prognose rechnet mit ${_round(cents)} im Monat'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _askFixed(int? current) async {
+    final field = TextEditingController(
+      text: current == null ? '' : (current / 100).round().toString(),
+    );
+    final cents = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Alltag im Monat'),
+        content: TextField(
+          controller: field,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Betrag',
+            helperText: 'Einkäufe, Tanken, Freizeit – ohne Verträge.',
+            suffixText: '€',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = parseAmountToCents(field.text.trim());
+              if (value != null && value >= 0) {
+                Navigator.pop(dialogContext, value);
+              }
+            },
+            child: const Text('Festlegen'),
+          ),
+        ],
+      ),
+    );
+    field.dispose();
+    if (cents != null) await _setFixed(cents);
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
@@ -115,14 +183,53 @@ class _EverydayPageState extends State<EverydayPage> {
                   AmountHeadline(
                     label: 'Rund im Monat',
                     amount: PrivacyMode.mask(_round(_int(data['month_cents']))),
-                    note:
-                        'Alle Ausgaben der Konten in der Prognose, ohne '
-                        'Verträge, Umbuchungen und große Einzelausgaben.',
+                    note: data['fixed_cents'] == 0
+                        ? 'Alltag aus. Die Prognose rechnet nur mit Einkommen, '
+                              'Verträgen und Geplantem.'
+                        : data['fixed_cents'] is int
+                        ? 'Von dir festgelegt. Damit rechnet die Prognose.'
+                        : 'Alle Ausgaben der Konten in der Prognose, ohne '
+                              'Verträge, Umbuchungen und große Einzelausgaben.',
                     size: 40,
                   ),
                   if (_text(data['explain']).isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(_text(data['explain']), style: textTheme.bodySmall),
+                  ],
+                  // Ältere Server kennen keinen festen Betrag und schicken das
+                  // Feld nicht mit.
+                  if (data.containsKey('fixed_cents')) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _askFixed(
+                                  data['fixed_cents'] is int
+                                      ? data['fixed_cents'] as int
+                                      : null,
+                                ),
+                          child: Text(
+                            _int(data['fixed_cents']) > 0
+                                ? 'Betrag ändern'
+                                : 'Betrag selbst festlegen',
+                          ),
+                        ),
+                        if (data['fixed_cents'] != 0)
+                          OutlinedButton(
+                            onPressed: _busy ? null : () => _setFixed(0),
+                            child: const Text('Alltag aus'),
+                          ),
+                        if (data['fixed_cents'] is int)
+                          TextButton(
+                            onPressed: _busy ? null : () => _setFixed(null),
+                            child: const Text('Wieder automatisch'),
+                          ),
+                      ],
+                    ),
                   ],
                   if (_list(data['months']).isNotEmpty) ...[
                     const SizedBox(height: 20),

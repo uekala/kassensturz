@@ -1,5 +1,9 @@
 # Änderungen der Mobile-App
 
+## 0.3.98
+
+- Alltag in der Prognose: Betrag selbst festlegen, „Alltag aus“ oder wieder automatisch. Gehört zu Kassensturz 0.3.152.
+
 ## 0.3.97
 
 - Bankabruf: Doppelte Bankzugänge tragen den Weg im Namen („DKB (FinTS)“) und einen klaren Hinweis, ebenso
