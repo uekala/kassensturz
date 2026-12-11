@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.161
+
+- Abgleich mit Finanzguru: Weicht der Kontostand am Vergleichstag ab, stimmt aber am letzten Tag des Exports, gilt
+  das nicht mehr als Problem. Bei PayPal über Open Banking fehlen die Gegenbuchungen der Karte zu Käufen; rückwärts
+  gerechnet liegt der Stand davor um diese Beträge daneben, obwohl nichts fehlt. Web und App (0.3.103) sagen das.
+
 ## 0.3.160
 
 - PayPal-Aktivitätsbericht: Zahlungen in fremder Währung (etwa USD bei GitHub oder Shops aus China) kommen mit dem
