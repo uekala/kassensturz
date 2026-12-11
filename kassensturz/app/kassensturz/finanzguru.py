@@ -878,7 +878,8 @@ def _short(r: dict) -> dict:
             "counterparty": (r.get("counterparty") or r.get("purpose") or "")[:80] or None}
 
 
-def compare(db: Database, parsed: dict, choices: dict | None = None, today: date | None = None) -> dict:
+def compare(db: Database, parsed: dict, choices: dict | None = None, today: date | None = None,
+            keep_rows: bool = False) -> dict:
     """Prüft, ob Kassensturz alles hat, was Finanzguru hat – ohne etwas zu ändern.
 
     Je Konto im Export: das Konto in Kassensturz, ob es selbst abruft, wann zuletzt, und für die Zeit,
@@ -903,7 +904,7 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         days = sorted(r["booking_date"] for r in rows)
         item = {"ref": ref, "name": name, "label": "" if manual or ref == name else _label(ref), "count": len(rows),
                 "first": days[0], "last": days[-1], "target": target, "account": None, "automatic": False,
-                "manual": manual, "last_own": None, "window": None, "missing": [], "missing_count": 0, "funding_count": 0, "fee_count": 0, "installment_count": 0, "double_count": 0, "extra": [],
+                "manual": manual, "last_own": None, "window": None, "missing": [], "missing_count": 0, "funding_count": 0, "fee_count": 0, "installment_count": 0, "double_count": 0, "missing_sum_cents": 0, "extra": [],
                 "extra_count": 0, "balance": None, "problems": []}
         out.append(item)
         if target == "skip":
@@ -963,6 +964,9 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         extra = [r for r in extra if start <= r["booking_date"] <= end]
         item["missing_count"], item["extra_count"] = len(missing), len(extra)
         item["missing"] = [_short(r) for r in missing[:20]]
+        item["missing_sum_cents"] = sum(r["amount_cents"] for r in missing)
+        if keep_rows:
+            item["_missing_rows"] = missing
         item["extra"] = [_short(r) for r in extra[:10]]
         if missing:
             item["problems"].append(f"{len(missing)} {'Buchung' if len(missing) == 1 else 'Buchungen'} aus Finanzguru "
@@ -998,3 +1002,40 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         "open": sum(1 for i in checked if i["problems"]),
         "future": future,
     }
+
+
+def take_missing(db: Database, parsed: dict, choices: dict | None, refs: list[str], filename: str | None = None,
+                 today: date | None = None) -> dict:
+    """Übernimmt nur, was der Abgleich als fehlend zeigt – etwa PayPal-Käufe mit „Später bezahlen“, die der
+    Bankabruf nicht liefert. Kategorie und Notiz kommen aus Finanzguru, wo Kassensturz eine passende Kategorie hat."""
+    wanted = {r for r in refs if isinstance(r, str)}
+    result = {"accounts": [], "added": 0, "skipped": 0}
+    with db.tx(immediate=True):
+        found = compare(db, parsed, choices, today=today, keep_rows=True)
+        categories = db.query("SELECT id, name, builtin_key FROM categories ORDER BY sort, id")
+        transfer_id = db.scalar("SELECT id FROM categories WHERE builtin_key = 'umbuchung'")
+        kinds = {c["id"]: c["kind"] for c in db.query("SELECT id, kind FROM categories")}
+        target: dict[tuple[str, str], int] = {}
+        for item in found["accounts"]:
+            rows = item.get("_missing_rows") or []
+            if item["ref"] not in wanted or not isinstance(item["target"], int) or not rows:
+                continue
+            fresh = [dict(r) for r in rows]
+            for r in fresh:
+                pair = (r["main"], r["sub"])
+                if pair not in target and (r["main"] or r["sub"]):
+                    target[pair] = suggest_category(categories, r["main"], r["sub"])
+            done = ledger.import_rows(db, item["target"], fresh, SOURCE, filename)
+            _apply_extras(db, done["ids"], fresh, {k: v for k, v in target.items() if v}, kinds, transfer_id)
+            if done["ids"]:
+                added_sum = db.scalar(f"SELECT COALESCE(SUM(amount_cents), 0) FROM transactions WHERE id IN "
+                                      f"({','.join('?' * len(done['ids']))})", tuple(done["ids"]))
+                ledger.note_backfill(db, item["target"], int(added_sum))
+            result["accounts"].append({"account_id": item["target"], "name": item["account"], "added": done["added"],
+                                       "skipped": done["skipped"]})
+            result["added"] += done["added"]
+            result["skipped"] += done["skipped"]
+        if not result["accounts"]:
+            raise ValueError("Für die gewählten Konten fehlt nichts.")
+        categorize.recategorize(db)
+    return result

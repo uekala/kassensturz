@@ -93,6 +93,21 @@ async def compare(request: Request):
         return _from_http(error)
 
 
+@router.post("/api/v1/import/finanzguru/missing")
+async def missing(request: Request):
+    """Nur die im Abgleich fehlenden Buchungen übernehmen."""
+    device = _device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _body(request, device)
+    if payload is None:
+        return _error(400, "invalid_request", GONE)
+    try:
+        return routes_import.finanzguru_missing(payload)
+    except HTTPException as error:
+        return _from_http(error)
+
+
 @router.post("/api/v1/import/finanzguru/commit")
 async def commit(request: Request):
     device = _device(request)
