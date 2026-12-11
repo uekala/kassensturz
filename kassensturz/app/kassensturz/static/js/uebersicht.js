@@ -225,8 +225,16 @@ async function everydaySheet(fc, parts) {
   const basis = data.explain || (data.basis === "months" ? "Gerechnet wird je Kategorie mit dem mittleren Monat."
     : "Es gibt noch keinen vollen Monat; gerechnet wird mit dem bisherigen Schnitt pro Tag.");
   const sh = openSheet(html`${sheetHead("Dein Alltag in der Prognose")}
-    <p>Rund <strong>${moneyRound(data.month_cents)}</strong> im Monat: alle Ausgaben der Konten in der Prognose, ohne Verträge, Umbuchungen und große Einzelausgaben.</p>
+    ${data.fixed_cents === 0
+      ? html`<p><strong>Alltag aus.</strong> Die Prognose rechnet nur mit Einkommen, Verträgen und Geplantem.</p>`
+      : data.fixed_cents != null
+      ? html`<p><strong>${moneyRound(data.month_cents)}</strong> im Monat, von dir festgelegt. Damit rechnet die Prognose.</p>`
+      : html`<p>Rund <strong>${moneyRound(data.month_cents)}</strong> im Monat: alle Ausgaben der Konten in der Prognose, ohne Verträge, Umbuchungen und große Einzelausgaben.</p>`}
     <p class="small muted">${basis}</p>
+    <div class="actions"><label>Alltag im Monat selbst festlegen <input id="ev-fixed" type="number" min="0" step="10" inputmode="decimal"
+      value="${data.fixed_cents != null ? Math.round(data.fixed_cents / 100) : ""}" placeholder="automatisch" style="width:8em"> €</label>
+      <button class="btn small" id="ev-fixed-save">Übernehmen</button>
+      ${data.fixed_cents === 0 ? "" : html`<button class="btn small" id="ev-off">Alltag aus</button>`}</div>
     ${data.months.length ? html`<ul class="list">${data.months.map((m) => html`<li class="row static"><span class="title">${month(m.month)}</span><span class="amount">${money(-m.cents)}</span></li>`)}</ul>` : ""}
     ${data.categories.length ? html`<h3 class="sheet-sub">${data.basis === "months" ? "Wofür, im üblichen Monat je Kategorie" : "Wofür, im Schnitt pro Monat"}</h3>
       <ul class="list">${data.categories.map((c) => html`<li class="row static"><span class="title">${c.name}</span><span class="amount">${money(-c.month_cents)}</span></li>`)}</ul>` : ""}
@@ -250,6 +258,19 @@ async function everydaySheet(fc, parts) {
     // Die Übersicht ist neu gerechnet; das Fenster zeigt gleich, was sich geändert hat.
     everydaySheet({ ...fc, everyday: { ...ev, excluded_count: next.excluded.length } }, next);
   };
+  const setFixed = async (cents) => {
+    let next;
+    try { next = await api("forecast/everyday/fixed", { method: "POST", body: { cents } }); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close(); await rerender();
+    everydaySheet(fc, next);
+  };
+  $("#ev-fixed-save", sh.el).onclick = () => {
+    const raw = $("#ev-fixed", sh.el).value.trim();
+    const cents = raw === "" ? null : Math.round(Number(raw.replace(",", ".")) * 100);
+    if (cents !== null && !(cents >= 0)) { toast("Ungültiger Betrag.", { error: true }); return; }
+    setFixed(cents);
+  };
+  if ($("#ev-off", sh.el)) $("#ev-off", sh.el).onclick = () => setFixed(0);
   on(sh.el, "[data-out]", "click", (_e, el) => change(data.payees[Number(el.dataset.out)].name, true));
   on(sh.el, "[data-in]", "click", (_e, el) => change(data.excluded[Number(el.dataset.in)].name, false));
   on(sh.el, "[data-show]", "click", (_e, el) => { sh.close(); go("umsaetze", { q: data.payees[Number(el.dataset.show)].name }); });
