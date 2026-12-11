@@ -86,6 +86,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const devicesCapability = 'devices';
   static const exportCapability = 'export';
   static const healthCheckCapability = 'health.check';
+  static const contractsManageCapability = 'contracts.manage';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -1415,6 +1416,10 @@ class MobileConnectionController extends ChangeNotifier {
   bool get canExport => _capabilities.contains(exportCapability) && !isReadOnly;
   bool get canCheckBackups =>
       _capabilities.contains(healthCheckCapability) && !isReadOnly;
+
+  /// Vertragsdaten, Kündigungsvorgänge und Anbieterrecherche wie im Web.
+  bool get canManageContracts =>
+      _capabilities.contains(contractsManageCapability) && !isReadOnly;
 
   /// Ob es in der App eine Verwaltung wie im Web gibt.
   bool get canAdminister =>

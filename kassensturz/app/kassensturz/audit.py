@@ -192,6 +192,13 @@ LABELS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/v1/projects/{project_id}"): "Projekt gelöscht",
     ("POST", "/api/v1/projects/{project_id}/assign"): "Buchungen einem Projekt zugeordnet",
     ("POST", "/api/v1/charging/{session_id}/link"): "Ladevorgang einer Buchung zugeordnet",
+    ("PUT", "/api/v1/contracts/{key:path}/details"): "Vertragsdaten geändert",
+    ("POST", "/api/v1/contracts/{key:path}/cancellations"): "Kündigung begonnen und an die Mail-App übergeben",
+    ("POST", "/api/v1/contracts/{key:path}/cancellations/{event_id}/sent"): "Kündigung als verschickt markiert",
+    ("POST", "/api/v1/contracts/{key:path}/cancellations/{event_id}/abort"): "Kündigung abgebrochen",
+    ("POST", "/api/v1/contracts/{key:path}/cancellations/{event_id}/received"): "Kündigungsbestätigung eingetragen",
+    ("PUT", "/api/v1/contracts/{key:path}/contact"): "Recherchequellen eines Vertrags gespeichert",
+    ("POST", "/api/v1/contracts/{key:path}/contact/confirm"): "Kündigungsweg eines Vertrags bestätigt",
 }
 
 # Anfragen, die nichts ändern, was jemand nachlesen muss: Anmeldung, Vorschauen, Prüfungen, TAN-Antworten.
@@ -206,6 +213,8 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/letter"), ("POST", "/api/eb/auth"), ("POST", "/api/lock/unlock"), ("POST", "/api/lock/lock"), ("POST", "/api/v1/banks/renew"),
     ("POST", "/api/v1/receipts/scan"),
     ("POST", "/api/v1/health/backup-check"), ("POST", "/api/v1/health/restore-rehearsal"),
+    ("POST", "/api/v1/contracts/{key:path}/research"), ("POST", "/api/v1/contracts/{key:path}/source-check"),
+    ("POST", "/api/v1/contracts/{key:path}/page-evidence"),
     ("POST", "/api/receipts/scan"),
     # Kurse holen ändert nur Werte, die ohnehin von selbst neu kommen.
     ("POST", "/api/holdings/prices"), ("POST", "/api/v1/holdings/prices"),
