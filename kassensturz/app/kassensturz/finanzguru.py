@@ -762,6 +762,78 @@ def _pair(fg: list[dict], ks: list[dict]) -> tuple[list[dict], list[dict]]:
     return missing, extra
 
 
+# PayPal zieht bei empfangenem Geld die Gebühr ab (höchstens wenige Prozent). Finanzguru zeigt den Bruttobetrag,
+# manchmal mit der Gebühr als eigener Buchung; über Open Banking kommt nur der Nettobetrag.
+FEE_SHARE = 0.06
+
+
+def _same_party(a: dict, b: dict) -> bool:
+    x, y = norm(a.get("counterparty") or ""), norm(b.get("counterparty") or "")
+    return bool(x and y) and (x in y or y in x or x.split()[0] == y.split()[0])
+
+
+def _match_net(missing: list[dict], extra: list[dict]) -> tuple[list[dict], list[dict], int]:
+    """Empfangenes Geld bei PayPal: Finanzguru brutto, Kassensturz netto nach Gebühr. Gibt die übrigen fehlenden,
+    die übrigen nur in Kassensturz vorhandenen Buchungen und die Zahl der so gefundenen zurück."""
+    def gap(a: dict, b: dict) -> int:
+        return abs((date.fromisoformat(a["booking_date"]) - date.fromisoformat(b["booking_date"])).days)
+
+    left, spare, found = list(missing), list(extra), 0
+    for r in sorted(missing, key=lambda x: x["booking_date"]):
+        if r not in left or r["amount_cents"] <= 0:
+            continue
+        net = next((x for x in spare if 0 < x["amount_cents"] < r["amount_cents"]
+                    and x["amount_cents"] >= r["amount_cents"] * (1 - FEE_SHARE)
+                    and gap(r, x) <= MATCH_DAYS and _same_party(r, x)), None)
+        if net is None:
+            continue
+        left.remove(r)
+        spare.remove(net)
+        found += 1
+        fee = next((f for f in left if f["amount_cents"] == net["amount_cents"] - r["amount_cents"]
+                    and gap(r, f) <= MATCH_DAYS), None)
+        if fee is not None:
+            left.remove(fee)
+    return left, spare, found
+
+
+def _match_flipped(missing: list[dict], extra: list[dict]) -> tuple[list[dict], list[dict], int]:
+    """Raten und „Später bezahlen“ bei PayPal: Finanzguru bucht den Einzug vom Bankkonto als Gutschrift auf PayPal,
+    Kassensturz bekommt ihn als Zahlung an „PayPal (Europe)“ – gleicher Betrag, anderes Vorzeichen."""
+    left, spare, found = list(missing), list(extra), 0
+    for r in sorted(missing, key=lambda x: x["booking_date"]):
+        day = date.fromisoformat(r["booking_date"])
+        twin = next((x for x in spare if x["amount_cents"] == -r["amount_cents"]
+                     and abs((date.fromisoformat(x["booking_date"]) - day).days) <= MATCH_DAYS
+                     and "paypal" in norm(f'{x.get("counterparty") or ""} {r.get("counterparty") or ""}')), None)
+        if twin is not None:
+            left.remove(r)
+            spare.remove(twin)
+            found += 1
+    return left, spare, found
+
+
+def _drop_doubles(missing: list[dict], fg: list[dict]) -> tuple[list[dict], int]:
+    """Finanzguru führt manche Buchung zweimal: gleicher Tag, Betrag und Empfänger. Hat Kassensturz sie einmal
+    und ist der Zwilling darum schon zugeordnet, fehlt nichts."""
+    def key(r: dict) -> tuple:
+        return r["booking_date"], r["amount_cents"], norm(r.get("counterparty") or r.get("purpose") or "")
+
+    gone = {id(r) for r in missing}
+    twins: dict[tuple, int] = defaultdict(int)
+    for r in fg:
+        if id(r) not in gone:
+            twins[key(r)] += 1
+    keep, dropped = [], 0
+    for r in missing:
+        if twins[key(r)] > 0:
+            twins[key(r)] -= 1
+            dropped += 1
+        else:
+            keep.append(r)
+    return keep, dropped
+
+
 def _drop_funding(missing: list[dict], fg: list[dict]) -> tuple[list[dict], int]:
     """Finanzguru führt bei PayPal zu jedem Kauf, den das Bankkonto bezahlt, eine Gutschrift in gleicher Höhe
     (die Abbuchung vom Girokonto). Über Open Banking liefert PayPal nur den Kauf. Fehlt in Kassensturz nur diese
@@ -814,7 +886,7 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         days = sorted(r["booking_date"] for r in rows)
         item = {"ref": ref, "name": name, "label": "" if manual or ref == name else _label(ref), "count": len(rows),
                 "first": days[0], "last": days[-1], "target": target, "account": None, "automatic": False,
-                "manual": manual, "last_own": None, "window": None, "missing": [], "missing_count": 0, "funding_count": 0, "extra": [],
+                "manual": manual, "last_own": None, "window": None, "missing": [], "missing_count": 0, "funding_count": 0, "fee_count": 0, "installment_count": 0, "double_count": 0, "extra": [],
                 "extra_count": 0, "balance": None, "problems": []}
         out.append(item)
         if target == "skip":
@@ -865,6 +937,9 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         missing, extra = _pair(fg_in, ks_near)
         if acc["kind"] == "paypal":
             missing, item["funding_count"] = _drop_funding(missing, fg_in)
+            missing, extra, item["fee_count"] = _match_net(missing, extra)
+            missing, extra, item["installment_count"] = _match_flipped(missing, extra)
+        missing, item["double_count"] = _drop_doubles(missing, fg_in)
         # Nur die eigenen Buchungen von Kassensturz zählen als „nur in Kassensturz“
         extra = [r for r in extra if r.get("source") != SOURCE]
         # Was Kassensturz nur am Rand mehr hat, gehört zur Zeit außerhalb des Exports
