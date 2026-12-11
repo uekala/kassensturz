@@ -90,6 +90,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const accountsDeleteCapability = 'accounts.delete';
   static const inboxCapability = 'inbox';
   static const importMappingCapability = 'import.mapping';
+  static const finanzguruCapability = 'import.finanzguru';
   static const banksConnectCapability = 'banks.connect';
 
   final MobileApiClient _apiClient;
@@ -1441,9 +1442,17 @@ class MobileConnectionController extends ChangeNotifier {
   bool get canConnectBanks =>
       _capabilities.contains(banksConnectCapability) && !isReadOnly;
 
+  /// Umstieg von Finanzguru: Export zuordnen, abgleichen, übernehmen.
+  bool get canMoveFromFinanzguru =>
+      _capabilities.contains(finanzguruCapability) && !isReadOnly;
+
   /// Ob es in der Verwaltung „Konten & Import“ gibt.
   bool get canManageImports =>
-      canDeleteAccounts || canUseInbox || canMapImport || canConnectBanks;
+      canDeleteAccounts ||
+      canUseInbox ||
+      canMapImport ||
+      canConnectBanks ||
+      canMoveFromFinanzguru;
 
   /// Liest eine Datei für die Spaltenzuordnung.
   Future<({Map<String, dynamic>? data, String? error})> analyzeImport(
