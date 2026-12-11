@@ -165,6 +165,8 @@ CAPABILITIES = (
     "export",
     # Sicherung prüfen und Wiederherstellung proben (/api/v1/health/...)
     "health.check",
+    # Vertragsdaten, Kündigungsvorgänge und Anbieterrecherche wie im Web (/api/v1/contracts/{key}/details, …)
+    "contracts.manage",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
