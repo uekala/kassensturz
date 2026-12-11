@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 
 from .db import Database, now_iso
 from .util import counterparty_key, norm
@@ -193,6 +194,54 @@ class Context:
     user_rules: list
     learned: dict
     shared: frozenset = frozenset()
+    # Gegenbuchungen auf eigenen Konten: (Betrag, Name) -> [(Konto, Tag)] und die Namen, die dabei vorkommen.
+    mirrors: dict = field(default_factory=dict)
+    own_names: frozenset = frozenset()
+    # Kreditkarten mit Stand aus der Abrechnung: [(Konto, Stand in Cent, Tag des Stands)]
+    card_balances: list = field(default_factory=list)
+
+
+# Überweisung und Gutschrift zwischen eigenen Konten liegen höchstens so viele Tage auseinander.
+PAIR_DAYS = 4
+# Ohne Namen auf einer Seite gilt eine Gegenbuchung erst ab diesem Betrag (500 €).
+NAMELESS_PAIR_MIN = 50_000
+# Die Zahlung einer Kartenabrechnung kommt so lange nach ihrem Stand.
+CARD_PAYOFF_DAYS = 45
+
+
+def _day(value) -> date | None:
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def mirror_index(db: Database) -> dict:
+    """Alle Buchungen nach (Betrag, Name) – um die Gegenbuchung auf einem anderen eigenen Konto zu finden."""
+    out: dict = {}
+    for r in db.query("SELECT t.id, t.account_id, t.amount_cents, t.booking_date, t.counterparty FROM transactions t "
+                      "JOIN accounts a ON a.id = t.account_id WHERE a.archived = 0 AND t.amount_cents != 0"):
+        d = _day(r["booking_date"])
+        if d is not None:
+            out.setdefault(r["amount_cents"], []).append((r["account_id"], d, counterparty_key(r["counterparty"]), r["id"]))
+    return out
+
+
+def find_mirror(tx: dict, mirrors: dict) -> int | None:
+    """Die Gegenbuchung auf einem anderen eigenen Konto: gleicher Betrag mit anderem Vorzeichen, wenige Tage
+    auseinander, und auf beiden Seiten derselbe Name (der Inhaber steht auf beiden Konten). Fehlt der Name auf
+    einer Seite, reicht der Name auf der anderen – aber erst bei größeren Beträgen, damit ein Einkauf und eine
+    Erstattung mit zufällig gleichem Betrag nicht zum Übertrag werden."""
+    d = _day(tx.get("booking_date"))
+    key = counterparty_key(tx.get("counterparty"))
+    if d is None or not tx.get("amount_cents"):
+        return None
+    for acc, other_day, other_key, other_id in mirrors.get(-tx["amount_cents"], ()):
+        if acc == tx["account_id"] or abs((other_day - d).days) > PAIR_DAYS:
+            continue
+        if (key and other_key and key == other_key) or (bool(key) != bool(other_key) and abs(tx["amount_cents"]) >= NAMELESS_PAIR_MIN):
+            return other_id
+    return None
 
 
 # Ab so vielen verschiedenen Händlern gilt eine IBAN oder Gläubiger-ID als geteilt.
@@ -238,6 +287,23 @@ def build_context(db: Database) -> Context:
         except re.error:
             continue
         rules.append((r, rx))
+    mirrors = mirror_index(db)
+    # Der eigene Name: Er steht auf Überträgen zwischen eigenen Konten, erkannt an der IBAN oder an der Gegenbuchung.
+    own_names = {counterparty_key(r["counterparty"]) for r in db.query(
+        "SELECT counterparty FROM transactions WHERE rule_ref IN ('own-iban', 'own-pair') AND counterparty IS NOT NULL")}
+    for cents, rows in mirrors.items():
+        for acc, d, key, _tid in rows:
+            if key and key not in own_names and find_mirror(
+                    {"account_id": acc, "amount_cents": cents, "booking_date": d.isoformat(), "counterparty": key},
+                    mirrors) is not None:
+                own_names.add(key)
+    own_names.discard("")
+    cards = []
+    for a in db.query("SELECT id, balance_cents, balance_date FROM accounts WHERE archived = 0 AND kind = 'kreditkarte' "
+                      "AND balance_cents < 0 AND balance_date IS NOT NULL"):
+        on = _day(a["balance_date"])
+        if on is not None:
+            cards.append((a["id"], int(a["balance_cents"]), on))
     return Context(
         cat_by_key={c["builtin_key"]: c["id"] for c in cats if c["builtin_key"]},
         cat_kind={c["id"]: c["kind"] for c in cats},
@@ -247,6 +313,9 @@ def build_context(db: Database) -> Context:
         user_rules=rules,
         learned={(r["key"], r["sign"]): r["category_id"] for r in db.query("SELECT key, sign, category_id FROM learned_categories")},
         shared=shared_ids(db),
+        mirrors=mirrors,
+        own_names=frozenset(own_names),
+        card_balances=cards,
     )
 
 
@@ -276,6 +345,18 @@ def classify(tx: dict, ctx: Context) -> tuple[int | None, int, str | None]:
     iban = (tx.get("counterparty_iban") or "").replace(" ", "").upper()
     if iban and iban in ctx.own_ibans and ctx.own_ibans[iban] != tx["account_id"]:
         return (transfer_id, 1, "own-iban")
+    # Ohne IBAN (CSV-Export, Open Banking ohne Gegenkonto): Liegt auf einem anderen eigenen Konto die passende
+    # Gegenbuchung, ist es ein Übertrag – sonst zählte er als Ausgabe und auf dem anderen Konto als Einnahme.
+    if ctx.mirrors and find_mirror(tx, ctx.mirrors) is not None:
+        return (transfer_id, 1, "own-pair")
+    # Zahlung an sich selbst in Höhe einer offenen Kartenabrechnung: Das ist der Ausgleich der Karte (Advanzia
+    # führt für jede Karte eine eigene IBAN auf den Namen des Inhabers). Die Einkäufe zählen schon auf der Karte.
+    cp_key = counterparty_key(tx.get("counterparty"))
+    if amount < 0 and cp_key and cp_key in ctx.own_names:
+        d = _day(tx.get("booking_date"))
+        for acc, cents, on in ctx.card_balances:
+            if acc != tx["account_id"] and cents == amount and d is not None and 0 <= (d - on).days <= CARD_PAYOFF_DAYS:
+                return (transfer_id, 1, f"card-payoff:{acc}")
 
     for key in learn_keys(tx):
         if key in ctx.shared:
@@ -462,7 +543,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 7
+RULES_VERSION = 8
 RULES_VERSION_KEY = "rules_version"
 
 
@@ -481,12 +562,20 @@ def upgrade(db: Database) -> int:
 def recategorize(db: Database, tx_ids: list[int] | None = None) -> int:
     """Ordnet alle nicht manuell gesetzten Buchungen neu zu. Gibt Anzahl Änderungen zurück."""
     ctx = build_context(db)
-    sql = ("SELECT id, account_id, amount_cents, counterparty, counterparty_iban, creditor_id, purpose, booking_text, "
-           "category_id, is_transfer, rule_ref FROM transactions WHERE category_locked = 0")
+    sql = ("SELECT id, account_id, amount_cents, booking_date, counterparty, counterparty_iban, creditor_id, purpose, "
+           "booking_text, category_id, is_transfer, rule_ref FROM transactions WHERE category_locked = 0")
     params: tuple = ()
     if tx_ids is not None:
         if not tx_ids:
             return 0
+        # Kommt die zweite Hälfte eines Übertrags später (anderes Konto, späterer Import), wird die erste mit geprüft.
+        extra = set()
+        for r in db.query(f"SELECT id, account_id, amount_cents, booking_date, counterparty FROM transactions "
+                          f"WHERE id IN ({','.join('?' * len(tx_ids))})", tuple(tx_ids)):
+            other = find_mirror(r, ctx.mirrors)
+            if other is not None:
+                extra.add(other)
+        tx_ids = list(dict.fromkeys([*tx_ids, *sorted(extra)]))
         sql += f" AND id IN ({','.join('?' * len(tx_ids))})"
         params = tuple(tx_ids)
     changes = []
