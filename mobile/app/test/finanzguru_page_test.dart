@@ -67,6 +67,7 @@ ScriptedTransport _server() => ScriptedTransport((request) {
       'future': 0,
       'accounts': [
         {
+          'ref': 'pp@example.org',
           'name': 'pp@example.org',
           'label': '',
           'target': 7,
@@ -94,11 +95,26 @@ ScriptedTransport _server() => ScriptedTransport((request) {
             },
           ],
           'missing_count': 1,
+          'missing_sum_cents': -6542,
           'funding_count': 12,
           'double_count': 1,
           'fee_count': 2,
           'installment_count': 3,
           'extra_count': 0,
+        },
+      ],
+    });
+  }
+  if (path == '/api/v1/import/finanzguru/missing') {
+    return jsonResponse(200, {
+      'added': 1,
+      'skipped': 0,
+      'accounts': [
+        {
+          'account_id': 7,
+          'name': 'Erfundenes PayPal',
+          'added': 1,
+          'skipped': 0,
         },
       ],
     });
@@ -186,6 +202,18 @@ void main() {
     expect(find.textContaining('2 Geldeingänge'), findsOneWidget);
     expect(find.textContaining('3 Raten'), findsOneWidget);
     expect(find.textContaining('Erfundene Sollzinsen'), findsOneWidget);
+
+    // Nur die fehlenden Buchungen übernehmen, nach Rückfrage
+    await tester.tap(find.text('1 fehlende übernehmen (−65,42 €)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fehlende übernehmen?'), findsOneWidget);
+    await tester.tap(find.text('Übernehmen'));
+    await tester.pumpAndSettle();
+    final taken = transport.requests.lastWhere(
+      (r) => r.uri.path == '/api/v1/import/finanzguru/missing',
+    );
+    expect((jsonDecode(taken.body!) as Map)['refs'], ['pp@example.org']);
+    expect(find.text('1 Buchung übernommen'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Zurück zur Zuordnung'));
     await tester.pumpAndSettle();
