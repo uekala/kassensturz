@@ -282,3 +282,23 @@ def test_account_with_income_is_not_topped_up_by_hand(db):
     db.insert("transactions", {"account_id": acc, "booking_date": (date.today() - timedelta(days=10)).isoformat(),
                                "amount_cents": 10_000, "counterparty": "KS-Hauptkonto", "is_transfer": 1})
     assert dispo.topped_up_by_hand(db, acc, [], date.today()) is False
+
+
+def test_own_everyday_amount_replaces_the_automatic_rate_everywhere(client, db):
+    from kassensturz import analytics
+
+    acc = giro(db, name="KS-Haupt", balance=500_000)
+    everyday(db, acc, 250_000)
+    auto = analytics.daily_parts(db, [acc])["total"]
+    assert auto > 0
+    data = client.post("/api/forecast/everyday/fixed", json={"cents": 100_000}).json()
+    assert data["fixed_cents"] == 100_000 and data["month_cents"] == 100_000
+    assert data["auto_month_cents"] > 100_000 and "festgelegt" in data["explain"]
+    assert analytics.daily_parts(db, [acc])["total"] == analytics._to_daily(100_000) < auto
+    assert services.build_summary(db)["forecast"]["variable_daily_cents"] == analytics._to_daily(100_000)
+    assert client.post("/api/forecast/everyday/fixed", json={"cents": -5}).status_code == 400
+    assert client.post("/api/forecast/everyday/fixed", json={"cents": "viel"}).status_code == 400
+    off = client.post("/api/forecast/everyday/fixed", json={"cents": 0}).json()
+    assert off["month_cents"] == 0 and "Alltag ist aus" in off["explain"] and analytics.daily_parts(db, [acc])["total"] == 0
+    back = client.post("/api/forecast/everyday/fixed", json={"cents": None}).json()
+    assert back["fixed_cents"] is None and analytics.daily_parts(db, [acc])["total"] == auto
