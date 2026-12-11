@@ -550,6 +550,31 @@ class FinanzguruCompareView extends StatelessWidget {
               'Kauf bezahlt. Kassensturz hat den Kauf selbst.',
               style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
             ),
+          if (_int(a['fee_count']) > 0)
+            Text(
+              '${a['fee_count']} '
+              '${_int(a['fee_count']) == 1 ? 'Geldeingang hat' : 'Geldeingänge haben'} '
+              'Kassensturz nach Abzug der PayPal-Gebühr; Finanzguru zeigt den '
+              'Betrag vor der Gebühr.',
+              style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
+            ),
+          if (_int(a['installment_count']) > 0)
+            Text(
+              '${a['installment_count']} '
+              '${_int(a['installment_count']) == 1 ? 'Rate' : 'Raten'} oder '
+              '„Später bezahlen“: Finanzguru bucht den Einzug als Gutschrift, '
+              'Kassensturz als Zahlung an PayPal. Gleicher Betrag, nur anders '
+              'herum.',
+              style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
+            ),
+          if (_int(a['double_count']) > 0)
+            Text(
+              '${a['double_count']} '
+              '${_int(a['double_count']) == 1 ? 'Buchung steht' : 'Buchungen stehen'} '
+              'in Finanzguru doppelt (gleicher Tag, Betrag und Empfänger). '
+              'Kassensturz hat sie einmal.',
+              style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
+            ),
           if (_int(a['extra_count']) > 0)
             Text(
               'Nur in Kassensturz: ${a['extra_count']} '
