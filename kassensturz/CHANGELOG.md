@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.154
+
+- Abgleich mit Finanzguru: Buchungen, die Kassensturz einst aus dem Finanzguru-Export übernommen hat, zählen jetzt als
+  vorhanden. Bisher meldete der Abgleich sie als fehlend, etwa ältere PayPal-Käufe.
+- Abgleich mit Finanzguru, PayPal: Finanzguru führt zu jedem Kauf, den das Bankkonto bezahlt, eine Gutschrift in gleicher
+  Höhe. PayPal liefert Kassensturz nur den Kauf. Diese Gutschriften gelten nicht mehr als fehlend; der Abgleich nennt
+  ihre Zahl.
+
 ## 0.3.153
 
 - Abgleich mit Finanzguru: Eine Kreditkarte, die Finanzguru nur „Master-Card“ oder „Visa“ nennt (ohne IBAN), wird
