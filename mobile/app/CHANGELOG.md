@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.103
+
+- Abgleich mit Finanzguru: Stimmt der Kontostand am letzten Tag des Exports, zeigt die App eine Abweichung davor
+  als erklärt an. Gehört zu Kassensturz 0.3.161.
+
 ## 0.3.102
 
 - Abgleich mit Finanzguru: Knopf „fehlende übernehmen“ je Konto, nach Rückfrage. Danach läuft der Abgleich neu.
