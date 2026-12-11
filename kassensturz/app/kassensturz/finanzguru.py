@@ -439,7 +439,7 @@ def _guess_kind(name: str, ref: str) -> str:
     text = norm(name)
     if "paypal" in text or "@" in ref:
         return "paypal"
-    if re.search(r"kreditkarte|visa|mastercard|american express|amex|credit", text):
+    if re.search(r"kreditkarte|visa|master-?card|american express|amex|credit", text):
         return "kreditkarte"
     known = categorize.known_settlement(name)
     if known and known[1] and not _IBAN.fullmatch(ref):
@@ -468,13 +468,23 @@ def _match_account(accounts: list[dict], ref: str, name: str) -> int | None:
         if a["iban"] and re.sub(r"\s+", "", a["iban"]).upper() == ref:
             return a["id"]
     same = [a for a in accounts if name and norm(a["name"]) == norm(name)]
-    return same[0]["id"] if len(same) == 1 else None
+    if len(same) == 1:
+        return same[0]["id"]
+    if "@" in ref:
+        paypal = [a["id"] for a in accounts if a.get("kind") == "paypal"]
+        return paypal[0] if len(paypal) == 1 else None
+    # Finanzguru nennt eine Kreditkarte oft nur „Master-Card“ oder „Visa“, ohne IBAN. Gibt es in Kassensturz
+    # genau eine Kreditkarte, ist sie es.
+    if not _IBAN.fullmatch(ref) and _guess_kind(name, ref) == "kreditkarte":
+        cards = [a["id"] for a in accounts if a.get("kind") == "kreditkarte"]
+        return cards[0] if len(cards) == 1 else None
+    return None
 
 
 def preview(db: Database, parsed: dict, choices: dict | None = None) -> dict:
     """Was im Dialog steht: die Konten des Exports mit Ziel und die Kategorien mit Vorschlag."""
     choices = choices or {}
-    accounts = db.query("SELECT id, name, iban FROM accounts WHERE archived = 0 ORDER BY sort, id")
+    accounts = db.query("SELECT id, name, kind, iban FROM accounts WHERE archived = 0 ORDER BY sort, id")
     known = {a["id"] for a in accounts}
     out_accounts = []
     for ref, rows in _by_account(parsed["rows"]).items():
@@ -779,9 +789,6 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         target = choices.get(ref)
         if target != "skip" and target not in by_id:
             target = _match_account(accounts, ref, name)
-            if target is None and "@" in ref:
-                paypal = [a["id"] for a in accounts if a["kind"] == "paypal"]
-                target = paypal[0] if len(paypal) == 1 else None
         days = sorted(r["booking_date"] for r in rows)
         item = {"ref": ref, "name": name, "label": "" if manual or ref == name else _label(ref), "count": len(rows),
                 "first": days[0], "last": days[-1], "target": target, "account": None, "automatic": False,
@@ -845,6 +852,10 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         closing = _closing_balance(rows)
         if closing:
             cents, day = closing
+            if day > end:
+                # Verglichen wird am Ende des Zeitraums: Was Finanzguru danach schon hat, darf Kassensturz noch fehlen.
+                cents -= sum(r["amount_cents"] for r in rows if end < r["booking_date"] <= day)
+                day = end
             series = ledger.balance_series(db, [target], date.fromisoformat(day), date.fromisoformat(day))
             mine = series[-1][1] if series else None
             item["balance"] = {"date": day, "finanzguru_cents": cents, "kassensturz_cents": mine,
