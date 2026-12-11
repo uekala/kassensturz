@@ -99,7 +99,7 @@ PAYPAL_FUNDING = re.compile(r"bankgutschrift|bankkonto|abbuchung|einzahlung|aufl
 PAYPAL_CREDIT_PAYEE = re.compile(r"^paypal\s*\(?\s*europe")
 PAYPAL_CREDIT_WORDS = re.compile(r"ratenzahlung|bezahlung nach 30 tagen|spaeter bezahlen|pay ?in ?30|pay ?later"
                                  r"|paypal credit|in 3 raten|pay in 3")
-CARD_PAYMENT = re.compile(r"(?<![a-z])zahlung(?![a-z])|zahlung erhalten|zahlungseingang|besten dank|ausgleich|lastschrifteinzug|einzug|payment received|abrechnungsausgleich|ueberweisung erhalten|zahlung - danke")
+CARD_PAYMENT = re.compile(r"(?<![a-z])zahlung(?![a-z])|einzahlung|(?<![a-z])payment(?![a-z])|zahlung erhalten|zahlungseingang|besten dank|ausgleich|lastschrifteinzug|einzug|payment received|abrechnungsausgleich|ueberweisung erhalten|zahlung - danke")
 
 
 # Karten und Bezahldienste, die man am Namen erkennt: (Wort im Kontonamen, Abrechnungstext, ist immer eine Kreditkarte).
@@ -219,15 +219,16 @@ def _day(value) -> date | None:
 def mirror_index(db: Database) -> dict:
     """Alle Buchungen nach (Betrag, Name) – um die Gegenbuchung auf einem anderen eigenen Konto zu finden."""
     out: dict = {}
-    for r in db.query("SELECT t.id, t.account_id, t.amount_cents, t.booking_date, t.counterparty FROM transactions t "
+    for r in db.query("SELECT t.id, t.account_id, t.amount_cents, t.booking_date, t.counterparty, a.kind FROM transactions t "
                       "JOIN accounts a ON a.id = t.account_id WHERE a.archived = 0 AND t.amount_cents != 0"):
         d = _day(r["booking_date"])
         if d is not None:
-            out.setdefault(r["amount_cents"], []).append((r["account_id"], d, counterparty_key(r["counterparty"]), r["id"]))
+            out.setdefault(r["amount_cents"], []).append(
+                (r["account_id"], d, counterparty_key(r["counterparty"]), r["id"], r["kind"]))
     return out
 
 
-def find_mirror(tx: dict, mirrors: dict) -> int | None:
+def find_mirror(tx: dict, mirrors: dict) -> tuple[int, int, str] | None:
     """Die Gegenbuchung auf einem anderen eigenen Konto: gleicher Betrag mit anderem Vorzeichen, wenige Tage
     auseinander, und auf beiden Seiten derselbe Name (der Inhaber steht auf beiden Konten). Fehlt der Name auf
     einer Seite, reicht der Name auf der anderen – aber erst bei größeren Beträgen, damit ein Einkauf und eine
@@ -236,11 +237,15 @@ def find_mirror(tx: dict, mirrors: dict) -> int | None:
     key = counterparty_key(tx.get("counterparty"))
     if d is None or not tx.get("amount_cents"):
         return None
-    for acc, other_day, other_key, other_id in mirrors.get(-tx["amount_cents"], ()):
+    for acc, other_day, other_key, other_id, other_kind in mirrors.get(-tx["amount_cents"], ()):
         if acc == tx["account_id"] or abs((other_day - d).days) > PAIR_DAYS:
             continue
+        # Auf dem Kartenkonto heißt der Ausgleich „Einzahlung“ oder „Zahlung erhalten“, nicht nach dem Inhaber.
+        # Ein Betrag auf den Cent genau, der vom Girokonto abgeht und auf der Karte ankommt, ist der Ausgleich.
+        if other_kind == "kreditkarte" or tx.get("kind") == "kreditkarte":
+            return other_id, acc, other_kind
         if (key and other_key and key == other_key) or (bool(key) != bool(other_key) and abs(tx["amount_cents"]) >= NAMELESS_PAIR_MIN):
-            return other_id
+            return other_id, acc, other_kind
     return None
 
 
@@ -292,9 +297,10 @@ def build_context(db: Database) -> Context:
     own_names = {counterparty_key(r["counterparty"]) for r in db.query(
         "SELECT counterparty FROM transactions WHERE rule_ref IN ('own-iban', 'own-pair') AND counterparty IS NOT NULL")}
     for cents, rows in mirrors.items():
-        for acc, d, key, _tid in rows:
-            if key and key not in own_names and find_mirror(
-                    {"account_id": acc, "amount_cents": cents, "booking_date": d.isoformat(), "counterparty": key},
+        for acc, d, key, _tid, kind in rows:
+            if key and kind != "kreditkarte" and key not in own_names and find_mirror(
+                    {"account_id": acc, "amount_cents": cents, "booking_date": d.isoformat(), "counterparty": key,
+                     "kind": kind},
                     mirrors) is not None:
                 own_names.add(key)
     own_names.discard("")
@@ -347,8 +353,10 @@ def classify(tx: dict, ctx: Context) -> tuple[int | None, int, str | None]:
         return (transfer_id, 1, "own-iban")
     # Ohne IBAN (CSV-Export, Open Banking ohne Gegenkonto): Liegt auf einem anderen eigenen Konto die passende
     # Gegenbuchung, ist es ein Übertrag – sonst zählte er als Ausgabe und auf dem anderen Konto als Einnahme.
-    if ctx.mirrors and find_mirror(tx, ctx.mirrors) is not None:
-        return (transfer_id, 1, "own-pair")
+    mirror = find_mirror({**tx, "kind": ctx.account_kind.get(tx["account_id"])}, ctx.mirrors) if ctx.mirrors else None
+    if mirror is not None:
+        # Geht das Geld an eine Karte, steht sie als Ziel da wie bei der Abrechnung – so kennt die Prognose das Ziel.
+        return (transfer_id, 1, f"settlement:{mirror[1]}" if mirror[2] == "kreditkarte" and amount < 0 else "own-pair")
     # Zahlung an sich selbst in Höhe einer offenen Kartenabrechnung: Das ist der Ausgleich der Karte (Advanzia
     # führt für jede Karte eine eigene IBAN auf den Namen des Inhabers). Die Einkäufe zählen schon auf der Karte.
     cp_key = counterparty_key(tx.get("counterparty"))
@@ -356,7 +364,7 @@ def classify(tx: dict, ctx: Context) -> tuple[int | None, int, str | None]:
         d = _day(tx.get("booking_date"))
         for acc, cents, on in ctx.card_balances:
             if acc != tx["account_id"] and cents == amount and d is not None and 0 <= (d - on).days <= CARD_PAYOFF_DAYS:
-                return (transfer_id, 1, f"card-payoff:{acc}")
+                return (transfer_id, 1, f"settlement:{acc}")
 
     for key in learn_keys(tx):
         if key in ctx.shared:
@@ -570,11 +578,12 @@ def recategorize(db: Database, tx_ids: list[int] | None = None) -> int:
             return 0
         # Kommt die zweite Hälfte eines Übertrags später (anderes Konto, späterer Import), wird die erste mit geprüft.
         extra = set()
-        for r in db.query(f"SELECT id, account_id, amount_cents, booking_date, counterparty FROM transactions "
-                          f"WHERE id IN ({','.join('?' * len(tx_ids))})", tuple(tx_ids)):
+        for r in db.query(f"SELECT t.id, t.account_id, t.amount_cents, t.booking_date, t.counterparty, a.kind "
+                          f"FROM transactions t JOIN accounts a ON a.id = t.account_id "
+                          f"WHERE t.id IN ({','.join('?' * len(tx_ids))})", tuple(tx_ids)):
             other = find_mirror(r, ctx.mirrors)
             if other is not None:
-                extra.add(other)
+                extra.add(other[0])
         tx_ids = list(dict.fromkeys([*tx_ids, *sorted(extra)]))
         sql += f" AND id IN ({','.join('?' * len(tx_ids))})"
         params = tuple(tx_ids)
