@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.100
+
+- Abgleich mit Finanzguru zeigt, was nur anders gebucht ist: doppelte Buchungen in Finanzguru, Geldeingänge nach
+  PayPal-Gebühr und PayPal-Raten. Gehört zu Kassensturz 0.3.156.
+
 ## 0.3.99
 
 - Von Finanzguru umziehen geht jetzt auch in der App: unter Verwaltung → Konten & Import → „Export wählen“, oder die

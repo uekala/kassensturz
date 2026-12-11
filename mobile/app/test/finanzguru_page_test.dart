@@ -85,6 +85,9 @@ ScriptedTransport _server() => ScriptedTransport((request) {
           ],
           'missing_count': 1,
           'funding_count': 12,
+          'double_count': 1,
+          'fee_count': 2,
+          'installment_count': 3,
           'extra_count': 0,
         },
       ],
@@ -169,6 +172,9 @@ void main() {
     expect(find.textContaining('Noch nicht so weit: 1 Konto'), findsOneWidget);
     expect(find.text('Erfundener Versand'), findsOneWidget);
     expect(find.textContaining('12 Gutschriften'), findsOneWidget);
+    expect(find.textContaining('in Finanzguru doppelt'), findsOneWidget);
+    expect(find.textContaining('2 Geldeingänge'), findsOneWidget);
+    expect(find.textContaining('3 Raten'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Zurück zur Zuordnung'));
     await tester.pumpAndSettle();
