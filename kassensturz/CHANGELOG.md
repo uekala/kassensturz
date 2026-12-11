@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.158
+
+- Abgleich mit Finanzguru: Fehlen Buchungen, die die Bank nicht liefert (etwa PayPal-Käufe mit „Später bezahlen“,
+  von denen Open Banking nur die Raten bringt), lassen sie sich je Konto mit einem Knopf aus Finanzguru übernehmen.
+  Übernommen wird genau, was der Abgleich als fehlend zeigt, mit Kategorie und Notiz aus Finanzguru. Web und App
+  (0.3.102).
+
 ## 0.3.157
 
 - Abgleich mit Finanzguru: Weicht der Kontostand um genau eine Buchung ab, die Kassensturz bis zu 35 Tage nach dem
