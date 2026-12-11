@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.152
+
+- Prognose: Den Alltag (Einkäufe, Tanken, Freizeit ohne Verträge) kannst du jetzt selbst festlegen oder ganz
+  ausschalten, im Web und in der App unter „Alltag in der Prognose“. Ein fester Betrag ersetzt die Automatik für alle
+  Konten; „Alltag aus“ heißt, die Prognose rechnet nur mit Einkommen, Verträgen und Geplantem. „Wieder automatisch“
+  stellt den Durchschnitt aus den Buchungen zurück.
+
 ## 0.3.151
 
 - Bankabruf: Ein FinTS-Zugang ohne PIN und ohne Konten zu einer Bank, die schon über Open Banking läuft (etwa ein

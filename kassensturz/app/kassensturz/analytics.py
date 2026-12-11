@@ -204,6 +204,25 @@ def set_payee_excluded(db: Database, name: str, excluded: bool) -> bool:
     return True
 
 
+EVERYDAY_FIXED_KEY = "everyday_fixed_cents"
+EVERYDAY_FIXED_MAX_CENTS = 10_000_000
+
+
+def everyday_fixed(db: Database) -> int | None:
+    """Der selbst festgelegte Alltag im Monat (Cent). Er ersetzt die Automatik für alle Konten der Prognose."""
+    value = db.get_setting(EVERYDAY_FIXED_KEY, None)
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def set_everyday_fixed(db: Database, cents: int | None) -> bool:
+    """Festen Alltag setzen; ``None`` schaltet zurück auf die Automatik."""
+    if cents is not None and (isinstance(cents, bool) or not isinstance(cents, int)
+                              or not 0 <= cents <= EVERYDAY_FIXED_MAX_CENTS):
+        return False
+    db.set_setting(EVERYDAY_FIXED_KEY, cents)
+    return True
+
+
 def _everyday_entries(db: Database, account_ids: list[int], today: date) -> dict:
     """Die Ausgaben, die als Alltag zählen, und die vollen Monate, aus denen die Tagesrate entsteht."""
     start = everyday_window(today)
@@ -309,6 +328,10 @@ def daily_parts(db: Database, account_ids: list[int], today: date | None = None)
     Zusammen ergeben sie die Rate der Prognose. Ein Konto mit festgelegtem Betrag zählt mit diesem Betrag
     (je Monat, auf den Tag umgerechnet) statt mit seinen Buchungen."""
     today = today or date.today()
+    own = everyday_fixed(db)
+    if own is not None and account_ids:
+        # Selbst festgelegt: ein Betrag für alles, ohne Automatik und ohne Beträge je Konto.
+        return {"everyday": _to_daily(own), "saving": 0, "total": _to_daily(own), "override_cents": own}
     fixed = overrides(db, account_ids)
     auto = [i for i in account_ids if i not in fixed]
     total = saving = 0
@@ -389,6 +412,7 @@ def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today
             return (1 / len(labels)) if e["booking_date"][:7] in labels else 0
         return 365 / 12 / rates["days"]
 
+    own = everyday_fixed(db)
     categories = sorted(({"id": b, "name": cats[b]["name"] if b in cats else "Ohne Kategorie", "month_cents": v,
                           "months": [rates["per"][b].get(m, 0) for m in labels]}
                          for b, v in rates["month"].items()), key=lambda c: -c["month_cents"])
@@ -400,7 +424,17 @@ def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today
         "categories": [c for c in categories if c["month_cents"] > 0],
         "explain": _everyday_explain(labels, month_cents),
         "rare": _rare_payments(db, data, labels),
+        # Selbst festgelegter Betrag; dann rechnet die Prognose mit ihm, die Zahlen darunter sind nur zum Vergleich.
+        "fixed_cents": own,
+        "auto_month_cents": month_cents,
     }
+    if own is not None:
+        out["month_cents"] = own
+        out["daily_cents"] = _to_daily(own)
+        out["explain"] = (("Alltag ist aus: Die Prognose rechnet nur mit Einkommen, Verträgen und Geplantem. "
+                           if own == 0 else
+                           f"Du hast {euro(own)} im Monat festgelegt, damit rechnet die Prognose ({euro(_to_daily(own))} am Tag). ")
+                          + f"Aus den Buchungen ergäben sich {euro(month_cents)}.")
     if payees:
         grouping = payee_groups.groups(db)
         by_payee: dict[str, dict] = {}
