@@ -122,3 +122,23 @@ def test_balance_is_compared_where_the_window_ends(db):
     assert a["balance"] == {"date": "2026-11-18", "finanzguru_cents": 342301, "kassensturz_cents": 342301,
                             "difference_cents": 0}
     assert a["problems"] == []
+
+
+def test_paypal_funding_and_rows_once_taken_from_finanzguru(db):
+    pp = db.insert("accounts", {"name": "Mein PayPal", "kind": "paypal", "eb_uid": "erfunden-pp"})
+    ref = "person@example.org"
+    ledger.import_rows(db, pp, [
+        {"booking_date": "2026-11-02", "amount_cents": -1000, "counterparty": "Laden A", "purpose": "a"},
+        {"booking_date": "2026-11-10", "amount_cents": -3248, "counterparty": "Lieferdienst", "purpose": "b"},
+    ], "openbanking")
+    # früher aus Finanzguru übernommen: zählt als vorhanden, aber nicht als „nur in Kassensturz“
+    ledger.import_rows(db, pp, [{"booking_date": "2026-11-05", "amount_cents": -79900, "counterparty": "Drucker",
+                                 "purpose": "c"}], finanzguru.SOURCE)
+    rows = [fg("2026-11-02", -1000, "Laden A", ref=ref, name=ref),
+            fg("2026-11-05", -79900, "Drucker", ref=ref, name=ref),
+            fg("2026-11-10", -3248, "Lieferdienst", ref=ref, name=ref),
+            fg("2026-11-10", 3248, "Lieferdienst", ref=ref, name=ref),  # Abbuchung vom Girokonto
+            fg("2026-11-12", 1500, "Erstattung", ref=ref, name=ref)]  # echte Gutschrift, fehlt
+    a = finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]
+    assert a["funding_count"] == 1 and a["extra_count"] == 0
+    assert a["missing_count"] == 1 and a["missing"][0]["amount_cents"] == 1500
