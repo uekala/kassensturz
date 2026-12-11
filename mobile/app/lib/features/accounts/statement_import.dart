@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'konten_import_page.dart';
 
 /// Eine gewählte Datei, nur im Speicher.
 class PickedStatement {
@@ -52,6 +53,34 @@ Future<void> importStatement(
     answer = await _send(context, controller, file, accountId: accountId);
     if (!context.mounted) return;
     result = answer.result;
+  }
+  if (result == null &&
+      controller.canMapImport &&
+      (answer.error ?? '').contains('Spalten')) {
+    final map = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Unbekanntes Format'),
+        content: const Text(
+          'Kassensturz kennt den Aufbau dieser Datei noch nicht. Ordne die '
+          'Spalten einmal zu; danach geht derselbe Export direkt.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Spalten zuordnen'),
+          ),
+        ],
+      ),
+    );
+    if (map == true && context.mounted) {
+      await importWithMapping(context, controller, file: file);
+    }
+    return;
   }
   if (result == null) {
     await _show(
