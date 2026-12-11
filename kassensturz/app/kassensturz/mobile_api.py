@@ -167,6 +167,14 @@ CAPABILITIES = (
     "health.check",
     # Vertragsdaten, Kündigungsvorgänge und Anbieterrecherche wie im Web (/api/v1/contracts/{key}/details, …)
     "contracts.manage",
+    # Konto löschen und ausgeblendete wieder einblenden (DELETE /api/v1/accounts/{id}, …/hidden, …/show)
+    "accounts.delete",
+    # Eingangsordner ansehen, prüfen, Dateien importieren oder löschen (/api/v1/inbox)
+    "inbox",
+    # Datei mit Spaltenzuordnung importieren (/api/v1/import/analyze, …/remap, …/commit)
+    "import.mapping",
+    # Neue Bank über Open Banking verbinden und Verbindungen trennen (/api/v1/banks, …/connect)
+    "banks.connect",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",

@@ -87,6 +87,10 @@ class MobileConnectionController extends ChangeNotifier {
   static const exportCapability = 'export';
   static const healthCheckCapability = 'health.check';
   static const contractsManageCapability = 'contracts.manage';
+  static const accountsDeleteCapability = 'accounts.delete';
+  static const inboxCapability = 'inbox';
+  static const importMappingCapability = 'import.mapping';
+  static const banksConnectCapability = 'banks.connect';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -1421,6 +1425,41 @@ class MobileConnectionController extends ChangeNotifier {
   bool get canManageContracts =>
       _capabilities.contains(contractsManageCapability) && !isReadOnly;
 
+  /// Konto löschen, ausgeblendete Konten wieder einblenden.
+  bool get canDeleteAccounts =>
+      _capabilities.contains(accountsDeleteCapability) && !isReadOnly;
+
+  /// Eingangsordner auf dem Server ansehen und abarbeiten.
+  bool get canUseInbox =>
+      _capabilities.contains(inboxCapability) && !isReadOnly;
+
+  /// Unbekannte Dateien mit eigener Spaltenzuordnung importieren.
+  bool get canMapImport =>
+      _capabilities.contains(importMappingCapability) && !isReadOnly;
+
+  /// Neue Bank über Open Banking verbinden und Verbindungen trennen.
+  bool get canConnectBanks =>
+      _capabilities.contains(banksConnectCapability) && !isReadOnly;
+
+  /// Ob es in der Verwaltung „Konten & Import“ gibt.
+  bool get canManageImports =>
+      canDeleteAccounts || canUseInbox || canMapImport || canConnectBanks;
+
+  /// Liest eine Datei für die Spaltenzuordnung.
+  Future<({Map<String, dynamic>? data, String? error})> analyzeImport(
+    String filename,
+    Uint8List bytes,
+  ) async {
+    try {
+      return (
+        data: await _apiClient.analyzeImport(filename, bytes),
+        error: null,
+      );
+    } catch (error) {
+      return (data: null, error: await _describeFailure(error));
+    }
+  }
+
   /// Ob es in der App eine Verwaltung wie im Web gibt.
   bool get canAdminister =>
       canEditSettings ||
@@ -1428,7 +1467,8 @@ class MobileConnectionController extends ChangeNotifier {
       canManageCalendar ||
       canManageDevices ||
       canExport ||
-      canCheckBackups;
+      canCheckBackups ||
+      canManageImports;
 
   /// Ein Aufruf an den Server für Seiten ohne eigene Methode: Antwort oder Meldung.
   /// Schreibt er etwas ([reload]), lädt die App danach die Zahlen neu.
