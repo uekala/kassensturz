@@ -762,6 +762,28 @@ def _pair(fg: list[dict], ks: list[dict]) -> tuple[list[dict], list[dict]]:
     return missing, extra
 
 
+def _drop_funding(missing: list[dict], fg: list[dict]) -> tuple[list[dict], int]:
+    """Finanzguru führt bei PayPal zu jedem Kauf, den das Bankkonto bezahlt, eine Gutschrift in gleicher Höhe
+    (die Abbuchung vom Girokonto). Über Open Banking liefert PayPal nur den Kauf. Fehlt in Kassensturz nur diese
+    Gegenbuchung, fehlt nichts. Gibt die übrigen fehlenden Buchungen und die Zahl der übergangenen zurück."""
+    gone = {id(r) for r in missing}
+    buys: dict[int, list[date]] = defaultdict(list)
+    for r in fg:
+        if r["amount_cents"] < 0 and id(r) not in gone:
+            buys[-r["amount_cents"]].append(date.fromisoformat(r["booking_date"]))
+    keep, dropped = [], 0
+    for r in missing:
+        days = buys.get(r["amount_cents"], []) if r["amount_cents"] > 0 else []
+        day = date.fromisoformat(r["booking_date"])
+        near = next((d for d in days if abs((d - day).days) <= MATCH_DAYS), None)
+        if near is None:
+            keep.append(r)
+            continue
+        days.remove(near)
+        dropped += 1
+    return keep, dropped
+
+
 def _short(r: dict) -> dict:
     return {"date": r["booking_date"], "amount_cents": r["amount_cents"],
             "counterparty": (r.get("counterparty") or r.get("purpose") or "")[:80] or None}
@@ -792,7 +814,7 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         days = sorted(r["booking_date"] for r in rows)
         item = {"ref": ref, "name": name, "label": "" if manual or ref == name else _label(ref), "count": len(rows),
                 "first": days[0], "last": days[-1], "target": target, "account": None, "automatic": False,
-                "manual": manual, "last_own": None, "window": None, "missing": [], "missing_count": 0, "extra": [],
+                "manual": manual, "last_own": None, "window": None, "missing": [], "missing_count": 0, "funding_count": 0, "extra": [],
                 "extra_count": 0, "balance": None, "problems": []}
         out.append(item)
         if target == "skip":
@@ -835,8 +857,16 @@ def compare(db: Database, parsed: dict, choices: dict | None = None, today: date
         lo = (date.fromisoformat(start) - timedelta(days=MATCH_DAYS)).isoformat()
         hi = (date.fromisoformat(end) + timedelta(days=MATCH_DAYS)).isoformat()
         fg_in = [r for r in rows if start <= r["booking_date"] <= end]
-        ks_near = [r for r in own if lo <= r["booking_date"] <= hi]
+        # Ob Kassensturz eine Buchung hat, zählt auch, wenn sie einst aus Finanzguru übernommen wurde: Später
+        # gelieferte Bankbuchungen ersetzen solche Zeilen nicht, sie werden als schon vorhanden übersprungen.
+        ks_near = db.query("SELECT booking_date, amount_cents, counterparty, purpose, source FROM transactions "
+                           "WHERE account_id = ? AND booking_date BETWEEN ? AND ? ORDER BY booking_date",
+                           (target, lo, hi))
         missing, extra = _pair(fg_in, ks_near)
+        if acc["kind"] == "paypal":
+            missing, item["funding_count"] = _drop_funding(missing, fg_in)
+        # Nur die eigenen Buchungen von Kassensturz zählen als „nur in Kassensturz“
+        extra = [r for r in extra if r.get("source") != SOURCE]
         # Was Kassensturz nur am Rand mehr hat, gehört zur Zeit außerhalb des Exports
         extra = [r for r in extra if start <= r["booking_date"] <= end]
         item["missing_count"], item["extra_count"] = len(missing), len(extra)
