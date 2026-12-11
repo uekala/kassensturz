@@ -207,3 +207,50 @@ def rows_from(parsed: dict) -> tuple[list[dict], dict]:
             "balance_cents": None, "own_iban": None,
         })
     return rows, check
+
+
+# Umsatzexport aus dem Advanzia-Portal („Exported date range“, Spalten Date, Counterparty, Description, Category,
+# Amount). Anders als die Monatsabrechnung ohne Salden und ohne den Namen der Bank im Text.
+_EXPORT_MARK = re.compile(r"exported date range", re.I)
+_EXPORT_HEAD = re.compile(r"^\s*date\s+counterparty\s+.*\bamount\s*$", re.I | re.M)
+_EXPORT_LINE = re.compile(
+    r"^\s*(?P<d>\d{2})\.(?P<m>\d{2})\.(?P<y>\d{4}|\d{2})\s+(?P<text>.*?\S)\s+"
+    r"(?P<s1>[-−])?\s*(?:€|EUR)\s*(?P<s2>[-−])?\s*(?P<amount>\d{1,3}(?:\.\d{3})*,\d{2})\s*(?P<s3>[-−])?\s*$")
+# Kategorien und Texte, unter denen Geld auf die Karte kommt; alles andere ohne Vorzeichen ist ein Einkauf.
+_EXPORT_CREDIT = re.compile(r"payment|refund|cashback|credit|einzahlung|gutschrift|erstattung|zahlung", re.I)
+
+
+def is_export(text: str) -> bool:
+    return bool(_EXPORT_MARK.search(text) and _EXPORT_HEAD.search(text))
+
+
+def rows_from_export(text: str) -> list[dict]:
+    """Buchungen aus dem Umsatzexport: Einkäufe negativ, Einzahlungen und Erstattungen positiv."""
+    rows = []
+    for line in text.splitlines():
+        m = _EXPORT_LINE.match(line)
+        if not m:
+            continue
+        year = int(m["y"]) + (2000 if len(m["y"]) == 2 else 0)
+        try:
+            day = date(year, int(m["m"]), int(m["d"]))
+        except ValueError:
+            continue
+        cents = _cents(m["amount"])
+        if not cents:
+            continue
+        parts = [p.strip() for p in re.split(r"\s{2,}", m["text"]) if p.strip()]
+        counterparty = parts[0] if parts else m["text"]
+        category = parts[-1] if len(parts) > 1 else ""
+        description = " ".join(parts[1:-1]) if len(parts) > 2 else None
+        if m["s1"] or m["s2"] or m["s3"]:
+            amount = -cents
+        else:
+            amount = cents if _EXPORT_CREDIT.search(f"{counterparty} {category}") else -cents
+        rows.append({
+            "booking_date": day.isoformat(), "value_date": day.isoformat(), "amount_cents": amount, "currency": "EUR",
+            "counterparty": counterparty, "counterparty_iban": None, "purpose": description,
+            "booking_text": category or None, "creditor_id": None, "mandate_ref": None, "end_to_end": None,
+            "balance_cents": None, "own_iban": None,
+        })
+    return rows
