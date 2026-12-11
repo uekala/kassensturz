@@ -581,6 +581,14 @@ class FinanzguruCompareView extends StatelessWidget {
               'Finanzguru auf der anderen Seite des Stichtags. Es fehlt nichts.',
               style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
             ),
+          if (balance != null && balance['later'] is Map)
+            Text(
+              'Am ${fgDate((balance['later'] as Map)['date'])} stimmen beide '
+              'überein (${formatSignedEuro(_int((balance['later'] as Map)['cents']) / 100)}). '
+              'Der Unterschied davor kommt von Gegenbuchungen, die den '
+              'Kontostand bei der Bank nicht ändern; es fehlt nichts.',
+              style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
+            ),
           for (final p in problems)
             Padding(
               padding: const EdgeInsets.only(top: 4),
