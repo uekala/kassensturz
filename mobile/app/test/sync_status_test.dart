@@ -162,9 +162,18 @@ void main() {
       'Andere Bank',
     ]);
     expect(status.problems, hasLength(2));
-    expect(status.problems.first, startsWith('Erfundene Bank (FinTS): läuft schon über Open Banking'));
-    expect(status.problems.last, startsWith('Andere Bank: noch nie abgerufen und ohne Konten'));
-    expect(status.banks[1].problem, startsWith('läuft schon über Open Banking'));
+    expect(
+      status.problems.first,
+      startsWith('Erfundene Bank (FinTS): läuft schon über Open Banking'),
+    );
+    expect(
+      status.problems.last,
+      startsWith('Andere Bank: noch nie abgerufen und ohne Konten'),
+    );
+    expect(
+      status.banks[1].problem,
+      startsWith('läuft schon über Open Banking'),
+    );
   });
 
   test('moments are named relative to today', () {
