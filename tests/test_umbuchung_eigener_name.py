@@ -69,7 +69,7 @@ def test_card_payoff_to_own_name_is_a_transfer(client, db):
     rows = db.query("SELECT counterparty, amount_cents, is_transfer, rule_ref, category_id FROM transactions "
                     "WHERE account_id = ? AND amount_cents < 0 ORDER BY id", (giro,))
     by = {(r["counterparty"], r["amount_cents"]): r for r in rows}
-    assert by[("Erika Beispiel", -601920)]["rule_ref"] == f"card-payoff:{card}"
+    assert by[("Erika Beispiel", -601920)]["rule_ref"] == f"settlement:{card}"
     assert by[("UEMIT BEISPIEL", -601920)]["is_transfer"] == 0      # fremder Name: kein Kartenausgleich
     assert by[("Erika Beispiel", -18000)]["category_id"] == loan    # andere Beträge an sich selbst wie gelernt
 
@@ -85,3 +85,18 @@ def test_locked_category_is_kept(client, db):
                                 "purpose": "x"}], "datei")
     assert _tx(db, a, -100000)["category_id"] == hobby
     assert _tx(db, b, 100000)["is_transfer"] == 1
+
+
+def test_card_payment_pairs_with_card_side_whatever_the_names(client, db):
+    """Ausgleich vom Girokonto an die Karten-IBAN, auf der Karte als „Einzahlung“ aus dem Umsatzexport."""
+    loan = _learn_loan(db)
+    giro = db.insert("accounts", {"name": "Giro", "kind": "giro"})
+    card = db.insert("accounts", {"name": "Testkarte", "kind": "kreditkarte"})
+    ledger.import_rows(db, giro, [{"booking_date": "2026-12-09", "amount_cents": -601920,
+                                   "counterparty": "Erika Beispiel", "purpose": "Karte"}], "openbanking")
+    assert _tx(db, giro, -601920)["category_id"] == loan
+    ledger.import_rows(db, card, [{"booking_date": "2026-12-10", "amount_cents": 601920, "counterparty": "Einzahlung",
+                                   "booking_text": "payment"}], "datei")
+
+    assert _tx(db, card, 601920)["is_transfer"] == 1
+    assert tuple(_tx(db, giro, -601920).values())[:2] == (1, f"settlement:{card}")
