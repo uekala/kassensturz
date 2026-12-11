@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.3.146
+
+- App wie Web, Schritt 3: Verträge.
+  - Im Vertrag „Vertragsdaten und Kündigungen“: Name, Kundennummer, Kündigungsfrist, Vertragsende, E-Mail und
+    Anschrift des Anbieters, Notizen und „gekündigt zum“ ändern (`GET/PUT /api/v1/contracts/{key}/details`).
+  - Kündigungsvorgänge wie im Web: „E-Mail öffnen“ im Kündigungsschreiben vermerkt den Vorgang und öffnet die
+    Mail-App; danach Versand bestätigen, Anbieterbestätigung eintragen oder den Vorgang abbrechen – jeder Schritt mit
+    ausdrücklicher Bestätigung (`/api/v1/contracts/{key}/cancellations…`). Offene Kündigungen stehen über der
+    Vertragsliste (`/api/v1/cancellations/pending`).
+  - Anbieter recherchieren, Seite sicher prüfen, Quellen ungeprüft speichern und selbst geprüfte Kontaktangaben
+    übernehmen; ein schon eingetragener anderer Kontakt wird nie überschrieben.
+  - Ausgeblendete Zahlungen ansehen und wieder einblenden (`/api/v1/contracts/hidden`).
+  - Neue Fähigkeit `contracts.manage`; ein Kinderhandy bekommt sie nicht.
+- App 0.3.93.
+
 ## 0.3.145
 
 - App wie Web, Schritt 2: Übersicht, Umsätze und Projekte.
