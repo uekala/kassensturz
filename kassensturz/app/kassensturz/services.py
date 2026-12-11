@@ -146,13 +146,26 @@ def alerts(db: Database, summary: dict) -> list[dict]:
     today = date.today()
     # Zuerst, worauf alles Weitere beruht: ob die Zahlen überhaupt aktuell sind.
     out += freshness.alerts(db, summary.get("freshness") or freshness.summary(db, summary["accounts"], today), today)
-    out += card_debt_hints(db, summary, today)
+    cards = card_debt_hints(db, summary, today)
+    out += cards
     out += dispo.alerts(db, summary, today)
     if fc["accounts"] and fc["low_point"]["cents"] < threshold:
         d = date.fromisoformat(fc["low_point"]["date"])
-        out.append({"key": f"low:{today.isocalendar()[0]}-{today.isocalendar()[1]}", "level": "critical",
-                    "title": "Kontostand wird knapp",
-                    "text": f"Die Prognose fällt am {d.strftime('%d.%m.')} auf {euro(fc['low_point']['cents'])}."})
+        text = f"Die Prognose fällt am {d.strftime('%d.%m.')} auf {euro(fc['low_point']['cents'])}."
+        level = "critical"
+        # Eine Kreditkarte in Raten zählt mit ihrem ganzen Minus mit (Hinweis oben). Sagen, wie viel davon sie
+        # ausmacht; liegt es nur an ihr, ist das keine kritische Warnung, sondern dieselbe Frage wie oben.
+        by_id = {a["id"]: a for a in summary["accounts"]}
+        card_debt = sum(-int(by_id[h["card_debt"]]["balance_now"]) for h in cards if h["card_debt"] in by_id)
+        if card_debt:
+            without = fc["low_point"]["cents"] + card_debt
+            names = ", ".join(by_id[h["card_debt"]]["name"] for h in cards if h["card_debt"] in by_id)
+            text += (f" Davon kommen {euro(-card_debt)} von {names}, die ganz mitzählt; ohne sie wären es "
+                     f"{euro(without)}.")
+            if without >= threshold:
+                level = "warning"
+        out.append({"key": f"low:{today.isocalendar()[0]}-{today.isocalendar()[1]}", "level": level,
+                    "title": "Kontostand wird knapp", "text": text})
     for a in db.query("SELECT id, name FROM accounts WHERE archived = 0"):
         drift = ledger.balance_drift(db, a["id"], today)
         if drift:

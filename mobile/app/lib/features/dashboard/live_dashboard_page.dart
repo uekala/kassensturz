@@ -559,7 +559,10 @@ class _AlertRow extends StatelessWidget {
     final urgent = level == 'critical' || level == 'warning';
     final message = PrivacyMode.mask(alert['message']?.toString() ?? '');
     final actions = alert['actions'] is List
-        ? (alert['actions'] as List).whereType<String>().toList()
+        ? (alert['actions'] as List)
+              .whereType<String>()
+              .where(knownPlanActions.contains)
+              .toList()
         : const <String>[];
     final expense = planOfAlert(alert)?.kind != 'expected';
     final act = onAction;
