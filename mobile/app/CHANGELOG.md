@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.97
+
+- Bankabruf: Doppelte Bankzugänge tragen den Weg im Namen („DKB (FinTS)“) und einen klaren Hinweis, ebenso
+  Zugänge, die noch nie liefen. Gehört zu Kassensturz 0.3.151.
+
 ## 0.3.96
 
 - Keine Änderung an der App. Seit 0.3.83 blieben die Releases ohne APK, weil hier die Abschnitte
