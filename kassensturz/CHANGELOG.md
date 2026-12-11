@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.153
+
+- Abgleich mit Finanzguru: Eine Kreditkarte, die Finanzguru nur „Master-Card“ oder „Visa“ nennt (ohne IBAN), wird
+  jetzt der Kreditkarte in Kassensturz zugeordnet, wenn es dort genau eine gibt.
+- Abgleich mit Finanzguru: Der Kontostand wird am Ende des verglichenen Zeitraums verglichen. Buchungen der letzten
+  zwei Tage, die Finanzguru schon hat und die Bank Kassensturz noch nicht geliefert hat, führen nicht mehr zu einer
+  Abweichung.
+
 ## 0.3.152
 
 - Prognose: Den Alltag (Einkäufe, Tanken, Freizeit ohne Verträge) kannst du jetzt selbst festlegen oder ganz
