@@ -11,6 +11,10 @@
 - Kategorie-Budget als Anteil am Einkommen der Periode (`budget_bp`, Basispunkte 0 bis 10000). Ist er gesetzt,
   gilt er statt des Festbetrags; Einkommen ist die Summe aller aktiven Einkommensregeln (mit erwartetem Betrag als
   Rückfall). Ohne Einkommensregel ist das Prozent-Budget 0. Personen-Budgets bleiben Festbeträge.
+- Mit Hauptgehalt rechnet die Prognose bis zum Ende des Gehaltsmonats (Tag vor dem nächsten Eingang) statt bis
+  zum nächsten Vertragstermin binnen 40 Tagen. Neue Einstellung `forecast_reserve_budgets` (Standard aus): offene
+  Restbudgets werden vom frei Verfügbaren und vom Tagesbudget abgezogen. Neue Felder `forecast_end`,
+  `forecast_basis`, `budgets_reserved_cents`.
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
     „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.

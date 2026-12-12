@@ -14,8 +14,9 @@ Ohne eigene Wahl rechnet Kassensturz automatisch: Gab es in den letzten zwei Mon
 Gehaltsmonat, sonst der Kalendermonat. So steht mitten im Monat nicht „Einnahmen 0 €“ und ein Fehlbetrag da, nur weil
 das Gehalt erst am Monatsende kommt.
 
-Die Einstellung gilt für Auswertung, Budgets, Monatsabschluss und Monatsbericht. Prognose, Jahresrückblick und
-Durchschnittswerte rechnen weiter in Kalendermonaten.
+Die Einstellung gilt für Auswertung, Budgets, Monatsabschluss und Monatsbericht. Mit einem aktiven
+Hauptgehalt endet auch die Prognose am Ende dieses Zeitraums. Jahresrückblick und Durchschnittswerte
+rechnen weiter in Kalendermonaten.
 
 Ein aktives Hauptgehalt mit erwartetem Tag bestimmt den Beginn, wenn nicht der Kalendermonat
 gewählt ist: die erste passende Buchung von fünf Tagen vor dem Tag bis fünf Tage danach,
