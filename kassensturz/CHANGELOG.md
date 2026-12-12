@@ -15,6 +15,10 @@
   zum nächsten Vertragstermin binnen 40 Tagen. Neue Einstellung `forecast_reserve_budgets` (Standard aus): offene
   Restbudgets werden vom frei Verfügbaren und vom Tagesbudget abgezogen. Neue Felder `forecast_end`,
   `forecast_basis`, `budgets_reserved_cents`.
+- Sensoren: „frei verfügbar“ nennt Prognoseende, Grundlage und reservierte Budgets. Neuer Sensor „Einkommen
+  Periode“ mit der Summe der aktiven Einkommensregeln (ohne Regel gibt es ihn nicht). Budget-Sensoren nennen Art,
+  Anteil am Einkommen und einen Hinweis, wenn ein Prozent-Budget ohne Einkommensregel 0 ist. `/api/overview`
+  liefert dazu `income_period`.
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
     „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.

@@ -158,6 +158,6 @@ def test_frei_verfuegbar_follows_the_salary_period(db, monkeypatch):
         "name": "Gehalt", "payer": "Erfundene Verwaltung", "is_primary": True, "expected_day": 28})
     posted, summary = _push(db, monkeypatch, on)
     free = _at(posted, "frei_verfuegbar")["attributes"]
-    forecast = summary["forecast"]
     assert (free["basis"], free["prognose_bis"]) == ("hauptgehalt", "2026-12-27")
+    assert summary["forecast"]["forecast_end"] == "2026-12-27"
     assert free["budgets_reserviert"] == 0.0
