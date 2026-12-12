@@ -170,10 +170,12 @@ def push_sensors(summary: dict) -> int:
                      {"alltag": _euro(g["alltag"]), "ruecklagen": _euro(g["ruecklagen"]), "depots": _euro(g["depots"]),
                       "immobilien": _euro(g["immobilien"]),
                       "sachwerte": _euro(g["sachwerte"]), "kredite": _euro(g["kredite"])}, stats=True)
-        n += _sensor("ersparnisse", g["ruecklagen"] + g["depots"], "Kassensturz Ersparnisse", "mdi:piggy-bank-outline",
-                     {"ruecklagen": _euro(g["ruecklagen"]), "depots": _euro(g["depots"])}, stats=True)
-        n += _sensor("schulden", -g["kredite"], "Kassensturz Schulden", "mdi:hand-coin-outline",
-                     {"kredite": worth["loan_count"]}, stats=True)
+        all_balances = summary.get("all_balances", worth)
+        balances = all_balances["groups"]
+        n += _sensor("ersparnisse", balances["ruecklagen"] + balances["depots"], "Kassensturz Ersparnisse", "mdi:piggy-bank-outline",
+                     {"ruecklagen": _euro(balances["ruecklagen"]), "depots": _euro(balances["depots"])}, stats=True)
+        n += _sensor("schulden", -balances["kredite"], "Kassensturz Schulden", "mdi:hand-coin-outline",
+                     {"kredite": all_balances["loan_count"]}, stats=True)
     n += _sensor("ruecklage_jahreskosten", fc.get("reserve_cents"), "Kassensturz Rücklage für Jahreskosten", "mdi:calendar-sync-outline",
                  {"pro_monat": _euro(fc.get("reserve_monthly_cents")), "abgezogen": bool(fc.get("reserve_deducted"))})
     for goal in summary.get("goals") or []:

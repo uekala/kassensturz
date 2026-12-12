@@ -19,7 +19,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any
 
-from . import categorize, contracts, ledger, letters, papers
+from . import account_details, categorize, contracts, ledger, letters, papers
 from .db import Database, now_iso
 from .util import euro, tx_hash
 
@@ -512,7 +512,7 @@ def create_account(db: Database, payload: dict, *, today: date | None = None, ow
     """
     if "kind" not in payload:
         return create_cash_account(db, payload, today=today, owner_person_id=owner_person_id)
-    if set(payload) - {"name", "kind"}:
+    if set(payload) - ({"name", "kind"} | account_details.FIELDS):
         raise _invalid("Die Anfrage enthält unbekannte Felder.")
     kind = payload.get("kind")
     if kind not in APP_ACCOUNT_KINDS:
@@ -521,6 +521,7 @@ def create_account(db: Database, payload: dict, *, today: date | None = None, ow
     if not isinstance(name, str) or not name.strip():
         raise _invalid("Bitte gib dem Konto einen Namen.")
     name = " ".join(name.split())[:60]
+    details, image = _account_details(db, payload)
     with db.tx(immediate=True):
         if db.one("SELECT id FROM accounts WHERE lower(name) = lower(?) AND archived = 0", (name,)):
             raise MobileWriteError(409, "duplicate", "Ein Konto mit diesem Namen gibt es schon.")
@@ -535,8 +536,17 @@ def create_account(db: Database, payload: dict, *, today: date | None = None, ow
             "settlement_pattern": known[0] if known else None,
             # Rücklagen, Anlagen und Kredite sind nicht für den Alltag da.
             "in_forecast": 0 if kind in ledger.SAVINGS_KINDS else 1,
-            "sort": int(db.scalar("SELECT COALESCE(MAX(sort), 0) FROM accounts") or 0) + 1})
+            "sort": int(db.scalar("SELECT COALESCE(MAX(sort), 0) FROM accounts") or 0) + 1} | details)
+        if image is not None:
+            account_details.save_image(db, account_id, image)
     return next(a for a in list_accounts(db)["items"] if a["id"] == account_id)
+
+
+def _account_details(db: Database, payload: dict) -> tuple[dict, tuple[str, bytes] | None]:
+    try:
+        return account_details.clean(db, payload), account_details.decode_image(payload.get("account_image"))
+    except account_details.AccountDetailsError as error:
+        raise _invalid(str(error)) from None
 
 
 def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict | None, str]:
@@ -550,7 +560,7 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
                "loan_amount_cents", "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id",
                "asset_details", "overdraft_cents", "overdraft_rate_milli", "forecast_warn",
                "everyday_override_cents", "in_forecast"}
-    if not payload or set(payload) - allowed:
+    if not payload or set(payload) - (allowed | account_details.FIELDS):
         raise _invalid("Die Anfrage enthält unbekannte Felder.")
     account = db.one("SELECT * FROM accounts WHERE id = ? AND archived = 0", (account_id,))
     if account is None:
@@ -632,8 +642,16 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
             raise _invalid("Ein Taschengeld-Konto verwaltest du in der Weboberfläche.")
         data["archived"] = 1
         notes.append(f"„{data.get('name', account['name'])}“ ausgeblendet")
-    if data:
-        db.update("accounts", "id", account_id, data)
+    details, image = _account_details(db, payload)
+    if details or "account_image" in payload:
+        notes.append(f"Kontodarstellung von „{account['name']}“ geändert")
+    with db.tx():
+        if db.one("SELECT id FROM accounts WHERE id = ? AND archived = 0", (account_id,)) is None:
+            raise unknown_account()
+        if data or details:
+            db.update("accounts", "id", account_id, data | details)
+        if "account_image" in payload:
+            account_details.save_image(db, account_id, image)
     item = next((a for a in list_accounts(db)["items"] if a["id"] == account_id), None)
     return item, "; ".join(notes) or f"„{account['name']}“ unverändert"
 
@@ -696,6 +714,7 @@ def list_accounts(db: Database) -> dict:
                 "ownership": ownership(account, getattr(db, "person_id", None)),
                 # Girokonto: Dispo-Rahmen, Zinssatz, genutzt, noch verfügbar, Zinsen im Monat; sonst null
                 "overdraft": account.get("dispo"),
+                **account_details.presentation(account),
             }
         )
     return {"items": items}

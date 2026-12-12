@@ -4,6 +4,7 @@ import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, MATURING_KINDS, PCT, SAVINGS_K
 import { connectionSheet, syncSheet } from "./fints.js";
 import { finanzguruSheet, importSheet, pickImportFile } from "./import.js";
 import { renderSeq, rerender } from "./router.js";
+import { ACCOUNT_ICONS, accountAvatar, accountLayout, groupAccounts, openAccountCategorySheet, readAccountImage, setAccountLayout } from "./account-appearance.js";
 
 /* ------------------------------------------------------------------ Konten & Bankzugänge */
 export async function renderAccounts(view, _params, seq) {
@@ -48,12 +49,22 @@ export async function renderAccounts(view, _params, seq) {
         ${expired || soon ? html`<button class="btn small primary" data-eb-renew="${s.id}">Erneuern</button>` : html`<button class="btn small primary" data-eb-sync="${s.id}">${raw(ICON.sync)}Abrufen</button>`}
         <button class="btn small" data-eb-edit="${s.id}" aria-label="Verbindung ${s.aspsp_name} bearbeiten">Mehr</button></span></li>`;
   };
-  // Vermögen: alle aktiven Konten mit bekanntem Stand, aufgeteilt in Alltag, Rücklagen und Depots.
-  // Taschengeld ist eine Abmachung und liegt schon auf den Konten der Eltern; es zählt nicht zum Vermögen.
-  const live = accounts.filter((a) => !a.archived && a.balance_known && a.group !== "taschengeld");
+  // Für das Vermögen zählen ausgewählte aktive Konten mit bekanntem Stand, ohne Taschengeld.
+  const active = accounts.filter((a) => !a.archived);
+  const known = active.filter((a) => a.balance_known && a.group !== "taschengeld");
+  const live = known.filter((a) => a.in_net_worth !== 0);
   const sum = (list) => list.reduce((t, a) => t + a.balance_now, 0);
   const groups = Object.keys(GROUP_LABEL).map((g) => [GROUP_LABEL[g], sum(live.filter((a) => a.group === g))]);
-  const worth = { count: live.length, total: sum(live), parts: groups.filter(([, c], i) => i === 0 || c) };
+  const worth = { total: sum(live), parts: groups.filter(([, c]) => c) };
+  const included = new Set(live.map((a) => a.id));
+  const accountRow = (a) => html`<li><button class="row account-row" data-acc="${a.id}">
+    ${accountAvatar(a)}<span class="title">${a.name}${a.owner_person_id ? html` <span class="chip neutral">${personName(a.owner_person_id)}</span>` : ""}</span>
+    <span class="sub">${VALUE_KINDS.has(a.kind) ? source(a) : `${KIND_LABEL[a.kind] || a.kind}, ${source(a)}`}
+      ${a.in_net_worth === 0 && a.kind !== "taschengeld" && !a.archived ? html` <span class="chip neutral">Außerhalb des Vermögens</span>` : ""}
+      ${!a.in_forecast && !a.archived && !VALUE_KINDS.has(a.kind) && a.kind !== "taschengeld" ? html` <span class="chip neutral">nicht in Prognose</span>` : ""}
+      ${a.drift_cents ? html` <span class="chip warn">passt nicht</span>` : ""}${a.dispo?.used_cents ? html` <span class="chip ${a.dispo.over_cents ? "crit" : "warn"}">${a.dispo.over_cents ? "über Dispo" : "im Dispo"}</span>` : ""}</span>
+    <span class="amount">${a.balance_known ? money(a.balance_now) : html`<span class="chip warn">${VALUE_KINDS.has(a.kind) ? "Wert fehlt" : "Stand fehlt"}</span>`}
+      <small>${VALUE_KINDS.has(a.kind) ? (a.balance_known ? `Stand ${dShort(a.balance_date)}` : "") : `${a.tx_count} Buchungen`}</small></span></button></li>`;
   const points = (networth.history || []).map((h) => h.cents);
   const spark = points.length > 2 ? (() => {
     const lo = Math.min(...points), hi = Math.max(...points), span = hi - lo || 1;
@@ -69,13 +80,19 @@ export async function renderAccounts(view, _params, seq) {
       <button class="btn small" id="a-bank">${raw(ICON.bank)}Bank verbinden</button><button class="btn small" id="a-transfers">Umbuchungen</button></div></div>
     <div class="cols"><div>
       <section class="section" style="border-top:0">
-        ${worth.count ? html`<div class="worth"><span class="label">Vermögen</span><div class="big-amount">${money(worth.total)}</div>
-          <p class="small muted">${worth.parts.map(([l, c]) => `${l} ${money(c)}`).join(" · ")}</p>${spark}</div>` : ""}
-        ${accounts.length ? html`<ul class="list">${accounts.map((a) => html`<li><button class="row" data-acc="${a.id}" style="${a.archived ? "opacity:.55" : ""}">
-          <span class="title">${a.name}${a.archived ? " (archiviert)" : ""}${!a.in_forecast && !a.archived && !VALUE_KINDS.has(a.kind) && a.kind !== "taschengeld" ? html` <span class="chip neutral">nicht in Prognose</span>` : ""}${a.drift_cents ? html` <span class="chip warn">passt nicht</span>` : ""}${a.dispo && a.dispo.used_cents ? html` <span class="chip ${a.dispo.over_cents ? "crit" : "warn"}">${a.dispo.over_cents ? "über Dispo" : "im Dispo"}</span>` : ""}${a.owner_person_id ? html` <span class="chip neutral">${personName(a.owner_person_id)}</span>` : ""}</span>
-          <span class="sub">${VALUE_KINDS.has(a.kind) ? source(a) : `${KIND_LABEL[a.kind] || a.kind}, ${source(a)}`}</span>
-          <span class="amount">${a.balance_known ? money(a.balance_now) : html`<span class="chip warn">${VALUE_KINDS.has(a.kind) ? "Wert fehlt" : "Stand fehlt"}</span>`}<small>${VALUE_KINDS.has(a.kind) ? (a.balance_known ? `Stand ${dShort(a.balance_date)}` : "") : `${a.tx_count} Buchungen`}</small></span></button></li>`)}</ul>`
+        ${active.length ? html`<div class="worth"><span class="label">Nettovermögen</span><div class="big-amount">${known.length ? money(worth.total) : "–"}</div>
+          ${worth.parts.length ? html`<p class="small muted">${worth.parts.map(([l, c]) => `${l} ${money(c)}`).join(" · ")}</p>` : ""}${spark}
+          <details class="account-breakdown"><summary>Zusammensetzung</summary><ul class="list">${active.map((a) => html`<li class="row static"><span class="title">${a.name}</span>
+            <span class="sub">${included.has(a.id) ? (a.balance_now < 0 ? "Abgezogen" : "Berücksichtigt") : a.kind === "taschengeld" ? "Taschengeld" : a.in_net_worth === 0 ? "Ausgeschlossen" : "Stand fehlt"}</span>
+            <span class="amount">${a.balance_known ? money(a.balance_now) : "–"}</span></li>`)}</ul></details></div>` : ""}
+        <div class="section-head account-view-tools"><h2>Kontengruppen</h2><div class="actions">
+          <button type="button" class="btn small" data-account-layout="list" aria-pressed="${accountLayout === "list"}">Liste</button>
+          <button type="button" class="btn small" data-account-layout="cards" aria-pressed="${accountLayout === "cards"}">Kacheln</button>
+          <button type="button" class="btn small" id="a-category">Kontokategorie anlegen</button></div></div>
+        ${active.length ? groupAccounts(active).map((group) => html`<section class="account-group"><h3>${group.title}</h3>
+          <ul class="list account-${accountLayout}">${group.accounts.map(accountRow)}</ul></section>`)
           : html`<p class="muted">Noch keine Konten. Verbinde eine Bank oder importiere eine Datei.</p>`}
+        ${accounts.some((a) => a.archived) ? html`<details class="account-breakdown"><summary>Archivierte Konten</summary><ul class="list">${accounts.filter((a) => a.archived).map(accountRow)}</ul></details>` : ""}
         <div class="actions"><button class="btn small" id="a-new">Konto ohne Import anlegen</button></div>
       </section>
       ${loanList && loanList.items.length ? raw(loansHtml(loanList)) : ""}
@@ -120,6 +137,13 @@ export async function renderAccounts(view, _params, seq) {
   $("#a-bank").onclick = () => bankChooser(eb);
   $("#a-transfers").onclick = () => transfersSheet();
   $("#a-new").onclick = () => accountSheet(null);
+  $("#a-category").onclick = () => openAccountCategorySheet(() => toast("Kontokategorie angelegt"));
+  on(view, "[data-account-layout]", "click", (_event, button) => {
+    if (button.dataset.accountLayout === accountLayout) return;
+    setAccountLayout(button.dataset.accountLayout);
+    for (const control of $$("[data-account-layout]", view)) control.setAttribute("aria-pressed", String(control === button));
+    for (const list of $$(".account-group > ul", view)) list.className = `list account-${accountLayout}`;
+  });
   if ($("#fints-add")) $("#fints-add").onclick = () => connectionSheet(null);
   if ($("#eb-setup")) $("#eb-setup").onclick = () => ebSetupSheet();
   if ($("#eb-connect")) $("#eb-connect").onclick = () => ebConnectSheet(null);
@@ -411,6 +435,7 @@ export async function transfersSheet() {
 export function accountSheet(a) {
   const isNew = !a;
   a = a || { name: "", kind: "giro", iban: "", settlement_pattern: "", in_forecast: 1, archived: 0 };
+  const credit = store.accounts.find((account) => !account.archived && account.loan_asset_id === a.id && a.id);
   const sh = openSheet(html`${sheetHead(isNew ? "Konto anlegen" : a.name)}
     ${!isNew ? html`<div class="big-amount">${a.balance_known ? money(a.balance_now) : "Kontostand fehlt"}</div>
       <div class="actions" style="margin-top:0">${a.kind === "depot" || a.kind === "vl" ? html`<button class="btn small" id="ac-hold">Positionen${a.holdings_count ? ` (${a.holdings_count})` : ""}</button>` : ""}
@@ -425,6 +450,22 @@ export function accountSheet(a) {
     <div class="field-row">
       <label class="field"><span>Art</span><select id="ac-kind">${Object.entries(KIND_LABEL).map(([k, l]) => html`<option value="${k}" ${k === a.kind ? raw("selected") : ""}>${l}</option>`)}</select></label>
       <label class="field"><span>IBAN</span><input class="input" id="ac-iban" value="${a.iban || ""}" autocomplete="off"></label>
+    </div>
+    <div class="account-editor">
+      <div class="field-row">
+        <label class="field"><span>Kontokategorie</span><select id="ac-category"><option value="">Automatisch nach Kontoart</option>
+          ${a.account_category_id ? html`<option value="${a.account_category_id}" selected>${a.account_category_name}</option>` : ""}</select></label>
+        <button type="button" class="link-btn" id="ac-category-new">Kontokategorie anlegen</button>
+      </div>
+      <div class="account-image-controls">
+        <div id="ac-preview">${accountAvatar(a)}</div>
+        <label class="field"><span>Kontosymbol</span><select id="ac-icon"><option value="">Automatisch</option>
+          ${Object.entries(ACCOUNT_ICONS).map(([key, [label]]) => html`<option value="${key}" ${key === a.account_icon ? raw("selected") : ""}>${label}</option>`)}</select></label>
+      </div>
+      <label class="field"><span>Kontobild (PNG, JPG oder WebP, bis 256 KB)</span><input type="file" id="ac-image" accept="image/png,image/jpeg,image/webp"></label>
+      <button type="button" class="link-btn" id="ac-image-remove" ${a.account_image_revision ? "" : raw("hidden")}>Bild entfernen</button>
+      <label class="check" id="ac-worth-row" ${a.kind === "taschengeld" ? raw("hidden") : ""}><input type="checkbox" id="ac-worth" ${a.in_net_worth !== 0 ? raw("checked") : ""}><span>Im Nettovermögen berücksichtigen</span></label>
+      ${credit ? html`<p class="small muted">Verknüpfter Kredit ${credit.name}${credit.balance_known ? html` · ${money(credit.balance_now)}` : ""}</p>` : ""}
     </div>
     <label class="field"><span>Abbuchungen auf anderen Konten, die dieses Konto ausgleichen</span>
       <input class="input" id="ac-settle" value="${a.settlement_pattern || ""}" placeholder="z. B. paypal oder american express"></label>
@@ -479,9 +520,55 @@ export function accountSheet(a) {
     ${!isNew ? html`<label class="check"><input type="checkbox" id="ac-arch" ${a.archived ? raw("checked") : ""}><span>Archivieren – Buchungen bleiben erhalten, fließen aber nicht mehr ein</span></label>` : ""}
     <div class="actions"><button class="btn primary" id="ac-save">${isNew ? "Anlegen" : "Speichern"}</button>
       ${!isNew ? html`<button class="btn danger" id="ac-del">Konto löschen</button>` : ""}</div>`.s);
-  $("#ac-save", sh.el).onclick = async () => {
+  const categorySelect = $("#ac-category", sh.el);
+  const addCategory = (category) => {
+    if (![...categorySelect.options].some((option) => option.value === String(category.id))) {
+      categorySelect.add(new Option(category.name, category.id));
+    }
+  };
+  api("account-categories").then(({ items }) => items.forEach(addCategory)).catch((error) => toast(error.message, { error: true }));
+  $("#ac-category-new", sh.el).onclick = () => openAccountCategorySheet((category) => {
+    addCategory(category);
+    categorySelect.value = category.id;
+  });
+  const imageField = $("#ac-image", sh.el);
+  const removeImage = $("#ac-image-remove", sh.el);
+  const save = $("#ac-save", sh.el);
+  let newImage;
+  let imageRead = 0;
+  const refreshAvatar = () => {
+    const preview = { ...a, kind: $("#ac-kind", sh.el).value, account_icon: $("#ac-icon", sh.el).value };
+    $("#ac-preview", sh.el).innerHTML = accountAvatar(preview, newImage === null ? "" : newImage).s;
+    removeImage.hidden = !(newImage || (newImage === undefined && a.account_image_revision));
+  };
+  $("#ac-icon", sh.el).onchange = refreshAvatar;
+  imageField.onchange = async () => {
+    if (!imageField.files.length) return;
+    const read = ++imageRead;
+    save.disabled = true;
+    try {
+      const selected = await readAccountImage(imageField.files[0]);
+      if (read !== imageRead) return;
+      newImage = selected;
+      refreshAvatar();
+    } catch (error) {
+      if (read === imageRead) { imageField.value = ""; toast(error.message, { error: true }); }
+    } finally { if (read === imageRead) save.disabled = false; }
+  };
+  removeImage.onclick = () => {
+    ++imageRead;
+    imageField.value = "";
+    newImage = null;
+    refreshAvatar();
+    save.disabled = false;
+  };
+  save.onclick = async () => {
     const body = { name: $("#ac-name", sh.el).value.trim(), kind: $("#ac-kind", sh.el).value, iban: $("#ac-iban", sh.el).value.trim(),
       settlement_pattern: $("#ac-settle", sh.el).value.trim(), in_forecast: $("#ac-fc", sh.el).checked ? 1 : 0 };
+    body.account_category_id = Number(categorySelect.value) || null;
+    body.account_icon = $("#ac-icon", sh.el).value || null;
+    if (body.kind !== "taschengeld") body.in_net_worth = $("#ac-worth", sh.el).checked;
+    if (newImage !== undefined) body.account_image = newImage === null ? null : newImage.split(",", 2)[1];
     body.matures_on = MATURING_KINDS.has(body.kind) ? $("#ac-due", sh.el).value : "";
     if ($("#ac-owner", sh.el)) body.owner_person_id = Number($("#ac-owner", sh.el).value) || null;
     if (body.kind === "taschengeld") {
@@ -522,9 +609,13 @@ export function accountSheet(a) {
       body.loan_asset_id = Number($("#ac-asset", sh.el).value) || null;
     }
     try {
+      save.disabled = true;
+      imageField.disabled = true;
+      removeImage.disabled = true;
       if (isNew) await api("accounts", { method: "POST", body }); else await api(`accounts/${a.id}`, { method: "PATCH", body });
       sh.close(); toast("Konto gespeichert"); rerender();
     } catch (e) { toast(e.message, { error: true }); }
+    finally { save.disabled = false; imageField.disabled = false; removeImage.disabled = false; }
   };
   if ($("#ac-fc-view", sh.el)) $("#ac-fc-view", sh.el).onclick = () => { sh.close(); accountForecastSheet(a.id); };
   $("#ac-kind", sh.el).onchange = (e) => {
@@ -538,6 +629,8 @@ export function accountSheet(a) {
     $("#ac-loan-terms", sh.el).hidden = kind !== "kredit";
     $("#ac-dispo", sh.el).hidden = kind !== "giro";
     $("#ac-fc-row", sh.el).style.display = kind === "taschengeld" ? "none" : "";
+    $("#ac-worth-row", sh.el).hidden = kind === "taschengeld";
+    refreshAvatar();
     $("#ac-due-label", sh.el).textContent = kind === "kredit" ? "Läuft bis" : "Fällig am";
   };
   if ($("#ac-bal", sh.el)) $("#ac-bal", sh.el).onclick = () => { sh.close(); balanceSheet(a); };

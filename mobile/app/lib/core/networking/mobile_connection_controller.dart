@@ -468,6 +468,9 @@ class MobileConnectionController extends ChangeNotifier {
   bool get canManageAccounts =>
       _capabilities.contains(accountsManageCapability) && !isReadOnly;
 
+  bool get canCustomizeAccounts =>
+      canManageAccounts && _capabilities.contains('accounts.presentation');
+
   /// Ob dieses Handy Kontoauszüge an den Server schicken darf.
   bool get canImportStatements =>
       _capabilities.contains(importCapability) && !isReadOnly;
@@ -590,8 +593,13 @@ class MobileConnectionController extends ChangeNotifier {
     int? valueCents,
     int? depreciationMilli,
     String? assetDetails,
+    Map<String, dynamic> presentation = const {},
   }) => _write(() async {
-    final created = await _apiClient.createAccount(name, kind);
+    final created = await _apiClient.createAccount(
+      name,
+      kind,
+      presentation: presentation,
+    );
     final account = created['account'];
     final id = account is Map ? account['id'] : null;
     if (id is! int) {
@@ -1138,8 +1146,12 @@ class MobileConnectionController extends ChangeNotifier {
       _write(() => _apiClient.forgetLearned(id), capability: manageCapability);
 
   /// Legt ein Konto ohne Bankabruf an. Null bei Erfolg, sonst die Meldung.
-  Future<String?> createAccount(String name, String kind) => _write(
-    () => _apiClient.createAccount(name, kind),
+  Future<String?> createAccount(
+    String name,
+    String kind, {
+    Map<String, dynamic> presentation = const {},
+  }) => _write(
+    () => _apiClient.createAccount(name, kind, presentation: presentation),
     capability: accountsManageCapability,
   );
 
@@ -1148,6 +1160,40 @@ class MobileConnectionController extends ChangeNotifier {
     () => _apiClient.updateAccount(id, changes),
     capability: accountsManageCapability,
   );
+
+  Future<({List<Map<String, dynamic>> items, String? error})>
+  loadAccountCategories() async {
+    try {
+      final response = await _apiClient.accountCategories();
+      final items = response['items'] as List? ?? const [];
+      return (
+        items: items.whereType<Map<String, dynamic>>().toList(),
+        error: null,
+      );
+    } on Object catch (error) {
+      return (
+        items: const <Map<String, dynamic>>[],
+        error: await _describeFailure(error),
+      );
+    }
+  }
+
+  Future<({int? id, String? error})> createAccountCategory(String name) async {
+    try {
+      final category = await _apiClient.createAccountCategory(name);
+      return (id: category['id'] as int, error: null);
+    } on Object catch (error) {
+      return (id: null, error: await _describeFailure(error));
+    }
+  }
+
+  Future<Uint8List?> loadAccountImage(int id) async {
+    try {
+      return await _apiClient.accountImage(id);
+    } on Object {
+      return null;
+    }
+  }
 
   Future<String?> createTransaction(Map<String, dynamic> fields) async =>
       (await createTransactionWithId(fields)).error;

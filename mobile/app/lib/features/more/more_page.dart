@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/design/app_appearance.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../../core/networking/mobile_connection_controller.dart';
@@ -425,6 +426,55 @@ class _MorePageState extends State<MorePage> {
             ],
             const SizedBox(height: 22),
             _sectionTitle(context, 'APP'),
+            const SizedBox(height: 10),
+            ValueListenableBuilder<Appearance>(
+              valueListenable: AppAppearance.preferences,
+              builder: (context, appearance, _) => OutlinedPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Aussehen', style: textTheme.titleMedium),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<ThemeMode>(
+                      initialValue: appearance.mode,
+                      decoration: const InputDecoration(
+                        labelText: 'Darstellung',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: ThemeMode.system,
+                          child: Text('System'),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.light,
+                          child: Text('Hell'),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.dark,
+                          child: Text('Dunkel'),
+                        ),
+                      ],
+                      onChanged: (mode) => AppAppearance.set(mode: mode),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<AppAccent>(
+                      initialValue: appearance.accent,
+                      decoration: const InputDecoration(
+                        labelText: 'Akzentfarbe',
+                      ),
+                      items: [
+                        for (final accent in AppAccent.values)
+                          DropdownMenuItem(
+                            value: accent,
+                            child: Text(accent.label),
+                          ),
+                      ],
+                      onChanged: (accent) => AppAppearance.set(accent: accent),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 10),
             ValueListenableBuilder<bool>(
               valueListenable: PrivacyMode.hidden,

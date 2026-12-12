@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:quick_actions/quick_actions.dart';
 
+import '../core/design/app_appearance.dart';
 import '../core/design/app_theme.dart';
 import '../core/networking/mobile_connection_controller.dart';
 import '../core/privacy.dart';
@@ -47,16 +48,24 @@ class KassensturzApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lock = appLock ?? AppLock();
-    return MaterialApp(
-      title: 'Kassensturz',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      // Über dem Navigator, damit die Sperre auch offene Seiten und Blätter abdeckt.
-      builder: (context, child) => PrivacyScope(
-        child: AppLockGate(lock: lock, child: child ?? const SizedBox.shrink()),
+    return ValueListenableBuilder<Appearance>(
+      valueListenable: AppAppearance.preferences,
+      builder: (context, appearance, home) => MaterialApp(
+        title: 'Kassensturz',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(appearance.accent),
+        darkTheme: AppTheme.dark(appearance.accent),
+        themeMode: appearance.mode,
+        // Über dem Navigator, damit die Sperre auch offene Seiten und Blätter abdeckt.
+        builder: (context, child) => PrivacyScope(
+          child: AppLockGate(
+            lock: lock,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        ),
+        home: home,
       ),
-      home: KassensturzShell(
+      child: KassensturzShell(
         mobileConnectionController: mobileConnectionController,
         updateChecker: updateChecker,
         appLock: lock,

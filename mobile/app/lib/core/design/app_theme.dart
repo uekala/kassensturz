@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_appearance.dart';
+
 /// Die Farben einer Helligkeit. Widgets lesen sie mit
 /// `KlarColors.of(context)`, damit dasselbe Layout hell und dunkel funktioniert.
 @immutable
@@ -133,14 +135,43 @@ abstract final class AppTheme {
   static const textFallback = ['Inter Ext'];
   static const displayFallback = ['Space Grotesk Ext', 'Inter', 'Inter Ext'];
 
-  static ThemeData light() => _build(Brightness.light, KlarColors.light);
+  static ThemeData light([AppAccent accent = AppAccent.blue]) =>
+      _palette(Brightness.light, accent);
 
-  static ThemeData dark() => _build(Brightness.dark, KlarColors.dark);
+  static ThemeData dark([AppAccent accent = AppAccent.blue]) =>
+      _palette(Brightness.dark, accent);
+
+  static ThemeData _palette(Brightness brightness, AppAccent accent) {
+    final dark = brightness == Brightness.dark;
+    final base = dark ? KlarColors.dark : KlarColors.light;
+    final colors = switch ((accent, dark)) {
+      (AppAccent.blue, _) => base,
+      (AppAccent.teal, false) => base.copyWith(
+        brand: const Color(0xFF176454),
+        softBrand: const Color(0xFFE0F2EC),
+      ),
+      (AppAccent.teal, true) => base.copyWith(
+        brand: const Color(0xFF8BDEC6),
+        softBrand: const Color(0xFF28453F),
+        onBrand: const Color(0xFF16322C),
+      ),
+      (AppAccent.violet, false) => base.copyWith(
+        brand: const Color(0xFF6443A7),
+        softBrand: const Color(0xFFF0E9FB),
+      ),
+      (AppAccent.violet, true) => base.copyWith(
+        brand: const Color(0xFFDCC2FF),
+        softBrand: const Color(0xFF443457),
+        onBrand: const Color(0xFF2D203D),
+      ),
+    };
+    return _build(brightness, colors);
+  }
 
   static ThemeData _build(Brightness brightness, KlarColors c) {
     final colorScheme =
         ColorScheme.fromSeed(
-          seedColor: KlarColors.light.brand,
+          seedColor: c.brand,
           brightness: brightness,
           surface: c.surface,
         ).copyWith(

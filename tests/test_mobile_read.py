@@ -73,6 +73,8 @@ def test_overview_dto_allowlists_fields_and_uses_integer_cents():
         "id": 7, "name": "Girokonto", "type": "giro",
         "balance_cents": 123456, "balance_known": True,
         "balance_date": "2026-11-01", "transaction_count": 42,
+        "account_category_id": None, "account_category_name": None, "account_icon": None,
+        "account_image_revision": None, "in_net_worth": True,
         "in_forecast": True, "group": "alltag", "matures_on": None, "depreciation_milli": None, "asset_details": None, "loan_asset_id": None,
         "previous_value_cents": None, "previous_value_date": None, "overdraft": None, "value_editable": False, "ownership": "shared",
     }]
