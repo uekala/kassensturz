@@ -110,7 +110,7 @@ def alerts(db: Database, state: dict, today: date | None = None) -> list[dict]:
                     "text": f"Ohne den privaten Schlüssel von Enable Banking ruft Kassensturz {_names(no_key)} nicht ab. "
                             "Lade die .pem-Datei unter Konten → Open Banking wieder hoch; die Freigaben der Banken bleiben."})
     for s in sources:
-        if s["state"] in ("no_key", "no_accounts", "expired"):
+        if s["state"] in ("no_key", "no_accounts", "expired", "duplicate"):
             continue  # „expired“ meldet die Übersicht schon mit dem Knopf zum Erneuern
         linked = by_source.get(s["id"], [])
         # Wie lange ohne Abruf: am Stand der Konten gemessen, sonst am letzten gelungenen Abruf.

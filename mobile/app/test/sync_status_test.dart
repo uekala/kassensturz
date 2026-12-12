@@ -127,6 +127,55 @@ void main() {
     expect(failed.errors, ['Erfundene Bank: Nicht erreichbar.']);
   });
 
+  test('a leftover FinTS twin is named with its way and a clear hint', () {
+    final status = ServerSyncStatus.fromJson({
+      'sources': [
+        {
+          'name': 'Erfundene Bank',
+          'label': 'Erfundene Bank (Open Banking)',
+          'last_sync': '2026-11-15T06:30:05',
+          'state': 'ok',
+          'days_left': 80,
+          'accounts': 2,
+        },
+        {
+          'name': 'Erfundene Bank',
+          'label': 'Erfundene Bank (FinTS)',
+          'last_sync': null,
+          'state': 'duplicate',
+          'accounts': 0,
+        },
+        {
+          'name': 'Andere Bank',
+          'label': 'Andere Bank',
+          'last_sync': null,
+          'state': 'needs_pin',
+          'accounts': 0,
+        },
+      ],
+      'last_sync': '2026-11-15T06:30:05',
+      'run': {'state': 'idle'},
+    });
+    expect(status.banks.map((b) => b.name), [
+      'Erfundene Bank (Open Banking)',
+      'Erfundene Bank (FinTS)',
+      'Andere Bank',
+    ]);
+    expect(status.problems, hasLength(2));
+    expect(
+      status.problems.first,
+      startsWith('Erfundene Bank (FinTS): läuft schon über Open Banking'),
+    );
+    expect(
+      status.problems.last,
+      startsWith('Andere Bank: noch nie abgerufen und ohne Konten'),
+    );
+    expect(
+      status.banks[1].problem,
+      startsWith('läuft schon über Open Banking'),
+    );
+  });
+
   test('moments are named relative to today', () {
     expect(
       formatMoment(DateTime(2026, 11, 15, 6, 30), _now),

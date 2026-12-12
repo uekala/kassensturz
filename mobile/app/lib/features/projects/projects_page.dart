@@ -251,7 +251,37 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
   Widget build(BuildContext context) {
     final data = _data;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
+      appBar: AppBar(
+        title: Text(widget.name),
+        actions: [
+          if (data != null &&
+              (widget.controller.canManage ||
+                  widget.controller.canManageProjects))
+            PopupMenuButton<String>(
+              onSelected: _menu,
+              itemBuilder: (_) => [
+                if (widget.controller.canManage) ...[
+                  const PopupMenuItem(value: 'edit', child: Text('Ändern')),
+                  PopupMenuItem(
+                    value: 'archive',
+                    child: Text(
+                      data['archived'] == true
+                          ? 'Wieder öffnen'
+                          : 'Abschließen',
+                    ),
+                  ),
+                ],
+                if (widget.controller.canManageProjects) ...[
+                  const PopupMenuItem(
+                    value: 'assign',
+                    child: Text('Alle Treffer einer Suche zuordnen'),
+                  ),
+                  const PopupMenuItem(value: 'delete', child: Text('Löschen')),
+                ],
+              ],
+            ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -268,6 +298,124 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
         ),
       ),
     );
+  }
+
+  void _say(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _menu(String action) async {
+    final data = _data ?? const <String, dynamic>{};
+    final path = '/api/v1/projects/${widget.projectId}';
+    if (action == 'edit') {
+      final budget = data['budget_cents'];
+      await showManageSheet(
+        context,
+        title: 'Projekt ändern',
+        fields: [
+          ManageField(
+            key: 'name',
+            label: 'Name',
+            required: true,
+            initial: data['name']?.toString() ?? widget.name,
+          ),
+          ManageField(
+            key: 'budget',
+            label: 'Rahmen (optional)',
+            amount: true,
+            initial: budget is int && budget > 0
+                ? (budget / 100).toStringAsFixed(2).replaceAll('.', ',')
+                : '',
+          ),
+        ],
+        onSave: (values) async => (await widget.controller.request(
+          'PATCH',
+          path,
+          body: {'name': values['name'], 'budget_cents': values['budget']},
+        )).error,
+      );
+    } else if (action == 'archive') {
+      final result = await widget.controller.request(
+        'PATCH',
+        path,
+        body: {'archived': data['archived'] != true},
+      );
+      if (!mounted) return;
+      _say(
+        result.error ??
+            (data['archived'] == true ? 'Wieder geöffnet' : 'Abgeschlossen'),
+      );
+    } else if (action == 'assign') {
+      final input = TextEditingController();
+      final query = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Alle Treffer zuordnen'),
+          content: TextField(
+            controller: input,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Suchbegriff',
+              helperText: 'Empfänger, Verwendungszweck oder Betrag',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(input.text.trim()),
+              child: const Text('Zuordnen'),
+            ),
+          ],
+        ),
+      );
+      if (query == null || query.isEmpty || !mounted) return;
+      final result = await widget.controller.request(
+        'POST',
+        '$path/assign',
+        body: {'q': query},
+        reload: true,
+      );
+      if (!mounted) return;
+      final n = result.data?['assigned'];
+      _say(result.error ?? '$n Buchungen zugeordnet');
+    } else if (action == 'delete') {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Projekt löschen?'),
+          content: const Text(
+            'Die Buchungen bleiben erhalten, nur ohne Projekt.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Löschen'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+      final result = await widget.controller.request(
+        'DELETE',
+        path,
+        reload: true,
+      );
+      if (!mounted) return;
+      if (result.error == null) {
+        Navigator.of(context).pop();
+        _say('Projekt gelöscht');
+        return;
+      }
+      _say(result.error!);
+      return;
+    }
+    if (mounted) await _load();
   }
 
   List<Widget> _content(BuildContext context, Map<String, dynamic> data) {

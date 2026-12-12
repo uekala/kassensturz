@@ -38,6 +38,8 @@ Future<void> showAccountEditSheet(
   bool overdraft = false,
   int? overdraftCents,
   int? overdraftRateMilli,
+  bool forecastWarn = true,
+  int? everydayOverrideCents,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -57,6 +59,8 @@ Future<void> showAccountEditSheet(
       overdraft: overdraft,
       overdraftCents: overdraftCents,
       overdraftRateMilli: overdraftRateMilli,
+      forecastWarn: forecastWarn,
+      everydayOverrideCents: everydayOverrideCents,
     ),
   ),
 );
@@ -75,6 +79,8 @@ class AccountEditSheet extends StatefulWidget {
     this.overdraft = false,
     this.overdraftCents,
     this.overdraftRateMilli,
+    this.forecastWarn = true,
+    this.everydayOverrideCents,
     super.key,
   });
 
@@ -102,6 +108,12 @@ class AccountEditSheet extends StatefulWidget {
   final int? overdraftCents;
   final int? overdraftRateMilli;
 
+  /// Ob Kassensturz warnt, wenn das Konto nach der Prognose ins Minus rutscht.
+  final bool forecastWarn;
+
+  /// Ausgaben je Monat von Hand statt aus den Buchungen; null heißt automatisch.
+  final int? everydayOverrideCents;
+
   @override
   State<AccountEditSheet> createState() => _AccountEditSheetState();
 }
@@ -119,6 +131,14 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   late final TextEditingController _details;
   late final TextEditingController _odLimit;
   late final TextEditingController _odRate;
+  late bool _warn = widget.forecastWarn;
+  late final _every = TextEditingController(
+    text: switch (widget.everydayOverrideCents) {
+      null => '',
+      0 => '0',
+      final int cents => (cents / 100).toStringAsFixed(2).replaceAll('.', ','),
+    },
+  );
   int? _assetId;
   DateTime? _end;
   String _kind = 'giro';
@@ -162,6 +182,7 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     _details.dispose();
     _odLimit.dispose();
     _odRate.dispose();
+    _every.dispose();
     super.dispose();
   }
 
@@ -351,6 +372,24 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
       if (rate != widget.overdraftRateMilli) {
         changes['overdraft_rate_milli'] = rate;
       }
+      if (_warn != widget.forecastWarn) {
+        changes['forecast_warn'] = _warn;
+      }
+      final everyText = _every.text.trim();
+      final every = everyText.isEmpty
+          ? null
+          : everyText == '0'
+          ? 0
+          : parseAmountToCents(everyText);
+      if (everyText.isNotEmpty && every == null) {
+        setState(
+          () => _error = 'Bitte gib die Ausgaben im Monat als Betrag ein.',
+        );
+        return;
+      }
+      if (every != widget.everydayOverrideCents) {
+        changes['everyday_override_cents'] = every;
+      }
     }
     if (changes.isEmpty) {
       Navigator.of(context).pop();
@@ -425,6 +464,39 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     if (picked != null && mounted) setState(() => _end = picked);
   }
 
+  /// Wie „Konto löschen“ im Web: mit allen Buchungen, nach ausdrücklicher Rückfrage.
+  Future<void> _delete() async {
+    final id = widget.accountId;
+    if (id == null) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Konto löschen?'),
+        content: Text(
+          '„${widget.name}“ wird mit allen Buchungen gelöscht. Das lässt '
+          'sich nicht rückgängig machen. Nur ausblenden behält die Buchungen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Endgültig löschen'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _finish(
+      widget.controller
+          .request('DELETE', '/api/v1/accounts/$id', reload: true)
+          .then((r) => r.error),
+      'Konto gelöscht.',
+    );
+  }
+
   Future<void> _hide() async {
     final id = widget.accountId;
     if (id == null) return;
@@ -434,8 +506,8 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
         title: const Text('Konto ausblenden?'),
         content: Text(
           '„${widget.name}“ verschwindet aus der App und zählt nicht mehr '
-          'mit. Die Buchungen bleiben erhalten; einblenden lässt es sich in '
-          'der Weboberfläche von Kassensturz.',
+          'mit. Die Buchungen bleiben erhalten; einblenden lässt es sich unter '
+          '„Verwaltung → Konten & Import“.',
         ),
         actions: [
           TextButton(
@@ -564,8 +636,33 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
               Text(
                 'Steht im Kontoauszug oder im Online-Banking. Kassensturz '
                 'zeigt dann, was noch verfügbar ist und was ein Minus kostet, '
-                'und warnt, bevor das Konto ins Minus rutscht.',
+                'und warnt, wenn das Konto bis zum nächsten Gehalt ins Minus '
+                'rutscht.',
                 style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _every,
+                enabled: !_saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Ausgaben im Monat (leer: automatisch)',
+                  helperText:
+                      'Für Konten, die du von Hand auffüllst; 0: keine.',
+                  suffixText: '€',
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _warn,
+                onChanged: _saving ? null : (on) => setState(() => _warn = on),
+                title: const Text('Warnen, wenn es ins Minus rutscht'),
+                subtitle: const Text(
+                  'Aus für Konten, die du von Hand auffüllst. Ein Minus '
+                  'heute meldet Kassensturz trotzdem.',
+                ),
               ),
             ],
             if (!_isNew && widget.loan && _assetOptions.isNotEmpty) ...[
@@ -688,6 +785,16 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                 child: TextButton(
                   onPressed: _saving ? null : _hide,
                   child: const Text('Konto ausblenden'),
+                ),
+              ),
+            if (!_isNew && widget.controller.canDeleteAccounts)
+              Center(
+                child: TextButton(
+                  onPressed: _saving ? null : _delete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: KlarColors.of(context).warn,
+                  ),
+                  child: const Text('Konto löschen'),
                 ),
               ),
           ],

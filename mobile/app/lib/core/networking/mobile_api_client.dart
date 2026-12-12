@@ -775,6 +775,31 @@ class MobileApiClient {
     return Map<String, dynamic>.from(decoded);
   }
 
+  /// Liest eine Datei für die Spaltenzuordnung; importiert wird noch nichts.
+  Future<Map<String, dynamic>> analyzeImport(
+    String filename,
+    Uint8List bytes,
+  ) async {
+    if (bytes.isEmpty) throw const FormatException('Die Datei ist leer.');
+    if (bytes.length > maximumStatementBytes) {
+      throw const FormatException('Die Datei ist größer als 25 MB.');
+    }
+    final answer = await _authenticatedBinary(
+      method: 'POST',
+      path: '/api/v1/import/analyze',
+      query: {'filename': filename},
+      body: bytes,
+      maximumResponseBytes: 512 * 1024,
+    );
+    final decoded = _decodeJson(answer);
+    if (decoded is! Map) {
+      throw const FormatException(
+        'Der Server hat keine gültige JSON-Antwort geliefert.',
+      );
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   /// Liest einen Kassenbon: Betrag, Datum, Geschäft und passende Buchungen.
   /// Der Server speichert das Foto dabei nicht.
   Future<Map<String, dynamic>> scanReceipt(Uint8List bytes) async {
@@ -856,6 +881,36 @@ class MobileApiClient {
       maximumResponseBytes: maximumReceiptBytes,
     );
   }
+
+  /// Ein Aufruf an die Schnittstelle der App, für Seiten ohne eigene Methode.
+  /// Nur Pfade unter /api/v1/ und nur die üblichen Verben.
+  Future<Map<String, dynamic>> call(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, dynamic>? body,
+  }) {
+    const verbs = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'};
+    if (!verbs.contains(method) ||
+        !path.startsWith('/api/v1/') ||
+        path.contains('..') ||
+        path.contains('?')) {
+      throw const FormatException('Ungültige Anfrage.');
+    }
+    return _authenticatedJson(
+      method: method,
+      path: path,
+      query: query,
+      body: body,
+    );
+  }
+
+  /// Alle Buchungen, die dieses Handy sieht, als CSV.
+  Future<Uint8List> exportCsv() => _authenticatedBinary(
+    method: 'GET',
+    path: '/api/v1/export.csv',
+    maximumResponseBytes: 4 * maximumReceiptBytes,
+  );
 
   Future<void> deleteReceipt(int receiptId) async {
     if (receiptId <= 0) throw const FormatException('Der Beleg ist ungültig.');
@@ -1126,6 +1181,37 @@ class MobileApiClient {
       path: '/api/v1/accounts/$accountId/loan',
       query: extraCents > 0 ? {'extra_cents': '$extraCents'} : null,
     );
+  }
+
+  /// Prognose eines Girokontos mit allen Bestandteilen.
+  Future<Map<String, dynamic>> accountForecast(int accountId) {
+    if (accountId <= 0) throw const FormatException('Das Konto ist ungültig.');
+    return _authenticatedJson(
+      method: 'GET',
+      path: '/api/v1/accounts/$accountId/forecast',
+    );
+  }
+
+  /// Regelmäßige Umbuchungen: eigene Regeln und erkannte Reihen mit Stand.
+  Future<Map<String, dynamic>> transfers() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/transfers');
+
+  /// Legt eine Umbuchung an oder bestätigt eine erkannte (mit `detected_key`).
+  Future<Map<String, dynamic>> createTransfer(Map<String, dynamic> body) =>
+      _authenticatedJson(method: 'POST', path: '/api/v1/transfers', body: body);
+
+  /// Nimmt eine erkannte Umbuchung aus der Prognose.
+  Future<Map<String, dynamic>> excludeTransfer(String detectedKey) =>
+      _authenticatedJson(
+        method: 'POST',
+        path: '/api/v1/transfers/exclude',
+        body: {'detected_key': detectedKey},
+      );
+
+  /// Entfernt eine Regel; eine ausgeschlossene Reihe zählt dann wieder.
+  Future<Map<String, dynamic>> deleteTransfer(int id) {
+    if (id <= 0) throw const FormatException('Die Umbuchung ist ungültig.');
+    return _authenticatedJson(method: 'DELETE', path: '/api/v1/transfers/$id');
   }
 
   /// Positionen eines Depots mit Summe, Einstand und Gewinn.

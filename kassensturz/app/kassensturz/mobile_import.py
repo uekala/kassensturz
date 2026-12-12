@@ -18,6 +18,11 @@ UNKNOWN_FORMAT = ("Dieses Format kennt Kassensturz noch nicht. Importiere die Da
                   "ordne dort die Spalten zu; danach geht es auch vom Handy.")
 
 
+# Die App erkennt an „Finanzguru“, dass sie die Datei für die Zuordnung öffnen soll.
+FINANZGURU = ("Das ist ein Export aus Finanzguru. Er wird mit Zuordnung von Konten und Kategorien übernommen: "
+              "in der App unter Verwaltung → Konten & Import → Von Finanzguru umziehen, oder in der Weboberfläche.")
+
+
 class MobileImportError(Exception):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
@@ -64,8 +69,7 @@ def import_file(db: Database, person_id: int | None, data: bytes, filename: str,
 
     res, profile_used = _analyze(db, data, filename)
     if res.get("kind") == "finanzguru":
-        raise MobileImportError("Den Export aus Finanzguru importierst du in der Weboberfläche; dort ordnest du Konten "
-                                "und Kategorien zu.")
+        raise MobileImportError(FINANZGURU)
     if not res.get("rows"):
         raise MobileImportError(res.get("error") or "Keine Buchungen in der Datei gefunden.")
     if res["kind"] == "csv" and res["format"] == "CSV" and not profile_used:

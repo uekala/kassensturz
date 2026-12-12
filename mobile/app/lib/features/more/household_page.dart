@@ -80,6 +80,36 @@ class _HouseholdPageState extends State<HouseholdPage> {
     _load();
   }
 
+  Future<void> _deletePayment(int id) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Zahlung entfernen?'),
+        content: const Text('Der Ausgleich wird danach neu gerechnet.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Entfernen'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final result = await widget.controller.request(
+      'DELETE',
+      '/api/v1/household/settlements/$id',
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(result.error ?? 'Zahlung entfernt')));
+    await _load();
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final result = await widget.controller.loadSharing();
@@ -114,7 +144,12 @@ class _HouseholdPageState extends State<HouseholdPage> {
     final items = _maps(data?['items']);
     final payments = _maps(data?['settlements']);
 
-    Widget row(String title, String detail, String value) {
+    Widget row(
+      String title,
+      String detail,
+      String value, {
+      VoidCallback? onDelete,
+    }) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(
@@ -131,6 +166,12 @@ class _HouseholdPageState extends State<HouseholdPage> {
             ),
             const SizedBox(width: 12),
             Text(value, style: textTheme.titleMedium),
+            if (onDelete != null)
+              IconButton(
+                tooltip: 'Zahlung entfernen',
+                icon: const Icon(Icons.delete_outline_rounded),
+                onPressed: onDelete,
+              ),
           ],
         ),
       );
@@ -198,6 +239,11 @@ class _HouseholdPageState extends State<HouseholdPage> {
                           paymentTitle(payment),
                           paymentDetail(payment),
                           _euro(payment['cents']),
+                          onDelete:
+                              widget.controller.canManagePersons &&
+                                  payment['id'] is int
+                              ? () => _deletePayment(payment['id'] as int)
+                              : null,
                         ),
                     ],
                     if (_error != null) ...[

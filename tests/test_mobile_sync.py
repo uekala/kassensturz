@@ -40,7 +40,7 @@ def test_status_names_banks_and_times_but_no_identifiers(db, bank, monkeypatch):
         data = client.get("/api/v1/sync", headers=paired_headers(client)).json()
     stale = data["sources"][0].pop("stale_days")
     assert stale == (datetime.now() - datetime(2026, 11, 14, 6, 30, 5)).days >= banksync.STALE_AFTER_DAYS
-    assert data["sources"] == [{"name": "Erfundene Bank", "last_sync": "2026-11-14T06:30:05", "state": "ok",
+    assert data["sources"] == [{"name": "Erfundene Bank", "label": "Erfundene Bank", "last_sync": "2026-11-14T06:30:05", "state": "ok",
                                 "days_left": 99, "accounts": 1, "renew": None}]
     assert data["last_sync"] == data["newest_sync"] == "2026-11-14T06:30:05"
     assert data["next_sync"][11:16] == "06:30"
@@ -108,6 +108,30 @@ def test_fints_without_pin_is_listed_but_never_started(db, monkeypatch):
     monkeypatch.setattr(secrets_store, "has_pin", lambda _cid: True)
     assert banksync.start(db)["run"]["state"] == "done"
     assert started[0][0][:2] == (1, None) and started[0][1]["background"] is True
+
+
+def test_leftover_fints_twin_of_open_banking_bank_does_not_block_stand(db, bank, monkeypatch):
+    monkeypatch.setattr(secrets_store, "has_pin", lambda _cid: False)
+    db.insert("connections", {"name": "Erfundene Bank", "blz": "00000000", "login": "erfunden", "server": "https://example.invalid"})
+    db.insert("connections", {"name": "Andere Testbank", "blz": "00000001", "login": "erfunden", "server": "https://example.invalid"})
+    state = banksync.status(db)
+    by_label = {s["label"]: s for s in state["sources"]}
+    assert by_label["Erfundene Bank (FinTS)"]["state"] == "duplicate"
+    assert by_label["Erfundene Bank (FinTS)"]["covered_by"] == "Erfundene Bank"
+    assert by_label["Erfundene Bank (Open Banking)"]["state"] == "ok"
+    # Nie gelaufen und ohne Konten: bleibt in der Liste, macht den Stand aber nicht alt.
+    assert by_label["Andere Testbank"]["state"] == "needs_pin"
+    assert state["last_sync"] == "2026-11-14T06:30:05"
+
+
+def test_fints_twin_with_own_accounts_is_not_a_duplicate(db, bank, monkeypatch):
+    monkeypatch.setattr(secrets_store, "has_pin", lambda _cid: False)
+    cid = db.insert("connections", {"name": "Erfundene Bank", "blz": "00000000", "login": "erfunden", "server": "https://example.invalid"})
+    db.insert("accounts", {"name": "Testdepot", "kind": "depot", "connection_id": cid})
+    state = banksync.status(db)
+    fints = next(s for s in state["sources"] if s["id"].startswith("fints:"))
+    assert fints["state"] == "needs_pin"
+    assert state["last_sync"] is None
 
 
 def test_expired_and_empty_grants_are_named(db, bank):

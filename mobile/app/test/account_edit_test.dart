@@ -140,6 +140,37 @@ void main() {
     });
   });
 
+  testWidgets('a giro gets a monthly amount by hand and back', (tester) async {
+    final writes = <RecordedRequest>[];
+    final transport = ScriptedTransport((request) {
+      if (request.method == 'PATCH') {
+        writes.add(request);
+        return jsonResponse(200, {'account': null});
+      }
+      return serverAnswer(request, capabilities: _capabilities);
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      AccountEditSheet(
+        controller: controller,
+        accountId: 7,
+        name: 'Erfundenes Verrechnungskonto',
+        overdraft: true,
+      ),
+    );
+    await tester.enterText(find.byType(TextField).at(3), '0');
+    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('Speichern'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(writes.single.body!), {
+      'everyday_override_cents': 0,
+      'forecast_warn': false,
+    });
+  });
+
   testWidgets('hiding an account asks first', (tester) async {
     final writes = <RecordedRequest>[];
     final transport = ScriptedTransport((request) {

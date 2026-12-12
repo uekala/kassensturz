@@ -238,6 +238,24 @@ def finanzguru_compare(body: dict = Body(...)):
     return finanzguru.compare(get_db(), item["parsed"], choices)
 
 
+@router.post("/api/import/finanzguru/missing")
+def finanzguru_missing(body: dict = Body(...)):
+    """Übernimmt aus dem Abgleich nur die Buchungen, die in Kassensturz fehlen. Der Export bleibt im Zwischenspeicher,
+    damit der Abgleich gleich danach noch einmal laufen kann."""
+    db = get_db()
+    item = _finanzguru_item(body)
+    choices = {c["ref"]: c["target"] for c in _finanzguru_choices(body) if c["target"] != "new"}
+    refs = [r for r in body.get("refs") or [] if isinstance(r, str)]
+    try:
+        result = finanzguru.take_missing(db, item["parsed"], choices, refs, filename=item["filename"])
+    except ValueError as exc:
+        _err(400, str(exc))
+    audit.subject(f"{result['added']} Buchungen")
+    contracts.detect(db)
+    services.schedule_refresh()
+    return result
+
+
 @router.post("/api/import/finanzguru/commit")
 def finanzguru_commit(body: dict = Body(...)):
     db = get_db()

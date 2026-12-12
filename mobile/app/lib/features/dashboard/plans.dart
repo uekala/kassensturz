@@ -17,11 +17,27 @@ const _valueKinds = {
   'taschengeld',
 };
 
+/// Aktionen, die diese App kennt. Eine neuere, unbekannte Aktion des Servers
+/// zeigt die App nicht als Knopf mit dem rohen Namen an.
+const knownPlanActions = {
+  'ack',
+  'reset_drift',
+  'forecast',
+  'card_out',
+  'keep',
+  'paid',
+  'received',
+  'drop',
+};
+
 /// Beschriftung einer Aktion, die der Server an einem Hinweis oder Plan anbietet.
 String planActionLabel(String action, {required bool expense}) =>
     switch (action) {
       'ack' => 'Geprüft',
       'reset_drift' => 'Abweichung zurücksetzen',
+      'forecast' => 'Aufschlüsselung',
+      'card_out' => 'Aus der Prognose nehmen',
+      'keep' => 'So lassen',
       'paid' => 'Bezahlt',
       'received' => 'Ist angekommen',
       'drop' => expense ? 'Entfällt' : 'Kommt nicht mehr',
@@ -34,6 +50,13 @@ String planActionLabel(String action, {required bool expense}) =>
   final match = RegExp(r'^(planned|expected)-due:(\d+):').firstMatch(key);
   if (match == null) return null;
   return (kind: match.group(1)!, id: int.parse(match.group(2)!));
+}
+
+/// Das Girokonto eines Dispo-Hinweises (`dispo-…:<Konto>:<Woche>`), oder null.
+int? dispoAccountOfAlert(Map<String, dynamic> alert) {
+  final key = alert['key']?.toString() ?? '';
+  final match = RegExp(r'^dispo-[a-z-]+:(\d+):').firstMatch(key);
+  return match == null ? null : int.parse(match.group(1)!);
 }
 
 /// Das Konto eines Hinweises zum Kontostand (`drift:<Konto>:<Cent>`), oder null.
@@ -54,7 +77,21 @@ Future<void> runAlertAction(
   final plan = planOfAlert(alert);
   final String? error;
   final driftAccount = driftAccountOfAlert(alert);
-  if (action == 'ack') {
+  final card = RegExp(
+    r'^card-debt:(\d+)$',
+  ).firstMatch(alert['key']?.toString() ?? '');
+  if (card != null && action == 'card_out') {
+    error = await controller.updateAccount(int.parse(card.group(1)!), {
+      'in_forecast': false,
+    });
+  } else if (card != null && action == 'keep') {
+    error = (await controller.request(
+      'POST',
+      '/api/v1/hints/dismiss',
+      body: {'key': alert['key']},
+      reload: true,
+    )).error;
+  } else if (action == 'ack') {
     error = await controller.acknowledgeAlert(alert['key']?.toString() ?? '');
   } else if (action == 'reset_drift' && driftAccount != null) {
     error = await controller.resetBalanceCheck(driftAccount);
@@ -172,6 +209,12 @@ class _PlanRow extends StatelessWidget {
     final actions = expense
         ? const ['paid', 'drop']
         : const ['received', 'drop'];
+    final candidates = controller.canEditPlans && item['candidates'] is List
+        ? (item['candidates'] as List)
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .toList()
+        : const <Map<String, dynamic>>[];
     final chosen = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -180,6 +223,36 @@ class _PlanRow extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(title: Text(label)),
+            if (candidates.isNotEmpty)
+              ListTile(
+                dense: true,
+                title: Text(
+                  expense
+                      ? 'Ist es eine dieser Abbuchungen?'
+                      : 'Ist es einer dieser Eingänge?',
+                ),
+              ),
+            for (final c in candidates)
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: Text(c['counterparty']?.toString() ?? 'Buchung'),
+                subtitle: Text(
+                  formatShortDate(c['booking_date']?.toString() ?? ''),
+                ),
+                trailing: Text(
+                  formatEuro(
+                    (c['amount_cents'] is int ? c['amount_cents'] as int : 0) /
+                        100,
+                  ),
+                ),
+                onTap: () => Navigator.of(context).pop('tx:${c['tx_id']}'),
+              ),
+            if (expense && controller.canEditPlans)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Ändern'),
+                onTap: () => Navigator.of(context).pop('edit'),
+              ),
             for (final action in actions)
               ListTile(
                 leading: Icon(
@@ -196,7 +269,21 @@ class _PlanRow extends StatelessWidget {
     );
     if (chosen == null || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    final error = await controller.settlePlan(kind, id, chosen);
+    if (chosen == 'edit') {
+      await showEditPlannedSheet(context, controller: controller, item: item);
+      return;
+    }
+    final String? error;
+    if (chosen.startsWith('tx:')) {
+      error = (await controller.request(
+        'POST',
+        '/api/v1/$kind/$id/${expense ? 'paid' : 'received'}',
+        body: {'tx_id': int.parse(chosen.substring(3))},
+        reload: true,
+      )).error;
+    } else {
+      error = await controller.settlePlan(kind, id, chosen);
+    }
     messenger.showSnackBar(SnackBar(content: Text(error ?? 'Erledigt')));
   }
 }
@@ -486,4 +573,103 @@ class _MoneyBackDialogState extends State<_MoneyBackDialog> {
       ],
     );
   }
+}
+
+/// Eine geplante Ausgabe ändern: Bezeichnung, Betrag, Tag.
+Future<void> showEditPlannedSheet(
+  BuildContext context, {
+  required MobileConnectionController controller,
+  required Map<String, dynamic> item,
+}) async {
+  final id = item['id'] is int ? item['id'] as int : 0;
+  final cents = item['cents'] is int ? item['cents'] as int : 0;
+  final label = TextEditingController(text: item['label']?.toString() ?? '');
+  final amount = TextEditingController(
+    text: (cents / 100).toStringAsFixed(2).replaceAll('.', ','),
+  );
+  var day =
+      DateTime.tryParse(item['due_date']?.toString() ?? '') ?? DateTime.now();
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setSheet) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Geplante Ausgabe ändern',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: label,
+              decoration: const InputDecoration(labelText: 'Wofür'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amount,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(labelText: 'Betrag'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.event_rounded),
+              label: Text('Am ${formatDate(day)}'),
+              onPressed: () async {
+                final today = DateUtils.dateOnly(DateTime.now());
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: day.isBefore(today) ? today : day,
+                  firstDate: today,
+                  lastDate: today.add(const Duration(days: 3 * 365)),
+                );
+                if (picked != null) setSheet(() => day = picked);
+              },
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Speichern'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (saved != true || !context.mounted) return;
+  final newCents = parseAmountToCents(amount.text);
+  if (newCents == null || newCents <= 0 || label.text.trim().isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Bitte Bezeichnung und Betrag angeben.')),
+    );
+    return;
+  }
+  final iso =
+      '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+  final result = await controller.request(
+    'PATCH',
+    '/api/v1/planned/$id',
+    body: {
+      'label': label.text.trim(),
+      'cents': newCents,
+      if (iso != item['due_date']) 'due_date': iso,
+    },
+    reload: true,
+  );
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(result.error ?? 'Gespeichert')));
 }

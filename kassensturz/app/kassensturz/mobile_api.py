@@ -97,6 +97,10 @@ CAPABILITIES = (
     "loans.link",
     # Dispo-Rahmen und -Zins eines Girokontos (PATCH /api/v1/accounts/{id}, Feld overdraft in der Kontenliste)
     "accounts.overdraft",
+    # Prognose je Girokonto mit Bestandteilen (GET /api/v1/accounts/{id}/forecast)
+    "accounts.forecast",
+    # Regelmäßige Umbuchungen anlegen, bestätigen, ausschließen (GET/POST /api/v1/transfers)
+    "transfers",
     # Änderungsprotokoll lesen
     "changes",
     # Umsätze und Auswertung nach „Ich“ und „Gemeinsam“ trennen
@@ -139,6 +143,42 @@ CAPABILITIES = (
     "incomes",
     # Ähnliche Empfänger zusammengefasst; Schreibweisen ansehen, trennen und wieder zusammenfassen
     "payee.group",
+    # Alltagsrate aufschlüsseln, Empfänger herausnehmen (/api/v1/forecast/everyday)
+    "everyday",
+    # Hinweis zu einer Kreditkarte in Raten: aus der Prognose nehmen oder so lassen (/api/v1/hints/dismiss)
+    "hints",
+    # Geplante Ausgaben ändern (PATCH /api/v1/planned/{id}); Geplantes und Erwartetes mit einer Buchung abhaken
+    "plans.edit",
+    # Kategorie wieder automatisch (POST /api/v1/transactions/{id}/reset), Regel vorschlagen (GET …/suggest-rule)
+    "transactions.reset",
+    # Projekt löschen und alle Treffer einer Suche zuordnen (DELETE /api/v1/projects/{id}, POST …/assign)
+    "projects.manage",
+    # Offene Ladevorgänge einer Abbuchung zuordnen (/api/v1/charging/unlinked, …/suggestions, …/link)
+    "charging.link",
+    # Einstellungen wie im Web: Angaben für Kündigungen, Puffer, Monatsart, Ähnlichkeit (GET/PUT /api/v1/settings)
+    "settings",
+    # Personen des Haushalts anlegen, ändern, entfernen und ihre Budgets (/api/v1/persons)
+    "persons",
+    # Zahlungskalender ein- und ausschalten, Adresse erneuern (/api/v1/calendar)
+    "calendar",
+    # Gekoppelte Geräte ansehen und andere abmelden (/api/v1/devices)
+    "devices",
+    # Alle sichtbaren Buchungen als CSV (/api/v1/export.csv)
+    "export",
+    # Sicherung prüfen und Wiederherstellung proben (/api/v1/health/...)
+    "health.check",
+    # Vertragsdaten, Kündigungsvorgänge und Anbieterrecherche wie im Web (/api/v1/contracts/{key}/details, …)
+    "contracts.manage",
+    # Konto löschen und ausgeblendete wieder einblenden (DELETE /api/v1/accounts/{id}, …/hidden, …/show)
+    "accounts.delete",
+    # Eingangsordner ansehen, prüfen, Dateien importieren oder löschen (/api/v1/inbox)
+    "inbox",
+    # Datei mit Spaltenzuordnung importieren (/api/v1/import/analyze, …/remap, …/commit)
+    "import.mapping",
+    # Umstieg von Finanzguru: Export zuordnen, abgleichen, übernehmen (/api/v1/import/finanzguru/...)
+    "import.finanzguru",
+    # Neue Bank über Open Banking verbinden und Verbindungen trennen (/api/v1/banks, …/connect)
+    "banks.connect",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -718,7 +758,7 @@ def _sync_public(state: dict, renew: bool = False) -> dict:
     diesem Handy aus verlängert werden darf; nie die Sitzung bei der Bank."""
     return {
         "sources": [
-            {"name": s["name"], "last_sync": s["last_sync"], "state": s["state"], "days_left": s["days_left"],
+            {"name": s["name"], "label": s.get("label") or s["name"], "last_sync": s["last_sync"], "state": s["state"], "days_left": s["days_left"],
              "accounts": s["accounts"], "renew": s.get("renew") if renew else None,
              "stale_days": s.get("stale_days")}
             for s in state["sources"]
@@ -1503,7 +1543,7 @@ async def create_planned(request: Request):
 
 
 @router.post("/api/v1/planned/{item_id}/{action}")
-def settle_planned(item_id: str, action: str, request: Request):
+async def settle_planned(item_id: str, action: str, request: Request):
     """Eine geplante Ausgabe als bezahlt abhaken oder streichen."""
     device = _authenticated_device(request)
     if isinstance(device, Response):
@@ -1514,7 +1554,16 @@ def settle_planned(item_id: str, action: str, request: Request):
     if item is None:
         return _not_found("Geplante Ausgabe")
     try:
-        (planned.close if action == "paid" else planned.drop)(get_db(), item["id"])
+        # Abhaken mit der Buchung, die es war ({"tx_id": n}, eine der angebotenen), oder ohne.
+        body = await _json_object(request) if action == "paid" else None
+        tx_id = (body or {}).get("tx_id")
+        if tx_id is not None and (isinstance(tx_id, bool) or not isinstance(tx_id, int)
+                                  or tx_id not in {c["tx_id"] for c in item.get("candidates") or []}):
+            return _error(400, "invalid_request", "Diese Buchung passt nicht dazu.")
+        if action == "paid":
+            planned.close(get_db(), item["id"], {"tx_id": tx_id} if tx_id is not None else None)
+        else:
+            planned.drop(get_db(), item["id"])
     except planned.PlannedError as error:
         return _plan_error(error)
     audit.note(f"Geplante Ausgabe {'abgehakt' if action == 'paid' else 'gestrichen'}: {item['label']}", item["account_id"])
@@ -1545,7 +1594,7 @@ async def create_expected(request: Request):
 
 
 @router.post("/api/v1/expected/{item_id}/{action}")
-def settle_expected(item_id: str, action: str, request: Request):
+async def settle_expected(item_id: str, action: str, request: Request):
     """Eine erwartete Einnahme als erhalten abhaken oder streichen."""
     device = _authenticated_device(request)
     if isinstance(device, Response):
@@ -1556,7 +1605,16 @@ def settle_expected(item_id: str, action: str, request: Request):
     if item is None:
         return _not_found("Erwarteter Eingang")
     try:
-        (expected.close if action == "received" else expected.drop)(get_db(), item["id"])
+        # Abhaken mit der Buchung, die es war ({"tx_id": n}, eine der angebotenen), oder ohne.
+        body = await _json_object(request) if action == "received" else None
+        tx_id = (body or {}).get("tx_id")
+        if tx_id is not None and (isinstance(tx_id, bool) or not isinstance(tx_id, int)
+                                  or tx_id not in {c["tx_id"] for c in item.get("candidates") or []}):
+            return _error(400, "invalid_request", "Diese Buchung passt nicht dazu.")
+        if action == "received":
+            expected.close(get_db(), item["id"], {"tx_id": tx_id} if tx_id is not None else None)
+        else:
+            expected.drop(get_db(), item["id"])
     except expected.ExpectedError as error:
         return _plan_error(error)
     audit.note(f"Erwarteten Eingang {'abgehakt' if action == 'received' else 'abgelegt'}: {item['label']}", item["account_id"])
@@ -2017,6 +2075,108 @@ def loan_summary(request: Request):
     if isinstance(device, Response):
         return device
     return loans.summary(get_db(), _view(device))
+
+
+@router.get("/api/v1/accounts/{account_id}/forecast")
+def account_forecast(account_id: str, request: Request):
+    """Prognose eines Girokontos mit allen Bestandteilen: Stand, Einnahmen, feste Zahlungen, Überträge, Alltagsrate."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(account_id)
+    if parsed is None or not household.sees_account(get_db(), device.person_id, parsed):
+        return _not_found("Konto")
+    from . import dispo
+
+    result = dispo.breakdown(_view(device), parsed)
+    if result is None:
+        return _not_found("Girokonto")
+    return result
+
+
+def _transfer_answer(device, call, *args):
+    from . import transfers
+
+    try:
+        result = call(get_db(), _view(device), *args)
+    except transfers.TransferError as error:
+        return _error(error.status, "not_found" if error.status == 404 else "invalid_request", error.message)
+    services.schedule_refresh()
+    return {"item": result, **transfers.overview(_view(device))}
+
+
+@router.get("/api/v1/transfers")
+def transfer_overview(request: Request):
+    """Regelmäßige Umbuchungen zwischen eigenen Konten: von Hand angelegte und erkannte, mit ihrem Stand."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    from . import transfers
+
+    return transfers.overview(_view(device))
+
+
+@router.post("/api/v1/transfers")
+async def create_transfer(request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    from . import transfers
+
+    answer = _transfer_answer(device, transfers.create, payload)
+    if isinstance(answer, dict):
+        audit.note(transfers.describe(answer["item"]))
+    return answer
+
+
+@router.post("/api/v1/transfers/exclude")
+async def exclude_transfer(request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    from . import transfers
+
+    answer = _transfer_answer(device, transfers.exclude, payload)
+    if isinstance(answer, dict):
+        item = answer["item"]
+        audit.note(f"Umbuchung {item['source']} an {item['target']} zählt nicht mehr in der Prognose")
+    return answer
+
+
+@router.patch("/api/v1/transfers/{rule_id}")
+async def update_transfer(rule_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(rule_id)
+    payload = await _json_object(request)
+    if parsed is None or payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    from . import transfers
+
+    answer = _transfer_answer(device, transfers.update, parsed, payload)
+    if isinstance(answer, dict):
+        audit.note(transfers.describe(answer["item"]))
+    return answer
+
+
+@router.delete("/api/v1/transfers/{rule_id}")
+def delete_transfer(rule_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(rule_id)
+    if parsed is None:
+        return _not_found("Umbuchung")
+    from . import transfers
+
+    return _transfer_answer(device, transfers.delete, parsed)
 
 
 @router.put("/api/v1/accounts/{account_id}/loan/payee")

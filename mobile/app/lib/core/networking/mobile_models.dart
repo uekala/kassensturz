@@ -197,6 +197,7 @@ class ServerTransaction {
     this.receiptCount = 0,
     this.warrantyUntil,
     this.suggestedCategoryId,
+    this.categoryLocked = false,
   });
 
   factory ServerTransaction.fromJson(Map<String, dynamic> json) {
@@ -225,6 +226,7 @@ class ServerTransaction {
       receiptCount: json['receipt_count'] is int
           ? json['receipt_count'] as int
           : 0,
+      categoryLocked: json['category_locked'] == true,
     );
   }
 
@@ -255,6 +257,9 @@ class ServerTransaction {
 
   /// Kategorie, die der Server beim Sortieren vorschlägt; null ohne klaren Hinweis.
   final int? suggestedCategoryId;
+
+  /// Von Hand zugeordnet: Kassensturz ändert die Kategorie nicht mehr selbst.
+  final bool categoryLocked;
 }
 
 /// Neue Umsätze, seit dieses Gerät sie zuletzt als gelesen markiert hat.
@@ -550,7 +555,13 @@ class ServerSyncStatus {
     if (sources is List) {
       for (final entry in sources.whereType<Map>()) {
         count += 1;
-        final name = entry['name'] is String ? entry['name'] as String : 'Bank';
+        // Heißen zwei Zugänge gleich (etwa DKB per Open Banking und per FinTS),
+        // schickt der Server einen Namen mit dem Weg dazu.
+        final name = entry['label'] is String
+            ? entry['label'] as String
+            : entry['name'] is String
+            ? entry['name'] as String
+            : 'Bank';
         final days = entry['days_left'];
         final renew = entry['renew'];
         if (renew is int) renewals.add((id: renew, name: name));
@@ -565,11 +576,23 @@ class ServerSyncStatus {
             problems.add('$name: Freigabe abgelaufen');
           case 'no_accounts':
             problems.add('$name: keine Konten verknüpft');
+          case 'duplicate':
+            // Ein FinTS-Zugang ohne PIN und ohne Konten zu einer Bank, die schon
+            // über Open Banking läuft: meist ein liegengebliebener Versuch.
+            problems.add(
+              '$name: läuft schon über Open Banking – den FinTS-Zugang kannst '
+              'du in Home Assistant unter Konten → Bankzugänge löschen',
+            );
           case 'needs_pin':
             // Ein FinTS-Zugang ohne gespeicherte PIN. Mit PIN läuft er täglich von
             // selbst, und „Jetzt abrufen“ fragt eine TAN hier in der App ab.
+            final accounts = entry['accounts'];
             problems.add(
-              '$name: automatisch erst mit in Home Assistant gespeicherter PIN',
+              entry['last_sync'] == null && accounts == 0
+                  ? '$name: noch nie abgerufen und ohne Konten – einmal in Home '
+                        'Assistant abrufen oder den Zugang löschen'
+                  : '$name: automatisch erst mit in Home Assistant '
+                        'gespeicherter PIN',
             );
           case 'error':
             problems.add('$name: letzter Abruf fehlgeschlagen');

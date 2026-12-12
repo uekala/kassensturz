@@ -55,16 +55,46 @@ def sources(db: Database) -> list[dict]:
                     "days_left": s["days_left"], "accounts": len(s["accounts"]), "automatic": state in ("ok", "error"),
                     "renew": s["id"] if state not in ("no_accounts", "no_key") and (s["status"] != "active" or (
                         s["days_left"] is not None and s["days_left"] <= openbanking.RENEW_DAYS)) else None})
+    running_eb = [s for s in out if s["state"] in ("ok", "error")]
     for c in db.query("SELECT id, name, last_sync, last_status FROM connections ORDER BY id"):
         has_pin = secrets_store.has_pin(c["id"])
         rejected = fints_sync.login_rejected(db, c["id"]) is not None
         accounts = int(db.scalar("SELECT COUNT(*) FROM accounts WHERE connection_id = ?", (c["id"],)) or 0)
         state = "needs_pin" if not has_pin else "error" if rejected or (c["last_status"] or "ok") != "ok" else "ok"
+        # Ein FinTS-Zugang ohne PIN zu einer Bank, die schon über Open Banking läuft, ist meist ein
+        # liegengebliebener Versuch. Er soll nicht als zweite, „nie abgerufene“ Bank dastehen.
+        twin = next((s["name"] for s in running_eb if _same_bank(s["name"], c["name"])), None)
+        if state == "needs_pin" and twin and not accounts:
+            state = "duplicate"
         out.append({"id": f"fints:{c['id']}", "name": c["name"], "last_sync": c["last_sync"], "state": state,
-                    "days_left": None, "accounts": accounts, "automatic": has_pin and not rejected, "renew": None})
+                    "days_left": None, "accounts": accounts, "automatic": has_pin and not rejected, "renew": None,
+                    "covered_by": twin if state == "duplicate" else None})
+    names = [s["name"] for s in out]
     for item in out:
         item["stale_days"] = _stale_days(item)
+        item["via"] = "Open Banking" if item["id"].startswith("eb:") else "FinTS"
+        # Heißen zwei Wege gleich, sagt der Zusatz, welcher gemeint ist.
+        item["label"] = f"{item['name']} ({item['via']})" if names.count(item["name"]) > 1 else item["name"]
     return out
+
+
+def _bank_key(name: str) -> str:
+    return "".join(ch for ch in (name or "").lower() if ch.isalnum())
+
+
+def _same_bank(a: str, b: str) -> bool:
+    ka, kb = _bank_key(a), _bank_key(b)
+    return bool(ka and kb) and (ka in kb or kb in ka)
+
+
+def _counts_for_stand(source: dict) -> bool:
+    """Ob eine Quelle zählt, wenn gefragt ist, ob alle Banken abgerufen sind.
+
+    Nicht dabei: doppelte Zugänge und Zugänge, die noch nie liefen und keine Konten haben. Von ihnen
+    kommen keine Daten, also macht ihr fehlender Abruf auch keinen Stand alt."""
+    if source["state"] == "duplicate":
+        return False
+    return bool(source["last_sync"] or source["accounts"])
 
 
 STALE_AFTER_DAYS = 3
@@ -99,7 +129,8 @@ def _run_state() -> dict:
 def status(db: Database, now: datetime | None = None) -> dict:
     now = now or datetime.now()
     items = sources(db)
-    synced = sorted(s["last_sync"] for s in items if s["last_sync"])
+    counted = [s for s in items if _counts_for_stand(s)]
+    synced = sorted(s["last_sync"] for s in counted if s["last_sync"])
     started = db.get_setting(LAST_START_KEY)
     wait = 0
     if started:
@@ -113,7 +144,7 @@ def status(db: Database, now: datetime | None = None) -> dict:
     return {
         "sources": items,
         # Der älteste Stand zählt: Erst wenn alle Banken abgerufen sind, ist alles aktuell.
-        "last_sync": synced[0] if synced and len(synced) == len(items) else None,
+        "last_sync": synced[0] if synced and len(synced) == len(counted) else None,
         "newest_sync": synced[-1] if synced else None,
         "next_sync": _next_daily(now, options.load().get("sync_time") or "06:30") if automatic else None,
         "run": run,

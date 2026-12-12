@@ -229,7 +229,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#mobile-v}"
           APK="dist/kassensturz-$VERSION.apk"
           mv dist/app-release.apk "$APK"
-          python3 tools/changelog_section.py mobile/app/CHANGELOG.md "$VERSION" > notes.md
+          python3 tools/changelog_section.py mobile/app/CHANGELOG.md "$VERSION" kassensturz/CHANGELOG.md > notes.md
           # Wurde das Release schon im Browser angelegt, APK und Text ergänzen.
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$APK" --clobber

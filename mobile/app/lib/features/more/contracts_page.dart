@@ -5,6 +5,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'contract_detail_page.dart';
 import 'contract_sheet.dart';
 
 /// Liste der Verträge, die der Server erkannt oder der Nutzer eingetragen hat. Mit
@@ -20,13 +21,39 @@ class ContractsView extends StatefulWidget {
 }
 
 class _ContractsViewState extends State<ContractsView> {
+  List<Map<String, dynamic>> _pending = const [];
+
   @override
   void initState() {
     super.initState();
     // Das Laden benachrichtigt die Zuhörer sofort; warten, bis dieser Build fertig ist.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.controller.loadContracts();
+      if (mounted) _refresh();
     });
+  }
+
+  Future<void> _refresh() async {
+    final controller = widget.controller;
+    await controller.loadContracts();
+    if (!controller.canManageContracts) return;
+    final result = await controller.request(
+      'GET',
+      '/api/v1/cancellations/pending',
+    );
+    final items = result.data?['items'];
+    if (!mounted) return;
+    setState(
+      () => _pending = items is List
+          ? items.whereType<Map>().map(Map<String, dynamic>.from).toList()
+          : const [],
+    );
+  }
+
+  Future<void> _open(Widget page) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) await _refresh();
   }
 
   static String _date(String? value) {
@@ -55,7 +82,7 @@ class _ContractsViewState extends State<ContractsView> {
             .where((contract) => contract.kind == 'expense')
             .fold<int>(0, (sum, contract) => sum + contract.monthlyCents);
         return RefreshIndicator(
-          onRefresh: controller.loadContracts,
+          onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -67,6 +94,26 @@ class _ContractsViewState extends State<ContractsView> {
                 size: 40,
               ),
               const SizedBox(height: 18),
+              if (_pending.isNotEmpty) ...[
+                SectionTitle('Offene Kündigungen (${_pending.length})'),
+                for (final event in _pending)
+                  EntryRow(
+                    title: '${event['contract_name'] ?? 'Vertrag'}',
+                    detail:
+                        cancellationStates[event['status']] ??
+                        '${event['status']}',
+                    amount: '',
+                    badge: 'offen',
+                    onTap: () => _open(
+                      ContractDetailPage(
+                        controller: controller,
+                        contractKey: '${event['contract_key']}',
+                        name: '${event['contract_name'] ?? 'Vertrag'}',
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 18),
+              ],
               if (controller.contractsError != null) ...[
                 Text(
                   controller.contractsError!,
@@ -97,6 +144,14 @@ class _ContractsViewState extends State<ContractsView> {
                         : null,
                   ),
                 ],
+              if (controller.canManageContracts) ...[
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () =>
+                      _open(HiddenContractsPage(controller: controller)),
+                  child: const Text('Ausgeblendete Zahlungen'),
+                ),
+              ],
             ],
           ),
         );

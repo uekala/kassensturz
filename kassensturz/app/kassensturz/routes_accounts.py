@@ -17,6 +17,7 @@ from . import (
     marktwert,
     sharing,
     sparrate,
+    transfers,
     wertverlust,
 )
 from .db import get_db, now_iso
@@ -32,7 +33,7 @@ ACCOUNT_FIELDS = ("name", "kind", "iban", "bank", "settlement_pattern", "in_fore
                   "owner_person_id", "allowance_cents", "allowance_interval", "loan_rate_milli", "loan_payment_cents",
                   "loan_balloon_cents", "loan_amount_cents",
                   "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id", "asset_details", "saving_cents", "saving_next",
-                  "overdraft_cents", "overdraft_rate_milli")
+                  "overdraft_cents", "overdraft_rate_milli", "forecast_warn", "everyday_override_cents")
 
 
 def _clean_account(data: dict) -> dict:
@@ -232,6 +233,11 @@ def update_account(aid: int, body: dict = Body(...)):
     if not existing:
         _err(404, "Konto nicht gefunden.")
     data = _allowance_rules(existing, _clean_account({k: body[k] for k in ACCOUNT_FIELDS if k in body}))
+    if (data.get("kind") in ledger.SAVINGS_KINDS and existing["kind"] not in ledger.SAVINGS_KINDS
+            and int(bool(data.get("in_forecast", existing["in_forecast"]))) == int(bool(existing["in_forecast"]))):
+        # Wird ein Konto zum Spar- oder Tagesgeldkonto, gehört es nicht mehr in den Alltag, außer du stellst es
+        # im selben Zug ausdrücklich anders ein.
+        data["in_forecast"] = 0
     db.update("accounts", "id", aid, data)
     renamed = data.get("name") and data["name"] != existing["name"]
     audit.subject(f"{existing['name']} heißt jetzt {data['name']}" if renamed else existing["name"], aid)
@@ -260,6 +266,57 @@ def set_balance(aid: int, body: dict = Body(...)):
     ledger.set_balance_anchor(db, aid, cents, on)
     if acc["kind"] in ledger.VALUE_KINDS:
         ledger.record_valuation(db, aid, cents, on)
+    _changed()
+    return {"ok": True}
+
+
+@router.get("/api/accounts/{aid}/forecast")
+def account_forecast(aid: int):
+    result = dispo.breakdown(get_db(), aid)
+    if result is None:
+        _err(404, "Kein Girokonto gefunden.")
+    return result
+
+
+def _transfer(call, *args):
+    try:
+        return call(get_db(), get_db(), *args)
+    except transfers.TransferError as error:
+        _err(error.status, error.message)
+
+
+@router.get("/api/transfers")
+def transfer_overview():
+    return transfers.overview(get_db())
+
+
+@router.post("/api/transfers")
+def create_transfer(body: dict = Body(...)):
+    result = _transfer(transfers.create, body)
+    audit.note(transfers.describe(result))
+    _changed()
+    return result
+
+
+@router.post("/api/transfers/exclude")
+def exclude_transfer(body: dict = Body(...)):
+    result = _transfer(transfers.exclude, body)
+    audit.note(f"Umbuchung {result['source']} an {result['target']} zählt nicht mehr in der Prognose")
+    _changed()
+    return result
+
+
+@router.patch("/api/transfers/{rid}")
+def update_transfer(rid: int, body: dict = Body(...)):
+    result = _transfer(transfers.update, rid, body)
+    audit.note(transfers.describe(result))
+    _changed()
+    return result
+
+
+@router.delete("/api/transfers/{rid}")
+def delete_transfer(rid: int):
+    _transfer(transfers.delete, rid)
     _changed()
     return {"ok": True}
 

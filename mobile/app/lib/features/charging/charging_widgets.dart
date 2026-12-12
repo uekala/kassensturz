@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
+import '../dashboard/everyday_page.dart';
 
 String _kwh(dynamic value) =>
     value is num ? value.toStringAsFixed(1).replaceAll('.', ',') : '–';
@@ -169,6 +170,19 @@ class _ChargingMonthCardState extends State<ChargingMonthCard> {
               'noch keine passende Abbuchung.',
               style: textTheme.bodySmall,
             ),
+            if (widget.controller.canLinkCharging)
+              TextButton(
+                onPressed: () async {
+                  await Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ChargingLinkPage(controller: widget.controller),
+                    ),
+                  );
+                  if (mounted) await _load();
+                },
+                child: const Text('Zuordnen'),
+              ),
           ],
         ],
       ),
