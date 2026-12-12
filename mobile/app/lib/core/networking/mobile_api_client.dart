@@ -1157,6 +1157,19 @@ class MobileApiClient {
     );
   }
 
+  /// Übernimmt die Vorschläge in „Zuordnen“ für diese Buchungen. Der Server
+  /// rechnet sie selbst nach; die Antwort nennt `changed` und `also_changed`.
+  Future<Map<String, dynamic>> acceptTriageSuggestions(List<int> ids) {
+    if (ids.isEmpty || ids.any((id) => id <= 0)) {
+      throw const FormatException('Keine Buchungen gewählt.');
+    }
+    return _authenticatedJson(
+      method: 'POST',
+      path: '/api/v1/triage/accept',
+      body: {'ids': ids},
+    );
+  }
+
   /// Tilgungsplan eines Kredits; mit [extraCents] die Wirkung, heute so viel
   /// zu tilgen.
   Future<Map<String, dynamic>> loanPlan(int accountId, {int extraCents = 0}) {

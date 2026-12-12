@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.105
+
+- Zuordnen: Knopf „Alle Vorschläge übernehmen“. Jede Übernahme wird gemerkt wie eine eigene Wahl. Gehört zu
+  Kassensturz 0.3.163.
+
 ## 0.3.104
 
 - „Mit Finanzguru abgleichen“ steht jetzt ganz oben unter Verwaltung → Konten & Import, mit dem Knopf

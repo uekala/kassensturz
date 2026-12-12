@@ -90,6 +90,32 @@ BUILTIN_RULES: list[tuple[str, str, list[str]]] = [
     ("gebuehren", "out", ["entgelt", "entgeltabschluss", "kontofuehrung", "kontoentgelt", "gebuehr", "zinsen", "abschluss", "rechnungsabschluss", "jahresgebuehr", "kartenpreis", "auslandseinsatz", "fremdwaehrung", "kontofuehrungsgebuehr", "sollzinsen", "ueberziehungszinsen", "dispozinsen", "mahngebuehr", "notar", "rechtsanwalt", "inkasso", "schufa", "buergeramt", "einwohnermeldeamt"]),
 ]
 
+# Wortteile, die auch mitten in einem zusammengesetzten Namen eindeutig sind: „Adlerapotheke“, „Stadtbäckerei“,
+# „Friseursalon“. Ein Stern vorn erlaubt Buchstaben davor, einer hinten Buchstaben danach. Nur Wörter, die
+# als Teil eines anderen Worts nichts anderes heißen („burger“ steckt in „Hamburger Straße“, darum fehlt es).
+COMPOUND_TERMS: dict[str, list[str]] = {
+    "auto": ["autowerkstatt", "*autoservice", "autopflege", "autoglas", "*autohaus", "*waschanlage", "*kfz-service",
+             "*reifendienst", "*abschleppdienst"],
+    "laden": ["*tankstelle", "*tankcenter"],
+    "parken": ["*parkhaus", "*tiefgarage"],
+    "supermarkt": ["*baeckerei", "*backstube", "*metzgerei", "*fleischerei", "*getraenke*", "kiosk*", "*kiosk",
+                   "*backshop", "*obsthof", "*hofladen", "*bioladen", "*frischemarkt"],
+    "drogerie": ["friseur*", "*friseur", "frisoer*", "*frisoer", "coiffeur*", "barber*", "*kosmetik*", "*nagelstudio"],
+    "restaurant": ["*restaurant", "*pizzeria", "pizza*", "*imbiss", "*grillhaus", "grillhaus*",
+                   "*doener*", "*kebab*", "*kebap*", "*bistro", "*cafe", "*eiscafe", "*gaststaette", "*brauhaus",
+                   "*steakhouse", "*sushi*", "*lieferservice", "*kantine", "*backcafe"],
+    "hobby": ["*fitness*", "*kino", "*schwimmbad", "*hallenbad", "*freibad", "*therme", "*kletterhalle",
+              "*sportverein", "*tanzschule", "*musikschule", "*fahrradladen", "*radsport"],
+    "reisen": ["*hotel", "hotel*", "*ferienwohnung", "*reisebuero", "*autovermietung"],
+    "haushalt": ["*baumarkt", "*moebel*", "*gartencenter", "*blumenladen", "*blumenhaus", "*floristik", "*tierarzt*", "*tierklinik",
+                 "*tierpraxis", "hundesalon", "*hundeschule", "*hundesalon", "*schluesseldienst", "*reinigung"],
+    "gesundheit": ["*apotheke", "apotheke*", "*arztpraxis", "*praxis", "physio*", "*physio", "*therapie", "optik*",
+                   "*optik", "*optiker", "*klinik", "*klinikum", "*zahnarzt*", "*hoerakustik", "*sanitaetshaus",
+                   "*orthopaedie*", "*kieferorthopaed*"],
+    "bildung": ["*fahrschule", "*nachhilfe", "*volkshochschule", "*buchhandlung"],
+}
+BUILTIN_RULES = [(key, sign, terms + COMPOUND_TERMS.get(key, [])) for key, sign, terms in BUILTIN_RULES]
+
 TRANSFER_WORDS = re.compile(r"(?<![a-z])(umbuchung|eigenuebertrag|kontouebertrag|eigene konten|own account|transfer to own)")
 # Im Aktivitätsbericht von PayPal kommen dazu die Zeilen, die einen Kauf finanzieren: Kreditkarte, PayPal-Käuferkredit
 # („Später bezahlen“), Währungsumrechnung, Rückbuchungen zwischen diesen Töpfen. Sie haben keinen Namen.
@@ -166,10 +192,14 @@ def fill_settlements(db: Database) -> list[str]:
 
 
 def _compile(term: str) -> re.Pattern:
+    """Suchbegriff als ganzes Wort. Ein Stern vorn oder hinten erlaubt dort weitere Buchstaben (Wortteil)."""
     t = norm(term)
+    head = r"(?<![a-z0-9])"
+    if t.startswith("*") and len(t) > 1:
+        head, t = "", t[1:].lstrip()
     if t.endswith("*"):
-        return re.compile(r"(?<![a-z0-9])" + re.escape(t[:-1].rstrip()))
-    return re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")
+        return re.compile(head + re.escape(t[:-1].rstrip()))
+    return re.compile(head + re.escape(t) + r"(?![a-z0-9])")
 
 
 _BUILTIN_COMPILED = [(key, sign, [_compile(t) for t in terms]) for key, sign, terms in BUILTIN_RULES]
@@ -198,6 +228,8 @@ class Context:
     user_rules: list
     learned: dict
     shared: frozenset = frozenset()
+    cat_key: dict = field(default_factory=dict)
+    hints: dict = field(default_factory=dict)
     # Gegenbuchungen auf eigenen Konten: (Betrag, Name) -> [(Konto, Tag)] und die Namen, die dabei vorkommen.
     mirrors: dict = field(default_factory=dict)
     own_names: frozenset = frozenset()
@@ -323,6 +355,8 @@ def build_context(db: Database) -> Context:
         user_rules=rules,
         learned={(r["key"], r["sign"]): r["category_id"] for r in db.query("SELECT key, sign, category_id FROM learned_categories")},
         shared=shared_ids(db),
+        cat_key={c["id"]: c["builtin_key"] for c in cats},
+        hints=telling_words(db, AUTO_MIN_PAYEES, AUTO_PURITY),
         mirrors=mirrors,
         own_names=frozenset(own_names),
         card_balances=cards,
@@ -397,14 +431,74 @@ def classify(tx: dict, ctx: Context) -> tuple[int | None, int, str | None]:
             if rx.search(cp) or rx.search(purpose) or rx.search(btext):
                 return (ctx.cat_by_key.get(key), 0, f"builtin:{key}")
 
+    if amount > 0:
+        refund = _refund_category(tx, ctx, cp, purpose, btext)
+        if refund:
+            return (refund, 0, "refund")
+
+    hint = _hint(tx, ctx.hints)
+    if hint in ctx.cat_kind and ctx.cat_kind[hint] != "transfer":
+        return (hint, 0, "hint")
+
     fallback = "sonstige_einnahmen" if amount > 0 else "sonstiges"
     return (ctx.cat_by_key.get(fallback), 0, None)
+
+
+# Geld von einem Händler, bei dem man sonst einkauft, ist fast immer eine Rückzahlung: eine Retoure, eine
+# Gutschrift, ein zu viel gezahlter Abschlag. Sie kommt in die Kategorie des Händlers und mindert dort die
+# Ausgaben (analytics.spend_cents). Nicht bei Kategorien, in denen Geld von dort etwas anderes heißt: Kredit
+# (Auszahlung), Sparen (Verkauf), Zinsen, Miete (Mieteinnahme), Steuern (die Stadt zahlt auch Gehalt), Auto
+# (Verkauf des Wagens), Spenden (Geschenk) und Bargeld.
+NO_REFUND = frozenset(("kredite", "sparen", "bargeld", "gebuehren", "miete", "steuern", "auto", "spenden"))
+# Dort verkauft man selbst; Geld von dort ist ein Verkauf, keine Rückzahlung.
+SALES_PLATFORMS = re.compile(r"(?<![a-z])(kleinanzeigen|vinted|ebay|momox|rebuy|wirkaufens|zoxs|medimops|etsy)")
+
+
+def _refund_category(tx: dict, ctx: Context, cp: str, purpose: str, btext: str) -> int | None:
+    """Kategorie des Händlers, wenn Geld von einem Händler kommt, an den man sonst zahlt."""
+    if SALES_PLATFORMS.search(f"{cp} | {purpose}"):
+        return None
+    for key in learn_keys(tx):
+        if key in ctx.shared:
+            continue
+        learned = ctx.learned.get((key, "out"))
+        if learned in ctx.cat_kind:
+            if ctx.cat_kind[learned] == "expense" and ctx.cat_key.get(learned) not in NO_REFUND:
+                return learned
+            return None
+    for key, sign, patterns in _BUILTIN_COMPILED:
+        if sign != "out" or key in NO_REFUND:
+            continue
+        if any(rx.search(cp) for rx in patterns):
+            return ctx.cat_by_key.get(key)
+    return None
 
 
 # Zahlungsdienste stehen bei vielen verschiedenen Händlern als Empfänger. Von ihnen
 # lässt sich nicht auf eine Kategorie schließen.
 GENERIC_PAYEES = ("paypal", "klarna", "sumup", "zettle", "izettle", "stripe", "adyen", "mollie", "unzer", "payone",
                   "amazon payments", "google pay", "apple pay")
+
+
+# Wörter, mit denen Banken Kartenzahlungen und Lastschriften vor den Händler schreiben („VISA REWE“,
+# „Kartenzahlung“). Allein sagen sie nichts über die Kategorie: Wer „Kartenzahlung“ einmal einer Kategorie
+# zuordnet, meint diesen Einkauf, nicht alle Kartenzahlungen.
+CARD_WORDS = frozenset(("kartenzahlung", "kartenumsatz", "kaufumsatz", "kartenkauf", "visa", "debit", "mastercard",
+                        "maestro", "girocard", "debitkarte", "kreditkarte", "ec", "karte", "card", "vpay", "pos",
+                        "lastschrift", "sepa", "ueberweisung", "gutschrift", "dauerauftrag", "einkauf", "zahlung"))
+
+
+def _without_card_words(key: str) -> str:
+    """Name ohne vorangestellte Kartenwörter; leer, wenn er nur daraus besteht."""
+    words = key.split()
+    while words and words[0] in CARD_WORDS:
+        words.pop(0)
+    return " ".join(words)
+
+
+def payee_key(tx: dict) -> str:
+    """Name des Empfängers zum Wiedererkennen, ohne Rechtsform und ohne Kartenwörter davor."""
+    return _without_card_words(counterparty_key(tx.get("counterparty")))
 
 
 def _sign_of(amount: int) -> str:
@@ -448,8 +542,9 @@ def learn_keys(tx: dict) -> list[str]:
     Zahlungsdienst als Empfänger da, zählt der Händler dahinter; Kennung und IBAN
     des Dienstes sagen nichts über die Kategorie.
     """
-    key = counterparty_key(tx.get("counterparty"))
-    if _is_generic(key):
+    full = counterparty_key(tx.get("counterparty"))
+    key = _without_card_words(full)
+    if _is_generic(key) or (full and not key):
         merchant = merchant_behind(tx)
         return [f"via:{merchant}"] if merchant else []
     keys = [key] if len(key) >= 3 else []
@@ -514,23 +609,27 @@ def _words(key: str) -> set[str]:
     return {w for w in key.split() if len(w) >= 5 and w not in _COMMON_WORDS}
 
 
-def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
-    """Vorschläge für Buchungen ohne richtige Kategorie, aus dem eigenen Bestand.
+# Ab hier übernimmt Kassensturz den Hinweis ohne Rückfrage: mindestens vier Empfänger, und keiner davon anders.
+AUTO_MIN_PAYEES = 4
+AUTO_PURITY = 1.0
 
-    Ein Wort im Namen gilt als Hinweis, wenn es bei mindestens drei verschiedenen
-    Empfängern vorkommt und fast immer zur selben Kategorie gehört – etwa
-    „Physiotherapie“ oder „Pizzeria“. Ortsnamen und Nachnamen fallen dabei heraus,
-    weil sie über die Kategorien streuen. Gibt {Buchungs-ID: Kategorie-ID} zurück.
-    """
-    if not txs:
-        return {}
+
+def telling_words(db: Database, min_payees: int = SUGGEST_MIN_PAYEES,
+                  purity: float = SUGGEST_PURITY) -> dict[tuple[str, str], tuple[int, int]]:
+    """Wörter in Empfängernamen, die im eigenen Bestand auf eine Kategorie hindeuten.
+
+    Ein Wort gilt als Hinweis, wenn es bei mindestens ``min_payees`` verschiedenen Empfängern vorkommt und
+    (fast) immer zur selben Kategorie gehört – etwa „Physiotherapie“ oder „Pizzeria“. Ortsnamen und Nachnamen
+    fallen dabei heraus, weil sie über die Kategorien streuen. Was selbst nur über so einen Hinweis zugeordnet
+    wurde, zählt nicht mit; sonst bestätigte sich ein Hinweis selbst. Gibt {(Wort, in/out): (Kategorie, Empfänger)}."""
     fallback = {r["id"] for r in db.query("SELECT id FROM categories WHERE builtin_key IN ('sonstiges', 'sonstige_einnahmen')")}
     seen: dict[tuple[str, str], dict[int, set[str]]] = {}
     for row in db.query("SELECT counterparty, amount_cents, category_id FROM transactions "
-                        "WHERE is_transfer = 0 AND category_id IS NOT NULL AND counterparty IS NOT NULL"):
+                        "WHERE is_transfer = 0 AND category_id IS NOT NULL AND counterparty IS NOT NULL "
+                        "AND COALESCE(rule_ref, '') <> 'hint'"):
         if row["category_id"] in fallback:
             continue
-        key = counterparty_key(row["counterparty"])
+        key = payee_key(row)
         if _is_generic(key):
             continue
         sign = _sign_of(row["amount_cents"])
@@ -540,22 +639,40 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
     for token, by_category in seen.items():
         total = sum(len(payees) for payees in by_category.values())
         category, payees = max(by_category.items(), key=lambda item: len(item[1]))
-        if len(payees) >= SUGGEST_MIN_PAYEES and len(payees) / total >= SUGGEST_PURITY:
+        if len(payees) >= min_payees and len(payees) / total >= purity:
             telling[token] = (category, len(payees))
+    return telling
+
+
+def _hint(tx: dict, telling: dict) -> int | None:
+    """Die Kategorie, auf die die Wörter im Namen dieser Buchung hindeuten, sonst None."""
+    if not telling:
+        return None
+    key = payee_key(tx)
+    if _is_generic(key) or not key:
+        key = merchant_behind(tx) or ""
+    sign = _sign_of(tx["amount_cents"])
+    hits = [telling[(w, sign)] for w in _words(key) if (w, sign) in telling]
+    return max(hits, key=lambda hit: hit[1])[0] if hits else None
+
+
+def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
+    """Vorschläge für Buchungen ohne richtige Kategorie, aus dem eigenen Bestand (siehe ``telling_words``).
+
+    Gibt {Buchungs-ID: Kategorie-ID} zurück."""
+    if not txs:
+        return {}
+    telling = telling_words(db)
     out = {}
     for tx in txs:
-        key = counterparty_key(tx.get("counterparty"))
-        if _is_generic(key):
-            key = merchant_behind(tx) or ""
-        sign = _sign_of(tx["amount_cents"])
-        hits = [telling[(w, sign)] for w in _words(key) if (w, sign) in telling]
-        if hits:
-            out[tx["id"]] = max(hits, key=lambda hit: hit[1])[0]
+        hint = _hint(tx, telling)
+        if hint is not None:
+            out[tx["id"]] = hint
     return out
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 9
+RULES_VERSION = 10
 RULES_VERSION_KEY = "rules_version"
 
 
@@ -566,8 +683,29 @@ def upgrade(db: Database) -> int:
     filled = fill_settlements(db)
     if filled:
         logging.getLogger("kassensturz").info("Abrechnungstext nachgetragen bei: %s", ", ".join(filled))
+    fix_learned_card_words(db)
     changed = recategorize(db)
     db.set_setting(RULES_VERSION_KEY, RULES_VERSION)
+    return changed
+
+
+def fix_learned_card_words(db: Database) -> int:
+    """Gelernte Namen mit Kartenwörtern davor („visa rewe“) auf den Händler umschreiben; reine Kartenwörter
+    („kartenzahlung“) vergessen. Seit Regel-Fassung 8 lernt Kassensturz den Namen ohne diese Wörter."""
+    changed = 0
+    for r in db.query("SELECT id, key, sign FROM learned_categories"):
+        key = r["key"]
+        if ":" in key:
+            continue
+        clean = _without_card_words(key)
+        if clean == key:
+            continue
+        taken = db.scalar("SELECT 1 FROM learned_categories WHERE key = ? AND sign = ?", (clean, r["sign"]))
+        if len(clean) < 3 or taken:
+            forget(db, r["id"])
+        else:
+            db.execute("UPDATE learned_categories SET key = ? WHERE id = ?", (clean, r["id"]))
+        changed += 1
     return changed
 
 

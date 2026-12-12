@@ -22,7 +22,7 @@ def test_triage_lists_unassigned_largest_first(db, monkeypatch):
     reset_mobile_guards(monkeypatch)
     acc = db.insert("accounts", {"name": "Testgiro", "kind": "giro"})
     hidden = db.insert("accounts", {"name": "Altkonto", "kind": "giro", "archived": 1})
-    _book(db, acc, [("2026-11-02", -1200, "Erfundener Kiosk", "sonstiges"),
+    _book(db, acc, [("2026-11-02", -1200, "Erfundene Bude", "sonstiges"),
                     ("2026-11-03", -45000, "Erfundene Firma XY", "sonstiges"),
                     ("2026-11-04", -9900, "Erfundener Unbekannt", None),
                     ("2026-11-05", 2500, "Erfundene Erstattung", "sonstige_einnahmen"),
@@ -33,7 +33,7 @@ def test_triage_lists_unassigned_largest_first(db, monkeypatch):
         headers = paired_headers(client)
         data = client.get("/api/v1/triage", headers=headers).json()
         assert [i["counterparty"] for i in data["items"]] == [
-            "Erfundene Firma XY", "Erfundener Unbekannt", "Erfundene Erstattung", "Erfundener Kiosk"]
+            "Erfundene Firma XY", "Erfundener Unbekannt", "Erfundene Erstattung", "Erfundene Bude"]
         assert data["total"] == 4
         assert data["expense_cents"] == 56100
         assert client.get("/api/v1/triage?limit=1", headers=headers).json()["total"] == 4
@@ -113,17 +113,17 @@ def test_web_budgets_carry_suggestions_for_shared_accounts(client, db):
 
 def test_web_triage_lists_largest_first_with_totals(client, db):
     acc = db.insert("accounts", {"name": "KS-Testgiro", "kind": "giro"})
-    _book(db, acc, [("2026-11-02", -1200, "Erfundener Kiosk", "sonstiges"),
+    _book(db, acc, [("2026-11-02", -1200, "Erfundene Bude", "sonstiges"),
                     ("2026-11-03", -45000, "Erfundene Firma XY", None),
                     ("2026-11-06", -8000, "Erfundener Supermarkt", "lebensmittel")])
     data = client.get("/api/triage").json()
-    assert [i["counterparty"] for i in data["items"]] == ["Erfundene Firma XY", "Erfundener Kiosk"]
+    assert [i["counterparty"] for i in data["items"]] == ["Erfundene Firma XY", "Erfundene Bude"]
     assert (data["total"], data["expense_cents"]) == (2, 46200)
     assert all("suggestion" in i for i in data["items"])
     assert len(client.get("/api/triage?limit=1").json()["items"]) == 1
     first = data["items"][0]["id"]
     assert client.patch(f"/api/transactions/{first}", json={"category_id": _cat(db, "lebensmittel")}).status_code == 200
-    assert [i["counterparty"] for i in client.get("/api/triage").json()["items"]] == ["Erfundener Kiosk"]
+    assert [i["counterparty"] for i in client.get("/api/triage").json()["items"]] == ["Erfundene Bude"]
 
 
 def test_triage_keeps_a_chosen_fallback_category(client, db, monkeypatch):

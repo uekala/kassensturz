@@ -190,6 +190,7 @@ def test_adults_see_pocket_money_and_the_child_sees_only_its_own(family):
             client.post("/api/v1/household/settlements", headers=mia, json={"to_person_id": family["anna"], "cents": 100}),
             client.put(f"/api/v1/transactions/{tx}/share", headers=mia, json={}),
             client.post("/api/v1/transactions/bulk", headers=mia, json={"ids": [tx], "category_id": 1}),
+            client.post("/api/v1/triage/accept", headers=mia, json={"ids": [tx]}),
             client.get("/api/v1/rules", headers=mia),
             client.post("/api/v1/rules", headers=mia, json={"pattern": "Kiosk", "category_id": 1}),
             client.put(f"/api/v1/transactions/{tx}/splits", headers=mia, json={"splits": []}),

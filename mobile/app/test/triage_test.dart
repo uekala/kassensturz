@@ -9,7 +9,12 @@ import 'package:kassensturz_mobile/features/budget/triage_page.dart';
 
 import 'support/fake_server.dart';
 
-const _capabilities = [...fullCapabilities, 'triage', 'budgets.suggest'];
+const _capabilities = [
+  ...fullCapabilities,
+  'triage',
+  'budgets.suggest',
+  'triage.accept',
+];
 
 Map<String, dynamic> _transaction(int id, String who, int cents) => {
   'id': id,
@@ -84,6 +89,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, {'category_id': 5});
     expect(find.text('Alles zugeordnet.'), findsOneWidget);
+  });
+
+  testWidgets('all suggestions are accepted with one tap', (tester) async {
+    Map<String, dynamic>? sent;
+    final transport = ScriptedTransport((request) {
+      final path = request.uri.path;
+      if (path == '/api/v1/triage') {
+        return jsonResponse(200, {
+          'items': sent == null
+              ? [
+                  {
+                    ..._transaction(1, 'Erfundenes Kletterwerk Ost', -1900),
+                    'suggestion': {'id': 5, 'name': 'Wohnen'},
+                  },
+                  {
+                    ..._transaction(2, 'Erfundene Physiopraxis', -4000),
+                    'suggestion': {'id': 5, 'name': 'Wohnen'},
+                  },
+                  _transaction(3, 'Erfundener Fremder', -900),
+                ]
+              : [_transaction(3, 'Erfundener Fremder', -900)],
+          'total': sent == null ? 3 : 1,
+          'expense_cents': 6800,
+        });
+      }
+      if (request.method == 'POST' && path == '/api/v1/triage/accept') {
+        sent = jsonDecode(request.body!) as Map<String, dynamic>;
+        return jsonResponse(200, {'changed': 2, 'also_changed': 1});
+      }
+      return serverAnswer(request, capabilities: _capabilities);
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+
+    await _pump(tester, TriagePage(controller: controller));
+    await tester.tap(find.text('Alle 2 Vorschläge übernehmen'));
+    await tester.pumpAndSettle();
+    expect(sent, {
+      'ids': [1, 2],
+    });
+    expect(find.text('3 Buchungen nach Vorschlag zugeordnet.'), findsOneWidget);
+    expect(find.text('Erfundener Fremder'), findsOneWidget);
   });
 
   testWidgets('cards are sorted one by one and similar ones follow', (
