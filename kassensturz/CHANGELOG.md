@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.162
+
+- Verträge am 29., 30. oder 31.: Prognose und Kalender zählen monatliche und längere Termine immer vom selben Tag
+  aus. Eine Zahlung am 31. liegt nach dem Februar wieder am 31. (31.01. → 28.02. → 31.03.) und rutscht nicht mehr
+  dauerhaft auf den 28. Gehalt zum Monatsende folgt weiter dem letzten Bankarbeitstag.
+
 ## 0.3.161
 
 - Abgleich mit Finanzguru: Weicht der Kontostand am Vergleichstag ab, stimmt aber am letzten Tag des Exports, gilt

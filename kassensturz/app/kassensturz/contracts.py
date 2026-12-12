@@ -359,26 +359,44 @@ def is_running(c: dict, on: date) -> bool:
     return True
 
 
+def _series(c: dict, anchor: date):
+    """Die Termine eines Vertrags ab ``anchor``. Monatliche und längere Takte zählen immer vom Tag des Ankers aus,
+    damit ein Vertrag am 31. nach dem Februar wieder am 31. liegt: 31.01. → 28.02. → 31.03., nicht → 28.03.
+    Eingänge zum Monatsende folgen weiter dem letzten Bankarbeitstag."""
+    months = INTERVAL_BY_NAME[c["interval"]][4]
+    d, k = anchor, 0
+    while True:
+        yield d
+        if months and not _month_end_contract(c, d):
+            k += 1
+            d = add_months(anchor, k * months)
+        else:
+            d = next_after(d, c["interval"], _month_end_contract(c, d))
+            anchor, k = d, 0
+
+
 def upcoming(db: Database, start: date, end: date, contracts: list[dict] | None = None) -> list[dict]:
     """Erwartete Zahlungen aus Verträgen zwischen start und end (inklusive)."""
     out = []
     for c in contracts if contracts is not None else list_contracts(db):
         if not c.get("next_due") or c["interval"] not in INTERVAL_BY_NAME:
             continue
-        d = date.fromisoformat(c["next_due"])
+        anchor = date.fromisoformat(c["next_due"])
         item = {"key": c["key"], "name": c["name"], "amount_cents": c["amount_cents"], "kind": c["kind"],
                 "account_id": c["account_id"], "interval": c["interval"]}
+        dates = _series(c, anchor)
+        d = next(dates)
         if d < start:
             # überfällig, aber noch aktiv: einmal als „demnächst" werten
             if (start - d).days <= 10 and is_running(c, start):
                 out.append({**item, "date": start.isoformat(), "overdue": True})
             while d < start:
-                d = next_after(d, c["interval"], _month_end_contract(c, d))
+                d = next(dates)
         guard = 0
         while d <= end and guard < 60:
             if is_running(c, d):
                 out.append({**item, "date": d.isoformat(), "overdue": False})
-            d = next_after(d, c["interval"], _month_end_contract(c, d))
+            d = next(dates)
             guard += 1
     out.sort(key=lambda x: (x["date"], x["amount_cents"]))
     return out

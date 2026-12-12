@@ -240,3 +240,37 @@ def test_main_income_can_be_chosen_in_the_web(client, db):
     assert client.patch("/api/contracts/manual:zweit", json={"main_income": True}).status_code == 200
     assert client.get("/api/contracts").json()["main_income"] == "manual:zweit"
     assert client.patch("/api/contracts/manual:zweit", json={"main_income": False}).status_code == 400
+
+
+def _contract(next_due, interval="monatlich", kind="expense"):
+    return {"key": "k", "name": "Miete", "amount_cents": -50000, "kind": kind, "account_id": 1, "interval": interval,
+            "next_due": next_due, "status": "confirmed", "active": True, "manual": False}
+
+
+def test_a_contract_on_the_31st_returns_to_the_31st_after_february():
+    """31.01. → 28.02. → 31.03., nicht dauerhaft auf den 28. gerutscht."""
+    got = [u["date"] for u in upcoming(None, date(2027, 1, 1), date(2027, 5, 31), [_contract("2027-01-31")])]
+    assert got == ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"]
+
+
+def test_a_contract_on_the_30th_and_a_quarterly_on_the_29th_keep_their_day():
+    got = [u["date"] for u in upcoming(None, date(2027, 1, 1), date(2027, 4, 30), [_contract("2027-01-30")])]
+    assert got == ["2027-01-30", "2027-02-28", "2027-03-30", "2027-04-30"]
+    got = [u["date"] for u in upcoming(None, date(2027, 1, 1), date(2027, 12, 31),
+                                       [_contract("2027-11-29", "vierteljährlich")])]
+    assert got == ["2027-11-29"]
+    got = [u["date"] for u in upcoming(None, date(2027, 1, 1), date(2028, 12, 31),
+                                       [_contract("2027-11-29", "vierteljährlich")])]
+    assert got == ["2027-11-29", "2028-02-29", "2028-05-29", "2028-08-29", "2028-11-29"]
+
+
+def test_an_overdue_contract_on_the_31st_keeps_its_day_after_the_catch_up():
+    got = [u["date"] for u in upcoming(None, date(2027, 3, 1), date(2027, 4, 30), [_contract("2027-01-31")])]
+    assert got == ["2027-03-31", "2027-04-30"]
+
+
+def test_ordinary_days_stay_as_before():
+    got = [u["date"] for u in upcoming(None, date(2027, 1, 1), date(2027, 3, 31), [_contract("2027-01-15")])]
+    assert got == ["2027-01-15", "2027-02-15", "2027-03-15"]
+    got = [u["date"] for u in upcoming(None, date(2027, 1, 1), date(2027, 1, 31), [_contract("2027-01-05", "wöchentlich")])]
+    assert got == ["2027-01-05", "2027-01-12", "2027-01-19", "2027-01-26"]
