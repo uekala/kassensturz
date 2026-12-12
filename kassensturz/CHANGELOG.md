@@ -5,6 +5,9 @@
 - Einkommensregeln (`/api/salary-rules`): Konto, Auftraggeber oder IBAN, Stichwort im Verwendungszweck
   und ein Mindestbetrag erkennen einen Geldeingang; ein erwarteter Betrag gilt, wenn im Zeitraum nichts kam.
   Mehrere Einkommen sind möglich, höchstens eine Regel ist das Hauptgehalt. Ohne Regel bleibt alles wie bisher.
+- Hat das Hauptgehalt einen erwarteten Tag, beginnt der Gehaltsmonat mit seinem Eingang (bis fünf Tage davor oder
+  danach); kommt bis fünf Tage danach nichts, am erwarteten Tag. Im Kalendermonat bleibt die Regel außen vor, in der
+  Automatik gilt mit Hauptgehalt immer der Gehaltsmonat.
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
     „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.
