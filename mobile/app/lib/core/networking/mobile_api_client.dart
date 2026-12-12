@@ -597,14 +597,18 @@ class MobileApiClient {
   }
 
   /// Legt ein Konto beliebiger Art ohne Bankanbindung an.
-  Future<Map<String, dynamic>> createAccount(String name, String kind) {
+  Future<Map<String, dynamic>> createAccount(
+    String name,
+    String kind, {
+    Map<String, dynamic> presentation = const {},
+  }) {
     if (name.trim().isEmpty) {
       throw const FormatException('Bitte gib dem Konto einen Namen.');
     }
     return _authenticatedJson(
       method: 'POST',
       path: '/api/v1/accounts',
-      body: {'name': name.trim(), 'kind': kind},
+      body: {'name': name.trim(), 'kind': kind, ...presentation},
     );
   }
 
@@ -616,6 +620,22 @@ class MobileApiClient {
     method: 'PATCH',
     path: '/api/v1/accounts/$accountId',
     body: changes,
+  );
+
+  Future<Map<String, dynamic>> accountCategories() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/account-categories');
+
+  Future<Map<String, dynamic>> createAccountCategory(String name) =>
+      _authenticatedJson(
+        method: 'POST',
+        path: '/api/v1/account-categories',
+        body: {'name': name},
+      );
+
+  Future<Uint8List> accountImage(int id) => _authenticatedBinary(
+    method: 'GET',
+    path: '/api/v1/accounts/$id/image',
+    maximumResponseBytes: 256 * 1024,
   );
 
   /// Trägt den heutigen Wert einer Geldanlage oder die Restschuld eines Kredits ein.

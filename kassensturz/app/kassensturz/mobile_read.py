@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from . import (
+    account_details,
     analytics,
     contracts,
     expected,
@@ -208,6 +209,7 @@ def serialize_overview(
                 "transaction_count": int(account.get("tx_count") or 0),
                 "in_forecast": bool(account.get("in_forecast", True)),
                 "group": account.get("group") or "alltag",
+                **account_details.presentation(account),
                 "matures_on": account.get("matures_on"),
                 # Fahrzeug: Wertverlust in Tausendstel Prozent pro Jahr, sonst null
                 "depreciation_milli": account.get("depreciation_milli"),

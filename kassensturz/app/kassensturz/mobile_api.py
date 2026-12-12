@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from qrcode.image.svg import SvgPathImage
 
 from . import (
+    account_details,
     analytics,
     anomalies,
     audit,
@@ -62,6 +63,7 @@ CAPABILITIES = (
     "overview",
     "transactions",
     "accounts",
+    "accounts.presentation",
     "categories",
     "contracts",
     "transactions.write",
@@ -743,6 +745,41 @@ def accounts(request: Request):
     if isinstance(device, Response):
         return device
     return mobile_write.list_accounts(_view(device))
+
+
+@router.get("/api/v1/account-categories")
+def account_categories(request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    if household.is_child(get_db(), device.person_id):
+        return _error(403, "read_only", "Mit diesem Handy lassen sich keine Kontokategorien verwalten.")
+    return {"items": account_details.categories(get_db())}
+
+
+@router.post("/api/v1/account-categories")
+async def create_account_category(request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    try:
+        item = account_details.create_category(get_db(), (payload or {}).get("name"))
+    except account_details.AccountDetailsError as error:
+        return _error(error.status, "duplicate" if error.status == 409 else "invalid_request", str(error))
+    return JSONResponse(item, status_code=201)
+
+
+@router.get("/api/v1/accounts/{account_id}/image")
+def account_image(account_id: str, request: Request):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(account_id)
+    image = account_details.image(_view(device), parsed) if parsed is not None else None
+    if image is None:
+        return _not_found("Kontobild")
+    return Response(image["data"], media_type=image["content_type"], headers={"X-Content-Type-Options": "nosniff"})
 
 
 def _sync_for(device, state: dict) -> dict:

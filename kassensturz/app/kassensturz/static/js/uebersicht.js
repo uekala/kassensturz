@@ -1,6 +1,7 @@
 // Kassensturz – Oberfläche, uebersicht. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
 import { affordHtml, budgetSheet } from "./budgets.js";
+import { accountAvatar } from "./account-appearance.js";
 import { $, D, ICON, VALUE_KINDS, api, dFull, dShort, esc, fieldError, fmtMonth, fmtShort, heroMoney, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
 import { accountForecastSheet, accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
 import { pickImportFile } from "./import.js";
@@ -90,7 +91,7 @@ export async function renderOverview(view, _params, seq) {
       <span class="amount ${u.amount_cents > 0 ? "pos" : ""}">${money(u.amount_cents, { plus: true })}</span></li>`);
   const budgets = o.budgets.slice(0, 4).map(budgetRow);
   const accounts = o.accounts.filter((a) => !a.archived).map((a) => html`
-      <button class="acc-tile" data-acc="${a.id}"><div class="name">${a.name}</div>
+      <button class="acc-tile" data-acc="${a.id}"><div class="name account-tile-name">${accountAvatar(a)}<span>${a.name}</span></div>
       <div class="bal num">${a.balance_known ? money(a.balance_now) : "Stand fehlt"}</div></button>`);
   view.innerHTML = html`
     <h1 class="sr-only">Übersicht</h1>

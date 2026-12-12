@@ -71,12 +71,12 @@ def build_summary(db: Database) -> dict:
     }
 
 
-def net_worth(accounts: list[dict]) -> dict:
+def net_worth(accounts: list[dict], *, include_excluded: bool = False) -> dict:
     """Vermögen aus den Konten mit bekanntem Stand, aufgeteilt wie auf der Kontenseite."""
     groups = {g: 0 for g in ledger.WORTH_GROUPS}
     loans = 0
     for a in accounts:
-        if not a["balance_known"] or a["group"] not in groups:
+        if not ledger.included_in_worth(a, include_excluded=include_excluded) or a["group"] not in groups:
             continue
         groups[a["group"]] += a["balance_now"]
         loans += a["group"] == "kredite"
@@ -489,6 +489,7 @@ def refresh(db: Database | None = None, notify: bool = True) -> dict:
     opts = options.load()
     if opts.get("sensors", True):
         summary["assets"] = marktwert.describe(db)
+        summary["all_balances"] = net_worth(summary["accounts"], include_excluded=True)
         ha.push_sensors(summary)
     if notify:
         for a in alerts(db, summary):
