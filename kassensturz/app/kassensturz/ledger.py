@@ -19,6 +19,8 @@ def import_rows(db: Database, account_id: int, rows: list[dict], source: str, fi
     rows = [r for r in rows if r.get("booking_date") and r.get("amount_cents")]
     added_ids: list[int] = []
     skipped = 0
+    if any(r.get("paypal_report") for r in rows):
+        rows, skipped = _paypal_report_rows(db, account_id, rows)
     if rows:
         first = min(r["booking_date"] for r in rows)
         last = max(r["booking_date"] for r in rows)
@@ -62,6 +64,45 @@ def import_rows(db: Database, account_id: int, rows: list[dict], source: str, fi
     if meta and meta.get("balance_cents") is not None and meta.get("balance_date"):
         set_balance_anchor(db, account_id, meta["balance_cents"], meta["balance_date"], only_if_newer=True)
     return {"added": len(added_ids), "skipped": skipped, "ids": added_ids}
+
+
+# So weit liegen Buchungstage im PayPal-Bericht und im Bankabruf höchstens auseinander.
+PAYPAL_REPORT_DAYS = 2
+
+
+def _paypal_report_rows(db: Database, account_id: int, rows: list[dict]) -> tuple[list[dict], int]:
+    """Der PayPal-Aktivitätsbericht auf einem Konto, das selbst abruft: Er soll nur nachtragen, was der Abruf nicht
+    bringt, etwa Käufe mit „Später bezahlen“. Die Finanzierungszeilen (siehe importers.PAYPAL_LEG) fallen weg, und
+    eine Zeile gilt schon als vorhanden, wenn der Abruf denselben Betrag bis zu zwei Tage daneben hat.
+
+    Ohne eigenen Abruf bleibt alles: Dann ergibt erst der ganze Bericht den Kontostand."""
+    acc = db.one("SELECT eb_uid, connection_id, fints_ref FROM accounts WHERE id = ?", (account_id,))
+    automatic = bool(acc and (acc["eb_uid"] or (acc["connection_id"] and acc["fints_ref"])))
+    rows = [{k: v for k, v in r.items() if k not in ("paypal_report", "paypal_leg")} | {"_leg": r.get("paypal_leg")}
+            for r in rows]
+    if not automatic:
+        return [{k: v for k, v in r.items() if k != "_leg"} for r in rows], 0
+    keep = [r for r in rows if not r["_leg"]]
+    skipped = len(rows) - len(keep)
+    if not keep:
+        return [], skipped
+    lo = (date.fromisoformat(min(r["booking_date"] for r in keep)) - timedelta(days=PAYPAL_REPORT_DAYS)).isoformat()
+    hi = (date.fromisoformat(max(r["booking_date"] for r in keep)) + timedelta(days=PAYPAL_REPORT_DAYS)).isoformat()
+    pool: dict[int, list[date]] = defaultdict(list)
+    for e in db.query("SELECT booking_date, amount_cents FROM transactions WHERE account_id = ? "
+                      "AND booking_date BETWEEN ? AND ?", (account_id, lo, hi)):
+        pool[e["amount_cents"]].append(date.fromisoformat(e["booking_date"]))
+    out = []
+    for r in sorted(keep, key=lambda x: x["booking_date"]):
+        day = date.fromisoformat(r["booking_date"])
+        near = sorted((abs((d - day).days), d) for d in pool.get(r["amount_cents"], [])
+                      if abs((d - day).days) <= PAYPAL_REPORT_DAYS)
+        if near:
+            pool[r["amount_cents"]].remove(near[0][1])
+            skipped += 1
+        else:
+            out.append({k: v for k, v in r.items() if k != "_leg"})
+    return out, skipped
 
 
 def set_balance_anchor(db: Database, account_id: int, cents: int, on: str, only_if_newer: bool = False) -> None:

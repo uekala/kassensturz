@@ -1,6 +1,8 @@
 """Abgleich mit dem Finanzguru-Export vor dem Kündigen. Nur erfundene Daten; ändert nichts."""
 from datetime import date
 
+import pytest
+
 from kassensturz import finanzguru, ledger
 
 TODAY = date(2026, 11, 20)
@@ -197,3 +199,55 @@ def test_balance_off_by_one_booking_after_the_date_is_a_shift(db):
     a = finanzguru.compare(db, {"rows": rows}, {ref: card}, today=TODAY)["accounts"][0]
     assert a["balance"]["difference_cents"] == 10729 and a["balance"]["shift"]["amount_cents"] == -10729
     assert a["problems"] == []
+
+
+def test_take_only_the_missing_bookings(db):
+    acc = setup(db)
+    cat = db.scalar("SELECT id FROM categories WHERE builtin_key IS NULL ORDER BY id LIMIT 1")
+    name = db.scalar("SELECT name FROM categories WHERE id = ?", (cat,))
+    rows = [*rows_matching(), fg("2026-11-15", -38800, "Erfundenes Möbelhaus"), fg("2026-11-16", 2500, "Erfundene Person")]
+    rows[-2]["main"] = name
+    before = db.scalar("SELECT COUNT(*) FROM transactions")
+    r = finanzguru.compare(db, {"rows": rows}, today=TODAY)
+    assert r["accounts"][0]["missing_count"] == 2 and r["accounts"][0]["missing_sum_cents"] == -36300
+    done = finanzguru.take_missing(db, {"rows": rows}, None, [IBAN], filename="fg.xlsx", today=TODAY)
+    assert done["added"] == 2 and done["accounts"][0]["account_id"] == acc
+    assert db.scalar("SELECT COUNT(*) FROM transactions") == before + 2
+    assert db.scalar("SELECT source FROM transactions WHERE amount_cents = -38800") == "finanzguru"
+    assert finanzguru.compare(db, {"rows": rows}, today=TODAY)["accounts"][0]["missing_count"] == 0
+    # Ein zweites Mal fehlt nichts mehr
+    with pytest.raises(ValueError):
+        finanzguru.take_missing(db, {"rows": rows}, None, [IBAN], today=TODAY)
+    assert db.scalar("SELECT COUNT(*) FROM transactions") == before + 2
+
+
+def test_balance_right_today_but_off_back_then_because_of_paypal_card_legs(db):
+    # PayPal über Open Banking: Käufe, die die Karte bezahlt, kommen ohne Gegenbuchung. Rückwärts gerechnet liegt der
+    # Stand vor ihnen daneben; heute stimmt er.
+    from datetime import timedelta
+    today = date.today()
+
+    def d(n):
+        return (today - timedelta(days=n)).isoformat()
+
+    acc = db.insert("accounts", {"name": "Erfundenes PayPal", "kind": "paypal", "eb_uid": "erfunden-pp"})
+    ledger.import_rows(db, acc, [
+        {"booking_date": d(5), "amount_cents": 16300, "counterparty": "Erfundene Person", "purpose": "a"},
+        {"booking_date": d(3), "amount_cents": -100, "counterparty": "Erfundener Kiosk", "purpose": "b"},
+        {"booking_date": d(1), "amount_cents": -1916, "counterparty": "Erfundener Shop", "purpose": "c"},
+        {"booking_date": d(1), "amount_cents": -2369, "counterparty": "Erfundener Versand", "purpose": "d"},
+        {"booking_date": d(0), "amount_cents": -16200, "counterparty": None, "purpose": "Abbuchung"},
+    ], "openbanking")
+    ledger.set_balance_anchor(db, acc, 0, d(0))
+    ref = "pp@example.org"
+    rows = [fg(d(5), 16300, "Erfundene Person", 16300, ref=ref, name=ref),
+            fg(d(3), -100, "Erfundener Kiosk", 16200, ref=ref, name=ref),
+            fg(d(1), -1916, "Erfundener Shop", 14284, ref=ref, name=ref),
+            fg(d(1), 1916, "PayPal", 16200, ref=ref, name=ref),
+            fg(d(1), -2369, "Erfundener Versand", 13831, ref=ref, name=ref),
+            fg(d(1), 2369, "PayPal", 16200, ref=ref, name=ref),
+            fg(d(0), -16200, "Abbuchung", 0, ref=ref, name=ref)]
+    a = finanzguru.compare(db, {"rows": rows}, {ref: acc}, today=today)["accounts"][0]
+    assert a["balance"]["difference_cents"] == 1916 + 2369
+    assert a["balance"]["later"] == {"date": d(0), "cents": 0}
+    assert not any("Kontostand" in p for p in a["problems"])

@@ -572,6 +572,8 @@ def analyze(data: bytes, filename: str, mapping_override: dict | None = None) ->
         for k, v in mapping_override.items():
             if k in FIELDS or k in ("invert", "fee_subtract"):
                 mapping[k] = v
+    if preset and preset["id"] == "paypal":
+        body = paypal_foreign_in_euro(headers, body, mapping)
     rows, skipped = convert_rows(body, mapping)
     meta = _preamble_meta(table[:hidx])
     if meta.get("balance_cents") is not None and not meta.get("balance_date") and rows:
@@ -582,6 +584,8 @@ def analyze(data: bytes, filename: str, mapping_override: dict | None = None) ->
     own = [r["own_iban"] for r in rows if r.get("own_iban")]
     if own and "iban" not in meta:
         meta["iban"] = Counter(own).most_common(1)[0][0]
+    if preset and preset["id"] == "paypal":
+        mark_paypal_legs(rows)
     res = _result("csv", preset["label"] if preset else "CSV", rows, meta, preset)
     res.update({
         "headers": headers,
@@ -594,6 +598,57 @@ def analyze(data: bytes, filename: str, mapping_override: dict | None = None) ->
     positives = sum(1 for r in rows if r["amount_cents"] > 0)
     res["invert_suggested"] = len(rows) >= 5 and positives / len(rows) > 0.75 and not mapping.get("invert")
     return res
+
+
+# Im Aktivitätsbericht von PayPal steht zu jedem Kauf, wie er bezahlt wurde, als eigene Zeile ohne Namen: die
+# Abbuchung vom Bankkonto, die Belastung der Kreditkarte, der PayPal-Käuferkredit („Später bezahlen“, Ratenzahlung),
+# eine Währungsumrechnung. Diese Zeilen bewegen kein Geld zu jemand anderem. Der Bankabruf über Open Banking liefert
+# sie nicht; auf einem Konto, das selbst abruft, würden sie den Kontostand verschieben.
+PAYPAL_LEG = re.compile(r"bankgutschrift|gutschrift auf kreditkarte|abbuchung von kreditkarte|kaeuferkredit"
+                        r"|waehrungsumrechnung|rueckbuchung von ach|\bforderungen\b|\bverbindlichkeiten\b")
+
+
+def paypal_foreign_in_euro(headers: list[str], body: list[list[str]], mapping: dict) -> list[list[str]]:
+    """Zahlungen in fremder Währung stehen im PayPal-Bericht in der fremden Währung. Was in Euro abging, steht in
+    einer eigenen Zeile „Währungsumrechnung“ in EUR, die über den zugehörigen Transaktionscode auf die Zahlung zeigt.
+    Die Zahlung bekommt diesen Eurobetrag; die Umrechnungszeilen bleiben Finanzierungszeilen."""
+    normed = [header_norm(h) for h in headers]
+
+    def col(name: str) -> int | None:
+        return normed.index(name) if name in normed else None
+
+    code, rel, cur, who = col("transaktionscode"), col("zugehoeriger transaktionscode"), col("waehrung"), col("name")
+    amount = mapping.get("amount")
+    if None in (code, rel, cur, who, amount):
+        return body
+    gross = col("brutto")
+    euro: dict[str, str] = {}
+    for row in body:
+        if (_cell(row, cur).upper() == "EUR" and _cell(row, rel) and "umrechnung" in norm(" ".join(row))
+                and not _cell(row, who)):
+            euro[_cell(row, rel)] = _cell(row, amount)
+    out = []
+    for row in body:
+        value = euro.get(_cell(row, code))
+        if value and _cell(row, cur).upper() not in ("EUR", "") and _cell(row, who):
+            row = list(row)
+            row[cur] = "EUR"
+            row[amount] = value
+            if gross is not None and gross < len(row):
+                row[gross] = value
+        out.append(row)
+    return out
+
+
+def mark_paypal_legs(rows: list[dict]) -> int:
+    """Kennzeichnet die Finanzierungszeilen im PayPal-Aktivitätsbericht. Gibt ihre Zahl zurück."""
+    legs = 0
+    for r in rows:
+        text = norm(" ".join(t for t in (r.get("booking_text"), r.get("purpose")) if t)).strip()
+        r["paypal_report"] = True
+        r["paypal_leg"] = not r.get("counterparty") and bool(PAYPAL_LEG.search(text))
+        legs += r["paypal_leg"]
+    return legs
 
 
 def _advanzia_pdf(data: bytes) -> dict:
