@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from . import contracts as contracts_mod
-from . import ledger, periods, planned, savings, sharing
+from . import ledger, periods, planned, salary_rules, savings, sharing
 from . import payees as payee_groups
 from .db import Database
 from .util import add_months, counterparty_key, euro, month_end, month_start
@@ -616,9 +616,18 @@ def category_tree(db: Database) -> tuple[dict, dict]:
     return cats, top
 
 
+def _rule_income(db: Database, start: date, end: date) -> tuple[int, bool, bool]:
+    """Summe aktiver Regeln, ob ein Rückfall darin steckt, ob es aktive Regeln gibt."""
+    active = {rule["id"] for rule in salary_rules.list_rules(db) if rule.get("active")}
+    rows = [row for row in salary_rules.income_by_rule(db, start, end) if row["rule_id"] in active]
+    cents = sum(int(row["cents"]) for row in rows)
+    return cents, any(row["fallback"] for row in rows), bool(rows)
+
+
 def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None = None) -> list[dict]:
     """Budgets des Monats mit Verbrauch. ``limits`` ersetzt die Budgets der Kategorien,
-    etwa durch die eigenen einer Person; gezählt wird, was ``db`` an Buchungen zeigt."""
+    etwa durch die eigenen einer Person; gezählt wird, was ``db`` an Buchungen zeigt.
+    Ist budget_bp gesetzt, gilt der Anteil am Einkommen der Periode, abgerundet."""
     on = on or date.today()
     start, end = periods.bounds(db, periods.month_of(db, on))
     cats, top = category_tree(db)
@@ -635,15 +644,33 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
     days = (end - start).days + 1
     pace = min(max((on - start).days + 1, 0), days) / days
     out = []
+    income, fell_back, has_rules = 0, False, False
+    if limits is None:
+        income, fell_back, has_rules = _rule_income(db, start, end)
     for cid, c in cats.items():
-        b = c["budget_cents"] if limits is None else limits.get(cid)
-        if not b:
-            continue
+        bp = c.get("budget_bp") if limits is None else None
+        if bp is not None:
+            bp = int(bp)
+            b = (income * bp) // 10_000 if has_rules else 0
+            basis = "prozent"
+        else:
+            b = c["budget_cents"] if limits is None else limits.get(cid)
+            basis = "fest"
+            if not b:
+                continue
         s = max(0, spent.get(cid, 0) + (spent.get(("top", cid), 0) if top.get(cid) == cid else 0))
         ratio = s / b if b else 0
-        state = "over" if ratio > 1 else ("warn" if ratio > max(0.8, pace + 0.1) else "ok")
-        out.append({"category_id": cid, "name": c["name"], "budget_cents": b, "spent_cents": s, "left_cents": b - s,
-                    "ratio": round(ratio, 3), "pace": round(pace, 3), "state": state, "parent_id": c["parent_id"]})
+        over = s > b
+        state = "over" if over else ("warn" if b and ratio > max(0.8, pace + 0.1) else "ok")
+        item = {"category_id": cid, "name": c["name"], "budget_cents": b, "spent_cents": s,
+                "left_cents": b - s, "ratio": round(ratio, 3), "pace": round(pace, 3),
+                "state": state, "parent_id": c["parent_id"]}
+        if limits is None:
+            item.update(budget_bp=bp, budget_basis=basis, income_cents=income,
+                        budget_fallback=fell_back)
+            if basis == "prozent" and not has_rules:
+                item["budget_hint"] = "Keine Einkommensregel"
+        out.append(item)
     out.sort(key=lambda x: -x["ratio"])
     return out
 

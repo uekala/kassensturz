@@ -8,6 +8,9 @@
 - Hat das Hauptgehalt einen erwarteten Tag, beginnt der Gehaltsmonat mit seinem Eingang (bis fünf Tage davor oder
   danach); kommt bis fünf Tage danach nichts, am erwarteten Tag. Im Kalendermonat bleibt die Regel außen vor, in der
   Automatik gilt mit Hauptgehalt immer der Gehaltsmonat.
+- Kategorie-Budget als Anteil am Einkommen der Periode (`budget_bp`, Basispunkte 0 bis 10000). Ist er gesetzt,
+  gilt er statt des Festbetrags; Einkommen ist die Summe aller aktiven Einkommensregeln (mit erwartetem Betrag als
+  Rückfall). Ohne Einkommensregel ist das Prozent-Budget 0. Personen-Budgets bleiben Festbeträge.
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
     „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.

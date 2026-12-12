@@ -93,7 +93,7 @@ def test_migration_on_empty_and_existing_database(tmp_path):
     empty = dbmod.Database(tmp_path / "leer.sqlite")
     try:
         assert empty.schema_before == 0
-        assert empty.conn.execute("PRAGMA user_version").fetchone()[0] == 24
+        assert empty.conn.execute("PRAGMA user_version").fetchone()[0] == 25
         cols = {row["name"] for row in empty.query("PRAGMA table_info(salary_rules)")}
         assert {"payer", "keyword", "min_cents", "expected_day", "expected_cents",
                 "is_primary", "active"} <= cols
@@ -111,7 +111,7 @@ def test_migration_on_empty_and_existing_database(tmp_path):
     again = dbmod.Database(path)
     try:
         assert again.schema_before == 23
-        assert again.conn.execute("PRAGMA user_version").fetchone()[0] == 24
+        assert again.conn.execute("PRAGMA user_version").fetchone()[0] == 25
         assert again.scalar("SELECT name FROM accounts WHERE name = 'KS-ALT Kasse'") == "KS-ALT Kasse"
         again.insert("salary_rules", {"name": "A", "payer": "A", "min_cents": 0,
                                       "is_primary": 1, "active": 1})
