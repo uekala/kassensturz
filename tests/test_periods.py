@@ -3,7 +3,7 @@ from datetime import date
 
 from kassensturz.db import now_iso
 
-from kassensturz import analytics, periods, services
+from kassensturz import analytics, periods, salary_rules, services
 
 
 def _setup(db):
@@ -112,3 +112,96 @@ def test_update_keeps_a_chosen_salary_month(db):
     db.set_setting(periods.SETTING, periods.SALARY)
     assert periods.migrate_to_auto(db) is False
     assert periods.choice(db) == periods.SALARY
+
+
+def _book(db, account, day, cents, **extra):
+    row = {"account_id": account, "booking_date": day, "amount_cents": cents, "created": day,
+           "is_transfer": 0}
+    row.update(extra)
+    db.insert("transactions", row)
+
+
+def _giro(db):
+    return db.insert("accounts", {"name": "Testgiro", "kind": "giro", "created": now_iso()})
+
+
+def _primary_rule(db, day=1, active=True):
+    body = {"name": "Gehalt", "payer": "Erfundene Verwaltung", "is_primary": True, "active": active}
+    if day is not None:
+        body["expected_day"] = day
+    salary_rules.create_rule(db, body)
+
+
+def test_primary_salary_on_the_expected_day(db):
+    """Pünktlich am 1. Buchungen außerhalb des Fensters und von anderen Auftraggebern zählen nicht."""
+    account = _giro(db)
+    _primary_rule(db)
+    periods.set_basis(db, periods.SALARY)
+    _book(db, account, "2026-11-25", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    _book(db, account, "2026-11-28", 250000, counterparty="Anderer Auftraggeber", purpose="Lohn")
+    _book(db, account, "2026-12-01", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    _book(db, account, "2027-01-01", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    assert periods.bounds(db, "2026-12") == (date(2026, 12, 1), date(2026, 12, 31))
+    assert periods.month_of(db, date(2026, 12, 1)) == "2026-12"
+    assert periods.month_of(db, date(2026, 11, 30)) == "2026-11"
+
+
+def test_primary_salary_early_on_the_27th(db):
+    """Gehalt am 27. vor dem erwarteten 1.: der Zeitraum beginnt an diesem Tag."""
+    account = _giro(db)
+    _primary_rule(db)
+    periods.set_basis(db, periods.SALARY)
+    _book(db, account, "2026-12-27", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    _book(db, account, "2027-02-01", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    assert periods.bounds(db, "2027-01") == (date(2026, 12, 27), date(2027, 1, 31))
+    assert periods.month_of(db, date(2026, 12, 26)) == "2026-12"
+    assert periods.month_of(db, date(2026, 12, 27)) == "2027-01"
+
+
+def test_primary_salary_late_falls_back_after_five_days(db):
+    """Der fünfte Tag danach zählt noch. Einen Tag später beginnt der Zeitraum am erwarteten Tag."""
+    account = _giro(db)
+    _primary_rule(db)
+    periods.set_basis(db, periods.SALARY)
+    _book(db, account, "2027-01-07", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    _book(db, account, "2027-02-06", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    assert periods.bounds(db, "2027-01") == (date(2027, 1, 1), date(2027, 2, 5))
+    assert periods.bounds(db, "2027-02")[0] == date(2027, 2, 6)
+    assert periods.month_of(db, date(2027, 1, 7)) == "2027-01"
+
+
+def test_inactive_primary_rule_keeps_the_old_salary_month(db):
+    _setup(db)
+    _primary_rule(db, active=False)
+    periods.set_basis(db, periods.SALARY)
+    assert periods.bounds(db, "2026-12") == (date(2026, 11, 30), date(2026, 12, 22))
+    assert periods.month_of(db, date(2026, 12, 24)) == "2027-01"
+
+
+def test_primary_rule_without_expected_day_keeps_the_old_start(db):
+    _setup(db)
+    _primary_rule(db, day=None)
+    periods.set_basis(db, periods.SALARY)
+    assert periods.bounds(db, "2026-12") == (date(2026, 11, 30), date(2026, 12, 22))
+
+
+def test_calendar_basis_ignores_the_primary_rule(db):
+    account = _giro(db)
+    _primary_rule(db)
+    periods.set_basis(db, periods.CALENDAR)
+    _book(db, account, "2026-12-27", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    assert periods.basis(db) == periods.CALENDAR
+    assert periods.bounds(db, "2027-01") == (date(2027, 1, 1), date(2027, 1, 31))
+    assert periods.month_of(db, date(2026, 12, 27)) == "2026-12"
+
+
+def test_auto_basis_follows_the_primary_rule(db):
+    """Automatik mit Hauptgehalt folgt der Regel, auch ohne Kategorie Gehalt."""
+    account = _giro(db)
+    _primary_rule(db)
+    assert periods.choice(db) == periods.AUTO
+    _book(db, account, "2026-12-01", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    _book(db, account, "2027-01-01", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    assert periods.basis(db, date(2026, 12, 10)) == periods.SALARY
+    assert periods.bounds(db, "2026-12") == (date(2026, 12, 1), date(2026, 12, 31))
+    assert periods.month_of(db, date(2026, 11, 30)) == "2026-11"

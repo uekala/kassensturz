@@ -16,12 +16,17 @@ das Gehalt erst am Monatsende kommt.
 
 Die Einstellung gilt für Auswertung, Budgets, Monatsabschluss und Monatsbericht. Prognose, Jahresrückblick und
 Durchschnittswerte rechnen weiter in Kalendermonaten.
+
+Ein aktives Hauptgehalt mit erwartetem Tag bestimmt den Beginn, wenn nicht der Kalendermonat
+gewählt ist: die erste passende Buchung von fünf Tagen vor dem Tag bis fünf Tage danach,
+sonst der erwartete Tag. Ohne erwarteten Tag oder ohne Hauptgehalt bleibt die Erkennung oben.
 """
 from __future__ import annotations
 
 from datetime import date, timedelta
 
 from .db import Database
+from .salary_rules import list_rules, match_rule
 from .util import add_months, last_bank_day, month_end
 
 SETTING = "month_basis"
@@ -32,6 +37,8 @@ AUTO_LOOKBACK_DAYS = 62
 # Fenster um das Monatsende, in dem ein Gehaltseingang den Gehaltsmonat beginnt.
 WINDOW_BEFORE_DAY = 15
 WINDOW_AFTER_DAY = 5
+# Tage vor und nach dem erwarteten Zahltag, in denen die Buchung den Zeitraum beginnt.
+RULE_WINDOW_DAYS = 5
 
 
 def choice(db: Database) -> str:
@@ -45,6 +52,8 @@ def basis(db: Database, today: date | None = None) -> str:
     value = choice(db)
     if value != AUTO:
         return value
+    if _ruling(db):
+        return SALARY
     today = today or date.today()
     return SALARY if _salary_days(db, today - timedelta(days=AUTO_LOOKBACK_DAYS), today) else CALENDAR
 
@@ -88,8 +97,50 @@ def _salary_days(db: Database, lo: date, hi: date) -> list[date]:
     return [date.fromisoformat(r["booking_date"][:10]) for r in rows]
 
 
+def _ruling(db: Database) -> dict | None:
+    """Aktives Hauptgehalt mit erwartetem Tag. Im Kalendermonat keine Regel."""
+    if choice(db) == CALENDAR:
+        return None
+    base = getattr(db, "parent", db)
+    for rule in list_rules(base):
+        primary = rule.get("active") and int(rule.get("is_primary") or 0) == 1
+        if primary and rule.get("expected_day"):
+            return rule
+    return None
+
+
+def _on_expected(first: date, day: int) -> date:
+    """Erwarteter Tag im Monat von ``first``. Fehlt der Tag, gilt der Monatsletzte."""
+    return first.replace(day=min(day, month_end(first).day))
+
+
+def _rule_days(db: Database, rule: dict, lo: date, hi: date) -> list[date]:
+    """Tage, an denen match_rule genau diese Regel trifft."""
+    base = getattr(db, "parent", db)
+    rows = base.query(
+        "SELECT account_id, booking_date, amount_cents, counterparty, counterparty_iban, purpose, "
+        "is_transfer FROM transactions WHERE amount_cents > 0 AND COALESCE(is_transfer, 0) = 0 "
+        "AND substr(booking_date, 1, 10) BETWEEN ? AND ?",
+        (lo.isoformat(), hi.isoformat()))
+    known = list_rules(base)
+    found = []
+    for tx in rows:
+        hit = match_rule(base, tx, known)
+        if hit and hit["id"] == rule["id"]:
+            found.append(date.fromisoformat(str(tx["booking_date"])[:10]))
+    return found
+
+
 def _start(db: Database, first: date) -> date:
     """Der erste Tag des Gehaltsmonats, dessen Kalendermonat mit ``first`` beginnt."""
+    rule = _ruling(db)
+    if rule:
+        anchor = _on_expected(first, int(rule["expected_day"]))
+        span = timedelta(days=RULE_WINDOW_DAYS)
+        days = _rule_days(db, rule, anchor - span, anchor + span)
+        if not days:
+            return anchor
+        return min(days)
     prev = add_months(first, -1)
     expected = last_bank_day(prev)
     days = _salary_days(db, prev.replace(day=WINDOW_BEFORE_DAY), first.replace(day=WINDOW_AFTER_DAY))
