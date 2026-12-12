@@ -32,6 +32,12 @@ def test_finanzguru_from_the_phone(db, monkeypatch):
         compared = client.post("/api/v1/import/finanzguru/compare", headers=anna,
                                json={"token": data["token"], "accounts": _accounts(data)})
         assert compared.status_code == 200 and compared.json()["ready"] is False
+        # Ohne eigene Buchungen fehlt im Abgleich nichts, also gibt es nichts nachzutragen; die Datei bleibt da
+        nothing = client.post("/api/v1/import/finanzguru/missing", headers=anna, json={
+            "token": data["token"], "accounts": _accounts(data), "refs": [a["ref"] for a in data["accounts"]]})
+        assert nothing.status_code == 400 and "fehlt nichts" in nothing.text
+        assert client.post("/api/v1/import/finanzguru/missing", headers=ben, json={
+            "token": data["token"], "accounts": _accounts(data), "refs": []}).status_code == 400
         before = db.scalar("SELECT COUNT(*) FROM transactions")
         done = client.post("/api/v1/import/finanzguru/commit", headers=anna, json={
             "token": data["token"], "learn": True, "accounts": _accounts(data),

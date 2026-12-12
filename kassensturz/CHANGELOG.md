@@ -1,5 +1,32 @@
 # Änderungen
 
+## 0.3.161
+
+- Abgleich mit Finanzguru: Weicht der Kontostand am Vergleichstag ab, stimmt aber am letzten Tag des Exports, gilt
+  das nicht mehr als Problem. Bei PayPal über Open Banking fehlen die Gegenbuchungen der Karte zu Käufen; rückwärts
+  gerechnet liegt der Stand davor um diese Beträge daneben, obwohl nichts fehlt. Web und App (0.3.103) sagen das.
+
+## 0.3.160
+
+- PayPal-Aktivitätsbericht: Zahlungen in fremder Währung (etwa USD bei GitHub oder Shops aus China) kommen mit dem
+  Eurobetrag aus der zugehörigen Währungsumrechnung, statt als „Fremdwährung“ übersprungen zu werden.
+
+## 0.3.159
+
+- PayPal-Aktivitätsbericht (CSV von paypal.com): Die Zeilen, die einen Kauf nur finanzieren (Abbuchung vom
+  Bankkonto, Kreditkarte, PayPal-Käuferkredit „Später bezahlen“, Währungsumrechnung), zählen als Umbuchung und nicht
+  mehr als Einnahme oder Ausgabe. Auf einem PayPal-Konto, das selbst abruft, trägt der Bericht nur nach, was der Abruf
+  nicht liefert (vor allem Käufe mit „Später bezahlen“ und ihre Erstattungen); Finanzierungszeilen fallen dort weg,
+  und eine Buchung gilt schon als vorhanden, wenn der Abruf denselben Betrag bis zu zwei Tage daneben hat.
+  Bestehende Buchungen werden einmal neu zugeordnet (Regeln Version 9).
+
+## 0.3.158
+
+- Abgleich mit Finanzguru: Fehlen Buchungen, die die Bank nicht liefert (etwa PayPal-Käufe mit „Später bezahlen“,
+  von denen Open Banking nur die Raten bringt), lassen sie sich je Konto mit einem Knopf aus Finanzguru übernehmen.
+  Übernommen wird genau, was der Abgleich als fehlend zeigt, mit Kategorie und Notiz aus Finanzguru. Web und App
+  (0.3.102).
+
 ## 0.3.157
 
 - Abgleich mit Finanzguru: Weicht der Kontostand um genau eine Buchung ab, die Kassensturz bis zu 35 Tage nach dem

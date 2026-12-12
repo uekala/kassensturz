@@ -91,7 +91,11 @@ BUILTIN_RULES: list[tuple[str, str, list[str]]] = [
 ]
 
 TRANSFER_WORDS = re.compile(r"(?<![a-z])(umbuchung|eigenuebertrag|kontouebertrag|eigene konten|own account|transfer to own)")
-PAYPAL_FUNDING = re.compile(r"bankgutschrift|bankkonto|abbuchung|einzahlung|aufladung|lastschrift.*paypal|top.?up|guthaben aufladen")
+# Im Aktivitätsbericht von PayPal kommen dazu die Zeilen, die einen Kauf finanzieren: Kreditkarte, PayPal-Käuferkredit
+# („Später bezahlen“), Währungsumrechnung, Rückbuchungen zwischen diesen Töpfen. Sie haben keinen Namen.
+PAYPAL_FUNDING = re.compile(r"bankgutschrift|bankkonto|abbuchung|einzahlung|aufladung|lastschrift.*paypal|top.?up|guthaben aufladen"
+                            r"|gutschrift auf kreditkarte|kaeuferkredit|waehrungsumrechnung|rueckbuchung|\bforderungen\b"
+                            r"|\bverbindlichkeiten\b")
 # PayPal-Ratenzahlung und „Bezahlung nach 30 Tagen“ laufen über einen Kredit von PayPal. Die Rate zieht PayPal
 # direkt vom Bankkonto ein; im PayPal-Konto steht sie mit PayPal selbst als Empfänger und ohne Gegenbuchung,
 # der PayPal-Kontostand bleibt unverändert. Der Kauf selbst zählt schon als Ausgabe, die Rate ist nur die
@@ -551,7 +555,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 8
+RULES_VERSION = 9
 RULES_VERSION_KEY = "rules_version"
 
 

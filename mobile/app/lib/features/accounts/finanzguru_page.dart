@@ -131,6 +131,51 @@ class _FinanzguruPageState extends State<FinanzguruPage> {
     if (result.error != null) _toast(result.error!);
   }
 
+  Future<void> _takeMissing(String ref, int count, int sumCents) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Fehlende übernehmen?'),
+        content: Text(
+          '$count ${count == 1 ? 'Buchung' : 'Buchungen'} '
+          '(${formatSignedEuro(sumCents / 100)}) aus Finanzguru kommen in '
+          'dieses Konto, mit Kategorie und Notiz aus Finanzguru.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Übernehmen'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    final result = await widget.controller.request(
+      'POST',
+      '/api/v1/import/finanzguru/missing',
+      body: {
+        'token': _res['token'],
+        'accounts': _choices(),
+        'refs': [ref],
+      },
+      reload: true,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result.error != null) {
+      _toast(result.error!);
+      return;
+    }
+    final added = _int(result.data?['added']);
+    _toast('$added ${added == 1 ? 'Buchung' : 'Buchungen'} übernommen');
+    await _runCompare();
+  }
+
   Future<void> _commit(int total) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -205,7 +250,10 @@ class _FinanzguruPageState extends State<FinanzguruPage> {
       body: done != null
           ? _DoneView(result: done)
           : compare != null
-          ? FinanzguruCompareView(result: compare)
+          ? FinanzguruCompareView(
+              result: compare,
+              onTakeMissing: _busy ? null : _takeMissing,
+            )
           : _mappingView(context),
     );
   }
@@ -400,9 +448,16 @@ class _FinanzguruPageState extends State<FinanzguruPage> {
 
 /// Ergebnis des Abgleichs, wie im Web.
 class FinanzguruCompareView extends StatelessWidget {
-  const FinanzguruCompareView({required this.result, super.key});
+  const FinanzguruCompareView({
+    required this.result,
+    this.onTakeMissing,
+    super.key,
+  });
 
   final Map<String, dynamic> result;
+
+  /// Übernimmt die fehlenden Buchungen eines Kontos aus Finanzguru.
+  final void Function(String ref, int count, int sumCents)? onTakeMissing;
 
   @override
   Widget build(BuildContext context) {
@@ -526,6 +581,14 @@ class FinanzguruCompareView extends StatelessWidget {
               'Finanzguru auf der anderen Seite des Stichtags. Es fehlt nichts.',
               style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
             ),
+          if (balance != null && balance['later'] is Map)
+            Text(
+              'Am ${fgDate((balance['later'] as Map)['date'])} stimmen beide '
+              'überein (${formatSignedEuro(_int((balance['later'] as Map)['cents']) / 100)}). '
+              'Der Unterschied davor kommt von Gegenbuchungen, die den '
+              'Kontostand bei der Bank nicht ändern; es fehlt nichts.',
+              style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
+            ),
           for (final p in problems)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -550,6 +613,27 @@ class FinanzguruCompareView extends StatelessWidget {
                 amount: formatSignedEuro(_int(m['amount_cents']) / 100),
                 positive: _int(m['amount_cents']) > 0,
               ),
+            if (a['target'] is int && onTakeMissing != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Liefert die Bank diese Buchungen nicht (etwa PayPal-Käufe '
+                'mit „Später bezahlen“), kannst du sie aus Finanzguru '
+                'übernehmen.',
+                style: textTheme.bodySmall?.copyWith(color: klar.mutedInk),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton(
+                onPressed: () => onTakeMissing!(
+                  _text(a['ref']),
+                  _int(a['missing_count']),
+                  _int(a['missing_sum_cents']),
+                ),
+                child: Text(
+                  '${_int(a['missing_count'])} fehlende übernehmen '
+                  '(${formatSignedEuro(_int(a['missing_sum_cents']) / 100)})',
+                ),
+              ),
+            ],
           ],
           if (_int(a['funding_count']) > 0)
             Text(

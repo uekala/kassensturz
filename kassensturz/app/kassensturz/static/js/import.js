@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, import. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, KIND_LABEL, VALUE_KINDS, api, childCats, dFull, html, loadBase, money, on, openSheet, raw, sheetHead, store, toast, topCats } from "./core.js";
+import { $, $$, KIND_LABEL, VALUE_KINDS, api, childCats, confirmButton, dFull, html, loadBase, money, on, openSheet, raw, sheetHead, store, toast, topCats } from "./core.js";
 import { balanceSheet } from "./konten.js";
 import { go, rerender } from "./router.js";
 
@@ -142,9 +142,11 @@ export async function compareSheet(token, accounts) {
       <div><strong>${a.problems.length ? "⚠ " : a.target === "skip" ? "" : "✓ "}${a.name}</strong>${a.label ? html` <span class="muted small">${a.label}</span>` : ""}
         ${a.target === "skip" ? html` <span class="muted small">nicht geprüft</span>` : a.account ? html` <span class="muted small">→ ${a.account}${a.automatic ? ", ruft selbst ab" : a.file ? ", per Datei gepflegt" : a.manual ? ", von Hand geführt" : ""}</span>` : ""}</div>
       ${a.window ? html`<p class="small muted">Verglichen: ${dFull(a.window.from)} bis ${dFull(a.window.to)}${a.last_own ? `, letzte eigene Buchung ${dFull(a.last_own)}` : ""}.</p>` : ""}
-      ${a.balance ? html`<p class="small">Kontostand am ${dFull(a.balance.date)}: Finanzguru ${money(a.balance.finanzguru_cents)}, Kassensturz ${a.balance.kassensturz_cents === null ? "–" : money(a.balance.kassensturz_cents)}${a.balance.difference_cents ? html` <span class="chip ${a.balance.shift ? "" : "warn"}">${money(a.balance.difference_cents, { plus: true })}</span>` : ""}.${a.balance.shift ? html` <span class="muted">Das ist ${a.balance.shift.counterparty || "eine Buchung"} (${money(a.balance.shift.amount_cents, { plus: true })}): Kassensturz bucht sie am ${dFull(a.balance.shift.date)}, Finanzguru auf der anderen Seite des Stichtags. Es fehlt nichts.</span>` : ""}</p>` : ""}
+      ${a.balance ? html`<p class="small">Kontostand am ${dFull(a.balance.date)}: Finanzguru ${money(a.balance.finanzguru_cents)}, Kassensturz ${a.balance.kassensturz_cents === null ? "–" : money(a.balance.kassensturz_cents)}${a.balance.difference_cents ? html` <span class="chip ${a.balance.shift || a.balance.later ? "" : "warn"}">${money(a.balance.difference_cents, { plus: true })}</span>` : ""}.${a.balance.shift ? html` <span class="muted">Das ist ${a.balance.shift.counterparty || "eine Buchung"} (${money(a.balance.shift.amount_cents, { plus: true })}): Kassensturz bucht sie am ${dFull(a.balance.shift.date)}, Finanzguru auf der anderen Seite des Stichtags. Es fehlt nichts.</span>` : ""}${a.balance.later ? html` <span class="muted">Am ${dFull(a.balance.later.date)} stimmen beide überein (${money(a.balance.later.cents)}). Der Unterschied davor kommt von Gegenbuchungen, die den Kontostand bei der Bank nicht ändern; es fehlt nichts.</span>` : ""}</p>` : ""}
       ${a.problems.length ? html`<ul class="small" style="margin:4px 0 0 18px">${a.problems.map((p) => html`<li>${p}</li>`)}</ul>` : ""}
-      ${a.missing.length ? html`<p class="small" style="margin-top:8px"><strong>Fehlt in Kassensturz</strong>${a.missing_count > a.missing.length ? ` (die ersten ${a.missing.length} von ${a.missing_count})` : ""}</p><ul class="list">${a.missing.map(row)}</ul>` : ""}
+      ${a.missing.length ? html`<p class="small" style="margin-top:8px"><strong>Fehlt in Kassensturz</strong>${a.missing_count > a.missing.length ? ` (die ersten ${a.missing.length} von ${a.missing_count})` : ""}</p><ul class="list">${a.missing.map(row)}</ul>
+        ${typeof a.target === "number" ? html`<p class="small muted">Liefert die Bank diese Buchungen nicht (etwa PayPal-Käufe mit „Später bezahlen“), kannst du sie aus Finanzguru übernehmen. Sonst ändert sich nichts.</p>
+        <div class="actions" style="justify-content:flex-start"><button class="btn" data-fg-missing="${a.ref}">${a.missing_count} fehlende übernehmen (${money(a.missing_sum_cents, { plus: true })})</button></div>` : ""}` : ""}
       ${a.funding_count ? html`<p class="small muted" style="margin-top:8px">${a.funding_count} Gutschriften aus Finanzguru übergangen: Das sind die Abbuchungen vom Bankkonto, mit denen PayPal einen Kauf bezahlt. Kassensturz hat den Kauf selbst.</p>` : ""}
       ${a.fee_count ? html`<p class="small muted" style="margin-top:8px">${a.fee_count} ${a.fee_count === 1 ? "Geldeingang hat" : "Geldeingänge haben"} Kassensturz nach Abzug der PayPal-Gebühr; Finanzguru zeigt den Betrag vor der Gebühr.</p>` : ""}
       ${a.installment_count ? html`<p class="small muted" style="margin-top:8px">${a.installment_count} ${a.installment_count === 1 ? "Rate" : "Raten"} oder „Später bezahlen“: Finanzguru bucht den Einzug als Gutschrift, Kassensturz als Zahlung an PayPal. Gleicher Betrag, nur anders herum.</p>` : ""}
@@ -153,6 +155,13 @@ export async function compareSheet(token, accounts) {
     </div>`)}
     <p class="small muted">Ordnet Kassensturz ein Konto falsch oder gar nicht zu, oder brauchst du ein Konto nicht mehr: Öffne die Datei über „Datei importieren“, wähle beim Konto das Ziel oder „Nicht übernehmen“ und tippe dann auf „Nur abgleichen“.</p>
     <div class="actions"><button class="btn" data-close>Schließen</button></div>`.s);
+  $$("[data-fg-missing]", sh.el).forEach((btn) => confirmButton(btn, "Wirklich übernehmen?", async () => {
+    const done = await api("import/finanzguru/missing", { method: "POST", body: { token, accounts, refs: [btn.dataset.fgMissing] } });
+    toast(`${done.added} ${done.added === 1 ? "Buchung" : "Buchungen"} übernommen`);
+    await loadBase();
+    sh.close();
+    compareSheet(token, accounts);
+  }));
 }
 
 export function finanzguruSheet(res) {
