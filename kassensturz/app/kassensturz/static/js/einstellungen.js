@@ -70,7 +70,7 @@ const themeOptions = (values, selected) => Object.entries(values).map(([key, lab
   html`<option value="${key}" ${selected === key ? raw("selected") : ""}>${label}</option>`);
 
 export async function renderSettings(view, _params, seq) {
-  const [s, rules, learned, devices, sharing, changes, cal, pg] = await Promise.all([
+  const [s, rules, learned, devices, sharing, changes, cal, pg, salary] = await Promise.all([
     api("settings"),
     api("rules"),
     api("learned"),
@@ -79,6 +79,7 @@ export async function renderSettings(view, _params, seq) {
     api("changes?limit=6"),
     api("calendar"),
     api("payees/groups").catch(() => ({ similarity: 90, groups: [], group_count: 0, separate: [] })),
+    api("salary-rules").catch(() => ({ rules: [] })),
   ]);
   if (seq !== renderSeq) return;
   const p = s.profile || {};
@@ -99,7 +100,7 @@ export async function renderSettings(view, _params, seq) {
           <label class="field"><span>Akzentfarbe</span><select id="s-accent">${themeOptions(ACCENTS, theme.accent)}</select></label>
         </div>
       </section>
-      <h2 class="group-title" id="grp-du" tabindex="-1">Du &amp; Haushalt<span class="small muted">Angaben, Puffer, Personen</span></h2>
+      <h2 class="group-title" id="grp-du" tabindex="-1">Du &amp; Haushalt<span class="small muted">Angaben, Puffer, Einkommen, Personen</span></h2>
       <section class="section">
         <div class="section-head"><h2>Deine Angaben für Kündigungen</h2></div>
         <label class="field"><span>Vor- und Nachname</span><input class="input" id="s-name" value="${p.name || ""}" autocomplete="name"></label>
@@ -118,6 +119,15 @@ export async function renderSettings(view, _params, seq) {
         <label class="check"><input type="radio" name="s-basis" value="salary" ${basisChoice === "salary" ? raw("checked") : ""}><span>Gehaltsmonat
           <span class="muted small">Von Gehaltseingang zu Gehaltseingang. Das Gehalt vom 30. November zählt zum Dezember, die Ausgaben bis zum nächsten Gehalt auch. Gilt für Auswertung, Budgets und Monatsbericht, auch in der App.</span></span></label>
         <div class="actions"><button class="btn primary" id="s-save">Speichern</button></div>
+      </section>
+      <section class="section">
+        <div class="section-head"><h2>Einkommen</h2><button class="link-btn" id="sr-add">Regel hinzufügen</button></div>
+        ${salary.rules.length ? html`<ul class="list">${salary.rules.map((r) => html`<li class="row static">
+          <span class="title">${r.name}${r.is_primary ? html` <span class="chip neutral">Hauptgehalt</span>` : ""}${r.active ? "" : html` <span class="chip neutral">Inaktiv</span>`}</span>
+          <span class="sub">${[r.payer, r.keyword && ("„" + r.keyword + "“"), r.min_cents && ("ab " + money(r.min_cents)), r.expected_cents && money(r.expected_cents), r.expected_day && ("Tag " + r.expected_day), store.accounts.find((a) => a.id === r.account_id)?.name].filter(Boolean).join(" · ")}</span>
+          <span class="amount"><button class="btn small" data-salary="${r.id}">Bearbeiten</button></span></li>`)}</ul>`
+          : html`<p class="small muted">Noch keine Regeln. Mit einer Regel erkennt Kassensturz dein Gehalt und weitere Einkommen sicher.</p>`}
+        <label class="check" style="margin-top:14px"><input type="checkbox" id="s-budgets" ${s.forecast_reserve_budgets ? raw("checked") : ""}><span>Offene Budgets vom frei Verfügbaren abziehen</span></label>
       </section>
       <section class="section">
         <div class="section-head"><h2>PIN-Sperre und Privatmodus</h2></div>
@@ -339,6 +349,12 @@ export async function renderSettings(view, _params, seq) {
       month_basis: ($('[name="s-basis"]:checked') || {}).value || "auto" } });
     toast("Gespeichert");
   };
+  $("#sr-add").onclick = () => salarySheet();
+  on(view, "[data-salary]", "click", (_e, el) => salarySheet(salary.rules.find((x) => x.id === Number(el.dataset.salary))));
+  $("#s-budgets").onchange = async (e) => {
+    try { await api("settings", { method: "PUT", body: { forecast_reserve_budgets: e.target.checked } }); toast("Gespeichert"); }
+    catch (err) { toast(err.message, { error: true }); rerender(); }
+  };
   // Beides ordnet Buchungen neu zu und lässt sich nicht zurückholen: zweimal tippen wie bei jedem anderen Löschen.
   $$("[data-rdel]", view).forEach((button) => confirmButton(button, "Wirklich entfernen?", async () => { const r = await api(`rules/${button.dataset.rdel}`, { method: "DELETE" }); toast(`Regel entfernt, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); }));
   $$("[data-ldel]", view).forEach((button) => confirmButton(button, "Wirklich vergessen?", async () => { const r = await api(`learned/${button.dataset.ldel}`, { method: "DELETE" }); toast(`Vergessen, ${r.recategorized} Buchungen neu zugeordnet`); rerender(); }));
@@ -432,4 +448,49 @@ export function categorySheet() {
     try { await api("categories", { method: "POST", body: { name: $("#ka-name", sh.el).value, parent_id: Number($("#ka-parent", sh.el).value) } }); sh.close(); toast("Kategorie hinzugefügt"); rerender(); }
     catch (e) { toast(e.message, { error: true }); }
   };
+}
+
+export function salarySheet(rule) {
+  const opt = (id) => store.accounts.map((a) => html`<option value="${a.id}" ${a.id === id ? raw("selected") : ""}>${a.name}</option>`);
+  const sh = openSheet(html`${sheetHead(rule ? "Einkommen bearbeiten" : "Einkommen hinzufügen")}
+    <label class="field"><span>Name</span><input class="input" id="sr-name" maxlength="60" value="${rule ? rule.name : ""}" autofocus></label>
+    <label class="field"><span>Konto</span><select id="sr-account"><option value="">Kein bestimmtes</option>${opt(rule && rule.account_id)}</select></label>
+    <label class="field"><span>Auftraggeber oder IBAN</span><input class="input" id="sr-payer" maxlength="80" value="${rule ? rule.payer || "" : ""}"></label>
+    <label class="field"><span>Stichwort</span><input class="input" id="sr-keyword" maxlength="80" value="${rule ? rule.keyword || "" : ""}"></label>
+    <p class="small muted" style="margin-top:-6px">Mindestens Konto, Auftraggeber, IBAN oder Stichwort.</p>
+    <div class="field-row">
+      <label class="field"><span>Mindestbetrag</span><input class="input" id="sr-min" inputmode="decimal" placeholder="0,00" value="${rule && rule.min_cents ? toInput(rule.min_cents) : ""}"></label>
+      <label class="field"><span>Erwarteter Betrag</span><input class="input" id="sr-exp" inputmode="decimal" placeholder="0,00" value="${rule && rule.expected_cents ? toInput(rule.expected_cents) : ""}"></label>
+    </div>
+    <label class="field"><span>Erwarteter Tag</span><input class="input" id="sr-day" inputmode="numeric" placeholder="1–31" value="${rule && rule.expected_day ? rule.expected_day : ""}"></label>
+    <label class="check"><input type="checkbox" id="sr-primary" ${rule && rule.is_primary ? raw("checked") : ""}><span>Hauptgehalt</span></label>
+    <label class="check"><input type="checkbox" id="sr-active" ${!rule || rule.active ? raw("checked") : ""}><span>Aktiv</span></label>
+    <div class="actions"><button class="btn primary" id="sr-save">${rule ? "Speichern" : "Anlegen"}</button>
+      ${rule ? html`<button class="btn danger" id="sr-del">Entfernen</button>` : ""}</div>`.s);
+  const euro = (sel, empty) => {
+    const text = $(sel, sh.el).value;
+    if (!text.trim()) return empty;
+    const cents = parseMoney(text);
+    return cents === null ? text : Math.abs(cents);
+  };
+  $("#sr-save", sh.el).onclick = async () => {
+    const day = $("#sr-day", sh.el).value.trim();
+    const acc = $("#sr-account", sh.el).value;
+    const body = {
+      name: $("#sr-name", sh.el).value, account_id: acc ? Number(acc) : null,
+      payer: $("#sr-payer", sh.el).value, keyword: $("#sr-keyword", sh.el).value,
+      min_cents: euro("#sr-min", 0), expected_cents: euro("#sr-exp", null),
+      expected_day: day === "" ? null : (/^\d{1,2}$/.test(day) ? Number(day) : day),
+      is_primary: $("#sr-primary", sh.el).checked, active: $("#sr-active", sh.el).checked,
+    };
+    try {
+      if (rule) await api(`salary-rules/${rule.id}`, { method: "PATCH", body });
+      else await api("salary-rules", { method: "POST", body });
+      sh.close(); toast(rule ? "Gespeichert" : "Regel angelegt"); rerender();
+    } catch (e) { toast(e.message, { error: true }); }
+  };
+  if (rule) confirmButton($("#sr-del", sh.el), "Wirklich entfernen?", async () => {
+    await api(`salary-rules/${rule.id}`, { method: "DELETE" });
+    sh.close(); toast("Regel entfernt"); rerender();
+  });
 }
