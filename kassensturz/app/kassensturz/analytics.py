@@ -651,10 +651,29 @@ def category_tree(db: Database) -> tuple[dict, dict]:
 
 def _rule_income(db: Database, start: date, end: date) -> tuple[int, bool, bool]:
     """Summe aktiver Regeln, ob ein Rückfall darin steckt, ob es aktive Regeln gibt."""
-    active = {rule["id"] for rule in salary_rules.list_rules(db) if rule.get("active")}
-    rows = [row for row in salary_rules.income_by_rule(db, start, end) if row["rule_id"] in active]
+    rows = _active_rule_rows(db, start, end)
     cents = sum(int(row["cents"]) for row in rows)
     return cents, any(row["fallback"] for row in rows), bool(rows)
+
+
+def _active_rule_rows(db: Database, start: date, end: date) -> list[dict]:
+    """Aktive Einkommensregeln mit dem Betrag der Periode, in Regelreihenfolge."""
+    active = {rule["id"] for rule in salary_rules.list_rules(db) if rule.get("active")}
+    return [row for row in salary_rules.income_by_rule(db, start, end) if row["rule_id"] in active]
+
+
+def period_income(db: Database, on: date | None = None) -> dict:
+    """Einkommen der laufenden Periode. Ohne aktive Regel ist die Summe 0 und die Liste leer."""
+    on = on or date.today()
+    start, end = periods.bounds(db, periods.month_of(db, on))
+    rows = _active_rule_rows(db, start, end)
+    primary = next((row["name"] for row in rows if int(row["is_primary"] or 0) == 1), "")
+    return {
+        "cents": sum(int(row["cents"]) for row in rows),
+        "fallback": any(row["fallback"] for row in rows),
+        "primary": primary,
+        "rules": [{"name": row["name"], "cents": int(row["cents"])} for row in rows],
+    }
 
 
 def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None = None) -> list[dict]:

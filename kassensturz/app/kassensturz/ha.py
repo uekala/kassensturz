@@ -109,6 +109,33 @@ def _euro(cents: int | None):
     return None if cents is None else round(cents / 100, 2)
 
 
+def _anteil(bp: int | None) -> float | None:
+    """Basispunkte als Prozent, zwei Nachkommastellen, nur zur Anzeige."""
+    if bp is None:
+        return None
+    return round(int(bp) / 100, 2)
+
+
+def _budget_attrs(row: dict) -> dict:
+    # prozent bleibt der verbrauchte Anteil: die mitgelieferte Karte sortiert und warnt danach.
+    attrs = {
+        "art": row.get("budget_basis") or "fest",
+        "prozent": round(row["ratio"] * 100),
+        "anteil": _anteil(row.get("budget_bp")),
+        "budget": _euro(row["budget_cents"]),
+        "ausgegeben": _euro(row["spent_cents"]),
+    }
+    if row.get("budget_hint"):
+        attrs["hinweis"] = row["budget_hint"]
+    return attrs
+
+
+def _income_attrs(income: dict) -> dict:
+    rules = [{"name": rule["name"], "betrag": _euro(rule["cents"])} for rule in income["rules"]]
+    return {"regeln": rules, "rueckfall": bool(income.get("fallback")),
+            "hauptgehalt": income.get("primary") or ""}
+
+
 def _sensor(entity: str, cents: int | None, name: str, icon: str, attrs: dict | None = None, stats: bool = False) -> bool:
     attributes = {"unit_of_measurement": "€", "device_class": "monetary", "friendly_name": name, "icon": icon}
     if stats:  # Bestände bekommen eine Langzeitstatistik, Prognosen und Restbeträge nicht
@@ -138,7 +165,15 @@ def push_sensors(summary: dict) -> int:
     n += _sensor("kontostand", fc["balance_now"], "Kassensturz Kontostand", "mdi:bank",
                  {"konten": {a["name"]: _euro(a["balance"]) for a in fc["accounts"]}, **age}, stats=True)
     n += _sensor("frei_verfuegbar", fc["free_cents"], "Kassensturz frei verfügbar", "mdi:wallet-outline",
-                 {"bis": fc["period_end"], "zeitraum": fc["period_label"], "pro_tag": _euro(fc["free_per_day_cents"]), **age})
+                 {"bis": fc["period_end"], "zeitraum": fc["period_label"],
+                  "pro_tag": _euro(fc["free_per_day_cents"]),
+                  "prognose_bis": fc.get("forecast_end") or "",
+                  "basis": fc.get("forecast_basis") or "",
+                  "budgets_reserviert": _euro(fc.get("budgets_reserved_cents")), **age})
+    income = summary.get("income_period") or {}
+    if income.get("rules"):
+        n += _sensor("einkommen_periode", int(income["cents"]), "Kassensturz Einkommen Periode",
+                     "mdi:cash-plus", _income_attrs(income))
     ev = fc.get("everyday") or {}
     n += _sensor("prognose_monatsende", fc["month_end_cents"], "Kassensturz Prognose Monatsende", "mdi:chart-timeline-variant",
                  {"alltag_pro_monat": _euro(fc["variable_daily_cents"] * 30),
@@ -162,7 +197,7 @@ def push_sensors(summary: dict) -> int:
                      {"iban": a.get("iban") or "", "stand": a.get("last_date") or ""}, stats=True)
     for b in summary["budgets"]:
         n += _sensor(f"budget_{slug(b['name'])}", b["left_cents"], f"Kassensturz Budget {b['name']}", "mdi:target",
-                     {"budget": _euro(b["budget_cents"]), "ausgegeben": _euro(b["spent_cents"]), "prozent": round(b["ratio"] * 100)})
+                     _budget_attrs(b))
     worth = summary.get("worth")
     if worth:
         g = worth["groups"]
