@@ -481,34 +481,62 @@ def _everyday_explain(labels: list[str], month_cents: int) -> str:
             f"anfällt, zählt mit seinem üblichen Betrag. {tail}")
 
 
+def _salary_period(db: Database, today: date) -> bool:
+    """Aktives Hauptgehalt, und der Zeitraum ist kein Kalendermonat."""
+    if periods.basis(db, today) == periods.CALENDAR:
+        return False
+    base = getattr(db, "parent", db)
+    return any(rule.get("active") and int(rule.get("is_primary") or 0) == 1
+               for rule in salary_rules.list_rules(base))
+
+
+def _budgets_reserved(db: Database, today: date) -> int:
+    """Offene Restbudgets. Ohne die Einstellung bleibt der Posten null."""
+    if not db.get_setting("forecast_reserve_budgets", False):
+        return 0
+    return sum(row["left_cents"] for row in budgets(db, today) if row["left_cents"] > 0)
+
+
 def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     today = date.today()
     accounts = _forecast_accounts(db)
     ids = [a["id"] for a in accounts]
     balance_now = sum(a["balance_now"] for a in accounts)
     cons = contracts_mod.list_contracts(db)
-    end = today + timedelta(days=horizon_days)
-    upcoming = [u for u in contracts_mod.upcoming(db, today + timedelta(days=1), end, cons) if u["account_id"] in ids or u["account_id"] is None]
+    horizon_end = today + timedelta(days=horizon_days)
+    # Mit Hauptgehalt endet der Zeitraum am letzten Tag der laufenden Budgetperiode.
+    # Ohne Regel bleibt es beim nächsten Hauptgehalt binnen 40 Tagen oder dem Monatsende.
+    period_end = None
+    forecast_basis = "bisher"
+    period_label = "bis Monatsende"
+    if _salary_period(db, today):
+        period_end = max(periods.bounds(db, periods.month_of(db, today))[1], today)
+        forecast_basis = "hauptgehalt"
+        period_label = "bis zum nächsten Gehalt"
+    end = max(horizon_end, period_end) if period_end else horizon_end
+    window = today + timedelta(days=1)
+    upcoming = [u for u in contracts_mod.upcoming(db, window, end, cons)
+                if u["account_id"] in ids or u["account_id"] is None]
     # Überträge auf eigene Konten außerhalb der Prognose stehen fest wie eine Abbuchung.
-    upcoming = sorted(upcoming + standing_transfers(db, ids, today + timedelta(days=1), end, today),
+    upcoming = sorted(upcoming + standing_transfers(db, ids, window, end, today),
                       key=lambda x: (x["date"], x["amount_cents"]))
     # Geplante Einmalausgaben: stehen fest wie eine Abbuchung, gehören aber zu keinem Vertrag.
-    plans = planned.upcoming(db, ids, today + timedelta(days=1), end)
+    plans = planned.upcoming(db, ids, window, end)
     parts = daily_parts(db, ids) if ids else {"total": 0, "everyday": 0, "saving": 0}
     rate = parts["total"]
 
-    # Zeitraum bis zum nächsten Hauptgehalt (oder Monatsende). Ein zweiter Arbeitgeber oder ein Nebenjob mitten im
-    # Monat beendet ihn nicht, sein Eingang zählt im Zeitraum als feste Einnahme mit.
-    main_key = contracts_mod.main_income_key(db, cons, today)
-    next_income = next((u for u in upcoming if u["key"] == main_key), None)
-    if next_income and (date.fromisoformat(next_income["date"]) - today).days <= 40:
-        period_end = date.fromisoformat(next_income["date"]) - timedelta(days=1)
-        period_label = "bis zum nächsten Gehalt"
-    else:
-        period_end = month_end(today)
-        period_label = "bis Monatsende"
-    if period_end < today:
-        period_end = today
+    if period_end is None:
+        # Zeitraum bis zum nächsten Hauptgehalt (oder Monatsende). Ein zweiter Arbeitgeber oder ein Nebenjob
+        # mitten im Monat beendet ihn nicht, sein Eingang zählt im Zeitraum als feste Einnahme mit.
+        main_key = contracts_mod.main_income_key(db, cons, today)
+        next_income = next((u for u in upcoming if u["key"] == main_key), None)
+        if next_income and (date.fromisoformat(next_income["date"]) - today).days <= 40:
+            period_end = date.fromisoformat(next_income["date"]) - timedelta(days=1)
+            period_label = "bis zum nächsten Gehalt"
+        else:
+            period_end = month_end(today)
+        if period_end < today:
+            period_end = today
     in_period = [u for u in upcoming if u["date"] <= period_end.isoformat()]
     fixed_out = sum(u["amount_cents"] for u in in_period if u["amount_cents"] < 0)
     fixed_in = sum(u["amount_cents"] for u in in_period if u["amount_cents"] > 0)
@@ -521,7 +549,9 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     # einem Tagesgeldkonto hält, hat sie schon aus dem Alltag herausgenommen.
     rsv = savings.reserve(cons, today, period_end)
     deduct = bool(db.get_setting("deduct_reserve", False))
-    free = balance_now + fixed_in + fixed_out + planned_out - buffer - (rsv["reserved_cents"] if deduct else 0)
+    budgets_reserved = _budgets_reserved(db, today)
+    free = (balance_now + fixed_in + fixed_out + planned_out - buffer
+            - (rsv["reserved_cents"] if deduct else 0) - budgets_reserved)
 
     # Tagesverlauf: Vergangenheit + Prognose
     past = ledger.balance_series(db, ids, today - timedelta(days=60), today)
@@ -546,6 +576,9 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
         "free_per_day_cents": int(free / days_left) if days_left else free,
         "period_end": period_end.isoformat(),
         "period_label": period_label,
+        "forecast_end": period_end.isoformat(),
+        "forecast_basis": forecast_basis,
+        "budgets_reserved_cents": budgets_reserved,
         "days_left": days_left,
         "fixed_out_cents": fixed_out,
         "fixed_in_cents": fixed_in,

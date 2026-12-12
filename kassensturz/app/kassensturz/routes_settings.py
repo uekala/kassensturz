@@ -165,6 +165,7 @@ def get_settings():
     opts = options.load()
     return {"profile": db.get_setting("profile", {}) or {}, "buffer_cents": db.get_setting("buffer_cents", 0) or 0,
             "deduct_reserve": bool(db.get_setting("deduct_reserve", False)),
+            "forecast_reserve_budgets": bool(db.get_setting("forecast_reserve_budgets", False)),
             # Wonach gerade gerechnet wird, und was eingestellt ist ("auto" ohne eigene Wahl)
             "month_basis": periods.basis(db), "month_basis_choice": periods.choice(db),
             # Ab wie viel Prozent Ähnlichkeit Empfänger zusammengefasst werden (0 = gar nicht)
@@ -183,6 +184,8 @@ def put_settings(body: dict = Body(...)):
         db.set_setting("buffer_cents", int(body["buffer_cents"] or 0))
     if "deduct_reserve" in body:
         db.set_setting("deduct_reserve", bool(body["deduct_reserve"]))
+    if "forecast_reserve_budgets" in body:
+        db.set_setting("forecast_reserve_budgets", bool(body["forecast_reserve_budgets"]))
     if "month_basis" in body:
         try:
             periods.set_basis(db, body["month_basis"])
