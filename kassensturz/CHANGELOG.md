@@ -2,6 +2,9 @@
 
 ## 0.3.163
 
+- Einkommensregeln (`/api/salary-rules`): Konto, Auftraggeber oder IBAN, Stichwort im Verwendungszweck
+  und ein Mindestbetrag erkennen einen Geldeingang; ein erwarteter Betrag gilt, wenn im Zeitraum nichts kam.
+  Mehrere Einkommen sind möglich, höchstens eine Regel ist das Hauptgehalt. Ohne Regel bleibt alles wie bisher.
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
     „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.
