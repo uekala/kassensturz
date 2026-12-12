@@ -575,6 +575,8 @@ MIGRATIONS = {
                      ("tax_kind", "TEXT"),
                      # Ende der Garantie für einen Kauf, von Hand gesetzt (ISO-Datum)
                      ("warranty_until", "TEXT")],
+    # Prozent vom Einkommen der Periode, in Basispunkten (0-10000). Leer: Festbetrag.
+    "categories": [("budget_bp", "INTEGER")],
 }
 
 
@@ -583,7 +585,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

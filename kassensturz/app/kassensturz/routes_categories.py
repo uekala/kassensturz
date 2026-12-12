@@ -37,6 +37,15 @@ def create_category(body: dict = Body(...)):
     return db.one("SELECT * FROM categories WHERE id = ?", (cid,))
 
 
+def _budget_bp(value):
+    """Basispunkte 0 bis 10000, oder None zum Löschen."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10_000:
+        _err(400, "Das Prozent-Budget muss eine ganze Zahl von 0 bis 10000 sein.")
+    return value
+
+
 @router.patch("/api/categories/{cid}")
 def update_category(cid: int, body: dict = Body(...)):
     db = get_db()
@@ -46,7 +55,9 @@ def update_category(cid: int, body: dict = Body(...)):
     if "budget_cents" in body:
         b = body["budget_cents"]
         data["budget_cents"] = int(b) if b not in (None, "", 0) else None
-    before = db.one("SELECT name, budget_cents FROM categories WHERE id = ?", (cid,))
+    if "budget_bp" in body:
+        data["budget_bp"] = _budget_bp(body["budget_bp"])
+    before = db.one("SELECT name, budget_cents, budget_bp FROM categories WHERE id = ?", (cid,))
     db.update("categories", "id", cid, data)
     if before:
         _note_category(before, data)
@@ -66,6 +77,13 @@ def _note_category(before: dict, data: dict) -> None:
             parts.append(f"Budget „{name}“ festgelegt: {euro(data['budget_cents'])}")
         else:
             parts.append(f"Budget „{name}“: {euro(data['budget_cents'])} statt {euro(before['budget_cents'])}")
+    if "budget_bp" in data and data["budget_bp"] != before["budget_bp"]:
+        name = data.get("name") or before["name"]
+        if data["budget_bp"] is None:
+            parts.append(f"Prozent-Budget „{name}“ entfernt")
+        else:
+            whole, frac = divmod(int(data["budget_bp"]), 100)
+            parts.append(f"Prozent-Budget „{name}“: {whole},{frac:02d} %")
     for text in parts:
         audit.note(text)
     if not parts:
