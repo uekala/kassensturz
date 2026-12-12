@@ -19,6 +19,8 @@
   Periode“ mit der Summe der aktiven Einkommensregeln (ohne Regel gibt es ihn nicht). Budget-Sensoren nennen Art,
   Anteil am Einkommen und einen Hinweis, wenn ein Prozent-Budget ohne Einkommensregel 0 ist. `/api/overview`
   liefert dazu `income_period`.
+- Einstellungen → Du & Haushalt: neuer Abschnitt „Einkommen“ zum Anlegen, Bearbeiten und Entfernen der
+  Einkommensregeln, dazu der Schalter „Offene Budgets vom frei Verfügbaren abziehen“.
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
     „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.
