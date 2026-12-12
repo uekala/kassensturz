@@ -24,6 +24,7 @@ from . import (
     payees,
     periods,
     report,
+    salary_rules,
     savings,
     services,
     umzug,
@@ -119,6 +120,42 @@ def update_goal(gid: int, body: dict = Body(...)):
 def delete_goal(gid: int):
     audit.subject(get_db().scalar("SELECT name FROM goals WHERE id = ?", (gid,)))
     get_db().execute("DELETE FROM goals WHERE id = ?", (gid,))
+    return {"ok": True}
+
+
+@router.get("/api/salary-rules")
+def get_salary_rules():
+    return {"rules": salary_rules.list_rules(get_db())}
+
+
+@router.post("/api/salary-rules")
+def create_salary_rule(body: dict = Body(...)):
+    try:
+        rid = salary_rules.create_rule(get_db(), body)
+    except salary_rules.SalaryRuleError as error:
+        _err(400, str(error))
+    audit.subject(get_db().scalar("SELECT name FROM salary_rules WHERE id = ?", (rid,)))
+    return {"ok": True, "id": rid}
+
+
+@router.patch("/api/salary-rules/{rid}")
+def update_salary_rule(rid: int, body: dict = Body(...)):
+    try:
+        found = salary_rules.update_rule(get_db(), rid, body)
+    except salary_rules.SalaryRuleError as error:
+        _err(400, str(error))
+    if not found:
+        _err(404, "Einkommensregel nicht gefunden.")
+    return {"ok": True}
+
+
+@router.delete("/api/salary-rules/{rid}")
+def delete_salary_rule(rid: int):
+    name = get_db().scalar("SELECT name FROM salary_rules WHERE id = ?", (rid,))
+    if not name:
+        _err(404, "Einkommensregel nicht gefunden.")
+    audit.subject(name)
+    salary_rules.delete_rule(get_db(), rid)
     return {"ok": True}
 
 

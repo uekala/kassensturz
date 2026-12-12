@@ -11,6 +11,16 @@ from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("KASSENSTURZ_DATA", "/data"))
 
+# Einkommensregeln. Leer: Verhalten wie bisher. Höchstens ein Hauptgehalt.
+_SALARY_RULES = (
+    "CREATE TABLE IF NOT EXISTS salary_rules("
+    "id INTEGER PRIMARY KEY, name TEXT NOT NULL, account_id INTEGER, payer TEXT, keyword TEXT, "
+    "min_cents INTEGER NOT NULL DEFAULT 0, expected_day INTEGER, expected_cents INTEGER, "
+    "is_primary INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created TEXT);"
+    "CREATE UNIQUE INDEX IF NOT EXISTS salary_rules_one_primary ON salary_rules(is_primary) "
+    "WHERE is_primary = 1;"
+)
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 
@@ -511,7 +521,7 @@ CREATE TABLE IF NOT EXISTS mobile_tokens(
 );
 CREATE INDEX IF NOT EXISTS mobile_tokens_device ON mobile_tokens(device_id, token_type);
 CREATE INDEX IF NOT EXISTS mobile_tokens_expiry ON mobile_tokens(expires_at);
-"""
+""" + _SALARY_RULES
 
 # Spalten, die nach Version 0.1.0 dazugekommen sind
 MIGRATIONS = {
@@ -573,7 +583,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {
@@ -804,6 +814,7 @@ class Database:
         )
         self._migrate_mobile_tables()
         self._add_columns(MOBILE_MIGRATIONS)
+        self.conn.executescript(_SALARY_RULES)
 
     def _add_columns(self, migrations: dict) -> None:
         for table, cols in migrations.items():
