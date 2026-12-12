@@ -6,6 +6,7 @@ import 'package:kassensturz_mobile/core/design/app_theme.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
 import 'package:kassensturz_mobile/features/accounts/finanzguru_page.dart';
+import 'package:kassensturz_mobile/features/accounts/konten_import_page.dart';
 
 import 'support/fake_server.dart';
 
@@ -167,6 +168,13 @@ void main() {
     final c = await _controller(_server());
     expect(c.canMoveFromFinanzguru, isTrue);
     expect(c.canManageImports, isTrue);
+  });
+
+  testWidgets('Abgleich steht oben in Konten & Import', (tester) async {
+    final controller = await _controller(_server());
+    await _pump(tester, KontenImportPage(controller: controller));
+    expect(find.text('Mit Finanzguru abgleichen'), findsOneWidget);
+    expect(find.text('Finanzguru-Export wählen'), findsOneWidget);
   });
 
   testWidgets('Konten zuordnen, abgleichen und übernehmen', (tester) async {
