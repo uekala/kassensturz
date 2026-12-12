@@ -55,6 +55,7 @@ def build_summary(db: Database) -> dict:
     month = analytics.month_stats(db, periods.month_of(db, today))
     running = [c for c in cons if c["status"] != "ignored" and contracts.is_running(c, today)]
     accounts = ledger.accounts_with_balance(db)
+    shared = db.part("shared")
     return {
         "forecast": fc,
         "accounts": accounts,
@@ -62,7 +63,8 @@ def build_summary(db: Database) -> dict:
         "worth": net_worth(accounts),
         "goals": savings.list_goals(db, today),
         # Budgets des Haushalts zählen die gemeinsamen Konten; eigene Budgets stehen bei der Person.
-        "budgets": analytics.budgets(db.part("shared")),
+        "budgets": analytics.budgets(shared),
+        "income_period": analytics.period_income(shared),
         "month": month,
         "fixed_monthly_cents": analytics.fixed_costs_monthly(running),
         "contract_count": sum(1 for c in running if c["kind"] == "expense"),

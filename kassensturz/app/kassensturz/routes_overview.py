@@ -55,6 +55,7 @@ def overview():
         "accounts": s["accounts"],
         "freshness": {"oldest": s["freshness"]["oldest"], "stale": s["freshness"]["stale"]},
         "budgets": s["budgets"],
+        "income_period": s["income_period"],
         "month": s["month"],
         "fixed_monthly_cents": s["fixed_monthly_cents"],
         "contract_count": s["contract_count"],
