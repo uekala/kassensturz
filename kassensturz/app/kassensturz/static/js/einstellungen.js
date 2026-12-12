@@ -3,6 +3,7 @@
 import { $, $$, api, confirmButton, dFull, dShort, fieldError, html, money, on, openSheet, parseMoney, personName, raw, relDay, sheetHead, store, toInput, toast, topCats } from "./core.js";
 import { go, renderSeq, rerender } from "./router.js";
 import { drawLockSettings, refreshLock } from "./schutz.js";
+import { ACCENTS, MODES, applyTheme, theme } from "./theme.js";
 import { bindCategoryPicker, categoryPicker, drawHealth, drawTax, drawWarranties } from "./umsaetze.js";
 
 /* ------------------------------------------------------------------ Einstellungen */
@@ -64,7 +65,9 @@ export function bindCalendar(box) {
   };
 }
 
-const GROUPS = ["du", "verbindungen", "kategorien", "steuer", "daten"];
+const GROUPS = ["aussehen", "du", "verbindungen", "kategorien", "steuer", "daten"];
+const themeOptions = (values, selected) => Object.entries(values).map(([key, label]) =>
+  html`<option value="${key}" ${selected === key ? raw("selected") : ""}>${label}</option>`);
 
 export async function renderSettings(view, _params, seq) {
   const [s, rules, learned, devices, sharing, changes, cal, pg] = await Promise.all([
@@ -85,9 +88,17 @@ export async function renderSettings(view, _params, seq) {
   view.innerHTML = html`
     <div class="page-head"><h1>Einstellungen</h1></div>
     <nav class="chips group-nav" aria-label="Bereiche der Einstellungen">
+      <button class="chip" data-jump="aussehen">Aussehen</button>
       <button class="chip" data-jump="du">Du &amp; Haushalt</button><button class="chip" data-jump="verbindungen">Verbindungen</button><button class="chip" data-jump="kategorien">Kategorien &amp; Regeln</button><button class="chip" data-jump="steuer">Steuer &amp; Garantien</button><button class="chip" data-jump="daten">Daten &amp; Verlauf</button>
     </nav>
     <div class="cols"><div>
+      <h2 class="group-title" id="grp-aussehen" tabindex="-1">Aussehen</h2>
+      <section class="section">
+        <div class="field-row">
+          <label class="field"><span>Darstellung</span><select id="s-theme">${themeOptions(MODES, theme.mode)}</select></label>
+          <label class="field"><span>Akzentfarbe</span><select id="s-accent">${themeOptions(ACCENTS, theme.accent)}</select></label>
+        </div>
+      </section>
       <h2 class="group-title" id="grp-du" tabindex="-1">Du &amp; Haushalt<span class="small muted">Angaben, Puffer, Personen</span></h2>
       <section class="section">
         <div class="section-head"><h2>Deine Angaben für Kündigungen</h2></div>
@@ -234,6 +245,9 @@ export async function renderSettings(view, _params, seq) {
   });
   $$(".cols > div", view).forEach((col) => { col.hidden = ![...col.children].some((c) => !c.hidden); });
   $(".cols", view).classList.add("single");
+  const setAppearance = () => applyTheme({ mode: $("#s-theme", view).value, accent: $("#s-accent", view).value });
+  $("#s-theme", view).onchange = setAppearance;
+  $("#s-accent", view).onchange = setAppearance;
   $$("[data-jump]", view).forEach((b) => {
     if (b.dataset.jump === active) b.setAttribute("aria-current", "page");
     b.onclick = () => go("einstellungen", { bereich: b.dataset.jump });
