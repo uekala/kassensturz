@@ -26,7 +26,10 @@ def test_pin_is_stored_hashed_and_locks_the_data(client, db):
     body = set_pin(client)
     assert body["enabled"] and body["unlocked"] and body["token"]
     stored = db.get_setting(web_lock.PIN_KEY)
-    assert "2468" not in str(stored) and stored["algo"] == "scrypt" and len(stored["salt"]) == 32
+    # Nur Hash, Salz und scrypt-Parameter, kein Feld darf die PIN im Klartext tragen. Hash und Salz sind
+    # zufälliges Hex und können „2468“ zufällig enthalten, deshalb wird nicht im ganzen Text gesucht.
+    assert set(stored) == {"hash", "salt", "algo", "n", "r", "p"}
+    assert "2468" not in stored.values() and stored["algo"] == "scrypt" and len(stored["salt"]) == 32
     # Der Browser, der die PIN gesetzt hat, bleibt entsperrt (Cookie).
     assert client.get("/api/state").status_code == 200
     client.cookies.clear()
