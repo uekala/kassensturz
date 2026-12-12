@@ -347,6 +347,42 @@ def update_transaction(db: Database, tx_id: int, payload: dict, *, today: date |
     return result
 
 
+MAX_ACCEPT_IDS = 100
+
+
+def accept_suggestions(db: Database, view, ids: Any) -> dict:
+    """Übernimmt die Vorschläge aus „Zuordnen“ für die genannten Buchungen auf einmal.
+
+    Der Server rechnet die Vorschläge selbst neu aus und nimmt nur Buchungen, die die Person sieht und die
+    noch ohne richtige Kategorie sind. Jede Übernahme zählt wie eine eigene Wahl: Sie wird gemerkt, und
+    gleiche Empfänger folgen. Gibt {"changed": …, "also_changed": …} zurück."""
+    if (not isinstance(ids, list) or not ids or len(ids) > MAX_ACCEPT_IDS
+            or any(isinstance(i, bool) or not isinstance(i, int) or i <= 0 for i in ids)):
+        raise _invalid(f"ids muss eine Liste von 1 bis {MAX_ACCEPT_IDS} Buchungen sein.")
+    from . import mobile_read
+
+    wanted = list(dict.fromkeys(ids))
+    open_items = mobile_read.list_transactions(view, ids=wanted, limit=len(wanted), triage=True)["items"]
+    hints = categorize.suggestions(db, [
+        {"id": i["id"], "counterparty": i["counterparty"], "purpose": i["purpose"], "amount_cents": i["amount_cents"]}
+        for i in open_items
+    ])
+    kinds = {r["id"]: r["kind"] for r in db.query("SELECT id, kind FROM categories")}
+    changed = 0
+    learned = False
+    with db.tx():
+        for tx_id, category_id in hints.items():
+            if kinds.get(category_id) not in ("income", "expense"):
+                continue
+            db.update("transactions", "id", tx_id, {"category_id": category_id, "category_locked": 1,
+                                                     "is_transfer": 0, "rule_ref": "manual"})
+            row = db.one("SELECT * FROM transactions WHERE id = ?", (tx_id,))
+            learned = bool(categorize.learn(db, row, category_id)) or learned
+            changed += 1
+    also = categorize.recategorize(db) if learned else 0
+    return {"changed": changed, "also_changed": also}
+
+
 def delete_transaction(db: Database, tx_id: int) -> None:
     """Einen von Hand angelegten Umsatz samt seinen Aufteilungen löschen."""
     with db.tx(immediate=True):

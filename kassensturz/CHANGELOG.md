@@ -1,5 +1,22 @@
 # Änderungen
 
+## 0.3.163
+
+- Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
+  - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
+    „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.
+  - Geld von einem Händler, bei dem du sonst einkaufst (eine Retoure ohne das Wort „Erstattung“), kommt in die
+    Kategorie des Händlers und mindert dort die Ausgaben. Nicht bei Verkaufsplattformen (Kleinanzeigen, Vinted, eBay)
+    und nicht bei Kredit, Sparen, Zinsen, Miete, Steuern, Auto, Spenden und Bargeld.
+  - Ein sehr sicherer Vorschlag wird gleich übernommen: wenn ein Wort im Namen bei mindestens vier Empfängern
+    vorkommt und du alle in dieselbe Kategorie gelegt hast.
+  - „Kartenzahlung“, „VISA“, „Lastschrift“ und ähnliche Wörter vor dem Händler zählen beim Lernen nicht mehr. Wer
+    eine Kartenzahlung zuordnet, meint diesen Händler, nicht alle Kartenzahlungen. Schon Gelerntes wird einmal
+    entsprechend umgeschrieben.
+  - Neu in Web und App: „Alle Vorschläge übernehmen“ in „Zuordnen“. Jede Übernahme wird gemerkt wie eine eigene Wahl.
+  - Von Hand Zugeordnetes bleibt, wie es ist. Der Bestand wird einmal neu zugeordnet (Regel-Fassung 10).
+- App 0.3.105: Knopf „Alle Vorschläge übernehmen“ in „Zuordnen“.
+
 ## 0.3.162
 
 - Verträge am 29., 30. oder 31.: Prognose und Kalender zählen monatliche und längere Termine immer vom selben Tag

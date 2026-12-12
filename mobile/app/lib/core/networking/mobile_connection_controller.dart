@@ -70,6 +70,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const payeeGroupCapability = 'payee.group';
   static const scanCapability = 'receipts.scan';
   static const bulkCapability = 'transactions.bulk';
+  static const triageAcceptCapability = 'triage.accept';
   static const rulesCapability = 'rules';
   static const splitCapability = 'transactions.split';
   static const driftCapability = 'accounts.drift';
@@ -502,6 +503,10 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob dieses Handy mehrere Buchungen auf einmal zuordnen kann.
   bool get canBulkEdit => _capabilities.contains(bulkCapability) && !isReadOnly;
+
+  /// Ob der Server alle Vorschläge in „Zuordnen“ auf einmal übernehmen kann.
+  bool get canAcceptSuggestions =>
+      _capabilities.contains(triageAcceptCapability) && !isReadOnly;
 
   /// Ob der Server Ladungen aus Ladecockpit kennt.
   bool get canShowCharging => _capabilities.contains(chargingCapability);
@@ -1174,6 +1179,22 @@ class MobileConnectionController extends ChangeNotifier {
       _lastAlsoChanged = count is int ? count : 0;
       return response;
     });
+  }
+
+  /// Übernimmt die Vorschläge in „Zuordnen“ für [ids]. Gibt die Meldung bei
+  /// einem Fehler zurück, sonst wie viele Buchungen jetzt eine Kategorie haben.
+  Future<({String? error, int sorted})> acceptTriageSuggestions(
+    List<int> ids,
+  ) async {
+    var sorted = 0;
+    final error = await _write(() async {
+      final response = await _apiClient.acceptTriageSuggestions(ids);
+      final changed = response['changed'];
+      final also = response['also_changed'];
+      sorted = (changed is int ? changed : 0) + (also is int ? also : 0);
+      return response;
+    }, capability: triageAcceptCapability);
+    return (error: error, sorted: error == null ? sorted : 0);
   }
 
   int get lastAlsoChanged => _lastAlsoChanged;

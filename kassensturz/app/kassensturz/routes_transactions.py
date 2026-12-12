@@ -41,6 +41,19 @@ def triage(limit: int = 50):
     return mobile_read.triage(get_db(), limit=max(1, min(limit, 100)))
 
 
+@router.post("/api/triage/accept")
+def triage_accept(body: dict = Body(...)):
+    """Die Vorschläge in „Zuordnen“ für die genannten Buchungen auf einmal übernehmen und merken."""
+    db = get_db()
+    try:
+        result = mobile_write.accept_suggestions(db, db, body.get("ids"))
+    except mobile_write.MobileWriteError as error:
+        _err(error.status, error.message)
+    if result["changed"]:
+        _changed()
+    return result
+
+
 def _tx_filter(q: str = "", account: int | None = None, category: int | None = None, month: str = "", kind: str = "",
                contract: str = "", project: int | None = None) -> tuple[str, list]:
     """Die Bedingung der Buchungsliste; „Alle Treffer zuordnen“ nutzt dieselbe."""
