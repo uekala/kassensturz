@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.104
+
+- „Mit Finanzguru abgleichen“ steht jetzt ganz oben unter Verwaltung → Konten & Import, mit dem Knopf
+  „Finanzguru-Export wählen“. Die Kachel nennt den Abgleich. Nur App, Kassensturz bleibt 0.3.161.
+
 ## 0.3.103
 
 - Abgleich mit Finanzguru: Stimmt der Kontostand am letzten Tag des Exports, zeigt die App eine Abweichung davor
