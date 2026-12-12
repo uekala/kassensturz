@@ -307,7 +307,7 @@ void main() {
 
     await tester.tap(find.text('Konten').last);
     await tester.pumpAndSettle();
-    expect(find.text('Vermögen'), findsOneWidget);
+    expect(find.text('Nettovermögen'), findsOneWidget);
     expect(find.text('12.345,67 €'), findsOneWidget);
     expect(find.text('−5.000,00 €'), findsOneWidget);
     // Mit Veränderung braucht das Depot kein Datum des Stands.

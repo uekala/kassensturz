@@ -1029,58 +1029,71 @@ select, .input, textarea {
    ========================================================================== */
 
 :root {
-  color-scheme: light;
-  --paper: #ffffff;
-  --surface: #ffffff;
-  --ink: #101418;
-  --muted: #4a5560;
-  --faint: #6b7682;
-  --rule: #d5dbe3;
-  --accent: #1f4fe0;
-  --accent-text: #1f4fe0;
-  --accent-soft: #e4eafd;
-  --pos: #0b7a3b;
-  --neg-chart: #b4470a;
-  --warn: #b4470a;
-  --warn-fill: #d9731f;
-  --warn-soft: #fbeadf;
-  --crit: #b3261e;
-  --crit-fill: #d03b3b;
-  --crit-soft: #fde8e6;
-  --chart-line: #1f4fe0;
-  --btn: #1f4fe0;
-  --on-btn: #ffffff;
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #0f1216);
+  --surface: var(--paper);
+  --ink: light-dark(#101418, #f2f4f7);
+  --muted: light-dark(#4a5560, #a9b2bd);
+  --faint: light-dark(#6b7682, #8a94a0);
+  --rule: light-dark(#d5dbe3, #2a313a);
+  --accent: light-dark(#1f4fe0, #8fb0ff);
+  --accent-text: var(--accent);
+  --accent-soft: light-dark(#e4eafd, #1a274d);
+  --pos: light-dark(#0b7a3b, #6fd39b);
+  --neg-chart: light-dark(#b4470a, #ff9e63);
+  --warn: var(--neg-chart);
+  --warn-fill: light-dark(#d9731f, #e0853f);
+  --warn-soft: light-dark(#fbeadf, #3a2212);
+  --crit: light-dark(#b3261e, #ff8a80);
+  --crit-fill: light-dark(#d03b3b, #e0605a);
+  --crit-soft: light-dark(#fde8e6, #3d1c1a);
+  --chart-line: var(--accent);
+  --btn: var(--accent);
+  --on-btn: light-dark(#ffffff, #0b1220);
   --shadow: none;
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --paper: #0f1216;
-    --surface: #0f1216;
-    --ink: #f2f4f7;
-    --muted: #a9b2bd;
-    --faint: #8a94a0;
-    --rule: #2a313a;
-    --accent: #8fb0ff;
-    --accent-text: #8fb0ff;
-    --accent-soft: #1a274d;
-    --pos: #6fd39b;
-    --neg-chart: #ff9e63;
-    --warn: #ff9e63;
-    --warn-fill: #e0853f;
-    --warn-soft: #3a2212;
-    --crit: #ff8a80;
-    --crit-fill: #e0605a;
-    --crit-soft: #3d1c1a;
-    --chart-line: #8fb0ff;
-    --btn: #8fb0ff;
-    --on-btn: #0b1220;
-    --shadow: none;
-  }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-accent="teal"] {
+  --accent: light-dark(#176454, #8bdec6);
+  --accent-soft: light-dark(#e0f2ec, #28453f);
+  --on-btn: light-dark(#ffffff, #16322c);
 }
+:root[data-accent="violet"] {
+  --accent: light-dark(#6443a7, #dcc2ff);
+  --accent-soft: light-dark(#f0e9fb, #443457);
+  --on-btn: light-dark(#ffffff, #2d203d);
+}
+
+.account-view-tools { margin-top: 20px; flex-wrap: wrap; }
+.account-view-tools .actions { margin: 0; }
+.account-view-tools button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.account-group { margin: 14px 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.account-group h3 { margin: 0; padding: 8px 12px; color: var(--muted); font-size: .88rem; border-bottom: 1px solid var(--rule); }
+.row.account-row { grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 2px 9px; }
+.account-group .row.account-row { padding-inline: 12px; }
+.row.account-row .account-avatar { grid-column: 1; grid-row: 1 / span 2; }
+.row.account-row .title, .row.account-row .sub { grid-column: 2; overflow-wrap: anywhere; }
+.row.account-row .amount { grid-column: 3; }
+.account-avatar { display: grid; place-items: center; position: relative; width: 2rem; height: 2rem; border-radius: 8px; overflow: hidden; color: var(--accent-text); background: var(--accent-soft); }
+.account-avatar svg { width: 1rem; height: 1rem; stroke: currentColor; fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.account-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--surface); }
+.account-tile-name { display: flex; align-items: center; gap: 7px; }
+.account-tile-name .account-avatar { width: 1.5rem; height: 1.5rem; flex: none; }
+.account-tile-name > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.account-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 8px; padding: 8px; }
+.account-cards .row.account-row { grid-template-columns: 2rem minmax(0, 1fr); height: 100%; padding: 9px; border: 1px solid var(--rule); border-radius: 8px; }
+.account-cards .row.account-row .amount { grid-area: 3 / 2; text-align: left; }
+.account-breakdown { margin: 10px 0; }
+.account-breakdown summary { color: var(--accent-text); cursor: pointer; }
+.account-image-controls { display: flex; align-items: center; gap: 12px; }
+.account-image-controls .field { flex: 1; }
+.account-editor { border-block: 1px solid var(--rule); margin-bottom: 12px; padding: 10px 0; }
+.account-editor .field-row { align-items: center; }
+.account-editor .field-row .link-btn { justify-self: start; }
 
 body { font-family: var(--font); font-stretch: normal; }
 h1, h2, h3, .brand, .hero-number, .big-amount, .acc-tile .bal, .sheet-head h2, .empty h1 {

@@ -49,6 +49,19 @@ CREATE TABLE IF NOT EXISTS accounts(
   created TEXT
 );
 
+CREATE TABLE IF NOT EXISTS account_categories(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS account_images(
+  account_id INTEGER PRIMARY KEY,
+  content_type TEXT NOT NULL,
+  data BLOB NOT NULL,
+  revision TEXT NOT NULL
+);
+
 -- Wer zum Haushalt gehört. Ein Konto gehört einer Person oder allen (owner_person_id leer).
 CREATE TABLE IF NOT EXISTS persons(
   id INTEGER PRIMARY KEY,
@@ -530,7 +543,9 @@ MIGRATIONS = {
                  # Girokonto: 0 schaltet die Warnungen nach der Prognose ab (heute im Minus meldet es weiter)
                  ("forecast_warn", "INTEGER DEFAULT 1"),
                  # Girokonto: Ausgaben je Monat von Hand statt der Alltagsrate aus den Buchungen (0: keine)
-                 ("everyday_override_cents", "INTEGER")],
+                 ("everyday_override_cents", "INTEGER"),
+                 ("account_category_id", "INTEGER"), ("account_icon", "TEXT"),
+                 ("in_net_worth", "INTEGER NOT NULL DEFAULT 1")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
     # Summe nachgetragener alter Buchungen seit diesem Abruf; der Selbsttest zählt sie nicht als neu
     "balance_checks": [("backfill_cents", "INTEGER DEFAULT 0")],
@@ -558,7 +573,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

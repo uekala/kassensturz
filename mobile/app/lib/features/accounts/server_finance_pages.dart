@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/design/app_appearance.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
@@ -12,6 +13,7 @@ import '../more/household_page.dart';
 import '../more/manage_sheets.dart';
 import '../projects/projects_page.dart';
 import 'account_edit_sheet.dart';
+import 'account_appearance_editor.dart';
 import 'account_forecast_page.dart';
 import 'account_value_sheet.dart';
 import 'holdings_page.dart';
@@ -39,7 +41,13 @@ class ServerAccountsPage extends StatelessWidget {
   final StatementPicker statementPicker;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<Appearance>(
+    valueListenable: AppAppearance.preferences,
+    builder: (context, appearance, _) =>
+        _build(context, appearance.accountList),
+  );
+
+  Widget _build(BuildContext context, bool asList) {
     final klar = KlarColors.of(context);
     final data = controller.overviewData;
     final accounts = _maps(data?['accounts']);
@@ -47,7 +55,12 @@ class ServerAccountsPage extends StatelessWidget {
     // Das Taschengeld eines Kindes ist eine Abmachung, kein Geld auf der Bank; es
     // zählt nicht zum Vermögen der Erwachsenen.
     final known = accounts
-        .where((item) => item['balance_known'] == true && !_isPocket(item))
+        .where(
+          (item) =>
+              item['balance_known'] == true &&
+              (controller.isReadOnly ||
+                  (!_isPocket(item) && item['in_net_worth'] != false)),
+        )
         .toList();
     final total = known.fold<int>(
       0,
@@ -56,16 +69,30 @@ class ServerAccountsPage extends StatelessWidget {
     // Ältere Server senden keine Gruppe; sie kennen nur Alltagskonten,
     // Rücklagen und Depots.
     String groupOf(Map<String, dynamic> item) {
+      if (_isPocket(item)) return 'taschengeld';
+      if (item case {
+        'account_category_id': final int id,
+        'account_category_name': final String name,
+      } when name.isNotEmpty) {
+        return 'category-$id';
+      }
       final group = item['group'];
       if (group is String && _groupLabels.containsKey(group)) return group;
       if (item['type'] == 'depot') return 'depots';
       return item['in_forecast'] != false ? 'alltag' : 'ruecklagen';
     }
 
-    final sums = <String, int>{};
-    for (final item in known) {
-      final group = groupOf(item);
-      sums[group] = (sums[group] ?? 0) + _integer(item['balance_cents']);
+    final byGroup = {
+      for (final key in _groupLabels.keys) key: <Map<String, dynamic>>[],
+    };
+    final titles = {..._groupLabels, 'taschengeld': 'Taschengeld'};
+    for (final item in accounts) {
+      final key = groupOf(item);
+      byGroup.putIfAbsent(key, () => []).add(item);
+      titles.putIfAbsent(
+        key,
+        () => _string(item['account_category_name'], 'Weitere Konten'),
+      );
     }
     // Mit einem Haushalt sendet der Server nur die Konten dieser Person
     // und die gemeinsamen; das sagen und kennzeichnen, welches welches ist.
@@ -87,6 +114,7 @@ class ServerAccountsPage extends StatelessWidget {
 
     Widget panelFor(Map<String, dynamic> account) => _AccountPanel(
       account: account,
+      controller: controller,
       showOwnership: split,
       onTap: _accountTap(context, controller, account),
       onEdit: controller.canManageAccounts && account['type'] != 'taschengeld'
@@ -125,24 +153,28 @@ class ServerAccountsPage extends StatelessWidget {
           : null,
     );
 
-    // Die Konten stehen unter denselben Gruppen wie in der Zeile unter dem
-    // Vermögen, jede mit ihrer Summe; Taschengeld kommt ans Ende.
+    int? groupTotal(List<Map<String, dynamic>> items) {
+      final balances = items.where(
+        (a) => a['balance_known'] == true && !_isPocket(a),
+      );
+      return balances.isEmpty
+          ? null
+          : balances.fold<int>(
+              0,
+              (total, a) => total + _integer(a['balance_cents']),
+            );
+    }
+
     final groups = <_Group>[
-      for (final entry in _groupLabels.entries)
-        _Group(
-          key: entry.key,
-          title: entry.value,
-          accounts: accounts
-              .where((a) => !_isPocket(a) && groupOf(a) == entry.key)
-              .toList(),
-          totalCents: sums[entry.key],
-        ),
-      _Group(
-        key: 'taschengeld',
-        title: 'Taschengeld',
-        accounts: accounts.where(_isPocket).toList(),
-      ),
-    ].where((g) => g.accounts.isNotEmpty).toList();
+      for (final entry in byGroup.entries)
+        if (entry.value.isNotEmpty)
+          _Group(
+            key: entry.key,
+            title: titles[entry.key]!,
+            accounts: entry.value,
+            totalCents: groupTotal(entry.value),
+          ),
+    ];
     final showLoans =
         controller.canListLoans && !controller.isReadOnly && data != null;
     final hasLoanGroup = groups.any((g) => g.key == 'kredite');
@@ -215,9 +247,38 @@ class ServerAccountsPage extends StatelessWidget {
         children: [
           // Ein Kind hat nur sein Taschengeld; Gruppen würden sich als 0,00 € lesen.
           AmountHeadline(
-            label: controller.isReadOnly ? 'Dein Geld' : 'Vermögen',
+            label: controller.isReadOnly ? 'Dein Geld' : 'Nettovermögen',
             amount: formatEuro(total / 100),
           ),
+          if (!controller.isReadOnly && accounts.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Zusammensetzung'),
+              children: [
+                for (final account in accounts)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(_string(account['name'], 'Konto')),
+                    subtitle: Text(
+                      _isPocket(account)
+                          ? 'Taschengeld'
+                          : account['in_net_worth'] == false
+                          ? 'Ausgeschlossen'
+                          : account['balance_known'] != true
+                          ? 'Stand fehlt'
+                          : _integer(account['balance_cents']) < 0
+                          ? 'Abgezogen'
+                          : 'Berücksichtigt',
+                    ),
+                    trailing: Text(
+                      account['balance_known'] == true
+                          ? formatEuro(_integer(account['balance_cents']) / 100)
+                          : '–',
+                    ),
+                  ),
+              ],
+            ),
           if (split) ...[
             const SizedBox(height: 8),
             Text(scope, style: textTheme.bodySmall),
@@ -299,38 +360,71 @@ class ServerAccountsPage extends StatelessWidget {
           else ...[
             if (accounts.isEmpty)
               const QuietMessage('Der Server liefert noch keine Konten.'),
-            // Eine Kachel je Gruppe mit ihrer Summe; ein Tipp öffnet die Konten.
-            TileGrid(
-              children: [
-                for (final group in groups)
-                  KlarTile(
-                    key: ValueKey('kontengruppe-${group.key}'),
-                    icon: _groupIcons[group.key],
-                    title: group.title,
-                    value: group.totalCents == null
-                        ? null
-                        : formatEuro(group.totalCents! / 100),
-                    subtitle: group.accounts.length == 1
-                        ? '1 Konto'
-                        : '${group.accounts.length} Konten',
-                    warn: (group.totalCents ?? 0) < 0,
-                    onTap: () => openGroup(group),
-                  ),
-                // Ohne Kredit-Gruppe der Weg, einen Kredit anzulegen; sonst steht
-                // der Tilgungsplan in der Gruppe „Kredite“.
-                if (showLoans && !hasLoanGroup)
-                  KlarTile(
-                    icon: Icons.account_balance_rounded,
-                    title: 'Kredite',
-                    subtitle: 'Restschuld, Rate und Laufzeit im Blick',
-                    onTap: openLoans,
-                  ),
-              ],
-            ),
+            if (groups.isNotEmpty) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Kacheln')),
+                    ButtonSegment(value: true, label: Text('Liste')),
+                  ],
+                  selected: {asList},
+                  onSelectionChanged: (value) =>
+                      AppAppearance.set(accountList: value.single),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (asList)
+              for (final group in groups) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(group.title, style: textTheme.titleMedium),
+                ),
+                for (final account in group.accounts) panelFor(account),
+              ]
+            else
+              // Eine Kachel je Gruppe mit ihrer Summe; ein Tipp öffnet die Konten.
+              TileGrid(
+                children: [
+                  for (final group in groups)
+                    KlarTile(
+                      key: ValueKey('kontengruppe-${group.key}'),
+                      icon: _groupIcons[group.key] ?? Icons.folder_outlined,
+                      title: group.title,
+                      value: group.totalCents == null
+                          ? null
+                          : formatEuro(group.totalCents! / 100),
+                      subtitle: group.accounts.length == 1
+                          ? '1 Konto'
+                          : '${group.accounts.length} Konten',
+                      warn: (group.totalCents ?? 0) < 0,
+                      onTap: () => openGroup(group),
+                    ),
+                  // Ohne Kredit-Gruppe der Weg, einen Kredit anzulegen; sonst steht
+                  // der Tilgungsplan in der Gruppe „Kredite“.
+                  if (showLoans && !hasLoanGroup)
+                    KlarTile(
+                      icon: Icons.account_balance_rounded,
+                      title: 'Kredite',
+                      subtitle: 'Restschuld, Rate und Laufzeit im Blick',
+                      onTap: openLoans,
+                    ),
+                ],
+              ),
           ],
           const SizedBox(height: 22),
           if (controller.canShowNetWorthHistory && data != null)
-            NetWorthTrend(controller: controller),
+            NetWorthTrend(
+              controller: controller,
+              key: ValueKey(
+                Object.hashAll(
+                  known.map(
+                    (account) => (account['id'], account['balance_cents']),
+                  ),
+                ),
+              ),
+            ),
           if (controller.financeError != null && data != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -481,6 +575,7 @@ class _Group {
 class _AccountPanel extends StatelessWidget {
   const _AccountPanel({
     required this.account,
+    required this.controller,
     this.showOwnership = false,
     this.onTap,
     this.onEdit,
@@ -490,6 +585,7 @@ class _AccountPanel extends StatelessWidget {
   final VoidCallback? onEdit;
 
   final Map<String, dynamic> account;
+  final MobileConnectionController controller;
 
   /// Öffnet mehr zum Konto, bei einem Kredit seinen Tilgungsplan.
   final VoidCallback? onTap;
@@ -520,6 +616,8 @@ class _AccountPanel extends StatelessWidget {
     final detail = [
       _typeLabels[type] ?? 'Konto',
       if (showOwnership) _ownershipLabel(account['ownership']),
+      if (account['in_net_worth'] == false && !_isPocket(account))
+        'Außerhalb des Vermögens',
       if (date.isNotEmpty && !_isFresh(date) && !change)
         'Stand ${formatShortDate(date)}',
       if (change)
@@ -543,6 +641,8 @@ class _AccountPanel extends StatelessWidget {
     final panel = OutlinedPanel(
       child: Row(
         children: [
+          AccountAvatar(controller: controller, account: account),
+          const SizedBox(width: 9),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

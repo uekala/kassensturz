@@ -149,6 +149,11 @@ def signed_value(kind: str | None, cents: int) -> int:
     return -abs(int(cents)) if kind == "kredit" else int(cents)
 
 
+def included_in_worth(account: dict, *, include_excluded: bool = False) -> bool:
+    return (not account.get("archived") and bool(account["balance_known"])
+            and account.get("kind") != "taschengeld" and (include_excluded or bool(account.get("in_net_worth", 1))))
+
+
 def net_worth_history(db: Database, months: int = 12, today: date | None = None) -> list[dict]:
     """Vermögen zum Ende der letzten Monate und heute.
 
@@ -163,7 +168,7 @@ def net_worth_history(db: Database, months: int = 12, today: date | None = None)
         if month == 0:
             year, month = year - 1, 12
     days = [*sorted(days), today]
-    accounts = [a for a in accounts_with_balance(db) if a["balance_known"] and a["kind"] != "taschengeld"]
+    accounts = [a for a in accounts_with_balance(db) if included_in_worth(a)]
     # Der Verlauf beginnt erst, wenn für alle Konten Daten vorliegen. Sonst sähe ein neu
     # angelegtes Depot oder ein neu erfasster Kredit wie ein Sprung im Vermögen aus.
     starts = []
@@ -287,7 +292,10 @@ def current_balance(db: Database, account: dict) -> int:
 
 
 def accounts_with_balance(db: Database, include_archived: bool = False) -> list[dict]:
-    sql = "SELECT * FROM accounts" + ("" if include_archived else " WHERE archived = 0") + " ORDER BY sort, id"
+    sql = ("SELECT a.*, c.name AS account_category_name, i.revision AS account_image_revision FROM accounts a "
+           "LEFT JOIN account_categories c ON c.id = a.account_category_id "
+           "LEFT JOIN account_images i ON i.account_id = a.id")
+    sql += ("" if include_archived else " WHERE a.archived = 0") + " ORDER BY a.sort, a.id"
     out = []
     for a in db.query(sql):
         a["balance_now"] = current_balance(db, a)
@@ -402,5 +410,6 @@ def delete_account(db: Database, account_id: int) -> None:
         db.execute("DELETE FROM valuations WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM holdings WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM balance_checks WHERE account_id = ?", (account_id,))
+        db.execute("DELETE FROM account_images WHERE account_id = ?", (account_id,))
         db.execute("UPDATE goals SET account_id = NULL WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))

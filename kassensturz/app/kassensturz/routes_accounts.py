@@ -4,8 +4,10 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import APIRouter, Body
+from fastapi.responses import Response
 
 from . import (
+    account_details,
     allowance,
     audit,
     categorize,
@@ -190,6 +192,34 @@ def accounts():
     return ledger.accounts_with_balance(get_db(), include_archived=True)
 
 
+@router.get("/api/account-categories")
+def account_categories():
+    return {"items": account_details.categories(get_db())}
+
+
+@router.post("/api/account-categories", status_code=201)
+def create_account_category(body: dict = Body(...)):
+    try:
+        return account_details.create_category(get_db(), body.get("name"))
+    except account_details.AccountDetailsError as error:
+        _err(error.status, str(error))
+
+
+@router.get("/api/accounts/{aid}/image")
+def account_image(aid: int):
+    image = account_details.image(get_db(), aid)
+    if image is None:
+        _err(404, "Kein Kontobild vorhanden.")
+    return Response(image["data"], media_type=image["content_type"], headers={"X-Content-Type-Options": "nosniff"})
+
+
+def _account_details(db, body):
+    try:
+        return account_details.clean(db, body), account_details.decode_image(body.get("account_image"))
+    except account_details.AccountDetailsError as error:
+        _err(error.status, str(error))
+
+
 @router.post("/api/accounts")
 def create_account(body: dict = Body(...)):
     db = get_db()
@@ -208,7 +238,11 @@ def create_account(body: dict = Body(...)):
         known = categorize.known_settlement(name, data.get("kind"))
         if known:
             data["settlement_pattern"] = known[0]
-    aid = db.insert("accounts", _allowance_rules(None, _clean_account(data)))
+    details, image = _account_details(db, body)
+    with db.tx():
+        aid = db.insert("accounts", _allowance_rules(None, _clean_account(data)) | details)
+        if image is not None:
+            account_details.save_image(db, aid, image)
     audit.subject(name[:60], aid)
     categorize.recategorize(db)
     return db.one("SELECT * FROM accounts WHERE id = ?", (aid,))
@@ -238,7 +272,13 @@ def update_account(aid: int, body: dict = Body(...)):
         # Wird ein Konto zum Spar- oder Tagesgeldkonto, gehört es nicht mehr in den Alltag, außer du stellst es
         # im selben Zug ausdrücklich anders ein.
         data["in_forecast"] = 0
-    db.update("accounts", "id", aid, data)
+    details, image = _account_details(db, body)
+    with db.tx():
+        if db.one("SELECT id FROM accounts WHERE id = ?", (aid,)) is None:
+            _err(404, "Konto nicht gefunden.")
+        db.update("accounts", "id", aid, data | details)
+        if "account_image" in body:
+            account_details.save_image(db, aid, image)
     renamed = data.get("name") and data["name"] != existing["name"]
     audit.subject(f"{existing['name']} heißt jetzt {data['name']}" if renamed else existing["name"], aid)
     if {"settlement_pattern", "iban", "kind", "archived"} & set(data):

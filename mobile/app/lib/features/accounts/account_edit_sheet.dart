@@ -5,6 +5,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'account_appearance_editor.dart';
 
 /// Was sich in der App anlegen lässt; Taschengeld bleibt in der Weboberfläche.
 const accountKindLabels = <String, String>{
@@ -119,6 +120,7 @@ class AccountEditSheet extends StatefulWidget {
 }
 
 class _AccountEditSheetState extends State<AccountEditSheet> {
+  final _appearance = GlobalKey<AccountAppearanceEditorState>();
   late final TextEditingController _name;
   final _rate = TextEditingController();
   final _payment = TextEditingController();
@@ -249,6 +251,9 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   }
 
   Future<void> _save() async {
+    if (_appearance.currentState?.busy == true) return;
+    final presentation =
+        _appearance.currentState?.changes ?? const <String, dynamic>{};
     final name = _name.text.trim();
     if (name.isEmpty) {
       setState(() => _error = 'Bitte gib dem Konto einen Namen.');
@@ -275,19 +280,24 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
       final details = _assetKinds.contains(_kind) ? _details.text.trim() : '';
       await _finish(
         value == null && loss == null && details.isEmpty
-            ? widget.controller.createAccount(name, _kind)
+            ? widget.controller.createAccount(
+                name,
+                _kind,
+                presentation: presentation,
+              )
             : widget.controller.createAccountWithValue(
                 name,
                 _kind,
                 valueCents: value,
                 depreciationMilli: loss,
                 assetDetails: details.isEmpty ? null : details,
+                presentation: presentation,
               ),
         'Konto angelegt.',
       );
       return;
     }
-    final changes = <String, dynamic>{};
+    final changes = <String, dynamic>{...presentation};
     if (name != widget.name) changes['name'] = name;
     if (widget.loan && _rate.text.trim().isNotEmpty) {
       final milli = _rateMilli(_rate.text);
@@ -530,6 +540,14 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final accounts =
+        widget.controller.overviewData?['accounts'] as List? ?? const [];
+    final account =
+        accounts
+            .whereType<Map<String, dynamic>>()
+            .where((account) => account['id'] == widget.accountId)
+            .firstOrNull ??
+        const <String, dynamic>{};
     final textTheme = Theme.of(context).textTheme;
     final klar = KlarColors.of(context);
     return SafeArea(
@@ -594,11 +612,20 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
               const SizedBox(height: 8),
               Text(
                 _valueKinds.contains(_kind)
-                    ? 'Den Wert trägst du von Hand ein; er zählt zum Vermögen, '
-                          'nicht zum Kontostand.'
+                    ? 'Den aktuellen Wert trägst du von Hand ein.'
                     : 'Das Konto hat keinen Bankabruf. Umsätze trägst du von '
                           'Hand ein oder importierst sie aus einem Kontoauszug.',
                 style: textTheme.bodySmall,
+              ),
+            ],
+            if (widget.controller.canCustomizeAccounts) ...[
+              const SizedBox(height: 12),
+              AccountAppearanceEditor(
+                key: _appearance,
+                controller: widget.controller,
+                kind: _isNew ? _kind : (account['type'] as String? ?? 'giro'),
+                account: account,
+                enabled: !_saving,
               ),
             ],
             if (!_isNew && widget.vehicle) ...[
