@@ -2,7 +2,7 @@
 
 import { affordHtml, budgetSheet } from "./budgets.js";
 import { $, D, ICON, VALUE_KINDS, api, dFull, dShort, esc, fieldError, fmtMonth, fmtShort, heroMoney, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
-import { accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
+import { accountForecastSheet, accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
 import { pickImportFile } from "./import.js";
 import { go, renderSeq, rerender } from "./router.js";
 import { contractSheet } from "./vertraege.js";
@@ -178,6 +178,7 @@ export async function renderOverview(view, _params, seq) {
     const due = found && found.planned ? o.planned.open.find((x) => x.id === found.planned) : null;
     if (found && found.anomaly) anomalySheet(found);
     else if (found && found.card_debt) cardDebtSheet(found);
+    else if (found && found.dispo) accountForecastSheet(found.dispo);
     else if (found && found.sync) {
       // Fehlt der Schlüssel, führt der Hinweis direkt zum Hochladen; sonst zu den Bankzugängen mit Grund und „Abrufen“.
       if (d.k.startsWith("sync:no-key")) ebSetupSheet(); else go("konten");
@@ -221,15 +222,21 @@ async function everydaySheet(fc, parts) {
     try { data = await api("forecast/everyday"); } catch (e) { toast(e.message, { error: true }); return; }
   }
   const month = (m) => fmtMonth.format(D(`${m}-01`));
-  const basis = data.basis === "months"
-    ? (data.months.length === 3 ? "Gerechnet wird mit dem mittleren der letzten drei vollen Monate. So wirft ein einzelner teurer Monat die Prognose nicht um."
-      : data.months.length === 2 ? "Gerechnet wird mit dem Schnitt der letzten beiden vollen Monate." : "Gerechnet wird mit dem letzten vollen Monat.")
-    : "Es gibt noch keinen vollen Monat; gerechnet wird mit dem bisherigen Schnitt pro Tag.";
+  const basis = data.explain || (data.basis === "months" ? "Gerechnet wird je Kategorie mit dem mittleren Monat."
+    : "Es gibt noch keinen vollen Monat; gerechnet wird mit dem bisherigen Schnitt pro Tag.");
   const sh = openSheet(html`${sheetHead("Dein Alltag in der Prognose")}
-    <p>Rund <strong>${moneyRound(data.month_cents)}</strong> im Monat: alle Ausgaben der Konten in der Prognose, ohne Verträge, Umbuchungen und große Einzelausgaben.</p>
+    ${data.fixed_cents === 0
+      ? html`<p><strong>Alltag aus.</strong> Die Prognose rechnet nur mit Einkommen, Verträgen und Geplantem.</p>`
+      : data.fixed_cents != null
+      ? html`<p><strong>${moneyRound(data.month_cents)}</strong> im Monat, von dir festgelegt. Damit rechnet die Prognose.</p>`
+      : html`<p>Rund <strong>${moneyRound(data.month_cents)}</strong> im Monat: alle Ausgaben der Konten in der Prognose, ohne Verträge, Umbuchungen und große Einzelausgaben.</p>`}
     <p class="small muted">${basis}</p>
-    ${data.months.length ? html`<ul class="list">${data.months.map((m) => html`<li class="row static"><span class="title">${month(m.month)}</span>${m.used ? html`<span class="sub">damit rechnet die Prognose</span>` : ""}<span class="amount">${money(-m.cents)}</span></li>`)}</ul>` : ""}
-    ${data.categories.length ? html`<h3 class="sheet-sub">Wofür, im Schnitt pro Monat</h3>
+    <div class="actions"><label>Alltag im Monat selbst festlegen <input id="ev-fixed" type="number" min="0" step="10" inputmode="decimal"
+      value="${data.fixed_cents != null ? Math.round(data.fixed_cents / 100) : ""}" placeholder="automatisch" style="width:8em"> €</label>
+      <button class="btn small" id="ev-fixed-save">Übernehmen</button>
+      ${data.fixed_cents === 0 ? "" : html`<button class="btn small" id="ev-off">Alltag aus</button>`}</div>
+    ${data.months.length ? html`<ul class="list">${data.months.map((m) => html`<li class="row static"><span class="title">${month(m.month)}</span><span class="amount">${money(-m.cents)}</span></li>`)}</ul>` : ""}
+    ${data.categories.length ? html`<h3 class="sheet-sub">${data.basis === "months" ? "Wofür, im üblichen Monat je Kategorie" : "Wofür, im Schnitt pro Monat"}</h3>
       <ul class="list">${data.categories.map((c) => html`<li class="row static"><span class="title">${c.name}</span><span class="amount">${money(-c.month_cents)}</span></li>`)}</ul>` : ""}
     ${data.payees.length ? html`<h3 class="sheet-sub">An wen am meisten</h3>
       <p class="small muted">Gehört ein Empfänger nicht zum Alltag (eine Geldanlage, eine Anschaffung in Raten, Geld an die Familie), nimm ihn heraus. Er zählt weiter im Kontostand und in den Budgets, aber nicht mehr in der Prognose.</p>
@@ -251,6 +258,19 @@ async function everydaySheet(fc, parts) {
     // Die Übersicht ist neu gerechnet; das Fenster zeigt gleich, was sich geändert hat.
     everydaySheet({ ...fc, everyday: { ...ev, excluded_count: next.excluded.length } }, next);
   };
+  const setFixed = async (cents) => {
+    let next;
+    try { next = await api("forecast/everyday/fixed", { method: "POST", body: { cents } }); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close(); await rerender();
+    everydaySheet(fc, next);
+  };
+  $("#ev-fixed-save", sh.el).onclick = () => {
+    const raw = $("#ev-fixed", sh.el).value.trim();
+    const cents = raw === "" ? null : Math.round(Number(raw.replace(",", ".")) * 100);
+    if (cents !== null && !(cents >= 0)) { toast("Ungültiger Betrag.", { error: true }); return; }
+    setFixed(cents);
+  };
+  if ($("#ev-off", sh.el)) $("#ev-off", sh.el).onclick = () => setFixed(0);
   on(sh.el, "[data-out]", "click", (_e, el) => change(data.payees[Number(el.dataset.out)].name, true));
   on(sh.el, "[data-in]", "click", (_e, el) => change(data.excluded[Number(el.dataset.in)].name, false));
   on(sh.el, "[data-show]", "click", (_e, el) => { sh.close(); go("umsaetze", { q: data.payees[Number(el.dataset.show)].name }); });

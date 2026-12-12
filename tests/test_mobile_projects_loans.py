@@ -255,3 +255,35 @@ def test_first_linked_rate_is_offered_as_loan_start(db, monkeypatch):
         # Mit eingetragenem Beginn gibt es keinen Vorschlag mehr.
         db.execute("UPDATE accounts SET loan_start = '2024-05-01' WHERE id = ?", (loan,))
         assert "start_hint" not in client.get(f"/api/v1/accounts/{loan}/loan", headers=anna).json()
+
+
+def test_account_forecast_only_for_visible_giro(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    ledger.set_balance_anchor(db, s["shared"], 50_000, date.today().isoformat())
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        data = client.get(f"/api/v1/accounts/{s['shared']}/forecast", headers=anna).json()
+        assert data["ready"] and data["account"]["name"] == "KS-Gemeinsam" and data["days"]
+        assert client.get(f"/api/v1/accounts/{s['bens']}/forecast", headers=anna).status_code == 404
+        assert client.get("/api/v1/accounts/x/forecast", headers=anna).status_code == 404
+        assert client.get(f"/api/v1/accounts/{s['shared']}/forecast").status_code == 401
+
+
+def test_transfers_on_the_phone_only_between_visible_accounts(db, monkeypatch):
+    s = setup(db, monkeypatch)
+    other = db.insert("accounts", {"name": "KS-Haushalt", "kind": "giro"})
+    with https_client() as client:
+        anna = pair(client, s["anna"], "Annas Handy")
+        body = {"source_id": s["shared"], "target_id": other, "cents": 10_000, "day": 1}
+        made = client.post("/api/v1/transfers", json=body, headers=anna)
+        assert made.status_code == 200, made.text
+        assert made.json()["item"]["target"] == "KS-Haushalt" and len(made.json()["rules"]) == 1
+        assert client.post("/api/v1/transfers", json={**body, "target_id": s["bens"]}, headers=anna).status_code == 404
+        rid = made.json()["item"]["id"]
+        assert client.patch(f"/api/v1/transfers/{rid}", json={"cents": 5_000}, headers=anna).json()["item"]["cents"] == 5_000
+        ben = pair(client, s["ben"], "Bens Handy")
+        mine = client.post("/api/v1/transfers", json={**body, "target_id": s["bens"]}, headers=ben).json()["item"]["id"]
+        # Anna sieht Bens Regel nicht und kann sie nicht löschen.
+        assert [r["id"] for r in client.get("/api/v1/transfers", headers=anna).json()["rules"]] == [rid]
+        assert client.delete(f"/api/v1/transfers/{mine}", headers=anna).status_code == 404
+        assert client.delete(f"/api/v1/transfers/{rid}", headers=anna).json()["rules"] == []

@@ -54,6 +54,8 @@ class MobileConnectionController extends ChangeNotifier {
   static const loansListCapability = 'loans.list';
   static const loansLinkCapability = 'loans.link';
   static const overdraftCapability = 'accounts.overdraft';
+  static const accountForecastCapability = 'accounts.forecast';
+  static const transfersCapability = 'transfers';
   static const changesCapability = 'changes';
   static const partsCapability = 'parts';
   static const bankRenewCapability = 'banks.renew';
@@ -73,6 +75,24 @@ class MobileConnectionController extends ChangeNotifier {
   static const splitCapability = 'transactions.split';
   static const driftCapability = 'accounts.drift';
   static const holdingsCapability = 'holdings';
+  static const everydayCapability = 'everyday';
+  static const hintsCapability = 'hints';
+  static const plansEditCapability = 'plans.edit';
+  static const resetCapability = 'transactions.reset';
+  static const projectsManageCapability = 'projects.manage';
+  static const chargingLinkCapability = 'charging.link';
+  static const settingsCapability = 'settings';
+  static const personsCapability = 'persons';
+  static const calendarCapability = 'calendar';
+  static const devicesCapability = 'devices';
+  static const exportCapability = 'export';
+  static const healthCheckCapability = 'health.check';
+  static const contractsManageCapability = 'contracts.manage';
+  static const accountsDeleteCapability = 'accounts.delete';
+  static const inboxCapability = 'inbox';
+  static const importMappingCapability = 'import.mapping';
+  static const finanzguruCapability = 'import.finanzguru';
+  static const banksConnectCapability = 'banks.connect';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -496,6 +516,20 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob der Server alle Kredite auf einer Seite zusammenfasst (Kassensturz 0.3.117).
   bool get canListLoans => _capabilities.contains(loansListCapability);
+
+  /// Ob dieses Handy regelmäßige Umbuchungen pflegen darf (Kassensturz 0.3.141).
+  bool get canManageTransfers =>
+      _capabilities.contains(transfersCapability) && !isReadOnly;
+
+  /// Legt eine Umbuchung an, bestätigt eine erkannte, schließt eine aus oder
+  /// entfernt eine Regel. Null, wenn es geklappt hat.
+  Future<String?> changeTransfer(
+    Future<Map<String, dynamic>> Function(MobileApiClient api) call,
+  ) => _write(() => call(_apiClient), capability: transfersCapability);
+
+  /// Ob der Server die Prognose eines Girokontos aufschlüsselt (Kassensturz 0.3.139).
+  bool get canShowAccountForecast =>
+      _capabilities.contains(accountForecastCapability);
 
   /// Ob der Server den Dispo eines Girokontos kennt (Kassensturz 0.3.132).
   bool get canEditOverdraft =>
@@ -1382,6 +1416,123 @@ class MobileConnectionController extends ChangeNotifier {
     await _clearLocalSessionIfExpired(error);
     _notifyIfMounted();
     return describeMobileError(error);
+  }
+
+  bool get canShowEveryday =>
+      _capabilities.contains(everydayCapability) && !isReadOnly;
+  bool get canDismissHints =>
+      _capabilities.contains(hintsCapability) && !isReadOnly;
+  bool get canEditPlans =>
+      _capabilities.contains(plansEditCapability) && !isReadOnly;
+  bool get canResetCategory =>
+      _capabilities.contains(resetCapability) && !isReadOnly;
+  bool get canManageProjects =>
+      _capabilities.contains(projectsManageCapability) && !isReadOnly;
+  bool get canLinkCharging =>
+      _capabilities.contains(chargingLinkCapability) && !isReadOnly;
+
+  bool get canEditSettings =>
+      _capabilities.contains(settingsCapability) && !isReadOnly;
+  bool get canManagePersons =>
+      _capabilities.contains(personsCapability) && !isReadOnly;
+  bool get canManageCalendar =>
+      _capabilities.contains(calendarCapability) && !isReadOnly;
+  bool get canManageDevices =>
+      _capabilities.contains(devicesCapability) && !isReadOnly;
+  bool get canExport => _capabilities.contains(exportCapability) && !isReadOnly;
+  bool get canCheckBackups =>
+      _capabilities.contains(healthCheckCapability) && !isReadOnly;
+
+  /// Vertragsdaten, Kündigungsvorgänge und Anbieterrecherche wie im Web.
+  bool get canManageContracts =>
+      _capabilities.contains(contractsManageCapability) && !isReadOnly;
+
+  /// Konto löschen, ausgeblendete Konten wieder einblenden.
+  bool get canDeleteAccounts =>
+      _capabilities.contains(accountsDeleteCapability) && !isReadOnly;
+
+  /// Eingangsordner auf dem Server ansehen und abarbeiten.
+  bool get canUseInbox =>
+      _capabilities.contains(inboxCapability) && !isReadOnly;
+
+  /// Unbekannte Dateien mit eigener Spaltenzuordnung importieren.
+  bool get canMapImport =>
+      _capabilities.contains(importMappingCapability) && !isReadOnly;
+
+  /// Neue Bank über Open Banking verbinden und Verbindungen trennen.
+  bool get canConnectBanks =>
+      _capabilities.contains(banksConnectCapability) && !isReadOnly;
+
+  /// Umstieg von Finanzguru: Export zuordnen, abgleichen, übernehmen.
+  bool get canMoveFromFinanzguru =>
+      _capabilities.contains(finanzguruCapability) && !isReadOnly;
+
+  /// Ob es in der Verwaltung „Konten & Import“ gibt.
+  bool get canManageImports =>
+      canDeleteAccounts ||
+      canUseInbox ||
+      canMapImport ||
+      canConnectBanks ||
+      canMoveFromFinanzguru;
+
+  /// Liest eine Datei für die Spaltenzuordnung.
+  Future<({Map<String, dynamic>? data, String? error})> analyzeImport(
+    String filename,
+    Uint8List bytes,
+  ) async {
+    try {
+      return (
+        data: await _apiClient.analyzeImport(filename, bytes),
+        error: null,
+      );
+    } catch (error) {
+      return (data: null, error: await _describeFailure(error));
+    }
+  }
+
+  /// Ob es in der App eine Verwaltung wie im Web gibt.
+  bool get canAdminister =>
+      canEditSettings ||
+      canManagePersons ||
+      canManageCalendar ||
+      canManageDevices ||
+      canExport ||
+      canCheckBackups ||
+      canManageImports;
+
+  /// Ein Aufruf an den Server für Seiten ohne eigene Methode: Antwort oder Meldung.
+  /// Schreibt er etwas ([reload]), lädt die App danach die Zahlen neu.
+  Future<({Map<String, dynamic>? data, String? error})> request(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, dynamic>? body,
+    bool reload = false,
+  }) async {
+    if (_session == null) {
+      return (
+        data: null,
+        error: describeMobileError(const MobileSessionExpiredException()),
+      );
+    }
+    try {
+      final data = method == 'GET'
+          ? await _read(() => _apiClient.call(method, path, query: query))
+          : await _apiClient.call(method, path, query: query, body: body);
+      if (reload) await loadFinancialData();
+      return (data: data, error: null);
+    } catch (error) {
+      return (data: null, error: await _describeFailure(error));
+    }
+  }
+
+  /// Die Buchungen als CSV-Datei, wie im Web unter „Daten“.
+  Future<({Uint8List? bytes, String? error})> exportCsv() async {
+    try {
+      return (bytes: await _apiClient.exportCsv(), error: null);
+    } catch (error) {
+      return (bytes: null, error: await _describeFailure(error));
+    }
   }
 
   /// Setzt das Monatsbudget einer Kategorie oder entfernt es mit null. Gibt bei Erfolg

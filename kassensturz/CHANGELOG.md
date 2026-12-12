@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.3.138
+## 0.3.163
 
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
@@ -14,8 +14,258 @@
     eine Kartenzahlung zuordnet, meint diesen Händler, nicht alle Kartenzahlungen. Schon Gelerntes wird einmal
     entsprechend umgeschrieben.
   - Neu in Web und App: „Alle Vorschläge übernehmen“ in „Zuordnen“. Jede Übernahme wird gemerkt wie eine eigene Wahl.
-  - Von Hand Zugeordnetes bleibt, wie es ist. Der Bestand wird einmal neu zugeordnet (Regel-Fassung 8).
-- App 0.3.85: Knopf „Alle Vorschläge übernehmen“ in „Zuordnen“.
+  - Von Hand Zugeordnetes bleibt, wie es ist. Der Bestand wird einmal neu zugeordnet (Regel-Fassung 10).
+- App 0.3.105: Knopf „Alle Vorschläge übernehmen“ in „Zuordnen“.
+
+## 0.3.162
+
+- Verträge am 29., 30. oder 31.: Prognose und Kalender zählen monatliche und längere Termine immer vom selben Tag
+  aus. Eine Zahlung am 31. liegt nach dem Februar wieder am 31. (31.01. → 28.02. → 31.03.) und rutscht nicht mehr
+  dauerhaft auf den 28. Gehalt zum Monatsende folgt weiter dem letzten Bankarbeitstag.
+
+## 0.3.161
+
+- Abgleich mit Finanzguru: Weicht der Kontostand am Vergleichstag ab, stimmt aber am letzten Tag des Exports, gilt
+  das nicht mehr als Problem. Bei PayPal über Open Banking fehlen die Gegenbuchungen der Karte zu Käufen; rückwärts
+  gerechnet liegt der Stand davor um diese Beträge daneben, obwohl nichts fehlt. Web und App (0.3.103) sagen das.
+
+## 0.3.160
+
+- PayPal-Aktivitätsbericht: Zahlungen in fremder Währung (etwa USD bei GitHub oder Shops aus China) kommen mit dem
+  Eurobetrag aus der zugehörigen Währungsumrechnung, statt als „Fremdwährung“ übersprungen zu werden.
+
+## 0.3.159
+
+- PayPal-Aktivitätsbericht (CSV von paypal.com): Die Zeilen, die einen Kauf nur finanzieren (Abbuchung vom
+  Bankkonto, Kreditkarte, PayPal-Käuferkredit „Später bezahlen“, Währungsumrechnung), zählen als Umbuchung und nicht
+  mehr als Einnahme oder Ausgabe. Auf einem PayPal-Konto, das selbst abruft, trägt der Bericht nur nach, was der Abruf
+  nicht liefert (vor allem Käufe mit „Später bezahlen“ und ihre Erstattungen); Finanzierungszeilen fallen dort weg,
+  und eine Buchung gilt schon als vorhanden, wenn der Abruf denselben Betrag bis zu zwei Tage daneben hat.
+  Bestehende Buchungen werden einmal neu zugeordnet (Regeln Version 9).
+
+## 0.3.158
+
+- Abgleich mit Finanzguru: Fehlen Buchungen, die die Bank nicht liefert (etwa PayPal-Käufe mit „Später bezahlen“,
+  von denen Open Banking nur die Raten bringt), lassen sie sich je Konto mit einem Knopf aus Finanzguru übernehmen.
+  Übernommen wird genau, was der Abgleich als fehlend zeigt, mit Kategorie und Notiz aus Finanzguru. Web und App
+  (0.3.102).
+
+## 0.3.157
+
+- Abgleich mit Finanzguru: Weicht der Kontostand um genau eine Buchung ab, die Kassensturz bis zu 35 Tage nach dem
+  Stichtag bucht und Finanzguru schon davor (oder umgekehrt), ist das ein Datumsversatz, keine Lücke. Beispiel: die
+  Sollzinsen der Advanzia-Karte (107,29 €). Web und App (0.3.101) nennen die Buchung.
+
+## 0.3.156
+
+- Abgleich mit Finanzguru: Steht eine Buchung in Finanzguru doppelt (gleicher Tag, Betrag und Empfänger) und hat
+  Kassensturz sie einmal, fehlt nichts.
+- Abgleich mit Finanzguru, PayPal: Geld von Personen zeigt Finanzguru vor der PayPal-Gebühr, Kassensturz danach
+  (etwa 423 € gegen 412,12 €). Das gilt jetzt als dieselbe Buchung, eine Gebührenzeile in Finanzguru ebenso.
+- Abgleich mit Finanzguru, PayPal: Raten und „Später bezahlen“ bucht Finanzguru als Gutschrift, Kassensturz als
+  Zahlung an „PayPal (Europe)“. Gleicher Betrag mit anderem Vorzeichen zählt jetzt als vorhanden.
+- Handy-App 0.3.100 zeigt diese Fälle im Abgleich.
+
+## 0.3.155
+
+- Handy-App 0.3.99: Den Export aus Finanzguru übernimmst und gleichst du jetzt auch in der App ab, wie in der
+  Weboberfläche (Konten und Kategorien zuordnen, „Nur abgleichen“, übernehmen). Weil der Export alle Konten enthält,
+  geht das nur mit einem Handy, das alle Konten sieht. Neue Fähigkeit `import.finanzguru`.
+
+## 0.3.154
+
+- Abgleich mit Finanzguru: Buchungen, die Kassensturz einst aus dem Finanzguru-Export übernommen hat, zählen jetzt als
+  vorhanden. Bisher meldete der Abgleich sie als fehlend, etwa ältere PayPal-Käufe.
+- Abgleich mit Finanzguru, PayPal: Finanzguru führt zu jedem Kauf, den das Bankkonto bezahlt, eine Gutschrift in gleicher
+  Höhe. PayPal liefert Kassensturz nur den Kauf. Diese Gutschriften gelten nicht mehr als fehlend; der Abgleich nennt
+  ihre Zahl.
+
+## 0.3.153
+
+- Abgleich mit Finanzguru: Eine Kreditkarte, die Finanzguru nur „Master-Card“ oder „Visa“ nennt (ohne IBAN), wird
+  jetzt der Kreditkarte in Kassensturz zugeordnet, wenn es dort genau eine gibt.
+- Abgleich mit Finanzguru: Der Kontostand wird am Ende des verglichenen Zeitraums verglichen. Buchungen der letzten
+  zwei Tage, die Finanzguru schon hat und die Bank Kassensturz noch nicht geliefert hat, führen nicht mehr zu einer
+  Abweichung.
+
+## 0.3.152
+
+- Prognose: Den Alltag (Einkäufe, Tanken, Freizeit ohne Verträge) kannst du jetzt selbst festlegen oder ganz
+  ausschalten, im Web und in der App unter „Alltag in der Prognose“. Ein fester Betrag ersetzt die Automatik für alle
+  Konten; „Alltag aus“ heißt, die Prognose rechnet nur mit Einkommen, Verträgen und Geplantem. „Wieder automatisch“
+  stellt den Durchschnitt aus den Buchungen zurück.
+
+## 0.3.151
+
+- Bankabruf: Ein FinTS-Zugang ohne PIN und ohne Konten zu einer Bank, die schon über Open Banking läuft (etwa ein
+  liegengebliebener DKB-Versuch), gilt als doppelt. Er steht mit Hinweis in der Liste, macht den Stand aber nicht mehr
+  zu „Noch nicht alle Banken abgerufen“ und löst keine Abruf-Hinweise aus.
+- Zugänge, die noch nie liefen und keine Konten haben, zählen nicht mehr für die Frage, ob alle Banken abgerufen sind.
+- Heißen zwei Zugänge gleich, nennt die App den Weg dazu, z. B. „DKB (Open Banking)“ und „DKB (FinTS)“.
+
+## 0.3.150
+
+- Advanzia: Der Umsatzexport aus dem Portal (PDF mit „Exported date range“ und den Spalten Date, Counterparty,
+  Description, Category, Amount) lässt sich importieren, auch vom Handy. Vorher kam „Datei nicht lesbar“, weil
+  Kassensturz als PDF nur die Monatsabrechnung kannte. Einkäufe zählen negativ, Einzahlungen und Erstattungen positiv.
+- Ausgleich der Kreditkarte: Ein Betrag, der auf den Cent genau vom Girokonto abgeht und binnen vier Tagen auf der
+  Karte ankommt, ist eine Umbuchung an die Karte, egal welcher Name auf beiden Seiten steht. Auf der Karte gilt
+  „Einzahlung“ bzw. „payment“ als Ausgleich.
+
+## 0.3.149
+
+- Überträge zwischen eigenen Konten werden auch ohne Gegen-IBAN erkannt: Steht auf einem anderen eigenen Konto
+  binnen vier Tagen derselbe Betrag mit anderem Vorzeichen und demselben Namen, sind beide Buchungen Umbuchungen.
+  Vorher zählte etwa ein Übertrag vom CSV-Konto (1822) auf ein Open-Banking-Konto als Ausgabe unter „Kredite & Raten“,
+  wenn für den eigenen Namen dort etwas gelernt war. Fehlt der Name auf einer Seite, gilt das erst ab 500 €.
+- Kommt die Gegenbuchung erst mit einem späteren Import, wird die erste Hälfte nachträglich mit umgestellt.
+- Eine Zahlung an den eigenen Namen in genau der Höhe der letzten Kreditkartenabrechnung (bis 45 Tage danach) gilt
+  als Ausgleich der Karte, auch ohne „Advanzia“ im Text. Die Einkäufe zählen schon auf der Karte.
+- Der Bestand wird einmal neu zugeordnet; von Hand gesetzte Kategorien bleiben.
+
+## 0.3.148
+
+- „Kontostand wird knapp“ sagt jetzt, wie viel davon eine Kreditkarte in Raten ausmacht, die ganz mitzählt, und
+  was ohne sie bliebe. Liegt es nur an ihr, ist es eine Warnung statt „kritisch“.
+- App: Unbekannte Aktionen an einem Hinweis erscheinen nicht mehr als Knopf mit dem rohen Namen (etwa „forecast“
+  in Apps vor 0.3.86).
+- App 0.3.95.
+
+## 0.3.147
+
+- App wie Web, Schritt 4: Konten und Import, in der App unter „Mehr → Verwaltung → Konten & Import“.
+  - Konto löschen (mit allen Buchungen, nach ausdrücklicher Rückfrage) und ausgeblendete Konten wieder einblenden
+    (`DELETE /api/v1/accounts/{id}`, `/api/v1/accounts/hidden`, `…/show`, Fähigkeit `accounts.delete`). Konten einer
+    anderen Person lassen sich nicht löschen.
+  - Eingangsordner: Dateien ansehen, jetzt prüfen, eine wartende Datei einem Konto zuordnen und importieren oder sie
+    löschen (`/api/v1/inbox`, Fähigkeit `inbox`). Den Pfad auf dem Server bekommt das Handy nicht.
+  - Dateien mit eigener Spaltenzuordnung importieren, wie „Spaltenzuordnung prüfen“ im Web; der normale Import bietet
+    das bei unbekanntem Format direkt an (`/api/v1/import/analyze`, `…/remap`, `…/commit`, Fähigkeit `import.mapping`).
+  - Neue Bank über Open Banking verbinden und Verbindungen trennen (`/api/v1/banks`, `…/connect`, Fähigkeit
+    `banks.connect`). Abgerufen wird erst beim nächsten regulären Abruf.
+- Bewusst weiter nur im Web: Open-Banking-Schlüssel einrichten, FinTS-Zugänge mit Bank-PIN und der einmalige Umstieg
+  von Finanzguru (große Zuordnungstabelle für Konten und Kategorien).
+- App 0.3.94.
+
+## 0.3.146
+
+- App wie Web, Schritt 3: Verträge.
+  - Im Vertrag „Vertragsdaten und Kündigungen“: Name, Kundennummer, Kündigungsfrist, Vertragsende, E-Mail und
+    Anschrift des Anbieters, Notizen und „gekündigt zum“ ändern (`GET/PUT /api/v1/contracts/{key}/details`).
+  - Kündigungsvorgänge wie im Web: „E-Mail öffnen“ im Kündigungsschreiben vermerkt den Vorgang und öffnet die
+    Mail-App; danach Versand bestätigen, Anbieterbestätigung eintragen oder den Vorgang abbrechen – jeder Schritt mit
+    ausdrücklicher Bestätigung (`/api/v1/contracts/{key}/cancellations…`). Offene Kündigungen stehen über der
+    Vertragsliste (`/api/v1/cancellations/pending`).
+  - Anbieter recherchieren, Seite sicher prüfen, Quellen ungeprüft speichern und selbst geprüfte Kontaktangaben
+    übernehmen; ein schon eingetragener anderer Kontakt wird nie überschrieben.
+  - Ausgeblendete Zahlungen ansehen und wieder einblenden (`/api/v1/contracts/hidden`).
+  - Neue Fähigkeit `contracts.manage`; ein Kinderhandy bekommt sie nicht.
+- App 0.3.93.
+
+## 0.3.145
+
+- App wie Web, Schritt 2: Übersicht, Umsätze und Projekte.
+  - Alltag in der Prognose: neue Kachel „Alltag“ mit Monaten, Kategorien und Empfängern; Empfänger herausnehmen und
+    wieder mitzählen (`/api/v1/forecast/everyday`, Fähigkeit `everyday`).
+  - Hinweis zu einer Kreditkarte in Raten: „Aus der Prognose nehmen“ (Konto-Feld `in_forecast`) oder „So lassen“
+    (`/api/v1/hints/dismiss`, Fähigkeit `hints`).
+  - Geplante Ausgaben ändern (`PATCH /api/v1/planned/{id}`); Geplantes und Erwartetes mit der passenden Buchung
+    abhaken (`{"tx_id"}`, die Übersicht liefert dazu `candidates`; Fähigkeit `plans.edit`).
+  - Buchung: „Automatisch zuordnen“ löst eine von Hand gewählte Kategorie (`POST /api/v1/transactions/{id}/reset`,
+    Feld `category_locked` in der Liste), „Regel daraus“ schlägt einen Suchbegriff vor (`…/suggest-rule`).
+  - Projekte ändern, abschließen, wieder öffnen, löschen und alle Treffer einer Suche zuordnen
+    (`DELETE /api/v1/projects/{id}`, `POST …/assign`, Fähigkeit `projects.manage`).
+  - Offene Ladevorgänge einer Abbuchung zuordnen (`/api/v1/charging/unlinked`, `…/suggestions`, `…/link`).
+- App 0.3.92.
+
+## 0.3.144
+
+- App wie Web, Schritt 1: Was bisher nur in den Einstellungen der Weboberfläche ging, geht jetzt auch in der App
+  unter „Mehr → Verwaltung“: Angaben für Kündigungen, Sicherheitspuffer, Rücklage und „Monat rechnen nach“
+  (`/api/v1/settings`), Personen des Haushalts anlegen, ändern, entfernen und ihre eigenen Budgets
+  (`/api/v1/persons`), ähnliche Empfänger mit Schwelle, Gruppen, Trennen und Wieder-Zusammenfassen
+  (`/api/v1/payees/groups`), Zahlungskalender (`/api/v1/calendar`), gekoppelte Geräte ansehen und andere abmelden
+  (`/api/v1/devices`), alle sichtbaren Buchungen als CSV (`/api/v1/export.csv`), Zustand, Sicherung prüfen und
+  Wiederherstellung proben (`/api/v1/health/...`). Eingetragene Ausgleichszahlungen lassen sich im Haushalt wieder
+  entfernen. Neue Fähigkeiten `settings`, `persons`, `calendar`, `devices`, `export`, `health.check`; ein Kinderhandy
+  bekommt keine davon.
+- Bewusst nur im Web: Bank-PIN und Bankzugänge, PIN-Sperre und Privatmodus des Webs, ein neues Handy koppeln und einer
+  Person zuordnen, die komplette Sicherung und die Datenbank herunterladen, Beispieldaten.
+- App 0.3.91: Verwaltung mit Kacheln für diese Bereiche.
+
+## 0.3.143
+
+- Alltagsausgaben je Kategorie: Für jede Kategorie zählt der mittlere Monat (Median) der letzten sechs vollen Monate
+  statt des mittleren von drei Gesamtmonaten. Was nur in einem Monat anfällt, etwa eine Jahresversicherung, hebt die
+  Rate nicht mehr; was fast jeden Monat anfällt, zählt mit seinem üblichen Betrag. Die Kategorien in der
+  Aufschlüsselung ergeben zusammen die Rate; ein Satz (`everyday.explain`) erklärt die Rechnung. Neu: `daily_cents`,
+  `months` je Kategorie.
+- Mögliche Jahresbeiträge: Zahlungen, die in sechs Monaten nur einmal kamen und nach Versicherung, Abo, Gebühr oder
+  Steuer aussehen (`everyday.rare`), lassen sich in der Prognose eines Girokontos mit einem Klick als jährlicher
+  Vertrag anlegen. Dann stehen sie an ihrem Tag in der Prognose.
+- Konten, die du von Hand auffüllst (fast nur Überträge von eigenen Konten, kein Einkommen, kein regelmäßiger
+  Übertrag), rechnen in der Prognose je Konto ohne Alltagsrate, nur mit den festen Zahlungen (`topup`). Ein eigener
+  Betrag beim Konto geht vor. Die Gesamtprognose bleibt unverändert.
+- Behoben: Die Prognose eines Girokontos im Web zeigte seit 0.3.142 „undefined“ statt des Erklärsatzes.
+- App 0.3.90: Hinweis für von Hand aufgefüllte Konten, Erklärsatz, Jahresbeiträge mit „Als Vertrag“.
+
+## 0.3.142
+
+- Alltagsausgaben nachvollziehbar: Kategorien und Empfänger unter „Alltagsausgaben“ (Prognose je Konto und Übersicht)
+  stammen jetzt aus genau dem Monat, mit dem die Prognose rechnet (dem mittleren der letzten drei vollen Monate, auf
+  30 Tage gerechnet), und ergeben zusammen die Rate. Bisher war es der Schnitt aller drei Monate, sodass ein teurer
+  Monat, der gar nicht zählt, die Tabelle aufblähte. Ein Satz (`everyday.explain`) sagt, welcher Monat zählt und
+  welche nicht.
+- App 0.3.89: zeigt diesen Satz in der Prognose eines Girokontos.
+
+## 0.3.141
+
+- Regelmäßige Umbuchungen zwischen eigenen Konten selbst pflegen (Web: Konten → „Umbuchungen“; App: Prognose eines
+  Girokontos → „Regelmäßige Umbuchungen“): eigene anlegen (von, an, Betrag, Tag, Rhythmus), erkannte bestätigen oder
+  ausschließen und wieder zählen lassen. Eine eigene Regel ersetzt die erkannte Reihe zwischen denselben Konten, damit
+  nichts doppelt zählt; ausgeschlossene Reihen fallen aus der Prognose je Konto und aus der Gesamtprognose.
+- Schnittstelle: `GET/POST /api/transfers`, `POST /api/transfers/exclude`, `PATCH/DELETE /api/transfers/{id}` und
+  dieselben Wege unter `/api/v1/transfers`. Neue Fähigkeit `transfers`. Erkannte Umbuchungen tragen jetzt auch das
+  Zielkonto (`target_id`).
+- App 0.3.88: Seite „Umbuchungen“.
+
+## 0.3.140
+
+- Alltagsausgaben aufgeteilt: Käufe in „Sparen & Investieren“ und Raten in „Kredite & Raten“, die kein erkannter
+  Vertrag sind, stehen als „Sparen und Raten“ getrennt vom Alltag (Prognose: `saving_daily_cents`, Aufschlüsselung
+  je Konto: `daily_everyday_cents`, `daily_saving_cents`). Sie fließen trotzdem ab und zählen weiter in der Prognose;
+  die Summe bleibt gleich.
+- Ausgaben je Monat von Hand je Girokonto (`everyday_override_cents`, Web und App): ersetzt die Rate aus den
+  Buchungen in der Prognose dieses Kontos und in der Gesamtprognose. 0 heißt keine Ausgaben, etwa für ein
+  Verrechnungskonto, das du von Hand auffüllst; leer heißt wieder automatisch.
+- App 0.3.87: Feld „Ausgaben im Monat“ beim Girokonto, Aufteilung in der Prognose-Seite.
+
+## 0.3.139
+
+- Prognose je Girokonto zum Nachrechnen: Ein Klick auf einen Dispo-Hinweis (Web: Übersicht; App: „Aufschlüsselung“)
+  oder auf „Prognose“ beim Girokonto zeigt Kontostand, erwartete Einnahmen, feste Zahlungen, Umbuchungen herein und
+  hinaus, die Alltagsausgaben pro Tag mit ihrer Grundlage (Monate, Kategorien) und den Verlauf bis zum nächsten Gehalt
+  mit den Zahlungen je Tag. Dort lässt sich die Warnung für das Konto auch abschalten.
+- Schnittstelle: `GET /api/accounts/{id}/forecast` und `GET /api/v1/accounts/{id}/forecast` mit allen
+  Bestandteilen (`income_cents`, `fixed_out_cents`, `transfers_in_cents`, `transfers_out_cents`, `daily_rate_cents`,
+  `everyday`, `items`, `days`). Neue Fähigkeit `accounts.forecast`; Dispo-Hinweise bieten die Aktion `forecast`.
+- App 0.3.86: Seite „Prognose“ für Girokonten, erreichbar über den Hinweis und über das Konto.
+
+## 0.3.138
+
+- Dispo-Warnungen nach der Prognose rechnen nur noch bis zum nächsten Gehalt (mindestens eine Woche) statt 45 Tage
+  und haben zwei Stufen: „Überziehung droht“ (Warnung), wenn ein Dispo-Rahmen eingetragen ist oder schon die festen
+  Zahlungen das Konto ins Minus ziehen; „rechnerisch knapp“ (nur Hinweis), wenn erst die üblichen Alltagsausgaben des
+  Kontos es ins Minus ziehen. Das passierte bisher bei jedem Konto, das von Hand aufgefüllt wird, etwa einem
+  Verrechnungskonto beim Broker, weil die Prognose nur regelmäßige Eingänge kennt.
+- Je Girokonto lassen sich die Warnungen nach der Prognose abschalten (Web und App, Feld `forecast_warn`). Ein Minus
+  heute meldet Kassensturz trotzdem; ohne Rahmen heißt der Hinweis „ist im Minus“.
+- Wird ein Konto zum Spar- oder Tagesgeldkonto, zählt es nicht mehr zur Prognose, außer du stellst es ausdrücklich
+  anders ein. Bisher blieb der Haken bei einer Umstellung von Hand stehen.
+- Enable Banking: Das „Extra-Konto“ (ING) wird als Tagesgeld erkannt, auch wenn die Bank es als Girokonto meldet.
+- Text der Hinweise: kein doppelter Punkt mehr nach dem Datum.
+- App 0.3.85: Schalter „Warnen, wenn es ins Minus rutscht“ beim Girokonto.
+
 ## 0.3.137
 
 - Ähnliche Empfänger werden zusammengefasst: „REWE Markt GmbH 1234“ und „REWE MARKT GMBH Duisburg“ zählen als ein

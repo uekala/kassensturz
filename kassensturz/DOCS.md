@@ -46,9 +46,12 @@ anderen Monat des letzten halben Jahres wiederholt (die Küche, die Anzahlung f�
 weiter im Kontostand und in den Budgets des Monats; *Ohne N große Einzelausgaben* unter dem Betrag listet sie auf. Die
 Budget-Vorschläge lassen sie ebenfalls weg. Steht so etwas noch bevor, gehört es zu den geplanten Ausgaben.
 
-**Woraus der Alltag besteht:** *So setzt sich das zusammen* unter dem Betrag öffnet die Rechnung: die letzten drei vollen
-Monate mit ihrer Summe (gerechnet wird mit dem mittleren, damit ein einzelner teurer Monat die Prognose nicht umwirft),
-den Schnitt je Kategorie und die zwölf Empfänger mit den größten Summen. Passt die Zahl nicht, liegt es fast immer an
+**Woraus der Alltag besteht:** *So setzt sich das zusammen* unter dem Betrag öffnet die Rechnung: die letzten vollen
+Monate (bis zu sechs) mit ihrer Summe, je Kategorie den üblichen Monat (den mittleren Wert dieser Monate; zusammen
+ergeben sie die Zahl der Prognose) und die zwölf Empfänger mit den größten Summen im Schnitt. Was nur in einem Monat
+anfällt, etwa eine Jahresversicherung, zählt so nicht im Alltag. Sieht so eine Zahlung nach Jahresbeitrag aus, bietet
+die Prognose eines Girokontos an, sie als jährlichen Vertrag anzulegen. Ein Konto, das du nur von Hand auffüllst,
+rechnet in seiner eigenen Prognose ohne Alltagsausgaben, nur mit den festen Zahlungen. Passt die Zahl nicht, liegt es fast immer an
 einem dieser Empfänger:
 
 - Es ist ein Übertrag auf ein eigenes Konto: in den Umsätzen der Kategorie „Umbuchung“ zuordnen.
@@ -73,8 +76,14 @@ Online-Banking; der Bankabruf liefert sie nicht). Das Konto zeigt dann, was bis 
 ein Minus ungefähr an Zinsen im Monat kostet; die Bank rechnet taggenau und bucht meist zum Quartalsende ab. Zusätzlich
 zur Warnung für alle Konten zusammen rechnet Kassensturz für jedes Girokonto in der Prognose eine eigene Prognose:
 Verträge und geplante Ausgaben dieses Kontos, regelmäßige Überträge (auch zwischen eigenen Konten) und seine
-Alltagsausgaben. Rutscht es ins Minus oder über den Rahmen, gibt es einen Hinweis mit Datum und tiefstem Stand.
-Verträge ohne Konto zählen in dieser Rechnung nicht. Ein Minus bleibt im Vermögen unter „Alltag“; in der App steht der
+Alltagsausgaben, bis zum nächsten Gehalt (mindestens eine Woche). Rutscht es ins Minus oder über den Rahmen, gibt es
+einen Hinweis mit Datum und tiefstem Stand. „Überziehung droht“ heißt: Ein Dispo-Rahmen ist eingetragen, oder schon
+die festen Zahlungen ziehen das Konto ins Minus. „Rechnerisch knapp“ ist nur ein Hinweis: Erst die üblichen
+Alltagsausgaben des Kontos ziehen es ins Minus, etwa bei einem Konto, das du ab und zu von Hand auffüllst. Beim Konto
+lässt sich die Warnung abschalten. Ist ein Girokonto heute schon im Minus, kommt der Hinweis immer. Verträge ohne Konto zählen in dieser Rechnung nicht. Ein Klick auf den Hinweis oder „Prognose“ beim Konto zeigt, woraus
+sich die Rechnung zusammensetzt. Trifft die Automatik die Ausgaben eines Kontos nicht, trägst du beim Konto „Ausgaben im
+Monat“ von Hand ein (0 für keine). Käufe in „Sparen & Investieren“ und Raten ohne erkannten Vertrag stehen dort als
+„Sparen und Raten“ getrennt vom Alltag; sie zählen weiter in der Prognose. Ein Minus bleibt im Vermögen unter „Alltag“; in der App steht der
 genutzte Dispo zusätzlich bei den Krediten.
 
 ## Bankabruf per Open Banking
@@ -756,6 +765,12 @@ TF Bank, Bank Norwegian, Consors Finanz, PayPal, Klarna), trägt Kassensturz die
 andere Karten gehört dort hinein, was die Bank bei der Abbuchung in den Text schreibt, zum Beispiel
 „Kreditkartenabrechnung“. Bleibt das Feld leer, zählt die Zahlung an die Karte als Ausgabe und die Einkäufe mit der Karte
 zählen noch einmal.
+
+**Regelmäßige Umbuchungen in der Prognose:** Überweist du jeden Monat von einem eigenen Konto auf ein anderes, erkennt
+Kassensturz das aus den Buchungen und rechnet es in der Prognose je Konto mit. Unter Konten → „Umbuchungen“ (App:
+Prognose eines Girokontos → „Regelmäßige Umbuchungen“) siehst du alle erkannten Reihen und kannst sie bestätigen,
+ausschließen oder eine eigene anlegen (von, an, Betrag, Tag, Rhythmus) – etwa für ein Konto, das du ab jetzt fest
+auffüllst. Eine eigene Regel zwischen denselben Konten ersetzt die erkannte Reihe, damit nichts doppelt zählt.
 
 ## Suchen und mehrere Buchungen zuordnen
 

@@ -17,6 +17,11 @@ HORIZON_DAYS = 45
 ONE_OFF_MIN_CENTS = 50_000
 ONE_OFF_LOOKBACK_MONTHS = 6
 ONE_OFF_SHOWN = 12
+# Volle Monate, aus denen je Kategorie der übliche Monat kommt
+EVERYDAY_MONTHS = 6
+# Kategorien, in denen Jahresbeiträge typisch sind, und ab welchem Betrag sie als möglicher Vertrag auffallen
+YEARLY_CATEGORY_KEYS = ("versicherungen", "abos", "gebuehren", "steuern", "auto", "rundfunk", "bildung")
+YEARLY_MIN_CENTS = 3_000
 # Überträge aus der Prognose heraus: so viele volle Monate zurück, so weit dürfen die Beträge auseinanderliegen,
 # und so lange zählt ein fälliger Übertrag noch, der nicht gebucht ist (wie bei Verträgen).
 TRANSFER_MONTHS = 3
@@ -55,8 +60,8 @@ def one_offs(db: Database, today: date | None = None) -> dict[int, dict]:
 
 
 def everyday_window(today: date | None = None) -> date:
-    """Ab wann die Alltagsausgaben für die Tagesrate zählen: die letzten drei vollen Monate und der laufende."""
-    return month_start(add_months(today or date.today(), -3))
+    """Ab wann die Alltagsausgaben für die Tagesrate zählen: die letzten sechs vollen Monate und der laufende."""
+    return month_start(add_months(today or date.today(), -EVERYDAY_MONTHS))
 
 
 def everyday(db: Database, account_ids: list[int], today: date | None = None) -> dict:
@@ -70,6 +75,7 @@ def everyday(db: Database, account_ids: list[int], today: date | None = None) ->
         "months": parts["months"],
         "categories": parts["categories"],
         "basis": parts["basis"],
+        "explain": parts["explain"],
         "excluded_count": len(excluded_payees(db)),
         "one_off_min_cents": ONE_OFF_MIN_CENTS,
         "one_off_count": len(left_out),
@@ -103,7 +109,8 @@ def _by_amount(series: dict) -> list[tuple[tuple[int, int], list[dict], str]]:
     return out
 
 
-def standing_transfers(db: Database, account_ids: list[int], start: date, end: date, today: date | None = None) -> list[dict]:
+def standing_transfers(db: Database, account_ids: list[int], start: date, end: date, today: date | None = None,
+                       raw: bool = False) -> list[dict]:
     """Regelmäßige Überträge von Prognose-Konten auf eigene Konten außerhalb der Prognose, als Zahlungen.
 
     Die Sparrate aufs Tagesgeld oder die Monatsrate an eine Kreditkarte, die nicht in der Prognose zählt, ist
@@ -112,6 +119,16 @@ def standing_transfers(db: Database, account_ids: list[int], start: date, end: d
     Vormonat oder schon in diesem. Liegt das Ziel selbst in der Prognose, bleibt es eine Umbuchung."""
     if not account_ids:
         return []
+    found = _detected_transfers(db, account_ids, start, end, today)
+    if raw:
+        return found
+    from . import transfers
+
+    # Von Hand angelegte, bestätigte und ausgeschlossene Umbuchungen (siehe transfers.py).
+    return transfers.apply(db, found, account_ids, start, end)
+
+
+def _detected_transfers(db: Database, account_ids: list[int], start: date, end: date, today: date | None) -> list[dict]:
     today = today or date.today()
     first = month_start(add_months(today, -TRANSFER_MONTHS))
     marks = ",".join("?" * len(account_ids))
@@ -187,6 +204,25 @@ def set_payee_excluded(db: Database, name: str, excluded: bool) -> bool:
     return True
 
 
+EVERYDAY_FIXED_KEY = "everyday_fixed_cents"
+EVERYDAY_FIXED_MAX_CENTS = 10_000_000
+
+
+def everyday_fixed(db: Database) -> int | None:
+    """Der selbst festgelegte Alltag im Monat (Cent). Er ersetzt die Automatik für alle Konten der Prognose."""
+    value = db.get_setting(EVERYDAY_FIXED_KEY, None)
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def set_everyday_fixed(db: Database, cents: int | None) -> bool:
+    """Festen Alltag setzen; ``None`` schaltet zurück auf die Automatik."""
+    if cents is not None and (isinstance(cents, bool) or not isinstance(cents, int)
+                              or not 0 <= cents <= EVERYDAY_FIXED_MAX_CENTS):
+        return False
+    db.set_setting(EVERYDAY_FIXED_KEY, cents)
+    return True
+
+
 def _everyday_entries(db: Database, account_ids: list[int], today: date) -> dict:
     """Die Ausgaben, die als Alltag zählen, und die vollen Monate, aus denen die Tagesrate entsteht."""
     start = everyday_window(today)
@@ -207,11 +243,11 @@ def _everyday_entries(db: Database, account_ids: list[int], today: date) -> dict
                         tuple(account_ids)) if account_ids else None
     first = date.fromisoformat(first_s) if first_s else today
     full = []
-    for i in (1, 2, 3):
+    for i in range(1, EVERYDAY_MONTHS + 1):
         m = add_months(month_start(today), -i)
         if first <= m + timedelta(days=3):
             full.append(m)
-    return {"entries": es, "full": full, "first": first, "start": start, "excluded": left_out}
+    return {"entries": es, "full": sorted(full), "first": first, "start": start, "excluded": left_out}
 
 
 def _month_sums(es: list[dict]) -> dict[str, int]:
@@ -221,88 +257,228 @@ def _month_sums(es: list[dict]) -> dict[str, int]:
     return months
 
 
-def _daily_rate(data: dict, today: date) -> int:
-    es = data["entries"]
-    if not es:
-        return 0
-    months = _month_sums(es)
-    if data["full"]:
-        return int(statistics.median(
-            months.get(m.strftime("%Y-%m"), 0) / calendar.monthrange(m.year, m.month)[1] for m in data["full"]))
-    start_d = max(data["first"], data["start"])
-    days = max(14, (today - start_d).days + 1)
-    return int(sum(-e["amount_cents"] for e in es) / days)
+def _to_daily(month_cents: float) -> int:
+    """Cent im Monat auf den Tag: ein Jahr hat zwölf Monate und 365 Tage."""
+    return round(month_cents * 12 / 365)
+
+
+def _category_rates(db: Database, data: dict, today: date) -> dict:
+    """Je Kategorie, was ein gewöhnlicher Monat kostet: der mittlere Monat (Median) der vollen Monate.
+
+    Gezählt wird je Oberkategorie; „Sparen & Investieren“ und „Kredite & Raten“ stehen für sich, damit sie sich als
+    „Sparen und Raten“ abheben lassen. Was nur in einem von sechs Monaten anfällt, etwa eine Jahresversicherung,
+    hat so den Median 0 und hebt die Rate nicht; was fast jeden Monat anfällt, zählt mit seinem üblichen Betrag.
+    Ohne vollen Monat gilt der Schnitt pro Tag seit der ersten Buchung, auf einen Monat gerechnet."""
+    cats, top = category_tree(db)
+    saving = saving_category_ids(db)
+    roots = {r["id"] for r in db.query(f"SELECT id FROM categories WHERE builtin_key IN ({','.join('?' * len(SAVING_CATEGORY_KEYS))})",
+                                        SAVING_CATEGORY_KEYS)}
+
+    def bucket(cid):
+        if cid in saving:
+            c = cid
+            while c is not None and c not in roots:
+                c = cats.get(c, {}).get("parent_id")
+            return c if c is not None else cid
+        return top.get(cid, cid)
+
+    labels = [m.strftime("%Y-%m") for m in data["full"]]
+    per: dict = defaultdict(lambda: defaultdict(int))
+    for e in data["entries"]:
+        per[bucket(e["category_id"])][e["booking_date"][:7]] += -e["amount_cents"]
+    month: dict = {}
+    if labels:
+        for b, months in per.items():
+            month[b] = round(statistics.median(months.get(m, 0) for m in labels))
+        days = None
+    else:
+        days = max(14, (today - max(data["first"], data["start"])).days + 1)
+        for b, months in per.items():
+            month[b] = round(sum(months.values()) * 365 / 12 / days)
+    return {"month": month, "per": per, "labels": labels, "saving": {b for b in per if b in saving}, "cats": cats,
+            "days": days}
+
+
+SAVING_CATEGORY_KEYS = ("sparen", "kredite")
+
+
+def saving_category_ids(db: Database) -> set[int]:
+    """Die Kategorien „Sparen & Investieren“ und „Kredite & Raten“ samt eigenen Unterkategorien."""
+    marks = ",".join("?" * len(SAVING_CATEGORY_KEYS))
+    found = {r["id"] for r in db.query(f"SELECT id FROM categories WHERE builtin_key IN ({marks})", SAVING_CATEGORY_KEYS)}
+    while True:
+        more = {r["id"] for r in db.query("SELECT id, parent_id FROM categories") if r["parent_id"] in found} - found
+        if not more:
+            return found
+        found |= more
+
+
+def overrides(db: Database, account_ids: list[int]) -> dict[int, int]:
+    """Von Hand festgelegte Ausgaben je Monat für Konten, deren Alltag die Automatik nicht trifft."""
+    if not account_ids:
+        return {}
+    rows = db.query(f"SELECT id, everyday_override_cents FROM accounts WHERE id IN ({','.join('?' * len(account_ids))}) "
+                    "AND everyday_override_cents IS NOT NULL", tuple(account_ids))
+    return {r["id"]: int(r["everyday_override_cents"]) for r in rows}
+
+
+def daily_parts(db: Database, account_ids: list[int], today: date | None = None) -> dict:
+    """Tägliche Ausgaben ohne Verträge und Umbuchungen, aufgeteilt in Alltag und „Sparen und Raten“.
+
+    Zusammen ergeben sie die Rate der Prognose. Ein Konto mit festgelegtem Betrag zählt mit diesem Betrag
+    (je Monat, auf den Tag umgerechnet) statt mit seinen Buchungen."""
+    today = today or date.today()
+    own = everyday_fixed(db)
+    if own is not None and account_ids:
+        # Selbst festgelegt: ein Betrag für alles, ohne Automatik und ohne Beträge je Konto.
+        return {"everyday": _to_daily(own), "saving": 0, "total": _to_daily(own), "override_cents": own}
+    fixed = overrides(db, account_ids)
+    auto = [i for i in account_ids if i not in fixed]
+    total = saving = 0
+    if auto:
+        rates = _category_rates(db, _everyday_entries(db, auto, today), today)
+        total = _to_daily(sum(rates["month"].values()))
+        saving = min(total, _to_daily(sum(v for b, v in rates["month"].items() if b in rates["saving"])))
+    manual = sum(_to_daily(c) for c in fixed.values())
+    return {"everyday": total - saving + manual, "saving": saving, "total": total + manual,
+            "override_cents": sum(fixed.values()) if fixed else None}
 
 
 def variable_daily_rate(db: Database, account_ids: list[int]) -> int:
     """Typische tägliche Ausgaben ohne Verträge, Umbuchungen und große Einzelausgaben (Cent, positiv)."""
     if not account_ids:
         return 0
-    today = date.today()
-    return _daily_rate(_everyday_entries(db, account_ids, today), today)
+    return daily_parts(db, account_ids)["total"]
+
+
+def _yearly_category_ids(db: Database) -> set[int]:
+    marks = ",".join("?" * len(YEARLY_CATEGORY_KEYS))
+    found = {r["id"] for r in db.query(f"SELECT id FROM categories WHERE builtin_key IN ({marks})", YEARLY_CATEGORY_KEYS)}
+    rows = db.query("SELECT id, parent_id FROM categories")
+    while True:
+        more = {r["id"] for r in rows if r["parent_id"] in found} - found
+        if not more:
+            return found
+        found |= more
+
+
+def _rare_payments(db: Database, data: dict, labels: list[str]) -> list[dict]:
+    """Zahlungen, die in sechs Monaten nur einmal vorkamen und nach Jahresbeitrag aussehen (Versicherung, Abo,
+    Gebühr, Steuer): Als Vertrag stehen sie an ihrem Tag in der Prognose, statt im Alltag zu verschwinden."""
+    if len(labels) < 3:
+        return []
+    yearly = _yearly_category_ids(db)
+    grouping = payee_groups.groups(db)
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for e in data["entries"]:
+        key = grouping.of(e["counterparty"])
+        if key:
+            groups[key].append(e)
+    out = []
+    for key, es in groups.items():
+        if len({e["booking_date"][:7] for e in es}) != 1 or not any(e["category_id"] in yearly for e in es):
+            continue
+        cents = sum(-e["amount_cents"] for e in es)
+        if cents < YEARLY_MIN_CENTS:
+            continue
+        last = max(es, key=lambda e: e["booking_date"])
+        name = " ".join((last["counterparty"] or "").split())
+        out.append({"key": key, "name": name, "cents": cents, "date": last["booking_date"], "account_id": last["account_id"],
+                    "category_id": last["category_id"], "next_due": add_months(date.fromisoformat(last["booking_date"]), 12).isoformat()})
+    return sorted(out, key=lambda r: -r["cents"])
 
 
 def everyday_breakdown(db: Database, account_ids: list[int] | None = None, today: date | None = None, payees: bool = True) -> dict:
     """Woraus sich „so viel gibst du im Alltag aus“ zusammensetzt.
 
-    Die vollen Monate mit ihrer Summe (gerechnet wird mit dem mittleren), der Schnitt je Oberkategorie und die
-    Empfänger mit den größten Summen. Ohne vollen Monat gilt der Zeitraum seit der ersten Buchung, auf 30 Tage
-    umgerechnet."""
+    Die vollen Monate mit ihrer Summe, je Kategorie der mittlere Monat (zusammen die Rate), die Empfänger mit den
+    größten Summen im Schnitt und Zahlungen, die nach Jahresbeitrag aussehen. Ohne vollen Monat gilt der Zeitraum
+    seit der ersten Buchung."""
     today = today or date.today()
     ids = account_ids if account_ids is not None else [a["id"] for a in _forecast_accounts(db)]
     if not ids:
-        return {"month_cents": 0, "months": [], "categories": [], "payees": [], "excluded": excluded_payees(db), "basis": "none"}
+        return {"month_cents": 0, "months": [], "categories": [], "payees": [], "excluded": excluded_payees(db),
+                "basis": "none", "explain": "", "rare": []}
     data = _everyday_entries(db, ids, today)
-    rate = _daily_rate(data, today)
-    labels = [m.strftime("%Y-%m") for m in data["full"]]
+    rates = _category_rates(db, data, today)
+    labels = rates["labels"]
+    cats = rates["cats"]
     sums = _month_sums(data["entries"])
-    if labels:
-        used = [e for e in data["entries"] if e["booking_date"][:7] in labels]
-        scale = 1 / len(labels)
-        # Der mittlere Monat trägt die Rate; bei zwei Monaten ist es ihr Schnitt.
-        ranked = sorted(labels, key=lambda m: sums.get(m, 0) / calendar.monthrange(int(m[:4]), int(m[5:7]))[1])
-        middle = ranked[len(ranked) // 2] if len(ranked) % 2 else None
-    else:
-        used = data["entries"]
-        days = max(14, (today - max(data["first"], data["start"])).days + 1)
-        scale = 30 / days
-        middle = None
-    cats, top = category_tree(db)
-    by_cat = defaultdict(int)
-    by_payee: dict[str, dict] = {}
-    spelled: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    grouping = payee_groups.groups(db)
-    for e in used:
-        by_cat[top.get(e["category_id"], e["category_id"])] += -e["amount_cents"]
-        name = " ".join((e["counterparty"] or "").split())
-        key = grouping.of(name) or "-"
-        item = by_payee.setdefault(key, {"key": key, "name": name or "Ohne Bezeichnung", "cents": 0, "count": 0,
-                                         "can_exclude": key != "-"})
-        item["cents"] += -e["amount_cents"]
-        item["count"] += 1
-        spelled[key][name] += 1
-    for key, item in by_payee.items():
-        # Ähnliche Schreibweisen stehen zusammen; gezeigt wird die häufigste.
-        if spelled[key] and item["name"] != "Ohne Bezeichnung":
-            item["name"] = max(spelled[key].items(), key=lambda kv: kv[1])[0] or item["name"]
-    categories = sorted(({"id": cid, "name": cats[cid]["name"] if cid in cats else "Ohne Kategorie",
-                          "month_cents": int(cents * scale)} for cid, cents in by_cat.items()), key=lambda c: -c["month_cents"])
+    month_cents = sum(rates["month"].values())
+
+    def share(e: dict) -> float:
+        # Empfänger: Schnitt über die vollen Monate, ohne vollen Monat pro Tag auf einen Monat gerechnet.
+        if labels:
+            return (1 / len(labels)) if e["booking_date"][:7] in labels else 0
+        return 365 / 12 / rates["days"]
+
+    own = everyday_fixed(db)
+    categories = sorted(({"id": b, "name": cats[b]["name"] if b in cats else "Ohne Kategorie", "month_cents": v,
+                          "months": [rates["per"][b].get(m, 0) for m in labels]}
+                         for b, v in rates["month"].items()), key=lambda c: -c["month_cents"])
     out = {
-        "month_cents": rate * 30,
+        "month_cents": month_cents,
+        "daily_cents": _to_daily(month_cents),
         "basis": "months" if labels else "days",
-        "months": [{"month": m, "cents": sums.get(m, 0), "used": m == middle} for m in sorted(labels)],
+        "months": [{"month": m, "cents": sums.get(m, 0), "used": True} for m in labels],
         "categories": [c for c in categories if c["month_cents"] > 0],
+        "explain": _everyday_explain(labels, month_cents),
+        "rare": _rare_payments(db, data, labels),
+        # Selbst festgelegter Betrag; dann rechnet die Prognose mit ihm, die Zahlen darunter sind nur zum Vergleich.
+        "fixed_cents": own,
+        "auto_month_cents": month_cents,
     }
+    if own is not None:
+        out["month_cents"] = own
+        out["daily_cents"] = _to_daily(own)
+        out["explain"] = (("Alltag ist aus: Die Prognose rechnet nur mit Einkommen, Verträgen und Geplantem. "
+                           if own == 0 else
+                           f"Du hast {euro(own)} im Monat festgelegt, damit rechnet die Prognose ({euro(_to_daily(own))} am Tag). ")
+                          + f"Aus den Buchungen ergäben sich {euro(month_cents)}.")
     if payees:
-        ranked_payees = sorted(by_payee.values(), key=lambda i: -i["cents"])
-        out["payees"] = [{**i, "month_cents": int(i["cents"] * scale)} for i in ranked_payees[:EVERYDAY_PAYEES_SHOWN]]
-        left = defaultdict(int)
+        grouping = payee_groups.groups(db)
+        by_payee: dict[str, dict] = {}
+        spelled: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        for e in data["entries"]:
+            if not share(e):
+                continue
+            name = " ".join((e["counterparty"] or "").split())
+            key = grouping.of(name) or "-"
+            item = by_payee.setdefault(key, {"key": key, "name": name or "Ohne Bezeichnung", "cents": 0, "count": 0,
+                                             "can_exclude": key != "-", "month": 0.0})
+            item["cents"] += -e["amount_cents"]
+            item["month"] += -e["amount_cents"] * share(e)
+            item["count"] += 1
+            spelled[key][name] += 1
+        for key, item in by_payee.items():
+            # Ähnliche Schreibweisen stehen zusammen; gezeigt wird die häufigste.
+            if spelled[key] and item["name"] != "Ohne Bezeichnung":
+                item["name"] = max(spelled[key].items(), key=lambda kv: kv[1])[0] or item["name"]
+        ranked = sorted(by_payee.values(), key=lambda i: -i["month"])
+        out["payees"] = [{k: v for k, v in i.items() if k != "month"} | {"month_cents": round(i["month"])}
+                         for i in ranked[:EVERYDAY_PAYEES_SHOWN]]
+        left = defaultdict(float)
         for e in data["excluded"]:
-            if not labels or e["booking_date"][:7] in labels:
-                left[grouping.of(e["counterparty"])] += -e["amount_cents"]
-        out["excluded"] = [{**i, "month_cents": int(left.get(grouping.canon(i["key"]), 0) * scale)}
+            left[grouping.of(e["counterparty"])] += -e["amount_cents"] * share(e)
+        out["excluded"] = [{**i, "month_cents": round(left.get(grouping.canon(i["key"]), 0))}
                            for i in excluded_payees(db)]
     return out
+
+
+def _month_label(m: str) -> str:
+    return f"{MONTH_NAMES[int(m[5:7]) - 1]} {m[:4]}"
+
+
+def _everyday_explain(labels: list[str], month_cents: int) -> str:
+    """Ein Satz, wie aus den Buchungen die Alltagsausgaben der Prognose werden."""
+    tail = f"Zusammen {euro(month_cents)} im Monat, {euro(_to_daily(month_cents))} am Tag."
+    if not labels:
+        return f"Es gibt noch keinen vollen Monat, gerechnet wird mit dem bisherigen Schnitt pro Tag. {tail}"
+    if len(labels) == 1:
+        return f"Gerechnet wird mit dem letzten vollen Monat, {_month_label(labels[0])}. {tail}"
+    return (f"Je Kategorie zählt der mittlere Monat aus {_month_label(labels[0])} bis {_month_label(labels[-1])}. "
+            "Was nur in einem Monat anfällt, etwa eine Jahresversicherung, hebt die Rate so nicht; was fast jeden Monat "
+            f"anfällt, zählt mit seinem üblichen Betrag. {tail}")
 
 
 def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
@@ -318,7 +494,8 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
                       key=lambda x: (x["date"], x["amount_cents"]))
     # Geplante Einmalausgaben: stehen fest wie eine Abbuchung, gehören aber zu keinem Vertrag.
     plans = planned.upcoming(db, ids, today + timedelta(days=1), end)
-    rate = variable_daily_rate(db, ids)
+    parts = daily_parts(db, ids) if ids else {"total": 0, "everyday": 0, "saving": 0}
+    rate = parts["total"]
 
     # Zeitraum bis zum nächsten Hauptgehalt (oder Monatsende). Ein zweiter Arbeitgeber oder ein Nebenjob mitten im
     # Monat beendet ihn nicht, sein Eingang zählt im Zeitraum als feste Einnahme mit.
@@ -374,6 +551,8 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
         "fixed_in_cents": fixed_in,
         "planned_out_cents": planned_out,
         "variable_daily_cents": rate,
+        # Davon Sparen, Investieren und Kreditraten ohne erkannten Vertrag; der Rest ist Alltag.
+        "saving_daily_cents": parts["saving"],
         "variable_expected_cents": rate * days_left,
         "everyday": everyday(db, ids, today),
         "buffer_cents": buffer,

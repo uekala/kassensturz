@@ -7,6 +7,8 @@ import '../../core/tile_usage.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'afford_sheet.dart';
+import 'everyday_page.dart';
+import '../accounts/account_forecast_page.dart';
 import '../analysis/year_review_page.dart';
 import '../budget/triage_page.dart';
 import '../more/categories_page.dart';
@@ -99,6 +101,14 @@ class LiveDashboardPage extends StatelessWidget {
               title: 'Leisten?',
               subtitle: 'Kann ich mir das leisten?',
               open: () => showAffordSheet(context, controller: controller),
+            ),
+          if (!ownOnly && controller.canShowEveryday)
+            'alltag': tile(
+              'alltag',
+              icon: Icons.shopping_cart_outlined,
+              title: 'Alltag',
+              subtitle: 'Was die Prognose für den Alltag rechnet',
+              open: () => _push(context, EverydayPage(controller: controller)),
             ),
           if (!ownOnly && controller.canWriteTransactions)
             'vertraege': tile(
@@ -245,9 +255,27 @@ class LiveDashboardPage extends StatelessWidget {
                 for (final alert in alerts)
                   _AlertRow(
                     alert: alert,
-                    onAction: controller.canManagePlans
-                        ? (action) =>
-                              runAlertAction(context, controller, alert, action)
+                    onAction:
+                        controller.canManagePlans ||
+                            (controller.canShowAccountForecast &&
+                                dispoAccountOfAlert(alert) != null)
+                        ? (action) async {
+                            final account = dispoAccountOfAlert(alert);
+                            if (action == 'forecast' && account != null) {
+                              await showAccountForecastPage(
+                                context,
+                                controller: controller,
+                                accountId: account,
+                              );
+                            } else if (controller.canManagePlans) {
+                              await runAlertAction(
+                                context,
+                                controller,
+                                alert,
+                                action,
+                              );
+                            }
+                          }
                         : null,
                   ),
               ],
@@ -531,7 +559,10 @@ class _AlertRow extends StatelessWidget {
     final urgent = level == 'critical' || level == 'warning';
     final message = PrivacyMode.mask(alert['message']?.toString() ?? '');
     final actions = alert['actions'] is List
-        ? (alert['actions'] as List).whereType<String>().toList()
+        ? (alert['actions'] as List)
+              .whereType<String>()
+              .where(knownPlanActions.contains)
+              .toList()
         : const <String>[];
     final expense = planOfAlert(alert)?.kind != 'expected';
     final act = onAction;

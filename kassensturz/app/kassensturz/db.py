@@ -407,6 +407,23 @@ CREATE TABLE IF NOT EXISTS project_tx(
 CREATE INDEX IF NOT EXISTS project_tx_project ON project_tx(project_id);
 
 -- Einmalige Ausgaben, die schon feststehen. Offen zählen sie in der Prognose mit.
+-- Regelmäßige Umbuchung zwischen eigenen Konten, von Hand angelegt oder eine erkannte bestätigt (status active),
+-- oder eine erkannte Reihe, die nicht in die Prognose soll (status excluded, nur detected_key zählt).
+CREATE TABLE IF NOT EXISTS transfer_rules(
+  id INTEGER PRIMARY KEY,
+  source_id INTEGER NOT NULL,
+  target_id INTEGER NOT NULL,
+  cents INTEGER NOT NULL DEFAULT 0,
+  day INTEGER NOT NULL DEFAULT 1,
+  months INTEGER NOT NULL DEFAULT 1,
+  start_on TEXT NOT NULL,
+  end_on TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  detected_key TEXT,
+  note TEXT,
+  created TEXT
+);
+
 CREATE TABLE IF NOT EXISTS planned_expenses(
   id INTEGER PRIMARY KEY,
   label TEXT NOT NULL,
@@ -509,7 +526,11 @@ MIGRATIONS = {
                  # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
                  ("saving_cents", "INTEGER"), ("saving_next", "TEXT"),
                  # Girokonto: Dispo-Rahmen und Dispozins in Tausendstel Prozent pro Jahr, siehe dispo.py
-                 ("overdraft_cents", "INTEGER"), ("overdraft_rate_milli", "INTEGER")],
+                 ("overdraft_cents", "INTEGER"), ("overdraft_rate_milli", "INTEGER"),
+                 # Girokonto: 0 schaltet die Warnungen nach der Prognose ab (heute im Minus meldet es weiter)
+                 ("forecast_warn", "INTEGER DEFAULT 1"),
+                 # Girokonto: Ausgaben je Monat von Hand statt der Alltagsrate aus den Buchungen (0: keine)
+                 ("everyday_override_cents", "INTEGER")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
     # Summe nachgetragener alter Buchungen seit diesem Abruf; der Selbsttest zählt sie nicht als neu
     "balance_checks": [("backfill_cents", "INTEGER DEFAULT 0")],
