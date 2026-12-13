@@ -581,7 +581,7 @@ class ServerSyncStatus {
             // über Open Banking läuft: meist ein liegengebliebener Versuch.
             problems.add(
               '$name: läuft schon über Open Banking – den FinTS-Zugang kannst '
-              'du in Home Assistant unter Konten → Bankzugänge löschen',
+              'du in der Weboberfläche unter Konten → Bankzugänge löschen',
             );
           case 'needs_pin':
             // Ein FinTS-Zugang ohne gespeicherte PIN. Mit PIN läuft er täglich von
@@ -589,9 +589,9 @@ class ServerSyncStatus {
             final accounts = entry['accounts'];
             problems.add(
               entry['last_sync'] == null && accounts == 0
-                  ? '$name: noch nie abgerufen und ohne Konten – einmal in Home '
-                        'Assistant abrufen oder den Zugang löschen'
-                  : '$name: automatisch erst mit in Home Assistant '
+                  ? '$name: noch nie abgerufen und ohne Konten – einmal in der '
+                        'Weboberfläche abrufen oder den Zugang löschen'
+                  : '$name: automatisch erst mit in der Weboberfläche '
                         'gespeicherter PIN',
             );
           case 'error':
@@ -623,8 +623,8 @@ class ServerSyncStatus {
       problems.insert(
         0,
         'Der Schlüssel für Enable Banking fehlt, deshalb wird '
-        '${withoutKey.join(', ')} nicht abgerufen. Lade die .pem-Datei in '
-        'Home Assistant hoch: Kassensturz → Konten → Open Banking '
+        '${withoutKey.join(', ')} nicht abgerufen. Lade die .pem-Datei in der '
+        'Weboberfläche hoch: Konten → Open Banking '
         'einrichten.',
       );
     }

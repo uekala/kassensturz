@@ -27,7 +27,7 @@ DEFAULTS = {
     "web_pin_reset": False,
 }
 
-VERSION = "0.3.168"
+VERSION = "0.3.169"
 
 
 def load() -> dict:

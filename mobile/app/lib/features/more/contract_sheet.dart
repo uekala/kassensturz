@@ -397,8 +397,8 @@ class _CancellationLetterPageState extends State<CancellationLetterPage> {
           if (letter != null && !_loading) ...[
             if (letter['profile_complete'] != true) ...[
               Text(
-                'Name und Anschrift fehlen noch. Trag sie in Kassensturz in '
-                'Home Assistant unter Einstellungen ein, dann stehen sie im '
+                'Name und Anschrift fehlen noch. Trag sie in der Kassensturz-'
+                'Weboberfläche unter Einstellungen ein, dann stehen sie im '
                 'Schreiben.',
                 style: textTheme.bodySmall?.copyWith(color: klar.warn),
               ),

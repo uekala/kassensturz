@@ -135,7 +135,7 @@ class _KassensturzShellState extends State<KassensturzShell>
     }
     if (!controller.canImportStatements) {
       _showMessage(
-        'Bitte aktualisiere Kassensturz in Home Assistant, um '
+        'Bitte aktualisiere den Kassensturz-Server, um '
         'Kontoauszüge vom Handy zu importieren.',
       );
       await _discard(source, paths.first);
@@ -210,7 +210,7 @@ class _KassensturzShellState extends State<KassensturzShell>
         }
         if (!controller.canImportStatements) {
           _showMessage(
-            'Bitte aktualisiere Kassensturz in Home Assistant, um '
+            'Bitte aktualisiere den Kassensturz-Server, um '
             'Kontoauszüge vom Handy zu importieren.',
           );
           return;
@@ -327,7 +327,7 @@ class _KassensturzShellState extends State<KassensturzShell>
     }
     if (!controller.canWriteTransactions) {
       _showMessage(
-        'Bitte aktualisiere Kassensturz in Home Assistant, um Umsätze '
+        'Bitte aktualisiere den Kassensturz-Server, um Umsätze '
         'anzulegen.',
       );
       return;
@@ -373,7 +373,7 @@ class _KassensturzShellState extends State<KassensturzShell>
     }
     if (!controller.canScanReceipts) {
       _showMessage(
-        'Bitte aktualisiere Kassensturz in Home Assistant, um Kassenbons '
+        'Bitte aktualisiere den Kassensturz-Server, um Kassenbons '
         'zu lesen.',
       );
       return;
@@ -424,7 +424,7 @@ class _KassensturzShellState extends State<KassensturzShell>
           'Stand; Änderungen brauchen eine Verbindung.';
     } else if (controller.serverNeedsUpdate) {
       message =
-          'Zum Anlegen von Umsätzen bitte Kassensturz in Home Assistant '
+          'Zum Anlegen von Umsätzen bitte den Kassensturz-Server '
           'aktualisieren.';
     } else {
       return const SizedBox.shrink();

@@ -1308,7 +1308,7 @@ class MobileConnectionController extends ChangeNotifier {
         letter: null,
         error:
             'Der Server kann noch keine Kündigungsschreiben liefern. '
-            'Bitte aktualisiere Kassensturz in Home Assistant.',
+            'Bitte aktualisiere den Kassensturz-Server.',
       );
     }
     try {
@@ -1779,7 +1779,7 @@ class MobileConnectionController extends ChangeNotifier {
     }
     if (!_capabilities.contains(capability)) {
       return 'Der Server unterstützt das Speichern noch nicht. '
-          'Bitte aktualisiere Kassensturz in Home Assistant.';
+          'Bitte aktualisiere den Kassensturz-Server.';
     }
     try {
       await call();

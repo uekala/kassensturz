@@ -99,7 +99,7 @@ class _Contracts extends StatelessWidget {
         }
         if (!controller.canWriteTransactions) {
           return _Notice(
-            'Bitte aktualisiere Kassensturz in Home Assistant, um $what '
+            'Bitte aktualisiere den Kassensturz-Server, um $what '
             'zu sehen.',
           );
         }

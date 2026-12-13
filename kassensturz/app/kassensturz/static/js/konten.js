@@ -516,7 +516,7 @@ export function accountSheet(a) {
     </div>
     <label class="check" id="ac-fc-row" style="${a.kind === "taschengeld" ? "display:none" : ""}"><input type="checkbox" id="ac-fc" ${a.in_forecast ? raw("checked") : ""}><span>Zählt zum Kontostand und zur Prognose</span></label>
     ${store.persons.length ? html`<label class="field"><span>Gehört</span><select id="ac-owner"><option value="">Allen gemeinsam</option>${store.persons.map((p) => html`<option value="${p.id}" ${p.id === a.owner_person_id ? raw("selected") : ""}>${p.name}</option>`)}</select></label>
-    <p class="small muted" style="margin-top:-6px">Ein eigenes Konto sieht in der App nur diese Person, ein gemeinsames sehen alle. Hier in Home Assistant bleibt alles sichtbar.</p>` : ""}
+    <p class="small muted" style="margin-top:-6px">Ein eigenes Konto sieht in der App nur diese Person, ein gemeinsames sehen alle. Hier in der Weboberfläche bleibt alles sichtbar.</p>` : ""}
     ${!isNew ? html`<label class="check"><input type="checkbox" id="ac-arch" ${a.archived ? raw("checked") : ""}><span>Archivieren – Buchungen bleiben erhalten, fließen aber nicht mehr ein</span></label>` : ""}
     <div class="actions"><button class="btn primary" id="ac-save">${isNew ? "Anlegen" : "Speichern"}</button>
       ${!isNew ? html`<button class="btn danger" id="ac-del">Konto löschen</button>` : ""}</div>`.s);

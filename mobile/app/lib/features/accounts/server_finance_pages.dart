@@ -23,7 +23,7 @@ import 'loans_page.dart';
 import 'net_worth_trend.dart';
 import 'statement_import.dart';
 
-/// Konten, wie der Server sie meldet; verwaltet werden sie in Home Assistant.
+/// Konten, wie der Server sie meldet; verwaltet werden sie in der Weboberfläche.
 class ServerAccountsPage extends StatelessWidget {
   const ServerAccountsPage({
     required this.controller,
@@ -545,13 +545,13 @@ VoidCallback? _accountTap(
 }
 
 const _valuesInApp =
-    'Konten legst du in Kassensturz in Home Assistant an. Tipp auf ein Depot '
+    'Konten legst du in der Kassensturz-Weboberfläche an. Tipp auf ein Depot '
     'für seine Positionen, auf Festgeld, Immobilie, Fahrzeug oder Kredit, um '
     'den heutigen Wert einzutragen. '
     'Umsätze von Hand gehen nur auf Konten ohne Bankabruf; ein Konto für '
     'Bargeld legt die App über das Plus selbst an.';
 const _valuesInHomeAssistant =
-    'Konten legst du in Kassensturz in Home Assistant an, dort trägst du '
+    'Konten legst du in der Kassensturz-Weboberfläche an, dort trägst du '
     'auch Werte für Depot, Festgeld, Immobilie und Kredit ein. Umsätze von '
     'Hand gehen nur auf Konten ohne Bankabruf; ein Konto für Bargeld legt '
     'die App über das Plus selbst an.';
@@ -1071,7 +1071,7 @@ String _string(dynamic value, String fallback) =>
     value is String && value.isNotEmpty ? value : fallback;
 
 /// Sparziele und die Rücklage für seltene Kosten, soweit der Server sie sendet.
-/// Beide werden in Kassensturz in Home Assistant gepflegt.
+/// Beide werden in der Kassensturz-Weboberfläche gepflegt.
 List<Widget> _savingsSections(
   BuildContext context,
   Map<String, dynamic>? data,
@@ -1215,6 +1215,6 @@ String _budgetHint(MobileConnectionController controller) {
   if (controller.isReadOnly) {
     return 'Budgets legen die Erwachsenen im Haushalt fest.';
   }
-  return 'Budgets änderst du in Kassensturz in Home Assistant. Ab Server '
+  return 'Budgets änderst du in der Kassensturz-Weboberfläche. Ab Server '
       '0.3.9 geht das auch hier.';
 }

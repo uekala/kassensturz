@@ -12,7 +12,7 @@ String _stamp(String value) {
       '${two(at.hour)}:${two(at.minute)} Uhr';
 }
 
-/// Das Änderungsprotokoll: wer was in Home Assistant oder auf einem Handy geändert hat.
+/// Das Änderungsprotokoll: wer was in der Weboberfläche oder auf einem Handy geändert hat.
 class ChangesPage extends StatefulWidget {
   const ChangesPage({required this.controller, super.key});
 
@@ -71,7 +71,7 @@ class _ChangesPageState extends State<ChangesPage> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
             Text(
-              'Wer wann was geändert hat, in Home Assistant oder am Handy. '
+              'Wer wann was geändert hat, in der Weboberfläche oder am Handy. '
               'Bankabrufe und was Kassensturz von selbst erledigt, stehen '
               'nicht darin. Du siehst nur Einträge zu Konten, die du siehst.',
               style: textTheme.bodySmall,

@@ -144,7 +144,7 @@ class _PapersPageState extends State<PapersPage> {
                       Text(
                         'Zusammen ${formatEuro(data.totalCents / 100)} in '
                         '${data.year}. Die Liste als Datei gibt es in '
-                        'Kassensturz in Home Assistant.',
+                        'der Kassensturz-Weboberfläche.',
                         style: textTheme.bodySmall,
                       ),
                     ],

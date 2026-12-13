@@ -46,7 +46,7 @@ def _pdf_text(data: bytes) -> str:
 
 def _image_text(data: bytes) -> str:
     if not available():
-        raise ScanError("Die Texterkennung fehlt auf dem Server. Bitte Kassensturz in Home Assistant aktualisieren.", 503)
+        raise ScanError("Die Texterkennung fehlt auf dem Server. Bitte den Kassensturz-Server aktualisieren.", 503)
     try:
         done = subprocess.run(
             ["tesseract", "stdin", "stdout", "-l", "deu", "--psm", "4"],

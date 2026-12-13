@@ -286,7 +286,7 @@ def alerts(db: Database, summary: dict) -> list[dict]:
             out.append({"key": f"eb-expiring:{s['id']}:{s['valid_until']}:{stage}", "level": "warning", "eb": s["id"],
                         "title": f"Freigabe für {s['aspsp_name']} läuft ab",
                         "text": f"{left} Danach kommen keine neuen Umsätze mehr. Erneuern dauert eine Minute "
-                                "in Kassensturz in Home Assistant unter Konten."})
+                                "in der Kassensturz-Weboberfläche unter Konten."})
     out += anomalies.alerts(db, today)
     out += expected.alerts(db, today)
     out += planned.alerts(db, today)

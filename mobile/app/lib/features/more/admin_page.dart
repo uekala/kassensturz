@@ -67,11 +67,11 @@ class AdminPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           Text(
-            'Alles, was du sonst in Home Assistant unter „Einstellungen“ '
+            'Alles, was du sonst in der Weboberfläche unter „Einstellungen“ '
             'erledigst. Bank-PIN und FinTS-Zugänge, der Open-Banking-'
             'Schlüssel, die PIN-Sperre des Webs, ein neues Handy koppeln und '
-            'die komplette Sicherung bleiben aus Sicherheitsgründen in Home '
-            'Assistant.',
+            'die komplette Sicherung bleiben aus Sicherheitsgründen in der '
+            'Weboberfläche.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
@@ -529,7 +529,7 @@ class _PersonsPageState extends State<PersonsPage> {
             Text(
               'Für Paare und Familien: Jede Person sieht in der App ihre '
               'eigenen Konten und die gemeinsamen. Konten und Handys ordnest '
-              'du in Home Assistant zu.',
+              'du in der Weboberfläche zu.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
@@ -935,7 +935,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   SelectableText(_text(data['url'])),
                   const SizedBox(height: 6),
                   Text(
-                    'Erreichbar nur im internen Netz von Home Assistant. Wer die '
+                    'Erreichbar nur im internen Netz des Servers. Wer die '
                     'Adresse kennt, sieht die Termine mit Beträgen.',
                     style: small,
                   ),
@@ -1023,7 +1023,7 @@ class _DevicesPageState extends State<DevicesPage> {
       context,
       '${_text(device['name'])} abmelden?',
       'Das Gerät kommt nicht mehr an deine Daten. Zum erneuten Koppeln '
-          'brauchst du einen neuen QR-Code aus Home Assistant.',
+          'brauchst du einen neuen QR-Code aus der Weboberfläche.',
     )) {
       return;
     }
@@ -1048,7 +1048,7 @@ class _DevicesPageState extends State<DevicesPage> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
             Text(
-              'Ein neues Handy koppelst du mit dem QR-Code in Home Assistant, '
+              'Ein neues Handy koppelst du mit dem QR-Code in der Weboberfläche, '
               'dort ordnest du es auch einer Person zu.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -1205,7 +1205,7 @@ class _DataPageState extends State<DataPage> {
             const SizedBox(height: 4),
             Text(
               'Die komplette Sicherung mit Datenbank und Belegen lädst du in '
-              'Home Assistant herunter.',
+              'der Weboberfläche herunter.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 18),

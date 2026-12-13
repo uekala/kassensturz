@@ -158,8 +158,8 @@ def change(db: Database, *, current: str | None, new: str | None, reset_active: 
         lock_all()
         return None
     if reset_active:
-        raise LockError("Die Option „PIN zurücksetzen“ ist noch eingeschaltet. Bitte erst in den Einstellungen "
-                        "der App in Home Assistant ausschalten und neu starten.", status=409)
+        raise LockError("Die Option „PIN zurücksetzen“ (web_pin_reset) ist noch eingeschaltet. Bitte erst "
+                        "ausschalten und Kassensturz neu starten.", status=409)
     if not isinstance(new, str) or not PIN_PATTERN.match(new):
         raise LockError("Die PIN besteht aus 4 bis 12 Ziffern.")
     salt = secrets.token_bytes(16)

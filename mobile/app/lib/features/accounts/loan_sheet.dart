@@ -471,7 +471,7 @@ class _LoanSheetState extends State<LoanSheet> {
       final where = _canEditTerms || widget.onEditValue != null
           ? 'Trag es oben ein, dann rechnet Kassensturz Restlaufzeit und '
                 'Restschuld jeden Monat weiter.'
-          : 'Eintragen geht in Kassensturz in Home Assistant am Konto.';
+          : 'Eintragen geht in der Kassensturz-Weboberfläche am Konto.';
       return [
         if (entered is int) ...[
           AmountHeadline(

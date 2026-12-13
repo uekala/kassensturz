@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.109
+
+- Hinweise verweisen auf die Weboberfläche bzw. den Kassensturz-Server statt auf Home Assistant, etwa beim
+  Bankabruf „noch nie abgerufen und ohne Konten – einmal in der Weboberfläche abrufen …“.
+
 ## 0.3.108
 
 - Automatisch aufteilen: Schalter „Festbeträge behalten“ (erscheint, wenn es Festbeträge gibt), feste Budgets in

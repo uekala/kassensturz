@@ -41,7 +41,7 @@ String describeMobileError(Object error) {
     }
     if (error.statusCode == 404 || error.statusCode == 405) {
       return 'Der Server kennt diese Funktion nicht. '
-          'Bitte aktualisiere Kassensturz in Home Assistant.';
+          'Bitte aktualisiere den Kassensturz-Server.';
     }
     if (error.statusCode >= 500) {
       return 'Der Server meldet einen Fehler. Versuche es später erneut.';

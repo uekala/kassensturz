@@ -297,7 +297,7 @@ class _ReceiptViewPageState extends State<_ReceiptViewPage> {
               bytes: bytes,
               errorText:
                   'Das PDF ließ sich nicht anzeigen. Öffne die Buchung dafür '
-                  'in Kassensturz in Home Assistant.',
+                  'in der Kassensturz-Weboberfläche.',
             );
           }
           return InteractiveViewer(

@@ -150,7 +150,7 @@ def start(connection_id: int, pin: str | None, save_pin: bool = False, history_d
         # Mit der gespeicherten PIN nicht noch einmal: Nach wenigen Fehlversuchen sperrt die Bank den Zugang.
         raise UserFacingError("Die Bank hat die letzte Anmeldung abgelehnt. Damit sie den Zugang nicht sperrt, ruft "
                               "Kassensturz hier nicht mehr von selbst ab. Prüfe Anmeldename und PIN und starte den "
-                              "Abruf einmal in Home Assistant mit eingegebener PIN.")
+                              "Abruf einmal in der Weboberfläche mit eingegebener PIN.")
     with _lock:
         running = _running.get(connection_id)
         if running and JOBS.get(running) and JOBS[running].state in ("running", "waiting"):

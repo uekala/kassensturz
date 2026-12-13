@@ -143,7 +143,7 @@ export function drawLockSettings(box) {
     <label class="check"><input type="checkbox" id="privacy-check" ${privacy.on ? raw("checked") : ""}><span>Privatmodus: Beträge verbergen
       <span class="muted small">Zum Vorführen: Alle Beträge erscheinen als „${HIDDEN}“. Gilt nur in diesem Browser; das Auge oben schaltet ebenfalls um.</span></span></label>
     ${s.reset_active ? html`<div class="alert warning" style="margin:10px 0"><div><strong>Die Option „PIN zurücksetzen“ ist eingeschaltet</strong>
-      <p class="small">Bitte in den Einstellungen der App in Home Assistant ausschalten und neu starten, dann lässt sich wieder eine PIN einrichten.</p></div></div>` : ""}
+      <p class="small">Bitte die Option „PIN zurücksetzen“ (web_pin_reset) ausschalten und Kassensturz neu starten, dann lässt sich wieder eine PIN einrichten.</p></div></div>` : ""}
     ${s.enabled ? html`
       <p class="small" style="margin-top:14px">Die PIN-Sperre ist an. Ohne Bedienung sperrt Kassensturz nach der gewählten Zeit von selbst.</p>
       <label class="field"><span>Automatisch sperren nach</span><select class="input" id="lock-idle">${choices}</select></label>
@@ -151,7 +151,7 @@ export function drawLockSettings(box) {
       <label class="field"><span>Neue PIN (4 bis 12 Ziffern)</span><input class="input" id="lock-new" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label>
       <div class="actions"><button class="btn" id="lock-change">PIN ändern</button><button class="btn danger" id="lock-remove">PIN entfernen</button><button class="btn" id="lock-now">Jetzt sperren</button></div>`
     : html`
-      <p class="small" style="margin-top:14px">Mit einer PIN zeigt Kassensturz erst nach der Eingabe Daten, auch wenn Home Assistant angemeldet bleibt. Die PIN wird nur verschlüsselt (als Hash) gespeichert.</p>
+      <p class="small" style="margin-top:14px">Mit einer PIN zeigt Kassensturz erst nach der Eingabe Daten, auch wenn der Browser angemeldet bleibt. Die PIN wird nur verschlüsselt (als Hash) gespeichert.</p>
       <label class="field"><span>PIN (4 bis 12 Ziffern)</span><input class="input" id="lock-new" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label>
       <label class="field"><span>PIN wiederholen</span><input class="input" id="lock-repeat" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label>
       <div class="actions"><button class="btn primary" id="lock-set" ${s.reset_active ? raw("disabled") : ""}>PIN einrichten</button></div>`}`.s;
