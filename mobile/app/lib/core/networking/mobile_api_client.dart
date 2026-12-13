@@ -539,6 +539,20 @@ class MobileApiClient {
   Future<Map<String, dynamic>> budgetSuggestions() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/budgets/suggestions');
 
+  /// Vorlagen, gewählte Strategie, Plan gegen Ist und Sparplan.
+  Future<Map<String, dynamic>> budgetStrategy() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/budget-strategy');
+
+  /// Vorschlag zu einer Vorlage; mit [apply] setzt der Server die Budgets.
+  Future<Map<String, dynamic>> budgetStrategyPlan(
+    String template, {
+    bool apply = false,
+  }) => _authenticatedJson(
+    method: 'POST',
+    path: '/api/v1/budget-strategy',
+    body: {'template': template, 'apply': apply},
+  );
+
   Future<Map<String, dynamic>> syncStatus() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/sync');
 
