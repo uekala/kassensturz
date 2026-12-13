@@ -57,6 +57,10 @@ def update_category(cid: int, body: dict = Body(...)):
         data["budget_cents"] = int(b) if b not in (None, "", 0) else None
     if "budget_bp" in body:
         data["budget_bp"] = _budget_bp(body["budget_bp"])
+        if data["budget_bp"]:
+            problem = budget_strategy.share_error(get_db(), cid, data["budget_bp"])
+            if problem:
+                _err(400, problem)
     if "budget_group" in body:
         group = body["budget_group"]
         if group is not None and group not in budget_strategy.GROUPS:
@@ -166,7 +170,10 @@ def get_budgets(month: str = "", person: int | None = None):
         return {"budgets": household.own_budgets(db, person, on), "stats": analytics.month_stats(own, label),
                 "limits": household.own_budget_limits(db, person)}
     shared = db.part("shared")
-    return {"budgets": analytics.budgets(shared, on), "stats": analytics.month_stats(db, label),
+    rows = analytics.budgets(shared, on)
+    plan = analytics.budget_plan(rows, analytics.period_income(shared, on))
+    return {"budgets": rows, "stats": analytics.month_stats(db, label),
+            "plan": plan, "plan_text": analytics.budget_plan_text(plan) if plan and plan["over_cents"] else None,
             # Vorschläge aus den letzten vollen Monaten, wie in der App
             "suggestions": analytics.budget_suggestions(shared)}
 

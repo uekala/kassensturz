@@ -56,6 +56,8 @@ def build_summary(db: Database) -> dict:
     running = [c for c in cons if c["status"] != "ignored" and contracts.is_running(c, today)]
     accounts = ledger.accounts_with_balance(db)
     shared = db.part("shared")
+    budget_rows = analytics.budgets(shared)
+    income = analytics.period_income(shared)
     return {
         "forecast": fc,
         "accounts": accounts,
@@ -63,8 +65,9 @@ def build_summary(db: Database) -> dict:
         "worth": net_worth(accounts),
         "goals": savings.list_goals(db, today),
         # Budgets des Haushalts zählen die gemeinsamen Konten; eigene Budgets stehen bei der Person.
-        "budgets": analytics.budgets(shared),
-        "income_period": analytics.period_income(shared),
+        "budgets": budget_rows,
+        "income_period": income,
+        "budget_plan": analytics.budget_plan(budget_rows, income),
         "month": month,
         "fixed_monthly_cents": analytics.fixed_costs_monthly(running),
         "contract_count": sum(1 for c in running if c["kind"] == "expense"),
@@ -254,6 +257,12 @@ def alerts(db: Database, summary: dict) -> list[dict]:
             "title": f"Kündigung noch nicht bestätigt: {event['name']}",
             "text": f"Vor {age_days} Tagen {action}. Bitte prüfen, ob die Kündigung tatsächlich versendet wurde.",
         })
+    plan = summary.get("budget_plan")
+    if plan and plan["over_cents"] > 0:
+        # Schlüssel mit Monat und Betrag: Ändern sich die Budgets, kommt der Hinweis neu.
+        out.append({"key": f"budget-plan:{today:%Y-%m}:{plan['planned_cents']}:{plan['income_cents']}",
+                    "level": "warning", "title": "Budgets höher als das Einkommen",
+                    "text": analytics.budget_plan_text(plan)})
     for b in summary["budgets"]:
         if b["state"] == "over":
             out.append({"key": f"budget:{b['category_id']}:{today:%Y-%m}", "level": "warning", "title": f"Budget {b['name']} überschritten",

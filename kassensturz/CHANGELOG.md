@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.167
+
+- Prozent-Budgets können nicht mehr verplanen, als reinkommt: Ein Anteil wird nur gespeichert, wenn er zusammen
+  mit den übrigen Anteilen und den Festbeträgen (gemessen am Einkommen der Budgets) höchstens 100 % ergibt. Sonst
+  sagt die Meldung, wie viel Prozent noch frei sind. Gilt in Web und App.
+- Automatisch aufteilen: Brauchen Festbeträge mehr als den Anteil ihrer Gruppe, geht das von „Wünsche“, dann
+  „Sparen“ ab. Zusammen bleibt die Aufteilung immer bei höchstens 100 %.
+- Hinweis „Budgets höher als das Einkommen“, wenn die Budgets zusammen mehr ergeben als das Einkommen (etwa durch
+  Festbeträge): in der Übersicht, auf der Budget-Seite und in der App (`budget_plan` in der Übersicht).
+
 ## 0.3.166
 
 - Mobile-API: `budget_income_mode` („stabil“ oder „periode“) unter `/api/v1/settings` lesen und ändern.

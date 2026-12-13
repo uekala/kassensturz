@@ -746,6 +746,11 @@ def set_budget(db: Database, category_id: int, payload: dict) -> dict:
     if category["kind"] != "expense":
         raise _invalid("Budgets gibt es nur für Ausgabenkategorien.")
     if share:
+        if value:
+            from . import budget_strategy  # erst hier: budget_strategy zieht die Auswertung nach
+            problem = budget_strategy.share_error(db, category_id, value)
+            if problem:
+                raise _invalid(problem)
         db.update("categories", "id", category_id, {"budget_bp": value})
         return {"category_id": category_id, "name": category["name"],
                 "limit_cents": category["budget_cents"], "share_bp": value}
