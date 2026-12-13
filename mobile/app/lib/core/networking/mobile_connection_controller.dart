@@ -32,6 +32,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const searchCapability = 'transactions.search';
   static const statsCapability = 'stats';
   static const budgetCapability = 'budgets.write';
+  static const strategyCapability = 'budgets.strategy';
   static const ownBudgetCapability = 'budgets.own';
   static const contractCapability = 'contracts.write';
   static const incomeCapability = 'incomes';
@@ -677,6 +678,11 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// True, sobald der Server Budgetänderungen aus der App annimmt.
   bool get canEditBudgets => _capabilities.contains(budgetCapability);
+
+  /// True, wenn der Server Budgets nach einer Strategie wie 50/30/20 aufteilt.
+  bool get canUseBudgetStrategy =>
+      _capabilities.contains(strategyCapability) &&
+      _capabilities.contains(budgetCapability);
 
   /// True, sobald der Server die Zahlen für die Auswertungsseite anbietet.
   bool get canShowStats => _capabilities.contains(statsCapability);
@@ -1590,6 +1596,12 @@ class MobileConnectionController extends ChangeNotifier {
   }) => _write(
     () => _apiClient.setBudget(categoryId, limitCents, own: own),
     capability: own ? ownBudgetCapability : budgetCapability,
+  );
+
+  /// Teilt die Budgets nach der Vorlage [template] auf (z. B. 'ausgewogen').
+  Future<String?> applyBudgetStrategy(String template) => _write(
+    () => _apiClient.budgetStrategyPlan(template, apply: true),
+    capability: strategyCapability,
   );
 
   /// Setzt ein Budget als Anteil am Einkommen (Hundertstel Prozent).

@@ -7,6 +7,7 @@ import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../analysis/category_transactions_page.dart';
 import '../budget/budget_editor_sheet.dart';
+import '../budget/strategy_sheet.dart';
 import '../budget/triage_page.dart';
 import '../more/changes_page.dart';
 import '../more/household_page.dart';
@@ -811,6 +812,15 @@ class ServerBudgetPage extends StatelessWidget {
                   ),
               ],
             ),
+          if (data != null && controller.canUseBudgetStrategy) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  showStrategySheet(context, controller: controller),
+              icon: const Icon(Icons.auto_awesome_outlined),
+              label: const Text('Automatisch aufteilen (50/30/20 …)'),
+            ),
+          ],
           if (data != null && tools.isNotEmpty) ...[
             const SizedBox(height: 22),
             const SectionTitle('Auch hier'),
