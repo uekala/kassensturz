@@ -131,7 +131,7 @@ def test_migration_24_to_25(tmp_path):
     fresh = dbmod.Database(tmp_path / "neu.sqlite")
     try:
         assert fresh.schema_before == 0
-        assert fresh.conn.execute("PRAGMA user_version").fetchone()[0] == 25
+        assert fresh.conn.execute("PRAGMA user_version").fetchone()[0] == dbmod.SCHEMA_VERSION
         names = {row["name"] for row in fresh.query("PRAGMA table_info(categories)")}
         assert {"budget_bp", "budget_cents"} <= names
     finally:
@@ -149,7 +149,7 @@ def test_migration_24_to_25(tmp_path):
     again = dbmod.Database(path)
     try:
         assert again.schema_before == 24
-        assert again.conn.execute("PRAGMA user_version").fetchone()[0] == 25
+        assert again.conn.execute("PRAGMA user_version").fetchone()[0] == dbmod.SCHEMA_VERSION
         kept = again.scalar(
             "SELECT budget_cents FROM categories WHERE name = ?", ("KS-ALT Essen",))
         added = again.scalar(

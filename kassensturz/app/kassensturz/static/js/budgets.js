@@ -75,7 +75,7 @@ export async function renderBudgets(view, params, seq) {
     ${store.persons.length && (split || person) ? html`<div class="segmented" style="margin:14px 0 0"><button data-bperson="" ${person ? "" : raw('aria-pressed="true"')}>Haushalt</button>${store.persons.map((p) => html`<button data-bperson="${p.id}" ${person && person.id === p.id ? raw('aria-pressed="true"') : ""}>${p.name}</button>`)}</div>
       <p class="small muted" style="margin-top:6px">${person ? `Eigene Budgets von ${person.name}. Zahlen und Budgets zählen nur die eigenen Konten.` : "Budgets des Haushalts zählen die gemeinsamen Konten. Die Zahlen oben umfassen alle Konten."}</p>` : ""}
     <div class="cols"><div>
-      <section class="section"><div class="section-head"><h2>${person ? `Budgets von ${person.name}` : "Budgets"}</h2><span class="small muted">Strich: so viel wäre bis heute im Plan</span></div>
+      <section class="section"><div class="section-head"><h2>${person ? `Budgets von ${person.name}` : "Budgets"}</h2>${person ? html`<span class="small muted">Strich: so viel wäre bis heute im Plan</span>` : html`<button class="link-btn" id="b-strategy">Automatisch aufteilen</button>`}</div>
         ${data.budgets.length ? html`<div>${data.budgets.map(budgetRow)}</div>` : html`<p class="muted">Tipp auf eine Kategorie rechts oder unten, um ein Monatsbudget festzulegen.</p>`}
       </section>
       ${suggest.length ? html`<section class="section"><div class="section-head"><h2>Vorschläge</h2>${suggest.length > 1 ? html`<button class="link-btn" id="bs-all">Alle übernehmen</button>` : ""}</div>
@@ -128,6 +128,7 @@ export async function renderBudgets(view, params, seq) {
   on(view, "[data-goal]", "click", (_e, el) => goalSheet(plan.goals.find((g) => String(g.id) === el.dataset.goal)));
   if ($("#b-next")) $("#b-next").onclick = () => go("budgets", here({ month: key(next) }));
   bindBudgetRows(view, person, data.limits);
+  if ($("#b-strategy")) $("#b-strategy").onclick = () => strategySheet();
   on(view, "[data-suggest]", "click", (_e, el) => takeSuggestions(suggest.filter((s) => String(s.category_id) === el.dataset.suggest)));
   if ($("#bs-all")) $("#bs-all").onclick = () => takeSuggestions(suggest);
   on(view, "[data-setbudget]", "click", (e, el) => { e.stopPropagation(); budgetSheet(Number(el.dataset.setbudget), person, data.limits); });
@@ -300,4 +301,48 @@ export function budgetSheet(catId, person, limits) {
     if (input) input.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#bu-save", sh.el).click(); });
   }
   if ($("#bu-del", sh.el)) $("#bu-del", sh.el).onclick = () => save(person ? { budget_cents: null } : { budget_cents: null, budget_bp: null }, true);
+}
+
+// Faustregel wie 50/30/20: Einkommen auf Bedarf, Wünsche und Sparen verteilen, je Kategorie nach
+// den Ausgaben der letzten drei Monate. Erst ein Vorschlag, gespeichert wird mit „Übernehmen“.
+export async function strategySheet() {
+  const info = await api("budget-strategy");
+  const keys = Object.keys(info.templates);
+  let choice = keys.includes(info.chosen.template) ? info.chosen.template : "ausgewogen";
+  let custom = info.chosen.template === "eigene" ? { ...info.chosen.shares } : { bedarf: 5000, wuensche: 3000, sparen: 2000 };
+  const pct = (bp) => (bp / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 });
+  const shares = () => (choice === "eigene" ? custom : info.templates[choice].shares);
+  const sh = openSheet(html`${sheetHead("Budgets automatisch aufteilen")}
+    <p class="small muted">Verteilt dein Einkommen auf Bedarf, Wünsche und Sparen. Innerhalb einer Gruppe richtet sich der Anteil nach deinen Ausgaben der letzten drei Monate. Die Budgets werden zu Anteilen am Einkommen.</p>
+    <div class="segmented" style="margin:10px 0">${keys.map((k) => html`<button data-strat="${k}">${info.templates[k].name} ${Object.values(info.templates[k].shares).map((v) => v / 100).join("/")}</button>`)}<button data-strat="eigene">Eigene</button></div>
+    <div id="st-custom" class="field-row" style="display:none">${Object.keys(info.groups).map((g) => html`<label class="field"><span>${info.groups[g]} %</span><input class="input" data-share="${g}" inputmode="decimal" value="${pct(custom[g])}"></label>`)}</div>
+    <div id="st-plan"><p class="small muted">Berechne …</p></div>
+    <div class="actions"><button class="btn primary" id="st-apply">Übernehmen</button></div>`.s);
+  const draw = async () => {
+    $$("[data-strat]", sh.el).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.strat === choice)));
+    $("#st-custom", sh.el).style.display = choice === "eigene" ? "" : "none";
+    let plan;
+    try { plan = await api("budget-strategy", { method: "POST", body: { shares: shares() } }); }
+    catch (e) { $("#st-plan", sh.el).innerHTML = html`<p class="small" style="color:var(--warn)">${e.message}</p>`.s; return; }
+    const groups = Object.keys(info.groups).map((g) => ({ g, rows: plan.categories.filter((r) => r.group === g) }));
+    $("#st-plan", sh.el).innerHTML = html`
+      ${plan.hints.map((h) => html`<p class="small" style="color:var(--warn)">${h}</p>`)}
+      <p class="small muted">Einkommen der Periode: ${moneyRound(plan.income_cents)}${plan.estimated ? " (geschätzt)" : ""}</p>
+      ${groups.map(({ g, rows }) => html`<h3 class="small" style="margin:12px 0 4px">${info.groups[g]} · ${pct(plan.shares[g])} %</h3>
+        <ul class="list">${rows.map((r) => html`<li class="row static"><span class="title">${r.name}</span>
+          <span class="sub">bisher etwa ${moneyRound(r.avg_cents)} im Monat</span>
+          <span class="amount">${pct(r.share_bp)} %<small>${moneyRound(r.budget_cents)}</small></span></li>`)}</ul>`)}`.s;
+  };
+  on(sh.el, "[data-strat]", "click", (_e, el) => { choice = el.dataset.strat; draw(); });
+  on(sh.el, "[data-share]", "change", (_e, el) => {
+    const value = Number(el.value.trim().replace(",", "."));
+    if (Number.isFinite(value)) custom = { ...custom, [el.dataset.share]: Math.round(value * 100) };
+    draw();
+  });
+  $("#st-apply", sh.el).onclick = async () => {
+    try { await api("budget-strategy", { method: "POST", body: { shares: shares(), template: choice, apply: true } }); }
+    catch (e) { toast(e.message, { error: true }); return; }
+    sh.close(); toast("Budgets aufgeteilt"); rerender();
+  };
+  draw();
 }

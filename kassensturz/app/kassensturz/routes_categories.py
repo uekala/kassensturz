@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter, Body
 
-from . import analytics, audit, categorize, household, periods
+from . import analytics, audit, budget_strategy, categorize, household, periods
 from .db import get_db, now_iso
 from .util import euro
 from .web import _changed, _err
@@ -57,6 +57,11 @@ def update_category(cid: int, body: dict = Body(...)):
         data["budget_cents"] = int(b) if b not in (None, "", 0) else None
     if "budget_bp" in body:
         data["budget_bp"] = _budget_bp(body["budget_bp"])
+    if "budget_group" in body:
+        group = body["budget_group"]
+        if group is not None and group not in budget_strategy.GROUPS:
+            _err(400, "Unbekannte Gruppe.")
+        data["budget_group"] = group
     before = db.one("SELECT name, budget_cents, budget_bp FROM categories WHERE id = ?", (cid,))
     db.update("categories", "id", cid, data)
     if before:
@@ -109,6 +114,30 @@ def delete_category(cid: int):
         db.execute("DELETE FROM categories WHERE id = ?", (cid,))
     _changed()
     return {"ok": True}
+
+
+@router.get("/api/budget-strategy")
+def get_budget_strategy():
+    return budget_strategy.overview(get_db())
+
+
+@router.post("/api/budget-strategy")
+def post_budget_strategy(body: dict = Body(...)):
+    """Vorschlag für eine Aufteilung; mit apply=true werden die Prozent-Budgets gesetzt."""
+    db = get_db()
+    template = body.get("template")
+    shares = budget_strategy.TEMPLATES[template]["shares"] if template in budget_strategy.TEMPLATES \
+        else body.get("shares")
+    try:
+        if body.get("apply") is True:
+            result = budget_strategy.apply(db, shares, template)
+            audit.note(f"Budget-Strategie {'/'.join(str(v // 100) for v in result['shares'].values())} angewandt")
+            _changed()
+            return result
+        audit.skip()
+        return budget_strategy.plan(db, shares)
+    except budget_strategy.StrategyError as error:
+        _err(400, str(error))
 
 
 @router.get("/api/budgets")
