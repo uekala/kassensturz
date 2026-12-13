@@ -127,6 +127,8 @@ export async function renderSettings(view, _params, seq) {
           <span class="sub">${[r.payer, r.keyword && ("„" + r.keyword + "“"), r.min_cents && ("ab " + money(r.min_cents)), r.expected_cents && money(r.expected_cents), r.expected_day && ("Tag " + r.expected_day), store.accounts.find((a) => a.id === r.account_id)?.name].filter(Boolean).join(" · ")}</span>
           <span class="amount"><button class="btn small" data-salary="${r.id}">Bearbeiten</button></span></li>`)}</ul>`
           : html`<p class="small muted">Noch keine Regeln. Mit einer Regel erkennt Kassensturz dein Gehalt und weitere Einkommen sicher.</p>`}
+        <label class="check" style="margin-top:14px"><input type="checkbox" id="s-stable" ${s.budget_income_mode !== "periode" ? raw("checked") : ""}><span>Budgets nach regelmäßigem Einkommen<br>
+          <span class="muted small">Prozent-Budgets und Notgroschen rechnen mit dem festen Betrag der Regel, sonst mit dem üblichen Eingang der letzten sechs Perioden. Weihnachtsgeld oder eine Prämie verschieben die Budgets dann nicht. Aus: Es zählt, was in der Periode eingegangen ist.</span></span></label>
         <label class="check" style="margin-top:14px"><input type="checkbox" id="s-budgets" ${s.forecast_reserve_budgets ? raw("checked") : ""}><span>Offene Budgets vom frei Verfügbaren abziehen</span></label>
       </section>
       <section class="section">
@@ -351,6 +353,10 @@ export async function renderSettings(view, _params, seq) {
   };
   $("#sr-add").onclick = () => salarySheet();
   on(view, "[data-salary]", "click", (_e, el) => salarySheet(salary.rules.find((x) => x.id === Number(el.dataset.salary))));
+  $("#s-stable").onchange = async (e) => {
+    try { await api("settings", { method: "PUT", body: { budget_income_mode: e.target.checked ? "stabil" : "periode" } }); toast("Gespeichert"); }
+    catch (err) { toast(err.message, { error: true }); rerender(); }
+  };
   $("#s-budgets").onchange = async (e) => {
     try { await api("settings", { method: "PUT", body: { forecast_reserve_budgets: e.target.checked } }); toast("Gespeichert"); }
     catch (err) { toast(err.message, { error: true }); rerender(); }

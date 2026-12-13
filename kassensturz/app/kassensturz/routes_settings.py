@@ -166,6 +166,7 @@ def get_settings():
     return {"profile": db.get_setting("profile", {}) or {}, "buffer_cents": db.get_setting("buffer_cents", 0) or 0,
             "deduct_reserve": bool(db.get_setting("deduct_reserve", False)),
             "forecast_reserve_budgets": bool(db.get_setting("forecast_reserve_budgets", False)),
+            "budget_income_mode": analytics.income_mode(db),
             # Wonach gerade gerechnet wird, und was eingestellt ist ("auto" ohne eigene Wahl)
             "month_basis": periods.basis(db), "month_basis_choice": periods.choice(db),
             # Ab wie viel Prozent Ähnlichkeit Empfänger zusammengefasst werden (0 = gar nicht)
@@ -186,6 +187,10 @@ def put_settings(body: dict = Body(...)):
         db.set_setting("deduct_reserve", bool(body["deduct_reserve"]))
     if "forecast_reserve_budgets" in body:
         db.set_setting("forecast_reserve_budgets", bool(body["forecast_reserve_budgets"]))
+    if "budget_income_mode" in body:
+        if body["budget_income_mode"] not in analytics.INCOME_MODES:
+            _err(400, "Ungültige Einkommensgrundlage.")
+        db.set_setting("budget_income_mode", body["budget_income_mode"])
     if "month_basis" in body:
         try:
             periods.set_basis(db, body["month_basis"])

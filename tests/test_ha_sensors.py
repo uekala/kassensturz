@@ -67,7 +67,8 @@ def test_without_rules_there_is_no_income_sensor_and_old_names_stay(db, monkeypa
     db.set_setting("forecast_reserve_budgets", True)
     posted, summary = _push(db, monkeypatch)
     assert "/states/sensor.kassensturz_einkommen_periode" not in posted
-    assert summary["income_period"] == {"cents": 0, "fallback": False, "primary": "", "rules": []}
+    assert summary["income_period"] == {"cents": 0, "actual_cents": 0, "mode": "stabil", "fallback": False,
+                                       "primary": "", "rules": []}
     for name in CORE:
         assert f"/states/sensor.kassensturz_{name}" in posted, name
     free = _at(posted, "frei_verfuegbar")["attributes"]
@@ -127,6 +128,7 @@ def test_income_sensor_and_percent_budget(client, db, monkeypatch):
 def test_expected_amount_and_missing_primary(db, monkeypatch):
     account = _giro(db, ON)
     periods.set_basis(db, periods.CALENDAR)
+    db.set_setting("budget_income_mode", "periode")
     salary_rules.create_rule(db, {
         "name": "Gehalt", "payer": "Erfundene Verwaltung", "expected_cents": 300_000})
     salary_rules.create_rule(db, {

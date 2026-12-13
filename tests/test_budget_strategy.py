@@ -105,7 +105,8 @@ def test_savings_plan_fills_goals_in_order_then_invests(client, db):
     r = client.post("/api/budget-strategy/notgroschen")
     assert r.status_code == 200
     target = budget_strategy.emergency_target(db)
-    assert target == (90_000 + 30_000 + 20_000 + 10_000 + 5_000) * 30 // 90 * 3
+    # Alle Ausgaben liegen in einem 30-Tage-Abschnitt: der typische Monat sind diese 155.000
+    assert target == (90_000 + 30_000 + 20_000 + 10_000 + 5_000) * 3
     plan = client.get("/api/budget-strategy").json()["savings_plan"]
     assert plan["budget_cents"] == 60_000
     names = [g["name"] for g in plan["goals"]]
@@ -124,3 +125,63 @@ def test_no_review_without_strategy(client, db):
     _setup(db)
     data = client.get("/api/budget-strategy").json()
     assert data["review"] is None and data["savings_plan"] is None
+
+
+def test_fixed_budgets_stay_and_the_rest_is_split(client, db):
+    _setup(db)
+    wohnen = _key(db, "wohnen")
+    # Wohnen fest auf 1.200 € = 40 % von 3.000 €; Bedarf hat 50 %, für den Rest bleiben 10 %
+    db.update("categories", "id", wohnen, {"budget_cents": 120_000})
+    r = client.post("/api/budget-strategy", json={"template": "ausgewogen", "apply": True}).json()
+    rows = {x["name"]: x for x in r["categories"]}
+    assert rows["Wohnen"]["fixed"] is True and rows["Wohnen"]["budget_cents"] == 120_000
+    assert db.scalar("SELECT budget_bp FROM categories WHERE id = ?", (wohnen,)) is None
+    assert db.scalar("SELECT budget_cents FROM categories WHERE id = ?", (wohnen,)) == 120_000
+    bedarf_rest = sum(x["share_bp"] for x in r["categories"] if x["group"] == "bedarf" and not x["fixed"])
+    assert bedarf_rest == 1000
+    assert sum(x["share_bp"] for x in r["categories"] if x["group"] == "wuensche") == 3000
+
+
+def test_suggestions_leave_out_percent_budgets(client, db):
+    _setup(db)
+    budget_strategy.apply(db, budget_strategy.TEMPLATES["ausgewogen"]["shares"], "ausgewogen")
+    from kassensturz import analytics
+    names = {i["name"] for i in analytics.budget_suggestions(db)["items"]}
+    assert "Wohnen" not in names and "Freizeit" not in names and "Finanzen" not in names
+
+
+def test_emergency_fund_ignores_one_expensive_month(db):
+    account = _setup(db)
+    _book(db, account, -150_000, _key(db, "miete"), days_ago=40)
+    _book(db, account, -150_000, _key(db, "miete"), days_ago=70)
+    # Ein Monat mit Weihnachtsgeld und großen Einkäufen
+    _book(db, account, -900_000, _key(db, "restaurant"), days_ago=5)
+    target = budget_strategy.emergency_target(db)
+    assert target == 150_000 * 3
+
+
+def test_emergency_fund_is_capped_by_regular_income(db):
+    account = _setup(db)
+    for days in (5, 40, 70):
+        _book(db, account, -500_000, _key(db, "restaurant"), days_ago=days)
+    # Höchstens drei regelmäßige Monatseinkommen (3.000 € aus der Regel)
+    assert budget_strategy.emergency_target(db) == 300_000 * 3
+
+
+def test_regular_income_ignores_a_bonus(db):
+    from kassensturz import analytics
+    periods.set_basis(db, periods.CALENDAR)
+    account = db.insert("accounts", {"name": "Testgiro", "kind": "giro", "created": "2026-01-01"})
+    salary_rules.create_rule(db, {"name": "Gehalt", "keyword": "Lohn", "is_primary": True})
+    start = periods.bounds(db, periods.month_of(db, TODAY))[0]
+    day = start
+    for i in range(6):
+        cents = 600_000 if i == 0 else 300_000  # diese Periode mit Weihnachtsgeld
+        db.insert("transactions", {"account_id": account, "booking_date": day.isoformat(), "amount_cents": cents,
+                                   "created": day.isoformat(), "is_transfer": 0, "purpose": "Lohn"})
+        day = periods.bounds(db, periods.month_of(db, day - timedelta(days=1)))[0]
+    income = analytics.period_income(db, TODAY)
+    assert income["mode"] == "stabil"
+    assert income["cents"] == 300_000 and income["actual_cents"] == 600_000
+    db.set_setting("budget_income_mode", "periode")
+    assert analytics.period_income(db, TODAY)["cents"] == 600_000

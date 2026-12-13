@@ -8,6 +8,7 @@ bekommen die Unterkategorien die Budgets statt der Oberkategorie.
 """
 from __future__ import annotations
 
+import statistics
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -37,8 +38,15 @@ class StrategyError(ValueError):
 
 
 def _expense_cats(db: Database) -> dict[int, dict]:
-    rows = db.query("SELECT id, name, parent_id, kind, builtin_key, budget_group FROM categories")
+    rows = db.query("SELECT id, name, parent_id, kind, builtin_key, budget_group, budget_cents, budget_bp "
+                    "FROM categories")
     return {r["id"]: r for r in rows if r["kind"] == "expense"}
+
+
+def _fixed(cats: dict[int, dict]) -> dict[int, int]:
+    """Festbeträge, die von Hand gesetzt sind: Sie bleiben, die Strategie verteilt nur den Rest."""
+    return {cid: int(c["budget_cents"]) for cid, c in cats.items()
+            if c.get("budget_bp") is None and c.get("budget_cents")}
 
 
 def group_of(cats: dict[int, dict], cid: int) -> str:
@@ -125,34 +133,49 @@ def plan(db: Database, shares: dict, today: date | None = None) -> dict:
     cats = _expense_cats(db)
     units = _units(cats)
     avg = _spending(db, cats, units, today)
-    by_group: dict[str, dict[int, int]] = {g: {} for g in GROUPS}
-    for u in units:
-        by_group[group_of(cats, u)][u] = avg[u]
-    result = {}
-    for g, weights in by_group.items():
-        # Sparen richtet sich nach dem Ziel, nicht nach dem bisherigen Verhalten.
-        result.update(_split(shares[g], {k: 0 for k in weights} if g == "sparen" else weights))
+    fixed = _fixed(cats)
     period = analytics.period_income(db, today)
     income = period["cents"]
+    # Festbeträge belegen ihren Teil der Gruppe; verteilt wird, was davon übrig bleibt.
+    fixed_bp = {g: 0 for g in GROUPS}
+    for cid, cents in fixed.items():
+        fixed_bp[group_of(cats, cid)] += cents * 10_000 // income if income else 0
+    by_group: dict[str, dict[int, int]] = {g: {} for g in GROUPS}
+    for u in units:
+        if u not in fixed:
+            by_group[group_of(cats, u)][u] = avg[u]
+    result = {}
+    left_bp = {g: max(0, shares[g] - fixed_bp[g]) for g in GROUPS}
+    for g, weights in by_group.items():
+        # Sparen richtet sich nach dem Ziel, nicht nach dem bisherigen Verhalten.
+        result.update(_split(left_bp[g], {k: 0 for k in weights} if g == "sparen" else weights))
     spent_total = sum(avg.values())
     hints = []
     for g in GROUPS:
-        if shares[g] and not by_group[g]:
-            hints.append(f"Für „{GROUPS[g]}“ gibt es keine Kategorie – dieser Anteil bleibt frei.")
+        if left_bp[g] and not by_group[g]:
+            hints.append(f"Für „{GROUPS[g]}“ gibt es keine Kategorie ohne Festbetrag – dieser Anteil bleibt frei.")
+        if fixed_bp[g] > shares[g]:
+            hints.append(f"Die Festbeträge in „{GROUPS[g]}“ brauchen schon {fixed_bp[g] // 100} % des Einkommens – "
+                         f"mehr als die {shares[g] // 100} % der Strategie.")
     if income:
-        need = sum(avg[u] for u in by_group["bedarf"])
+        need = sum(avg[u] for u in units if group_of(cats, u) == "bedarf")
         if need * 10_000 > shares["bedarf"] * income:
             hints.append(f"Dein Bedarf lag zuletzt bei {need * 100 // income} % des Einkommens – mehr als die "
                          f"{shares['bedarf'] // 100} % der Strategie. Die Budgets für Bedarf werden knapp.")
     else:
         hints.append("Ohne Einkommensregel sind Prozent-Budgets 0 € – unter Einstellungen → Einkommen anlegen.")
-    rows = [{
-        "category_id": u, "name": cats[u]["name"], "group": group_of(cats, u),
-        "avg_cents": avg[u], "share_bp": result.get(u, 0),
-        "budget_cents": income * result.get(u, 0) // 10_000,
-    } for u in units]
+    rows = []
+    for u in units:
+        if u in fixed:
+            rows.append({"category_id": u, "name": cats[u]["name"], "group": group_of(cats, u),
+                         "avg_cents": avg[u], "fixed": True, "budget_cents": fixed[u],
+                         "share_bp": fixed[u] * 10_000 // income if income else 0})
+        else:
+            rows.append({"category_id": u, "name": cats[u]["name"], "group": group_of(cats, u),
+                         "avg_cents": avg[u], "fixed": False, "share_bp": result.get(u, 0),
+                         "budget_cents": income * result.get(u, 0) // 10_000})
     rows.sort(key=lambda r: (list(GROUPS).index(r["group"]), -r["share_bp"], r["name"]))
-    return {"shares": shares, "income_cents": income, "estimated": period["fallback"],
+    return {"shares": shares, "income_cents": income, "estimated": period["fallback"], "income_mode": period["mode"],
             "avg_total_cents": spent_total, "categories": rows, "hints": hints}
 
 
@@ -161,11 +184,13 @@ def apply(db: Database, shares: dict, template: str | None = None, today: date |
     proposal = plan(db, shares, today)
     units = {r["category_id"] for r in proposal["categories"]}
     # Prozent-Budgets außerhalb der Einheiten stammen aus einer früheren Aufteilung: entfernen.
+    # Festbeträge bleiben unangetastet.
     for cid in _expense_cats(db):
         if cid not in units:
             db.execute("UPDATE categories SET budget_bp = NULL WHERE id = ? AND budget_bp IS NOT NULL", (cid,))
     for row in proposal["categories"]:
-        db.update("categories", "id", row["category_id"], {"budget_bp": row["share_bp"] or None})
+        if not row["fixed"]:
+            db.update("categories", "id", row["category_id"], {"budget_bp": row["share_bp"] or None})
     db.set_setting(SETTING, {"template": template if template in TEMPLATES else "eigene",
                              "shares": proposal["shares"]})
     return proposal
@@ -192,8 +217,7 @@ def review(db: Database, label: str) -> dict | None:
     for cid, cents in by_cat.items():
         if cid in cats:
             spent[group_of(cats, cid)] += cents
-    active = {r["id"] for r in salary_rules.list_rules(db) if r.get("active")}
-    income = sum(r["cents"] for r in salary_rules.income_by_rule(db, start, end) if r["rule_id"] in active)
+    income, _fallback, _rules = analytics._rule_income(db, start, end)
     return {"month": label, "income_cents": income, "groups": [{
         "key": g, "name": name, "plan_bp": int(shares.get(g, 0)), "spent_cents": spent[g],
         "actual_bp": spent[g] * 10_000 // income if income else None,
@@ -225,14 +249,27 @@ def savings_plan(db: Database, today: date | None = None) -> dict | None:
 
 
 def emergency_target(db: Database, today: date | None = None, months: int = 3) -> int:
-    """Notgroschen: drei durchschnittliche Monatsausgaben der letzten drei Monate."""
+    """Notgroschen: drei typische Monatsausgaben (ohne Sparen).
+
+    Typisch heißt: der Median der letzten drei 30-Tage-Abschnitte, höchstens das regelmäßige Monatseinkommen. Ein Monat mit
+    Weihnachtsgeld und großen Einkäufen treibt das Ziel so nicht in die Höhe."""
     today = today or date.today()
-    start = today - timedelta(days=LOOKBACK_DAYS)
-    _inc, by_cat = analytics.flows(sharing.spending(db, start.isoformat(), (today - timedelta(days=1)).isoformat()))
     cats = _expense_cats(db)
-    monthly = sum(c for cid, c in by_cat.items()
-                  if cid in cats and group_of(cats, cid) != "sparen") * 30 // LOOKBACK_DAYS
-    return monthly * months
+    monthly = []
+    # Drei Abschnitte zu je 30 Tagen; der Median blendet einen Ausreißer-Monat aus.
+    for back in (90, 60, 30):
+        lo, hi = today - timedelta(days=back), today - timedelta(days=back - 29)
+        _inc, by_cat = analytics.flows(sharing.spending(db, lo.isoformat(), hi.isoformat()))
+        spent = sum(c for cid, c in by_cat.items() if cid in cats and group_of(cats, cid) != "sparen")
+        if spent:
+            monthly.append(spent)
+    if not monthly:
+        return 0
+    typical = statistics.median_low(monthly)
+    income = analytics.period_income(db, today)
+    if income["mode"] == "stabil" and income["cents"]:
+        typical = min(typical, income["cents"])
+    return typical * months
 
 
 def add_emergency_goal(db: Database, today: date | None = None) -> int:

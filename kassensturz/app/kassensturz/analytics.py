@@ -651,7 +651,7 @@ def category_tree(db: Database) -> tuple[dict, dict]:
 
 def _rule_income(db: Database, start: date, end: date) -> tuple[int, bool, bool]:
     """Summe aktiver Regeln, ob ein Rückfall darin steckt, ob es aktive Regeln gibt."""
-    rows = _active_rule_rows(db, start, end)
+    rows = _budget_rule_rows(db, start, end)
     cents = sum(int(row["cents"]) for row in rows)
     return cents, any(row["fallback"] for row in rows), bool(rows)
 
@@ -662,17 +662,64 @@ def _active_rule_rows(db: Database, start: date, end: date) -> list[dict]:
     return [row for row in salary_rules.income_by_rule(db, start, end) if row["rule_id"] in active]
 
 
+INCOME_MODES = ("stabil", "periode")
+STABLE_PERIODS = 6
+
+
+def income_mode(db: Database) -> str:
+    """Grundlage der Prozent-Budgets: „stabil“ (regelmäßiges Einkommen) oder „periode“ (was eingegangen ist)."""
+    mode = db.get_setting("budget_income_mode", "stabil")
+    return mode if mode in INCOME_MODES else "stabil"
+
+
+def _stable_rule_rows(db: Database, start: date, end: date) -> list[dict]:
+    """Regelmäßiges Einkommen je Regel: der feste Betrag der Regel, sonst der Median der letzten Perioden.
+
+    So werfen Weihnachtsgeld oder eine Prämie die Budgets nicht um."""
+    rows = _active_rule_rows(db, start, end)
+    rules = {rule["id"]: rule for rule in salary_rules.list_rules(db)}
+    seen = {row["rule_id"]: ([int(row["cents"])] if row["cents"] and not row["fallback"] else []) for row in rows}
+    lo = start
+    for _ in range(STABLE_PERIODS - 1):
+        lo, hi = periods.bounds(db, periods.month_of(db, lo - timedelta(days=1)))
+        for row in _active_rule_rows(db, lo, hi):
+            if row["rule_id"] in seen and row["cents"] and not row["fallback"]:
+                seen[row["rule_id"]].append(int(row["cents"]))
+    for row in rows:
+        row["actual_cents"] = int(row["cents"])
+        expected = rules.get(row["rule_id"], {}).get("expected_cents")
+        # „fallback“ bleibt: Er sagt, dass in dieser Periode noch nichts eingegangen ist.
+        if expected:
+            row["cents"] = int(expected)
+        elif seen[row["rule_id"]]:
+            row["cents"] = statistics.median_low(seen[row["rule_id"]])
+    return rows
+
+
+def _budget_rule_rows(db: Database, start: date, end: date) -> list[dict]:
+    if income_mode(db) == "stabil":
+        return _stable_rule_rows(db, start, end)
+    rows = _active_rule_rows(db, start, end)
+    for row in rows:
+        row["actual_cents"] = int(row["cents"])
+    return rows
+
+
 def period_income(db: Database, on: date | None = None) -> dict:
-    """Einkommen der laufenden Periode. Ohne aktive Regel ist die Summe 0 und die Liste leer."""
+    """Einkommen der laufenden Periode als Grundlage der Budgets (je nach Einstellung regelmäßig oder tatsächlich).
+    Ohne aktive Regel ist die Summe 0 und die Liste leer."""
     on = on or date.today()
     start, end = periods.bounds(db, periods.month_of(db, on))
-    rows = _active_rule_rows(db, start, end)
+    rows = _budget_rule_rows(db, start, end)
     primary = next((row["name"] for row in rows if int(row["is_primary"] or 0) == 1), "")
     return {
         "cents": sum(int(row["cents"]) for row in rows),
+        "actual_cents": sum(int(row["actual_cents"]) for row in rows),
+        "mode": income_mode(db),
         "fallback": any(row["fallback"] for row in rows),
         "primary": primary,
-        "rules": [{"name": row["name"], "cents": int(row["cents"])} for row in rows],
+        "rules": [{"name": row["name"], "cents": int(row["cents"]), "actual_cents": int(row["actual_cents"])}
+                  for row in rows],
     }
 
 
@@ -1056,8 +1103,13 @@ def budget_suggestions(db: Database, today: date | None = None) -> dict:
             continue
         spent[top.get(e["category_id"], e["category_id"])] += cents
     items = []
+    # Ein Anteil am Einkommen (etwa aus der Budget-Strategie) ersetzt den Vorschlag aus den Ausgaben,
+    # auch wenn er an Unterkategorien hängt.
+    shared = {top.get(i, i) for i, x in cats.items() if x.get("budget_bp") is not None}
     for cid, c in cats.items():
         if c["kind"] != "expense" or c["parent_id"] or c.get("builtin_key") == "sonstiges":
+            continue
+        if cid in shared:
             continue
         average = spent.get(cid, 0) // len(months)
         if average < 500:
