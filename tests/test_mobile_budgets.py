@@ -91,3 +91,24 @@ def test_share_budget_from_the_app(db, monkeypatch):
         item = next(b for b in client.get("/api/v1/overview", headers=headers).json()["budgets"]
                     if b["category_id"] == cid)
         assert (item["basis"], item["limit_cents"]) == ("fixed", 30_000)
+
+
+def test_budget_strategy_from_the_app(db, monkeypatch):
+    from kassensturz import periods, salary_rules
+    reset_mobile_guards(monkeypatch)
+    periods.set_basis(db, periods.CALENDAR)
+    salary_rules.create_rule(db, {"name": "Gehalt", "keyword": "Lohn", "expected_cents": 200_000})
+    with https_client() as client:
+        headers = paired_headers(client)
+        info = client.get("/api/v1/budget-strategy", headers=headers).json()
+        assert "ausgewogen" in info["templates"] and info["review"] is None
+        preview = client.post("/api/v1/budget-strategy", json={"template": "sparfokus"}, headers=headers)
+        assert preview.status_code == 200 and preview.json()["shares"]["sparen"] == 3500
+        assert db.scalar("SELECT COUNT(*) FROM categories WHERE budget_bp IS NOT NULL") == 0
+        applied = client.post("/api/v1/budget-strategy", json={"template": "sparfokus", "apply": True}, headers=headers)
+        assert applied.status_code == 200
+        assert db.scalar("SELECT budget_bp FROM categories WHERE builtin_key = 'sparen'") == 3500
+        assert client.get("/api/v1/budget-strategy", headers=headers).json()["review"]["groups"][2]["plan_bp"] == 3500
+        bad = client.post("/api/v1/budget-strategy", json={"shares": {"bedarf": 1}}, headers=headers)
+        assert bad.status_code == 400
+        assert client.post("/api/v1/budget-strategy", json={"x": 1}, headers=headers).status_code == 400

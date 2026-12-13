@@ -25,6 +25,7 @@ from . import (
     anomalies,
     audit,
     banksync,
+    budget_strategy,
     categorize,
     charging,
     expected,
@@ -181,6 +182,8 @@ CAPABILITIES = (
     "import.finanzguru",
     # Neue Bank über Open Banking verbinden und Verbindungen trennen (/api/v1/banks, …/connect)
     "banks.connect",
+    # Budgets nach Strategie wie 50/30/20 aufteilen, Plan und Ist (GET/POST /api/v1/budget-strategy)
+    "budgets.strategy",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -1520,6 +1523,39 @@ def budget_suggestions(request: Request):
     if isinstance(device, Response):
         return device
     return analytics.budget_suggestions(_view(device))
+
+
+@router.get("/api/v1/budget-strategy")
+def get_budget_strategy(request: Request):
+    """Vorlagen, gewählte Strategie, Plan gegen Ist und Sparplan der laufenden Periode."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    return budget_strategy.overview(get_db())
+
+
+@router.post("/api/v1/budget-strategy")
+async def post_budget_strategy(request: Request):
+    """Vorschlag zu einer Vorlage oder eigenen Anteilen; mit apply=true werden die Budgets gesetzt."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None or not set(payload) <= {"template", "shares", "apply"}:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    template = payload.get("template")
+    shares = budget_strategy.TEMPLATES[template]["shares"] if template in budget_strategy.TEMPLATES \
+        else payload.get("shares")
+    try:
+        if payload.get("apply") is True:
+            result = budget_strategy.apply(get_db(), shares, template)
+            audit.note(f"Budget-Strategie {'/'.join(str(v // 100) for v in result['shares'].values())} angewandt")
+            services.schedule_refresh()
+            return result
+        audit.skip()
+        return budget_strategy.plan(get_db(), shares)
+    except budget_strategy.StrategyError as error:
+        return _error(400, "invalid_request", str(error))
 
 
 # --- Hinweise, geplante Ausgaben, erwartete Eingänge -----------------------------------------
