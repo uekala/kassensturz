@@ -152,6 +152,8 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
   final _email = TextEditingController();
   final _buffer = TextEditingController();
   bool _reserve = false;
+  bool _stable = true;
+  bool _hasStable = false;
   String _basis = 'auto';
   String _current = 'calendar';
   bool _loaded = false;
@@ -182,6 +184,9 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
     _email.text = _text(profile['email']);
     _buffer.text = _inputEuro(_int(data['buffer_cents']));
     _reserve = data['deduct_reserve'] == true;
+    // Ältere Server kennen die Einstellung nicht: dann kein Schalter und nichts senden.
+    _hasStable = data.containsKey('budget_income_mode');
+    _stable = data['budget_income_mode'] != 'periode';
     _basis = _text(data['month_basis_choice']).isEmpty
         ? 'auto'
         : _text(data['month_basis_choice']);
@@ -220,6 +225,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
         'buffer_cents': buffer,
         'deduct_reserve': _reserve,
         'month_basis': _basis,
+        if (_hasStable) 'budget_income_mode': _stable ? 'stabil' : 'periode',
       },
       reload: true,
     );
@@ -285,6 +291,24 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
                     style: small,
                   ),
                 ),
+                if (_hasStable) ...[
+                  const SizedBox(height: 14),
+                  const SectionTitle('Budgets'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _stable,
+                    onChanged: (v) => setState(() => _stable = v),
+                    title: const Text('Budgets nach regelmäßigem Einkommen'),
+                    subtitle: Text(
+                      'Prozent-Budgets und Notgroschen rechnen mit dem festen '
+                      'Betrag der Einkommensregel, sonst mit dem üblichen '
+                      'Eingang der letzten sechs Perioden. Weihnachtsgeld oder '
+                      'eine Prämie verschieben die Budgets dann nicht. Aus: Es '
+                      'zählt, was in der Periode eingegangen ist.',
+                      style: small,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 const SectionTitle('Monat rechnen nach'),
                 RadioGroup<String>(
