@@ -132,8 +132,12 @@ def _budget_attrs(row: dict) -> dict:
 
 def _income_attrs(income: dict) -> dict:
     rules = [{"name": rule["name"], "betrag": _euro(rule["cents"])} for rule in income["rules"]]
-    return {"regeln": rules, "rueckfall": bool(income.get("fallback")),
-            "hauptgehalt": income.get("primary") or ""}
+    attrs = {"regeln": rules, "rueckfall": bool(income.get("fallback")),
+             "hauptgehalt": income.get("primary") or ""}
+    if income.get("mode"):
+        attrs["grundlage"] = "regelmäßig" if income["mode"] == "stabil" else "Periode"
+        attrs["eingegangen"] = _euro(income.get("actual_cents") or 0)
+    return attrs
 
 
 def _sensor(entity: str, cents: int | None, name: str, icon: str, attrs: dict | None = None, stats: bool = False) -> bool:

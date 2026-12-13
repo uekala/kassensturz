@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.3.165
+
+- Budgets nach regelmäßigem Einkommen (neu, Standard): Prozent-Budgets, die automatische Aufteilung und der
+  Sparplan rechnen mit dem festen Betrag der Einkommensregel, ohne festen Betrag mit dem üblichen Eingang (Median)
+  der letzten sechs Perioden. Weihnachtsgeld oder eine Prämie werfen die Budgets so nicht um. Abschaltbar unter
+  Einstellungen → Einkommen; dann zählt wie bisher, was in der Periode eingegangen ist (`budget_income_mode`).
+- Notgroschen: drei typische Monatsausgaben (Median der letzten drei 30-Tage-Abschnitte), höchstens drei
+  regelmäßige Monatseinkommen. Ein teurer Monat treibt das Ziel nicht mehr in die Höhe.
+- Automatisch aufteilen: Kategorien mit festem Betrag bleiben unverändert. Ihr Betrag zählt zum Anteil ihrer
+  Gruppe, verteilt wird nur der Rest. Die Vorschau zeigt sie als „fest“; ein Hinweis erscheint, wenn die
+  Festbeträge mehr brauchen als der Gruppenanteil.
+- Budgetvorschläge lassen Kategorien mit Anteil am Einkommen aus und schlagen dort keine hohen Festbeträge mehr vor.
+- Home Assistant: Der Sensor „Einkommen Periode“ hat die Attribute `grundlage` und `eingegangen`.
+
 ## 0.3.164
 
 - Hinweiskästen ohne Symbol (z. B. „Kontostand passt nicht zu den Buchungen“ in der Kontoansicht, Einstellungen,

@@ -332,9 +332,9 @@ export async function strategySheet() {
     const groups = Object.keys(info.groups).map((g) => ({ g, rows: plan.categories.filter((r) => r.group === g) }));
     $("#st-plan", sh.el).innerHTML = html`
       ${plan.hints.map((h) => html`<p class="small" style="color:var(--warn)">${h}</p>`)}
-      <p class="small muted">Einkommen der Periode: ${moneyRound(plan.income_cents)}${plan.estimated ? " (geschätzt)" : ""}</p>
+      <p class="small muted">${plan.income_mode === "periode" ? "Einkommen der Periode" : "Regelmäßiges Einkommen"}: ${moneyRound(plan.income_cents)}${plan.estimated ? " (geschätzt)" : ""}</p>
       ${groups.map(({ g, rows }) => html`<h3 class="small" style="margin:12px 0 4px">${info.groups[g]} · ${pct(plan.shares[g])} %</h3>
-        <ul class="list">${rows.map((r) => html`<li class="row static"><span class="title">${r.name}</span>
+        <ul class="list">${rows.map((r) => html`<li class="row static"><span class="title">${r.name}${r.fixed ? html` <span class="chip neutral">fest</span>` : ""}</span>
           <span class="sub">bisher etwa ${moneyRound(r.avg_cents)} im Monat</span>
           <span class="amount">${pct(r.share_bp)} %<small>${moneyRound(r.budget_cents)}</small></span></li>`)}</ul>`)}`.s;
   };

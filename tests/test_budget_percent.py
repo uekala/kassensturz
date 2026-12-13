@@ -21,6 +21,8 @@ def _book(db, account, day, cents, **extra):
 
 def _ready(db):
     periods.set_basis(db, periods.CALENDAR)
+    # Diese Tests prüfen das tatsächliche Einkommen der Periode; das regelmäßige steht weiter unten.
+    db.set_setting("budget_income_mode", "periode")
     return _giro(db)
 
 
