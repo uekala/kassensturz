@@ -721,23 +721,36 @@ def list_accounts(db: Database) -> dict:
 
 
 MAX_BUDGET_CENTS = 10_000_000  # 100.000 € im Monat
+MAX_BUDGET_BP = 10_000  # 100 % vom Einkommen
 
 
 def set_budget(db: Database, category_id: int, payload: dict) -> dict:
-    """Setzt oder entfernt das Monatsbudget einer Ausgabenkategorie."""
-    if set(payload) != {"limit_cents"}:
-        raise _invalid("Erwartet wird genau das Feld limit_cents.")
-    value = payload["limit_cents"]
+    """Setzt oder entfernt das Monatsbudget einer Ausgabenkategorie.
+
+    limit_cents ist ein Festbetrag, share_bp ein Anteil am Einkommen der Periode in
+    Hundertstel Prozent (0 bis 10000). Genau eines der beiden Felder; null entfernt.
+    """
+    if set(payload) not in ({"limit_cents"}, {"share_bp"}):
+        raise _invalid("Erwartet wird genau das Feld limit_cents oder share_bp.")
+    share = "share_bp" in payload
+    value = payload["share_bp" if share else "limit_cents"]
     if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
-        raise _invalid("limit_cents muss eine ganze Zahl oder null sein.")
-    if value is not None and not 0 < value <= MAX_BUDGET_CENTS:
+        raise _invalid("Der Wert muss eine ganze Zahl oder null sein.")
+    if share and value is not None and not 0 <= value <= MAX_BUDGET_BP:
+        raise _invalid("Der Anteil muss zwischen 0 und 100 % liegen.")
+    if not share and value is not None and not 0 < value <= MAX_BUDGET_CENTS:
         raise _invalid("Das Budget muss zwischen 0,01 € und 100.000 € liegen.")
-    category = db.one("SELECT id, name, kind FROM categories WHERE id = ?", (category_id,))
+    category = db.one("SELECT id, name, kind, budget_cents FROM categories WHERE id = ?", (category_id,))
     if not category:
         raise MobileWriteError(404, "not_found", "Kategorie nicht gefunden.")
     if category["kind"] != "expense":
         raise _invalid("Budgets gibt es nur für Ausgabenkategorien.")
-    db.update("categories", "id", category_id, {"budget_cents": value})
+    if share:
+        db.update("categories", "id", category_id, {"budget_bp": value})
+        return {"category_id": category_id, "name": category["name"],
+                "limit_cents": category["budget_cents"], "share_bp": value}
+    # Ein Festbetrag ersetzt einen Anteil, sonst bliebe der Anteil wirksam.
+    db.update("categories", "id", category_id, {"budget_cents": value, "budget_bp": None})
     return {"category_id": category_id, "name": category["name"], "limit_cents": value}
 
 

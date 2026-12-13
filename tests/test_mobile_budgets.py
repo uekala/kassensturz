@@ -62,3 +62,32 @@ def test_budget_write_is_rate_limited(db, monkeypatch):
         codes = [client.put(f"/api/v1/budgets/{cid}", json={"limit_cents": 100 + i}, headers=headers).status_code
                  for i in range(61)]
     assert codes[:60] == [200] * 60 and codes[60] == 429
+
+
+def test_share_budget_from_the_app(db, monkeypatch):
+    from kassensturz import periods, salary_rules
+    reset_mobile_guards(monkeypatch)
+    periods.set_basis(db, periods.CALENDAR)
+    cid = _category(db)
+    salary_rules.create_rule(db, {"name": "Gehalt", "keyword": "Lohn", "expected_cents": 200_000})
+    with https_client() as client:
+        headers = paired_headers(client)
+        r = client.put(f"/api/v1/budgets/{cid}", json={"share_bp": 2_500}, headers=headers)
+        assert r.status_code == 200
+        assert r.json()["budget"]["share_bp"] == 2_500
+        assert db.scalar("SELECT budget_bp FROM categories WHERE id = ?", (cid,)) == 2_500
+        overview = client.get("/api/v1/overview", headers=headers).json()
+        item = next(b for b in overview["budgets"] if b["category_id"] == cid)
+        assert (item["basis"], item["share_bp"], item["limit_cents"]) == ("share", 2_500, 50_000)
+        assert (item["income_cents"], item["estimated"]) == (200_000, True)
+        assert "forecast_end" in overview["forecast"]
+        assert overview["forecast"]["forecast_basis"] == "default"
+        for body in ({"share_bp": 10_001}, {"share_bp": -1}, {"share_bp": 1.5},
+                     {"share_bp": 10, "limit_cents": 100}):
+            assert client.put(f"/api/v1/budgets/{cid}", json=body, headers=headers).status_code == 400
+        r = client.put(f"/api/v1/budgets/{cid}", json={"limit_cents": 30_000}, headers=headers)
+        assert r.status_code == 200
+        assert db.scalar("SELECT budget_bp FROM categories WHERE id = ?", (cid,)) is None
+        item = next(b for b in client.get("/api/v1/overview", headers=headers).json()["budgets"]
+                    if b["category_id"] == cid)
+        assert (item["basis"], item["limit_cents"]) == ("fixed", 30_000)
