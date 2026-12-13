@@ -2286,7 +2286,14 @@ async def set_budget(category_id: str, request: Request):
     except mobile_write.MobileWriteError as error:
         return _write_error(error)
     new = budget["limit_cents"]
-    if new == old:
+    if "share_bp" in budget:
+        share = budget["share_bp"]
+        if share is None:
+            audit.note(f"Prozent-Budget „{budget['name']}“ entfernt")
+        else:
+            whole, frac = divmod(int(share), 100)
+            audit.note(f"Prozent-Budget „{budget['name']}“: {whole},{frac:02d} %")
+    elif new == old:
         audit.skip()
     elif new is None:
         audit.note(f"Budget „{budget['name']}“ entfernt (vorher {euro(old)})")

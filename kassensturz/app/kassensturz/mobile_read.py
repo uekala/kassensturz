@@ -123,6 +123,9 @@ def _forecast_dto(source: dict) -> dict:
         "free_per_day_cents": int(source.get("free_per_day_cents") or 0),
         "period_end": source.get("period_end"),
         "period_label": _text(source.get("period_label"), 60),
+        "forecast_end": source.get("forecast_end") or source.get("period_end"),
+        "forecast_basis": "salary" if source.get("forecast_basis") == "hauptgehalt" else "default",
+        "budgets_reserved_cents": int(source.get("budgets_reserved_cents") or 0),
         "days_left": int(source.get("days_left") or 0),
         "fixed_out_cents": int(source.get("fixed_out_cents") or 0),
         "fixed_in_cents": int(source.get("fixed_in_cents") or 0),
@@ -178,6 +181,12 @@ def budget_items(budgets: list[dict]) -> list[dict]:
             "spent_cents": int(item.get("spent_cents") or 0),
             "remaining_cents": int(item.get("left_cents") or 0),
             "state": item.get("state") if item.get("state") in {"ok", "warn", "over"} else "ok",
+            # Prozent-Budget: Anteil am Einkommen der Periode (Hundertstel Prozent), sonst fest
+            "basis": "share" if item.get("budget_basis") == "prozent" else "fixed",
+            "share_bp": None if item.get("budget_bp") is None else int(item["budget_bp"]),
+            "income_cents": int(item.get("income_cents") or 0),
+            "estimated": bool(item.get("budget_fallback", False)),
+            "hint": _text(item.get("budget_hint"), 80) if item.get("budget_hint") else None,
         }
         for item in budgets
     ]

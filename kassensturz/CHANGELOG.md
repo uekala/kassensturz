@@ -24,6 +24,9 @@
 - Budgets: Beim Festlegen wählst du „Festbetrag“ oder „Anteil am Einkommen“ (Prozent). Die Zeile zeigt dann
   „30 % von 2.500 €“, mit „(geschätzt)“, solange das Einkommen nur der erwartete Betrag ist. Die Übersicht führt
   reservierte offene Budgets in der Rechnung zu „frei verfügbar“ auf.
+- Mobile-API: `PUT /api/v1/budgets/{id}` nimmt alternativ `share_bp` (Anteil am Einkommen, Hundertstel Prozent);
+  ein Festbetrag ersetzt einen Anteil. Budgets in der Übersicht tragen `basis`, `share_bp`, `income_cents`,
+  `estimated` und `hint`, die Prognose `forecast_end`, `forecast_basis` und `budgets_reserved_cents`.
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
     „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.
