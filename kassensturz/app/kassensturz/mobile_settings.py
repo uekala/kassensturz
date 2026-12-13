@@ -20,7 +20,8 @@ from .mobile_api import _auth_service, _authenticated_device, _error, _json_obje
 
 router = APIRouter()
 
-SETTING_KEYS = ("profile", "buffer_cents", "deduct_reserve", "month_basis", "payee_similarity")
+SETTING_KEYS = ("profile", "buffer_cents", "deduct_reserve", "month_basis", "payee_similarity",
+                "budget_income_mode")
 PROFILE_KEYS = ("name", "street", "city", "email")
 MAX_TEXT = 200
 MAX_BUFFER_CENTS = 100_000_000
@@ -89,7 +90,8 @@ async def update_settings(request: Request):
     except HTTPException as error:
         return _from_http(error)
     audit.subject(", ".join({"profile": "Angaben", "buffer_cents": "Puffer", "deduct_reserve": "Rücklage",
-                             "month_basis": "Monat", "payee_similarity": "Ähnliche Empfänger"}[k] for k in payload))
+                             "month_basis": "Monat", "payee_similarity": "Ähnliche Empfänger",
+                             "budget_income_mode": "Einkommensgrundlage"}[k] for k in payload))
     return _settings()
 
 

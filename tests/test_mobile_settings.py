@@ -19,7 +19,13 @@ def test_settings_are_read_and_changed(db, monkeypatch):
         assert {"settings", "persons", "calendar", "devices", "export", "health.check"} <= set(caps)
         start = client.get("/api/v1/settings", headers=headers).json()
         assert set(start) == {"profile", "buffer_cents", "deduct_reserve", "month_basis", "month_basis_choice",
-                              "payee_similarity"}
+                              "payee_similarity", "budget_income_mode"}
+        assert start["budget_income_mode"] == "stabil"
+        bad = client.put("/api/v1/settings", headers=headers, json={"budget_income_mode": "egal"})
+        assert bad.status_code == 400
+        flat = client.put("/api/v1/settings", headers=headers, json={"budget_income_mode": "periode"})
+        assert flat.status_code == 200 and flat.json()["budget_income_mode"] == "periode"
+        assert db.get_setting("budget_income_mode") == "periode"
         changed = client.put("/api/v1/settings", headers=headers, json={
             "profile": {"name": "Erika Muster", "street": "Testweg 1", "city": "12345 Musterstadt", "email": "e@example.org"},
             "buffer_cents": 25000, "month_basis": "calendar", "payee_similarity": 0, "deduct_reserve": True})

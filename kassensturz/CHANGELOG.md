@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.166
+
+- Mobile-API: `budget_income_mode` („stabil“ oder „periode“) unter `/api/v1/settings` lesen und ändern.
+
 ## 0.3.165
 
 - Budgets nach regelmäßigem Einkommen (neu, Standard): Prozent-Budgets, die automatische Aufteilung und der

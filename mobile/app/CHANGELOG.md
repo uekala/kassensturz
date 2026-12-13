@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.106
+
+- Budgets: „Automatisch aufteilen (50/30/20 …)“ mit Vorschau, Übernehmen, Plan und Ist und Sparplan.
+- Du & Monat: Schalter „Budgets nach regelmäßigem Einkommen“. Gehört zu Kassensturz 0.3.166.
+
 ## 0.3.105
 
 - Zuordnen: Knopf „Alle Vorschläge übernehmen“. Jede Übernahme wird gemerkt wie eine eigene Wahl. Gehört zu
