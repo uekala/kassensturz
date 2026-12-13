@@ -180,6 +180,8 @@ p { margin: .4em 0; }
 .alert.critical svg { color: var(--crit); }
 .alert strong { display: block; font-weight: 600; }
 .alert span { font-size: .9rem; color: var(--muted); }
+/* Ohne Symbol fiel der Text in die 22-px-Symbolspalte (ein Wort pro Zeile). */
+.alert > :only-child { grid-column: 1 / -1; min-width: 0; }
 
 /* --- Listen ----------------------------------------------------------------------- */
 .list { list-style: none; margin: 0; padding: 0; }
