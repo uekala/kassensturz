@@ -1599,8 +1599,15 @@ class MobileConnectionController extends ChangeNotifier {
   );
 
   /// Teilt die Budgets nach der Vorlage [template] auf (z. B. 'ausgewogen').
-  Future<String?> applyBudgetStrategy(String template) => _write(
-    () => _apiClient.budgetStrategyPlan(template, apply: true),
+  Future<String?> applyBudgetStrategy(
+    String template, {
+    bool keepFixed = true,
+  }) => _write(
+    () => _apiClient.budgetStrategyPlan(
+      template,
+      apply: true,
+      keepFixed: keepFixed,
+    ),
     capability: strategyCapability,
   );
 

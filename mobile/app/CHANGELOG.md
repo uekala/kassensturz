@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.108
+
+- Automatisch aufteilen: Schalter „Festbeträge behalten“ (erscheint, wenn es Festbeträge gibt), feste Budgets in
+  der Vorschau mit „fest“ markiert, Einkommen als „Regelmäßiges Einkommen“ beschriftet. Gehört zu Kassensturz
+  0.3.168.
+
 ## 0.3.107
 
 - Budgets: Hinweis unter dem Balken, wenn die Budgets zusammen mehr ergeben als das Einkommen. Ein Anteil, der

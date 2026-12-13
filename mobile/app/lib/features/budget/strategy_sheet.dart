@@ -32,6 +32,7 @@ class _StrategySheetState extends State<StrategySheet> {
   String _template = 'ausgewogen';
   String? _error;
   bool _saving = false;
+  bool _keepFixed = true;
 
   @override
   void initState() {
@@ -60,10 +61,11 @@ class _StrategySheetState extends State<StrategySheet> {
 
   Future<void> _preview() async {
     final template = _template;
+    final keep = _keepFixed;
     final result = await widget.controller.readOnce(
-      (api) => api.budgetStrategyPlan(template),
+      (api) => api.budgetStrategyPlan(template, keepFixed: keep),
     );
-    if (!mounted || template != _template) return;
+    if (!mounted || template != _template || keep != _keepFixed) return;
     setState(() {
       _plan = result.data;
       _error = result.error;
@@ -75,7 +77,10 @@ class _StrategySheetState extends State<StrategySheet> {
       _saving = true;
       _error = null;
     });
-    final error = await widget.controller.applyBudgetStrategy(_template);
+    final error = await widget.controller.applyBudgetStrategy(
+      _template,
+      keepFixed: _keepFixed,
+    );
     if (!mounted) return;
     if (error != null) {
       setState(() {
@@ -133,6 +138,26 @@ class _StrategySheetState extends State<StrategySheet> {
                         _preview();
                       },
               ),
+            if (plan != null && _int(plan['fixed_count']) > 0)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _keepFixed,
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _keepFixed = value;
+                          _plan = null;
+                        });
+                        _preview();
+                      },
+                title: const Text('Festbeträge behalten'),
+                subtitle: Text(
+                  'Aus: Auch Budgets mit festem Betrag werden neu als Anteil '
+                  'aufgeteilt.',
+                  style: textTheme.bodySmall,
+                ),
+              ),
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(
@@ -153,7 +178,8 @@ class _StrategySheetState extends State<StrategySheet> {
                   ),
                 ),
               Text(
-                'Einkommen der Periode: ${_euro(plan['income_cents'])}'
+                '${_incomeLabel(plan['income_mode'])}: '
+                '${_euro(plan['income_cents'])}'
                 '${plan['estimated'] == true ? ' (geschätzt)' : ''}',
                 style: textTheme.bodyMedium,
               ),
@@ -161,7 +187,9 @@ class _StrategySheetState extends State<StrategySheet> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: Text(row['name']?.toString() ?? ''),
+                  title: Text(
+                    '${row['name'] ?? ''}${row['fixed'] == true ? ' · fest' : ''}',
+                  ),
                   subtitle: Text(
                     '${_groupName(groups, row['group'])} · bisher '
                     '${_euro(row['avg_cents'])} im Monat',
@@ -226,6 +254,11 @@ class _StrategySheetState extends State<StrategySheet> {
     ];
   }
 }
+
+String _incomeLabel(Object? mode) =>
+    mode == 'periode' ? 'Einkommen der Periode' : 'Regelmäßiges Einkommen';
+
+int _int(Object? value) => value is int ? value : 0;
 
 List<dynamic> _list(Object? value) => value is List ? value : const [];
 

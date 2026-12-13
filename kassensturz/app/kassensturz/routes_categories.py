@@ -144,14 +144,15 @@ def post_budget_strategy(body: dict = Body(...)):
     template = body.get("template")
     shares = budget_strategy.TEMPLATES[template]["shares"] if template in budget_strategy.TEMPLATES \
         else body.get("shares")
+    keep = body.get("keep_fixed", True) is not False
     try:
         if body.get("apply") is True:
-            result = budget_strategy.apply(db, shares, template)
+            result = budget_strategy.apply(db, shares, template, keep_fixed=keep)
             audit.note(f"Budget-Strategie {'/'.join(str(v // 100) for v in result['shares'].values())} angewandt")
             _changed()
             return result
         audit.skip()
-        return budget_strategy.plan(db, shares)
+        return budget_strategy.plan(db, shares, keep_fixed=keep)
     except budget_strategy.StrategyError as error:
         _err(400, str(error))
 
