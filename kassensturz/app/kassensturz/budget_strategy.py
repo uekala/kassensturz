@@ -1,0 +1,186 @@
+"""Budget-Strategie: das Einkommen nach einer Faustregel wie 50/30/20 auf die Budgets verteilen.
+
+Drei Gruppen – Bedarf, Wünsche, Sparen. Jede Kategorie gehört zu einer Gruppe (Vorgabe nach der
+Standardkategorie, änderbar). Der Anteil einer Gruppe wird auf ihre Kategorien im Verhältnis zu
+den Ausgaben der letzten drei Monate verteilt und als Prozent-Budget (budget_bp) gesetzt.
+Hat eine Kategorie Unterkategorien aus verschiedenen Gruppen (Finanzen: Steuern und Sparen),
+bekommen die Unterkategorien die Budgets statt der Oberkategorie.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, timedelta
+
+from . import analytics, salary_rules, sharing
+from .db import Database
+
+GROUPS = {"bedarf": "Bedarf", "wuensche": "Wünsche", "sparen": "Sparen & Investieren"}
+TEMPLATES = {
+    "ausgewogen": {"name": "Ausgewogen", "shares": {"bedarf": 5000, "wuensche": 3000, "sparen": 2000}},
+    "sparfokus": {"name": "Sparfokus", "shares": {"bedarf": 5000, "wuensche": 1500, "sparen": 3500}},
+    "geniesser": {"name": "Genießer", "shares": {"bedarf": 5000, "wuensche": 4000, "sparen": 1000}},
+}
+SETTING = "budget_strategy"
+LOOKBACK_DAYS = 90
+# Vorgabe je Standardkategorie; eigene Kategorien erben die Gruppe der Oberkategorie, sonst Wünsche.
+DEFAULT_GROUP = {
+    "wohnen": "bedarf", "lebensmittel": "bedarf", "mobilitaet": "bedarf", "versicherungen": "bedarf",
+    "gesundheit": "bedarf", "bildung": "bedarf", "finanzen": "bedarf", "gebuehren": "bedarf",
+    "steuern": "bedarf", "kredite": "bedarf", "bargeld": "wuensche", "sparen": "sparen",
+    "abos": "wuensche", "shopping": "wuensche", "freizeit": "wuensche", "spenden": "wuensche",
+    "sonstiges": "wuensche",
+}
+
+
+class StrategyError(ValueError):
+    """Die Angaben zur Strategie passen nicht."""
+
+
+def _expense_cats(db: Database) -> dict[int, dict]:
+    rows = db.query("SELECT id, name, parent_id, kind, builtin_key, budget_group FROM categories")
+    return {r["id"]: r for r in rows if r["kind"] == "expense"}
+
+
+def group_of(cats: dict[int, dict], cid: int) -> str:
+    """Gruppe einer Kategorie: eigene Wahl, sonst Vorgabe, sonst die der Oberkategorie."""
+    seen = set()
+    while cid in cats and cid not in seen:
+        seen.add(cid)
+        c = cats[cid]
+        if c.get("budget_group") in GROUPS:
+            return c["budget_group"]
+        if c.get("builtin_key") in DEFAULT_GROUP:
+            return DEFAULT_GROUP[c["builtin_key"]]
+        cid = c.get("parent_id")
+    return "wuensche"
+
+
+def _units(cats: dict[int, dict]) -> list[int]:
+    """Kategorien, die ein Budget bekommen: Oberkategorien, oder deren Unterkategorien,
+    wenn diese zu verschiedenen Gruppen gehören."""
+    children = defaultdict(list)
+    for cid, c in cats.items():
+        if c.get("parent_id") in cats:
+            children[c["parent_id"]].append(cid)
+    units = []
+    for cid, c in cats.items():
+        if c.get("parent_id") in cats:
+            continue
+        kids = children.get(cid, [])
+        if kids and len({group_of(cats, k) for k in kids} | {group_of(cats, cid)}) > 1:
+            units.extend(kids)
+        else:
+            units.append(cid)
+    return sorted(units)
+
+
+def _spending(db: Database, cats: dict[int, dict], units: list[int], today: date) -> dict[int, int]:
+    """Durchschnittliche Ausgaben je Einheit und Monat in den letzten drei Monaten."""
+    start = today - timedelta(days=LOOKBACK_DAYS)
+    _inc, by_cat = analytics.flows(sharing.spending(db, start.isoformat(), (today - timedelta(days=1)).isoformat()))
+    unit_set = set(units)
+    out: dict[int, int] = defaultdict(int)
+    for cid, cents in by_cat.items():
+        node = cid
+        while node in cats and node not in unit_set:
+            node = cats[node].get("parent_id")
+        if node in unit_set:
+            out[node] += cents
+    return {u: out.get(u, 0) * 30 // LOOKBACK_DAYS for u in units}
+
+
+def _clean_shares(shares) -> dict[str, int]:
+    if not isinstance(shares, dict) or set(shares) != set(GROUPS):
+        raise StrategyError("Anteile für Bedarf, Wünsche und Sparen angeben.")
+    out = {}
+    for key, value in shares.items():
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10_000:
+            raise StrategyError("Jeder Anteil muss zwischen 0 und 100 % liegen.")
+        out[key] = value
+    if sum(out.values()) != 10_000:
+        raise StrategyError("Die drei Anteile müssen zusammen 100 % ergeben.")
+    return out
+
+
+def _split(total_bp: int, weights: dict[int, int]) -> dict[int, int]:
+    """Verteilt total_bp nach Gewichten; ohne Gewichte gleichmäßig. Rest an den Größten."""
+    if not weights:
+        return {}
+    base = sum(weights.values())
+    if base <= 0:
+        weights = {k: 1 for k in weights}
+        base = len(weights)
+    out = {k: total_bp * w // base for k, w in weights.items()}
+    rest = total_bp - sum(out.values())
+    if rest:
+        top = max(weights, key=lambda k: (weights[k], -k))
+        out[top] += rest
+    return out
+
+
+def plan(db: Database, shares: dict, today: date | None = None) -> dict:
+    """Vorschlag ohne zu speichern: je Kategorie Gruppe, bisherige Ausgaben und neuer Anteil."""
+    shares = _clean_shares(shares)
+    today = today or date.today()
+    cats = _expense_cats(db)
+    units = _units(cats)
+    avg = _spending(db, cats, units, today)
+    by_group: dict[str, dict[int, int]] = {g: {} for g in GROUPS}
+    for u in units:
+        by_group[group_of(cats, u)][u] = avg[u]
+    result = {}
+    for g, weights in by_group.items():
+        # Sparen richtet sich nach dem Ziel, nicht nach dem bisherigen Verhalten.
+        result.update(_split(shares[g], {k: 0 for k in weights} if g == "sparen" else weights))
+    period = analytics.period_income(db, today)
+    income = period["cents"]
+    spent_total = sum(avg.values())
+    hints = []
+    for g in GROUPS:
+        if shares[g] and not by_group[g]:
+            hints.append(f"Für „{GROUPS[g]}“ gibt es keine Kategorie – dieser Anteil bleibt frei.")
+    if income:
+        need = sum(avg[u] for u in by_group["bedarf"])
+        if need * 10_000 > shares["bedarf"] * income:
+            hints.append(f"Dein Bedarf lag zuletzt bei {need * 100 // income} % des Einkommens – mehr als die "
+                         f"{shares['bedarf'] // 100} % der Strategie. Die Budgets für Bedarf werden knapp.")
+    else:
+        hints.append("Ohne Einkommensregel sind Prozent-Budgets 0 € – unter Einstellungen → Einkommen anlegen.")
+    rows = [{
+        "category_id": u, "name": cats[u]["name"], "group": group_of(cats, u),
+        "avg_cents": avg[u], "share_bp": result.get(u, 0),
+        "budget_cents": income * result.get(u, 0) // 10_000,
+    } for u in units]
+    rows.sort(key=lambda r: (list(GROUPS).index(r["group"]), -r["share_bp"], r["name"]))
+    return {"shares": shares, "income_cents": income, "estimated": period["fallback"],
+            "avg_total_cents": spent_total, "categories": rows, "hints": hints}
+
+
+def apply(db: Database, shares: dict, template: str | None = None, today: date | None = None) -> dict:
+    """Setzt die Prozent-Budgets nach dem Vorschlag und merkt sich die Strategie."""
+    proposal = plan(db, shares, today)
+    units = {r["category_id"] for r in proposal["categories"]}
+    # Prozent-Budgets außerhalb der Einheiten stammen aus einer früheren Aufteilung: entfernen.
+    for cid in _expense_cats(db):
+        if cid not in units:
+            db.execute("UPDATE categories SET budget_bp = NULL WHERE id = ? AND budget_bp IS NOT NULL", (cid,))
+    for row in proposal["categories"]:
+        db.update("categories", "id", row["category_id"], {"budget_bp": row["share_bp"] or None})
+    db.set_setting(SETTING, {"template": template if template in TEMPLATES else "eigene",
+                             "shares": proposal["shares"]})
+    return proposal
+
+
+def set_group(db: Database, category_id: int, group: str | None) -> None:
+    if group is not None and group not in GROUPS:
+        raise StrategyError("Unbekannte Gruppe.")
+    if not db.one("SELECT id FROM categories WHERE id = ? AND kind = 'expense'", (category_id,)):
+        raise StrategyError("Kategorie nicht gefunden.")
+    db.update("categories", "id", category_id, {"budget_group": group})
+
+
+def overview(db: Database) -> dict:
+    chosen = db.get_setting(SETTING, None) or {}
+    return {"templates": {k: {"name": v["name"], "shares": v["shares"]} for k, v in TEMPLATES.items()},
+            "groups": GROUPS, "chosen": chosen,
+            "has_income_rules": bool(salary_rules.list_rules(db))}

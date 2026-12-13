@@ -7,6 +7,11 @@
 
 ## 0.3.163
 
+- Budgets automatisch aufteilen: Strategie „Ausgewogen“ (50/30/20), „Sparfokus“ (50/15/35), „Genießer“
+  (50/40/10) oder eigene Anteile für Bedarf, Wünsche und Sparen. Innerhalb einer Gruppe richtet sich der Anteil
+  nach den Ausgaben der letzten drei Monate; Sparen bekommt seinen Anteil als Ziel. Erst ein Vorschlag mit
+  Hinweisen (etwa wenn der Bedarf mehr braucht als vorgesehen), dann „Übernehmen“ setzt die Prozent-Budgets.
+  Die Gruppe einer Kategorie lässt sich ändern (`budget_group`). Datenbank Version 26.
 - Einkommensregeln (`/api/salary-rules`): Konto, Auftraggeber oder IBAN, Stichwort im Verwendungszweck
   und ein Mindestbetrag erkennen einen Geldeingang; ein erwarteter Betrag gilt, wenn im Zeitraum nichts kam.
   Mehrere Einkommen sind möglich, höchstens eine Regel ist das Hauptgehalt. Ohne Regel bleibt alles wie bisher.
