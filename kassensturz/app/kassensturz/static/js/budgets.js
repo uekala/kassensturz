@@ -257,18 +257,47 @@ export function budgetSheet(catId, person, limits) {
   const c = store.catById.get(catId);
   if (!c) return;
   const current = person ? (limits || {})[catId] || null : c.budget_cents;
+  // Prozent vom Einkommen nur für Budgets des Haushalts; Personen-Budgets bleiben Festbeträge.
+  const share = !person && c.budget_bp !== null && c.budget_bp !== undefined;
+  const pctText = share ? (c.budget_bp / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 }) : "";
   const sh = openSheet(html`${sheetHead((person ? `Budget von ${person.name}: ` : "Budget ") + c.name)}
     <p class="small muted">Monatliche Obergrenze für ${c.name}${childCats(c.id).length ? " inklusive aller Unterkategorien" : ""}${person ? `. Zählt nur Ausgaben von den eigenen Konten von ${person.name}` : ""}.</p>
-    <label class="field"><span>Betrag pro Monat</span><input class="input" id="bu-amt" inputmode="decimal" value="${toInput(current)}" placeholder="z. B. 400" autofocus></label>
-    <div class="actions"><button class="btn primary" id="bu-save">Speichern</button>${current ? html`<button class="btn" id="bu-del">Budget entfernen</button>` : ""}
+    ${person ? "" : html`<div class="seg" role="radiogroup" style="margin-bottom:10px">
+      <label class="check"><input type="radio" name="bu-kind" value="fest" ${share ? "" : raw("checked")}><span>Festbetrag</span></label>
+      <label class="check"><input type="radio" name="bu-kind" value="prozent" ${share ? raw("checked") : ""}><span>Anteil am Einkommen</span></label></div>`}
+    <label class="field" id="bu-amt-field"><span>Betrag pro Monat</span><input class="input" id="bu-amt" inputmode="decimal" value="${toInput(current)}" placeholder="z. B. 400" autofocus></label>
+    ${person ? "" : html`<label class="field" id="bu-pct-field"><span>Anteil in Prozent</span><input class="input" id="bu-pct" inputmode="decimal" value="${pctText}" placeholder="z. B. 30"></label>
+      <p class="small muted" id="bu-pct-note">Bezieht sich auf alle Einkommen der Periode laut Einkommensregeln (Einstellungen → Einkommen).</p>`}
+    <div class="actions"><button class="btn primary" id="bu-save">Speichern</button>${current || share ? html`<button class="btn" id="bu-del">Budget entfernen</button>` : ""}
       <a class="btn" href="#/umsaetze?category=${c.id}&month=${todayIso().slice(0, 7)}" data-close>Buchungen ansehen</a></div>`.s);
-  const save = async (cents) => {
+  const kind = () => (($('[name="bu-kind"]:checked', sh.el) || {}).value || "fest");
+  const showKind = () => {
+    if (person) return;
+    const pct = kind() === "prozent";
+    $("#bu-amt-field", sh.el).style.display = pct ? "none" : "";
+    $("#bu-pct-field", sh.el).style.display = pct ? "" : "none";
+    $("#bu-pct-note", sh.el).style.display = pct ? "" : "none";
+  };
+  showKind();
+  on(sh.el, '[name="bu-kind"]', "change", showKind);
+  const save = async (body, removed) => {
     try {
-      if (person) await api(`persons/${person.id}/budgets/${c.id}`, { method: "PUT", body: { budget_cents: cents } });
-      else await api(`categories/${c.id}`, { method: "PATCH", body: { budget_cents: cents } });
+      if (person) await api(`persons/${person.id}/budgets/${c.id}`, { method: "PUT", body });
+      else await api(`categories/${c.id}`, { method: "PATCH", body });
     } catch (e) { toast(e.message, { error: true }); return; }
-    sh.close(); toast(cents ? "Budget gespeichert" : "Budget entfernt"); rerender(); };
-  $("#bu-save", sh.el).onclick = () => save(Math.abs(parseMoney($("#bu-amt", sh.el).value) || 0) || null);
-  $("#bu-amt", sh.el).addEventListener("keydown", (e) => { if (e.key === "Enter") $("#bu-save", sh.el).click(); });
-  if ($("#bu-del", sh.el)) $("#bu-del", sh.el).onclick = () => save(null);
+    sh.close(); toast(removed ? "Budget entfernt" : "Budget gespeichert"); rerender(); };
+  $("#bu-save", sh.el).onclick = () => {
+    if (!person && kind() === "prozent") {
+      const value = Number($("#bu-pct", sh.el).value.trim().replace(",", "."));
+      if (!Number.isFinite(value) || value < 0 || value > 100) { toast("Bitte einen Anteil von 0 bis 100 % eingeben.", { error: true }); return; }
+      return save({ budget_bp: Math.round(value * 100) }, false);
+    }
+    const cents = Math.abs(parseMoney($("#bu-amt", sh.el).value) || 0) || null;
+    return save(person ? { budget_cents: cents } : { budget_cents: cents, budget_bp: null }, !cents);
+  };
+  for (const id of ["#bu-amt", "#bu-pct"]) {
+    const input = $(id, sh.el);
+    if (input) input.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#bu-save", sh.el).click(); });
+  }
+  if ($("#bu-del", sh.el)) $("#bu-del", sh.el).onclick = () => save(person ? { budget_cents: null } : { budget_cents: null, budget_bp: null }, true);
 }

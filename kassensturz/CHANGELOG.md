@@ -21,6 +21,9 @@
   liefert dazu `income_period`.
 - Einstellungen → Du & Haushalt: neuer Abschnitt „Einkommen“ zum Anlegen, Bearbeiten und Entfernen der
   Einkommensregeln, dazu der Schalter „Offene Budgets vom frei Verfügbaren abziehen“.
+- Budgets: Beim Festlegen wählst du „Festbetrag“ oder „Anteil am Einkommen“ (Prozent). Die Zeile zeigt dann
+  „30 % von 2.500 €“, mit „(geschätzt)“, solange das Einkommen nur der erwartete Betrag ist. Die Übersicht führt
+  reservierte offene Budgets in der Rechnung zu „frei verfügbar“ auf.
 - Zuordnen: Kassensturz ordnet mehr Buchungen ohne Zutun zu.
   - Das Wörterbuch erkennt Wortteile in zusammengesetzten Namen: „Adlerapotheke“, „Stadtbäckerei“, „Autowerkstatt“,
     „Friseursalon“, „Physiopraxis“, „Grillhaus“, „Optik“ und ähnliche. Bisher kannte es nur ganze Wörter.

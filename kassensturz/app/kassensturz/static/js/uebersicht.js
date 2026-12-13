@@ -107,6 +107,7 @@ export async function renderOverview(view, _params, seq) {
             ${fc.planned_out_cents ? html`<li><span class="op">−</span><span>geplante Ausgaben bis ${dShort(fc.period_end)}</span><span class="amount">${money(Math.abs(fc.planned_out_cents))}</span></li>` : ""}
             ${fc.buffer_cents ? html`<li><span class="op">−</span><span>Sicherheitspuffer</span><span class="amount">${money(fc.buffer_cents)}</span></li>` : ""}
             ${fc.reserve_deducted && fc.reserve_cents ? html`<li><span class="op">−</span><span>Rücklage für Jahreskosten</span><span class="amount">${money(fc.reserve_cents)}</span></li>` : ""}
+            ${fc.budgets_reserved_cents ? html`<li><span class="op">−</span><span>offene Budgets</span><span class="amount">${money(fc.budgets_reserved_cents)}</span></li>` : ""}
           </ul>
           <div class="tally-sum">
             <span class="hero-number ${free < 0 ? "negative" : ""}">${heroMoney(free)}</span>
@@ -447,8 +448,16 @@ export function budgetRow(b) {
       <div class="meter" title="${pct} % ausgegeben, ${Math.round(b.pace * 100)} % des Monats vorbei">
         <div class="fill ${b.state === "over" ? "over" : b.state === "warn" ? "warn" : ""}" style="width:${pct}%"></div>
         <div class="pace" style="left:calc(${Math.round(b.pace * 1000) / 10}% - 1px)"></div></div>
-      <div class="tiny muted" style="grid-column:1/-1">${b.left_cents >= 0 ? `noch ${money(b.left_cents)} übrig` : `${money(-b.left_cents)} drüber`}</div>
+      <div class="tiny muted" style="grid-column:1/-1">${b.left_cents >= 0 ? `noch ${money(b.left_cents)} übrig` : `${money(-b.left_cents)} drüber`}${budgetShare(b)}</div>
     </div>`;
+}
+
+// Prozent-Budget: Anteil und Einkommen der Periode, dazu ein Hinweis, wenn das Einkommen nur geschätzt ist.
+function budgetShare(b) {
+  if (b.budget_basis !== "prozent") return "";
+  const pct = (b.budget_bp / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 });
+  if (b.budget_hint) return ` · ${pct} % – ${b.budget_hint}`;
+  return ` · ${pct} % von ${moneyRound(b.income_cents)}${b.budget_fallback ? " (geschätzt)" : ""}`;
 }
 
 /* ------------------------------------------------------------------ Diagramm: Prognose */
