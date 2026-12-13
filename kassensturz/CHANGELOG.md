@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.164
+
+- Hinweiskästen ohne Symbol (z. B. „Kontostand passt nicht zu den Buchungen“ in der Kontoansicht, Einstellungen,
+  Schutz, Kreditrechner, Budget-Prüfung) nutzen wieder die volle Breite statt eines Worts pro Zeile.
+
 ## 0.3.163
 
 - Einkommensregeln (`/api/salary-rules`): Konto, Auftraggeber oder IBAN, Stichwort im Verwendungszweck
