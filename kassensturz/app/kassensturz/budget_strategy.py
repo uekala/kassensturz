@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import analytics, salary_rules, sharing
+from . import analytics, periods, salary_rules, savings, sharing
 from .db import Database
 
 GROUPS = {"bedarf": "Bedarf", "wuensche": "Wünsche", "sparen": "Sparen & Investieren"}
@@ -179,8 +179,80 @@ def set_group(db: Database, category_id: int, group: str | None) -> None:
     db.update("categories", "id", category_id, {"budget_group": group})
 
 
-def overview(db: Database) -> dict:
+def review(db: Database, label: str) -> dict | None:
+    """Plan gegen Ist einer Periode je Gruppe: geplanter Anteil, ausgegeben, tatsächlicher Anteil."""
     chosen = db.get_setting(SETTING, None) or {}
+    shares = chosen.get("shares")
+    if not isinstance(shares, dict):
+        return None
+    start, end = periods.bounds(db, label)
+    cats = _expense_cats(db)
+    _inc, by_cat = analytics.flows(sharing.spending(db, start.isoformat(), end.isoformat()))
+    spent = {g: 0 for g in GROUPS}
+    for cid, cents in by_cat.items():
+        if cid in cats:
+            spent[group_of(cats, cid)] += cents
+    active = {r["id"] for r in salary_rules.list_rules(db) if r.get("active")}
+    income = sum(r["cents"] for r in salary_rules.income_by_rule(db, start, end) if r["rule_id"] in active)
+    return {"month": label, "income_cents": income, "groups": [{
+        "key": g, "name": name, "plan_bp": int(shares.get(g, 0)), "spent_cents": spent[g],
+        "actual_bp": spent[g] * 10_000 // income if income else None,
+    } for g, name in GROUPS.items()]}
+
+
+def savings_plan(db: Database, today: date | None = None) -> dict | None:
+    """Wohin der Spar-Anteil dieser Periode fließt: Sparziele nach Reihenfolge, Rest Investieren.
+
+    Ein Ziel mit Datum bekommt seine Monatsrate, eines ohne Datum alles bis zum Ziel."""
+    chosen = db.get_setting(SETTING, None) or {}
+    shares = chosen.get("shares")
+    if not isinstance(shares, dict):
+        return None
+    today = today or date.today()
+    income = analytics.period_income(db, today)["cents"]
+    budget = income * int(shares.get("sparen", 0)) // 10_000
+    left = budget
+    items = []
+    for goal in savings.list_goals(db, today):
+        if goal["status"] == "done" or left <= 0:
+            continue
+        need = goal["monthly_cents"] or goal["rest_cents"]
+        amount = min(left, need)
+        left -= amount
+        items.append({"goal_id": goal["id"], "name": goal["name"], "cents": amount,
+                      "rest_cents": goal["rest_cents"], "due_date": goal["due_date"]})
+    return {"budget_cents": budget, "goals": items, "invest_cents": left}
+
+
+def emergency_target(db: Database, today: date | None = None, months: int = 3) -> int:
+    """Notgroschen: drei durchschnittliche Monatsausgaben der letzten drei Monate."""
+    today = today or date.today()
+    start = today - timedelta(days=LOOKBACK_DAYS)
+    _inc, by_cat = analytics.flows(sharing.spending(db, start.isoformat(), (today - timedelta(days=1)).isoformat()))
+    cats = _expense_cats(db)
+    monthly = sum(c for cid, c in by_cat.items()
+                  if cid in cats and group_of(cats, cid) != "sparen") * 30 // LOOKBACK_DAYS
+    return monthly * months
+
+
+def add_emergency_goal(db: Database, today: date | None = None) -> int:
+    """Legt das Sparziel „Notgroschen“ an erster Stelle an (oder aktualisiert dessen Ziel)."""
+    target = emergency_target(db, today)
+    if target <= 0:
+        raise StrategyError("Für den Notgroschen fehlen noch Ausgaben der letzten drei Monate.")
+    existing = db.one("SELECT id FROM goals WHERE name = 'Notgroschen'")
+    if existing:
+        savings.update_goal(db, existing["id"], {"target_cents": target, "priority": 0})
+        return existing["id"]
+    return savings.create_goal(db, {"name": "Notgroschen", "target_cents": target, "priority": 0})
+
+
+def overview(db: Database, label: str | None = None) -> dict:
+    chosen = db.get_setting(SETTING, None) or {}
+    label = label or periods.month_of(db, date.today())
     return {"templates": {k: {"name": v["name"], "shares": v["shares"]} for k, v in TEMPLATES.items()},
             "groups": GROUPS, "chosen": chosen,
-            "has_income_rules": bool(salary_rules.list_rules(db))}
+            "has_income_rules": bool(salary_rules.list_rules(db)),
+            "review": review(db, label), "savings_plan": savings_plan(db),
+            "emergency_target_cents": emergency_target(db),
+            "has_emergency_goal": bool(db.one("SELECT id FROM goals WHERE name = 'Notgroschen'"))}

@@ -117,8 +117,20 @@ def delete_category(cid: int):
 
 
 @router.get("/api/budget-strategy")
-def get_budget_strategy():
-    return budget_strategy.overview(get_db())
+def get_budget_strategy(month: str = ""):
+    label = month if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month or "") else None
+    return budget_strategy.overview(get_db(), label)
+
+
+@router.post("/api/budget-strategy/notgroschen")
+def post_emergency_goal():
+    try:
+        gid = budget_strategy.add_emergency_goal(get_db())
+    except budget_strategy.StrategyError as error:
+        _err(400, str(error))
+    audit.note("Sparziel „Notgroschen“ angelegt oder angepasst")
+    _changed()
+    return {"ok": True, "id": gid}
 
 
 @router.post("/api/budget-strategy")

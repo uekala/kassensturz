@@ -564,7 +564,9 @@ MIGRATIONS = {
     "learned_categories": [("parent_id", "INTEGER")],
     # Gewicht beim Teilen gemeinsamer Ausgaben; 0 heißt, die Person trägt nichts mit
     # Besitzer eines Sparziels; leer heißt gemeinsam
-    "goals": [("owner_person_id", "INTEGER")],
+    "goals": [("owner_person_id", "INTEGER"),
+              # Reihenfolge beim Füllen aus dem Spar-Anteil; leer: nach dem Anlegen
+              ("priority", "INTEGER")],
     "persons": [("share_weight", "INTEGER DEFAULT 1"),
                 # Kinder sehen in der App nur ihr Eigenes und können nichts ändern
                 ("is_child", "INTEGER DEFAULT 0"),
@@ -587,7 +589,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 27
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

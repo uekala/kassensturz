@@ -66,7 +66,7 @@ def list_goals(db: Database, today: date | None = None) -> list[dict]:
     # In der Sicht einer Person fehlen die Ziele der anderen. Hängen sie am selben gemeinsamen
     # Konto, bekommen sie trotzdem zuerst ihren Teil vom Stand, sonst zählte das Geld doppelt.
     visible = {g["id"] for g in db.query("SELECT id FROM goals")}
-    for g in getattr(db, "parent", db).query("SELECT * FROM goals ORDER BY id"):
+    for g in getattr(db, "parent", db).query("SELECT * FROM goals ORDER BY COALESCE(priority, 1000000), id"):
         target = int(g["target_cents"])
         if g["account_id"] in balances:
             saved = min(target, balances[g["account_id"]])
@@ -88,7 +88,7 @@ def list_goals(db: Database, today: date | None = None) -> list[dict]:
         out.append({"id": g["id"], "name": g["name"], "target_cents": target, "saved_cents": saved, "rest_cents": rest,
                     "due_date": g["due_date"], "account_id": g["account_id"], "account_name": names.get(g["account_id"]),
                     "linked": g["account_id"] in names, "monthly_cents": monthly, "status": status,
-                    "owner_person_id": g["owner_person_id"],
+                    "owner_person_id": g["owner_person_id"], "priority": g.get("priority"),
                     "progress": round(saved / target, 4) if target else 0})
     return out
 
@@ -127,6 +127,12 @@ def _clean(db: Database, body: dict, existing: dict | None = None) -> dict:
         if account is not None and not db.one("SELECT id FROM accounts WHERE id = ?", (account,)):
             raise GoalError("Das Konto gibt es nicht.")
         data["account_id"] = account
+    if "priority" in body:
+        priority = body.get("priority")
+        if priority is not None and (isinstance(priority, bool) or not isinstance(priority, int)
+                                     or not 0 <= priority <= 1000):
+            raise GoalError("Die Reihenfolge ist ungültig.")
+        data["priority"] = priority
     if "owner_person_id" in body:
         owner = body.get("owner_person_id") or None
         if owner is not None and (isinstance(owner, bool) or not isinstance(owner, int)
