@@ -119,6 +119,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("PATCH", "/api/goals/{gid}"): "Sparziel geändert",
     ("DELETE", "/api/goals/{gid}"): "Sparziel gelöscht",
     ("POST", "/api/budget-strategy"): "Budget-Strategie angewandt",
+    ("POST", "/api/budget-strategy/notgroschen"): "Notgroschen angelegt",
     ("POST", "/api/salary-rules"): "Einkommensregel angelegt",
     ("PATCH", "/api/salary-rules/{rid}"): "Einkommensregel geändert",
     ("DELETE", "/api/salary-rules/{rid}"): "Einkommensregel gelöscht",

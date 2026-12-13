@@ -84,3 +84,43 @@ def test_hints_when_need_is_higher_than_the_share(db):
     _setup(db)
     result = budget_strategy.plan(db, {"bedarf": 1000, "wuensche": 5000, "sparen": 4000})
     assert any("Bedarf" in h for h in result["hints"])
+
+
+def test_review_compares_plan_and_actual(client, db):
+    _setup(db)
+    budget_strategy.apply(db, budget_strategy.TEMPLATES["ausgewogen"]["shares"], "ausgewogen")
+    label = periods.month_of(db, TODAY - timedelta(days=10))
+    review = client.get(f"/api/budget-strategy?month={label}").json()["review"]
+    groups = {g["key"]: g for g in review["groups"]}
+    assert groups["bedarf"]["plan_bp"] == 5000
+    assert groups["bedarf"]["spent_cents"] == 125_000
+    assert groups["wuensche"]["spent_cents"] == 30_000
+    assert groups["bedarf"]["actual_bp"] == 125_000 * 10_000 // review["income_cents"]
+
+
+def test_savings_plan_fills_goals_in_order_then_invests(client, db):
+    _setup(db)
+    budget_strategy.apply(db, budget_strategy.TEMPLATES["ausgewogen"]["shares"], "ausgewogen")
+    first = client.post("/api/goals", json={"name": "Urlaub", "target_cents": 20_000}).json()["id"]
+    r = client.post("/api/budget-strategy/notgroschen")
+    assert r.status_code == 200
+    target = budget_strategy.emergency_target(db)
+    assert target == (90_000 + 30_000 + 20_000 + 10_000 + 5_000) * 30 // 90 * 3
+    plan = client.get("/api/budget-strategy").json()["savings_plan"]
+    assert plan["budget_cents"] == 60_000
+    names = [g["name"] for g in plan["goals"]]
+    assert names[0] == "Notgroschen"
+    assert plan["goals"][0]["cents"] == 60_000 and plan["invest_cents"] == 0
+    assert db.scalar("SELECT priority FROM goals WHERE name = 'Notgroschen'") == 0
+    assert first
+    # Notgroschen erreicht: der Spar-Anteil geht an das nächste Ziel, der Rest ins Investieren
+    db.execute("UPDATE goals SET saved_cents = target_cents WHERE name = 'Notgroschen'")
+    plan = client.get("/api/budget-strategy").json()["savings_plan"]
+    assert [(g["name"], g["cents"]) for g in plan["goals"]] == [("Urlaub", 20_000)]
+    assert plan["invest_cents"] == 40_000
+
+
+def test_no_review_without_strategy(client, db):
+    _setup(db)
+    data = client.get("/api/budget-strategy").json()
+    assert data["review"] is None and data["savings_plan"] is None

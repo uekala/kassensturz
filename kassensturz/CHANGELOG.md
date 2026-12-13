@@ -12,6 +12,11 @@
   nach den Ausgaben der letzten drei Monate; Sparen bekommt seinen Anteil als Ziel. Erst ein Vorschlag mit
   Hinweisen (etwa wenn der Bedarf mehr braucht als vorgesehen), dann „Übernehmen“ setzt die Prozent-Budgets.
   Die Gruppe einer Kategorie lässt sich ändern (`budget_group`). Datenbank Version 26.
+- Plan und Ist: Mit gewählter Strategie zeigt „Budgets“ je Gruppe den geplanten und den tatsächlichen Anteil am
+  Einkommen der Periode, dazu den Spar-Anteil: Er füllt die Sparziele der Reihe nach (mit Datum die nötige
+  Monatsrate, ohne Datum bis zum Ziel), der Rest steht als „Investieren“ da. „Notgroschen anlegen“ legt ein
+  Sparziel über drei durchschnittliche Monatsausgaben an erster Stelle an. Sparziele haben dafür eine
+  Reihenfolge (`priority`). Datenbank Version 27.
 - Einkommensregeln (`/api/salary-rules`): Konto, Auftraggeber oder IBAN, Stichwort im Verwendungszweck
   und ein Mindestbetrag erkennen einen Geldeingang; ein erwarteter Betrag gilt, wenn im Zeitraum nichts kam.
   Mehrere Einkommen sind möglich, höchstens eine Regel ist das Hauptgehalt. Ohne Regel bleibt alles wie bisher.

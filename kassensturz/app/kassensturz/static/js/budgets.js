@@ -42,7 +42,7 @@ export async function renderBudgets(view, params, seq) {
   // Haushalt (gemeinsame Konten) oder die eigenen Budgets einer Person auf ihren eigenen Konten
   const person = store.persons.find((p) => String(p.id) === params.person) || null;
   const split = store.accounts.some((a) => a.owner_person_id);
-  const [data, stats, plan, projects] = await Promise.all([api("budgets?month=" + asked + (person ? "&person=" + person.id : "")), api("stats?month=" + asked), api("goals"), api("projects")]);
+  const [data, stats, plan, projects, strategy] = await Promise.all([api("budgets?month=" + asked + (person ? "&person=" + person.id : "")), api("stats?month=" + asked), api("goals"), api("projects"), person ? null : api("budget-strategy?month=" + asked).catch(() => null)]);
   if (seq !== renderSeq) return;
   const month = data.stats.month;
   const here = (extra) => ({ month, ...(person ? { person: String(person.id) } : {}), ...extra });
@@ -84,6 +84,7 @@ export async function renderBudgets(view, params, seq) {
           <span class="sub">Schnitt ${money(s.average_cents)}${s.current_cents ? `, bisher ${moneyRound(s.current_cents)}` : ""}</span>
           <span class="amount">${money(s.suggested_cents)}<small><button class="link-btn tiny" data-suggest="${s.category_id}">Übernehmen</button></small></span></li>`)}</ul>
       </section>` : ""}
+      ${strategyHtml(strategy)}
       <section class="section"><div class="section-head"><h2>Sparziele</h2><button class="link-btn" id="g-add">Ziel hinzufügen</button></div>
         ${plan.goals.length ? html`<div>${plan.goals.map((g) => html`<button class="goal" data-goal="${g.id}">
           <span class="goal-head"><strong>${g.name}${g.owner_person_id ? html` <span class="chip neutral">${personName(g.owner_person_id)}</span>` : ""}</strong><span class="num">${money(g.saved_cents)} von ${money(g.target_cents)}</span></span>
@@ -128,7 +129,11 @@ export async function renderBudgets(view, params, seq) {
   on(view, "[data-goal]", "click", (_e, el) => goalSheet(plan.goals.find((g) => String(g.id) === el.dataset.goal)));
   if ($("#b-next")) $("#b-next").onclick = () => go("budgets", here({ month: key(next) }));
   bindBudgetRows(view, person, data.limits);
-  if ($("#b-strategy")) $("#b-strategy").onclick = () => strategySheet();
+  on(view, "#b-strategy, [data-strategy]", "click", () => strategySheet());
+  if ($("#b-emergency")) $("#b-emergency").onclick = async () => {
+    try { await api("budget-strategy/notgroschen", { method: "POST" }); toast("Notgroschen angelegt"); rerender(); }
+    catch (e) { toast(e.message, { error: true }); }
+  };
   on(view, "[data-suggest]", "click", (_e, el) => takeSuggestions(suggest.filter((s) => String(s.category_id) === el.dataset.suggest)));
   if ($("#bs-all")) $("#bs-all").onclick = () => takeSuggestions(suggest);
   on(view, "[data-setbudget]", "click", (e, el) => { e.stopPropagation(); budgetSheet(Number(el.dataset.setbudget), person, data.limits); });
@@ -345,4 +350,26 @@ export async function strategySheet() {
     sh.close(); toast("Budgets aufgeteilt"); rerender();
   };
   draw();
+}
+
+// Plan gegen Ist je Gruppe und wohin der Spar-Anteil fließt – nur mit gewählter Strategie.
+function strategyHtml(st) {
+  if (!st || !st.review) return "";
+  const pct = (bp) => (bp === null || bp === undefined ? "–" : `${Math.round(bp / 100)} %`);
+  const sp = st.savings_plan;
+  return html`<section class="section"><div class="section-head"><h2>Plan und Ist</h2><button class="link-btn" id="b-strategy2" data-strategy>Strategie ändern</button></div>
+    ${st.review.income_cents ? "" : html`<p class="small muted">Ohne Einkommen in dieser Periode lässt sich der Anteil nicht berechnen.</p>`}
+    <ul class="list">${st.review.groups.map((g) => {
+      const over = g.actual_bp !== null && g.key !== "sparen" && g.actual_bp > g.plan_bp;
+      const under = g.actual_bp !== null && g.key === "sparen" && g.actual_bp < g.plan_bp;
+      return html`<li class="row static"><span class="title">${g.name}</span>
+        <span class="sub">${moneyRound(g.spent_cents)} ausgegeben</span>
+        <span class="amount ${over || under ? "neg" : ""}">${pct(g.actual_bp)}<small>Plan ${pct(g.plan_bp)}</small></span></li>`;
+    })}</ul>
+    ${sp ? html`<h3 class="small" style="margin:14px 0 4px">Spar-Anteil diese Periode: ${moneyRound(sp.budget_cents)}</h3>
+      <ul class="list">${sp.goals.map((g) => html`<li class="row static"><span class="title">${g.name}</span>
+        <span class="sub">noch ${moneyRound(g.rest_cents)} bis zum Ziel</span><span class="amount">${moneyRound(g.cents)}</span></li>`)}
+        <li class="row static"><span class="title">Investieren</span><span class="sub">was nach den Sparzielen übrig bleibt</span><span class="amount">${moneyRound(sp.invest_cents)}</span></li></ul>` : ""}
+    ${st.has_emergency_goal ? "" : html`<p class="small muted" style="margin-top:8px">Tipp: Ein Notgroschen von drei Monatsausgaben (etwa ${moneyRound(st.emergency_target_cents)}) wird zuerst gefüllt. <button class="link-btn" id="b-emergency">Notgroschen anlegen</button></p>`}
+  </section>`;
 }
