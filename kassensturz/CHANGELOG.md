@@ -17,6 +17,7 @@
   Monatsrate, ohne Datum bis zum Ziel), der Rest steht als „Investieren“ da. „Notgroschen anlegen“ legt ein
   Sparziel über drei durchschnittliche Monatsausgaben an erster Stelle an. Sparziele haben dafür eine
   Reihenfolge (`priority`). Datenbank Version 27.
+- Mobile-API: `GET/POST /api/v1/budget-strategy` (Vorlagen, Vorschlag, Übernehmen, Plan und Ist, Sparplan), Fähigkeit `budgets.strategy`.
 - Einkommensregeln (`/api/salary-rules`): Konto, Auftraggeber oder IBAN, Stichwort im Verwendungszweck
   und ein Mindestbetrag erkennen einen Geldeingang; ein erwarteter Betrag gilt, wenn im Zeitraum nichts kam.
   Mehrere Einkommen sind möglich, höchstens eine Regel ist das Hauptgehalt. Ohne Regel bleibt alles wie bisher.

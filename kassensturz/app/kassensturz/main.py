@@ -187,6 +187,8 @@ MOBILE_RATE_LIMITS = {
     ("POST", "/api/v1/news/seen"): ("news-seen", 30, 60),
     ("GET", "/api/v1/papers"): ("stats", 60, 60),
     ("GET", "/api/v1/budgets/suggestions"): ("stats", 60, 60),
+    ("GET", "/api/v1/budget-strategy"): ("stats", 60, 60),
+    ("POST", "/api/v1/budget-strategy"): ("budget-write", 20, 60),
     ("POST", "/api/v1/sync"): ("sync-start", 6, 60),
     ("POST", "/api/v1/sync/answer"): ("sync-answer", 20, 60),
     ("POST", "/api/v1/banks/renew"): ("bank-renew", 10, 300),
