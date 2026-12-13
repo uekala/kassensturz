@@ -742,6 +742,19 @@ class MobileApiClient {
     );
   }
 
+  /// Setzt das Budget einer Ausgabenkategorie als Anteil am Einkommen der Periode
+  /// in Hundertstel Prozent (2500 sind 25 %). Ein Festbetrag ersetzt den Anteil.
+  Future<Map<String, dynamic>> setBudgetShare(int categoryId, int shareBp) {
+    if (categoryId <= 0 || shareBp < 0 || shareBp > 10000) {
+      throw const FormatException('Der Anteil ist ungültig.');
+    }
+    return _authenticatedJson(
+      method: 'PUT',
+      path: '/api/v1/budgets/$categoryId',
+      body: {'share_bp': shareBp},
+    );
+  }
+
   Future<void> deleteTransaction(int id) async {
     if (id <= 0) throw const FormatException('Die Buchung ist ungültig.');
     await _authenticatedJson(

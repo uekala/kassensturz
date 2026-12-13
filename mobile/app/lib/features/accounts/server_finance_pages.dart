@@ -804,6 +804,7 @@ class ServerBudgetPage extends StatelessWidget {
                               categoryId: _integer(budget['category_id']),
                               categoryName: _string(budget['name'], ''),
                               limitCents: _integer(budget['limit_cents']),
+                              shareBp: budget['share_bp'] as int?,
                             )
                           : null,
                     ),
@@ -908,6 +909,7 @@ class _BudgetTile extends StatelessWidget {
     final spent = _integer(budget['spent_cents']);
     final left = _integer(budget['remaining_cents']);
     final over = spent > limit || _string(budget['state'], 'ok') == 'over';
+    final share = _shareText(budget);
     return KlarTile(
       badge: UsageRing(
         ratio: limit <= 0 ? (spent > 0 ? 1.0 : 0.0) : spent / limit,
@@ -916,11 +918,28 @@ class _BudgetTile extends StatelessWidget {
       value: over
           ? '${formatEuro(left.abs() / 100)} drüber'
           : 'noch ${formatEuro(left / 100)}',
-      subtitle: '${formatEuro(spent / 100)} von ${formatEuro(limit / 100)}',
+      subtitle: share == null
+          ? '${formatEuro(spent / 100)} von ${formatEuro(limit / 100)}'
+          : '${formatEuro(spent / 100)} von ${formatEuro(limit / 100)} · $share',
       warn: over,
       onTap: onTap,
     );
   }
+}
+
+/// „30 % von 2.500 €“ für ein Budget als Anteil am Einkommen, sonst null.
+String? _shareText(Map<String, dynamic> budget) {
+  final shareBp = budget['share_bp'];
+  if (budget['basis'] != 'share' || shareBp is! int) return null;
+  final percent = (shareBp / 100)
+      .toStringAsFixed(2)
+      .replaceAll('.', ',')
+      .replaceFirst(RegExp(r',?0+$'), '');
+  final hint = budget['hint'];
+  if (hint is String && hint.isNotEmpty) return '$percent % – $hint';
+  final income = formatEuro(_integer(budget['income_cents']) / 100);
+  final estimated = budget['estimated'] == true ? ' (geschätzt)' : '';
+  return '$percent % von $income$estimated';
 }
 
 class _LoadError extends StatelessWidget {

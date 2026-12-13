@@ -1592,6 +1592,12 @@ class MobileConnectionController extends ChangeNotifier {
     capability: own ? ownBudgetCapability : budgetCapability,
   );
 
+  /// Setzt ein Budget als Anteil am Einkommen (Hundertstel Prozent).
+  Future<String?> setBudgetShare(int categoryId, int shareBp) => _write(
+    () => _apiClient.setBudgetShare(categoryId, shareBp),
+    capability: budgetCapability,
+  );
+
   /// Liest etwas einmal, mit einem neuen Versuch bei einem Netzaussetzer; der Fehler ist
   /// die anzuzeigende Meldung.
   Future<({Map<String, dynamic>? data, String? error})> readOnce(
