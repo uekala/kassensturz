@@ -14,6 +14,7 @@ Future<void> showBudgetEditor(
   int? categoryId,
   String? categoryName,
   int? limitCents,
+  int? shareBp,
   bool own = false,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -26,6 +27,7 @@ Future<void> showBudgetEditor(
       categoryId: categoryId,
       categoryName: categoryName,
       limitCents: limitCents,
+      shareBp: shareBp,
       own: own,
     ),
   ),
@@ -37,6 +39,7 @@ class BudgetEditorSheet extends StatefulWidget {
     this.categoryId,
     this.categoryName,
     this.limitCents,
+    this.shareBp,
     this.own = false,
     super.key,
   });
@@ -45,6 +48,9 @@ class BudgetEditorSheet extends StatefulWidget {
   final int? categoryId;
   final String? categoryName;
   final int? limitCents;
+
+  /// Anteil am Einkommen in Hundertstel Prozent, wenn das Budget ein Anteil ist.
+  final int? shareBp;
 
   /// True für ein Budget dieser Person, das nur eigene Konten zählt.
   final bool own;
@@ -56,6 +62,8 @@ class BudgetEditorSheet extends StatefulWidget {
 class _BudgetEditorSheetState extends State<BudgetEditorSheet> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _amount;
+  late final TextEditingController _percent;
+  late bool _share;
   int? _categoryId;
   bool _saving = false;
   String? _error;
@@ -70,11 +78,17 @@ class _BudgetEditorSheetState extends State<BudgetEditorSheet> {
     _amount = TextEditingController(
       text: cents == null ? '' : _plainAmount(cents),
     );
+    final share = widget.own ? null : widget.shareBp;
+    _share = share != null;
+    _percent = TextEditingController(
+      text: share == null ? '' : _plainPercent(share),
+    );
   }
 
   @override
   void dispose() {
     _amount.dispose();
+    _percent.dispose();
     super.dispose();
   }
 
@@ -90,18 +104,27 @@ class _BudgetEditorSheetState extends State<BudgetEditorSheet> {
     return free;
   }
 
-  Future<void> _save(int? cents) async {
+  Future<void> _save(int? cents) => _run(
+    (id) => widget.controller.setBudget(id, cents, own: widget.own),
+    removed: cents == null,
+  );
+
+  Future<void> _saveShare(int shareBp) => _run(
+    (id) => widget.controller.setBudgetShare(id, shareBp),
+    removed: false,
+  );
+
+  Future<void> _run(
+    Future<String?> Function(int categoryId) call, {
+    required bool removed,
+  }) async {
     final categoryId = _categoryId;
     if (categoryId == null) return;
     setState(() {
       _saving = true;
       _error = null;
     });
-    final error = await widget.controller.setBudget(
-      categoryId,
-      cents,
-      own: widget.own,
-    );
+    final error = await call(categoryId);
     if (!mounted) return;
     if (error != null) {
       setState(() {
@@ -114,14 +137,19 @@ class _BudgetEditorSheetState extends State<BudgetEditorSheet> {
     Navigator.of(context).pop();
     messenger?.showSnackBar(
       SnackBar(
-        content: Text(cents == null ? 'Budget entfernt' : 'Budget gespeichert'),
+        content: Text(removed ? 'Budget entfernt' : 'Budget gespeichert'),
       ),
     );
   }
 
   void _submit() {
     if (!(_form.currentState?.validate() ?? false)) return;
-    _save(parseAmountToCents(_amount.text));
+    final share = _parsePercent(_percent.text);
+    if (_share && share != null) {
+      _saveShare(share);
+    } else {
+      _save(parseAmountToCents(_amount.text));
+    }
   }
 
   @override
@@ -176,22 +204,50 @@ class _BudgetEditorSheetState extends State<BudgetEditorSheet> {
                   ),
                 const SizedBox(height: 14),
               ],
-              TextFormField(
-                controller: _amount,
-                enabled: !_saving,
-                autofocus: !_isNew,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              if (!widget.own)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Anteil am Einkommen'),
+                  subtitle: const Text('Prozent der Einkommen statt Betrag'),
+                  value: _share,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _share = value),
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Betrag pro Monat in Euro',
-                  hintText: '0,00',
+              if (_share)
+                TextFormField(
+                  controller: _percent,
+                  enabled: !_saving,
+                  autofocus: !_isNew,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Anteil in Prozent',
+                    hintText: 'z. B. 30',
+                  ),
+                  validator: (value) => _parsePercent(value ?? '') == null
+                      ? 'Bitte einen Anteil von 0 bis 100 eingeben.'
+                      : null,
+                  onFieldSubmitted: (_) => _submit(),
+                )
+              else
+                TextFormField(
+                  controller: _amount,
+                  enabled: !_saving,
+                  autofocus: !_isNew,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Betrag pro Monat in Euro',
+                    hintText: '0,00',
+                  ),
+                  validator: (value) => parseAmountToCents(value ?? '') == null
+                      ? 'Bitte einen Betrag größer als 0 eingeben.'
+                      : null,
+                  onFieldSubmitted: (_) => _submit(),
                 ),
-                validator: (value) => parseAmountToCents(value ?? '') == null
-                    ? 'Bitte einen Betrag größer als 0 eingeben.'
-                    : null,
-                onFieldSubmitted: (_) => _submit(),
-              ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(
@@ -226,4 +282,16 @@ String _plainAmount(int cents) {
   final euros = cents ~/ 100;
   final rest = cents % 100;
   return rest == 0 ? '$euros' : '$euros,${rest.toString().padLeft(2, '0')}';
+}
+
+/// Prozent mit Komma oder Punkt, bis zu zwei Nachkommastellen, als Hundertstel.
+int? _parsePercent(String text) {
+  final value = double.tryParse(text.trim().replaceAll(',', '.'));
+  if (value == null || value < 0 || value > 100) return null;
+  return (value * 100).round();
+}
+
+String _plainPercent(int shareBp) {
+  final text = (shareBp / 100).toStringAsFixed(2).replaceAll('.', ',');
+  return text.replaceFirst(RegExp(r',?0+$'), '');
 }
