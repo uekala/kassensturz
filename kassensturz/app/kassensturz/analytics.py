@@ -1137,8 +1137,37 @@ def budget_suggestions(db: Database, today: date | None = None) -> dict:
             continue
         items.append({"category_id": cid, "name": c["name"], "average_cents": average,
                       "suggested_cents": suggested, "current_cents": current})
+    items, free = _fit_income(db, items, today)
     items.sort(key=lambda i: -i["average_cents"])
-    return {"months": len(months), "items": items, "one_off_count": len(skipped), "one_off_min_cents": ONE_OFF_MIN_CENTS}
+    return {"months": len(months), "items": items, "one_off_count": len(skipped), "one_off_min_cents": ONE_OFF_MIN_CENTS,
+            "free_cents": free}
+
+
+def _fit_income(db: Database, items: list[dict], today: date) -> tuple[list[dict], int | None]:
+    """Vorschläge nur so weit, wie das Einkommen der Budgets reicht.
+
+    Senkungen zuerst (sie machen Platz), dann Erhöhungen nach Größe; was nicht mehr ganz passt, wird auf den
+    freien Rest gekürzt oder fällt weg. Übernimmt man alle Vorschläge, liegen die Budgets so nie über dem Einkommen.
+    Ohne Einkommensregel bleibt alles, wie es ist."""
+    income = period_income(db, today)["cents"]
+    if not income:
+        return items, None
+    free = income - sum(int(b.get("budget_cents") or 0) for b in budgets(db, today))
+    out = []
+    for item in sorted(items, key=lambda i: (i["suggested_cents"] >= (i["current_cents"] or 0), -i["average_cents"])):
+        current = item["current_cents"] or 0
+        delta = item["suggested_cents"] - current
+        if delta <= free:
+            out.append(item)
+            free -= delta
+            continue
+        room = current + max(0, free)
+        step = 500 if room <= 5000 else 1000 if room <= 50000 else 5000
+        capped = room // step * step
+        if capped > current and capped >= 500:
+            out.append({**item, "suggested_cents": capped, "capped": True})
+            free -= capped - current
+    return out, max(0, free)
 
 
 def _year_period(db: Database, start: date, end: date) -> dict:

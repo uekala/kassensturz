@@ -318,17 +318,19 @@ export async function strategySheet() {
   let custom = info.chosen.template === "eigene" ? { ...info.chosen.shares } : { bedarf: 5000, wuensche: 3000, sparen: 2000 };
   const pct = (bp) => (bp / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 });
   const shares = () => (choice === "eigene" ? custom : info.templates[choice].shares);
+  const keep = () => $("#st-keep", sh.el).checked;
   const sh = openSheet(html`${sheetHead("Budgets automatisch aufteilen")}
     <p class="small muted">Verteilt dein Einkommen auf Bedarf, Wünsche und Sparen. Innerhalb einer Gruppe richtet sich der Anteil nach deinen Ausgaben der letzten drei Monate. Die Budgets werden zu Anteilen am Einkommen.</p>
     <div class="segmented" style="margin:10px 0">${keys.map((k) => html`<button data-strat="${k}">${info.templates[k].name} ${Object.values(info.templates[k].shares).map((v) => v / 100).join("/")}</button>`)}<button data-strat="eigene">Eigene</button></div>
     <div id="st-custom" class="field-row" style="display:none">${Object.keys(info.groups).map((g) => html`<label class="field"><span>${info.groups[g]} %</span><input class="input" data-share="${g}" inputmode="decimal" value="${pct(custom[g])}"></label>`)}</div>
+    <label class="check" style="margin:8px 0"><input type="checkbox" id="st-keep" checked><span>Festbeträge behalten<br><span class="muted small">Aus: Auch Budgets mit festem Betrag werden neu als Anteil aufgeteilt.</span></span></label>
     <div id="st-plan"><p class="small muted">Berechne …</p></div>
     <div class="actions"><button class="btn primary" id="st-apply">Übernehmen</button></div>`.s);
   const draw = async () => {
     $$("[data-strat]", sh.el).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.strat === choice)));
     $("#st-custom", sh.el).style.display = choice === "eigene" ? "" : "none";
     let plan;
-    try { plan = await api("budget-strategy", { method: "POST", body: { shares: shares() } }); }
+    try { plan = await api("budget-strategy", { method: "POST", body: { shares: shares(), keep_fixed: keep() } }); }
     catch (e) { $("#st-plan", sh.el).innerHTML = html`<p class="small" style="color:var(--warn)">${e.message}</p>`.s; return; }
     const groups = Object.keys(info.groups).map((g) => ({ g, rows: plan.categories.filter((r) => r.group === g) }));
     $("#st-plan", sh.el).innerHTML = html`
@@ -340,13 +342,14 @@ export async function strategySheet() {
           <span class="amount">${pct(r.share_bp)} %<small>${moneyRound(r.budget_cents)}</small></span></li>`)}</ul>`)}`.s;
   };
   on(sh.el, "[data-strat]", "click", (_e, el) => { choice = el.dataset.strat; draw(); });
+  $("#st-keep", sh.el).onchange = () => draw();
   on(sh.el, "[data-share]", "change", (_e, el) => {
     const value = Number(el.value.trim().replace(",", "."));
     if (Number.isFinite(value)) custom = { ...custom, [el.dataset.share]: Math.round(value * 100) };
     draw();
   });
   $("#st-apply", sh.el).onclick = async () => {
-    try { await api("budget-strategy", { method: "POST", body: { shares: shares(), template: choice, apply: true } }); }
+    try { await api("budget-strategy", { method: "POST", body: { shares: shares(), template: choice, apply: true, keep_fixed: keep() } }); }
     catch (e) { toast(e.message, { error: true }); return; }
     sh.close(); toast("Budgets aufgeteilt"); rerender();
   };

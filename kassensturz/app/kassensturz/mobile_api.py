@@ -1541,19 +1541,20 @@ async def post_budget_strategy(request: Request):
     if isinstance(device, Response):
         return device
     payload = await _json_object(request)
-    if payload is None or not set(payload) <= {"template", "shares", "apply"}:
+    if payload is None or not set(payload) <= {"template", "shares", "apply", "keep_fixed"}:
         return _error(400, "invalid_request", "Ungültige Anfrage.")
     template = payload.get("template")
     shares = budget_strategy.TEMPLATES[template]["shares"] if template in budget_strategy.TEMPLATES \
         else payload.get("shares")
+    keep = payload.get("keep_fixed", True) is not False
     try:
         if payload.get("apply") is True:
-            result = budget_strategy.apply(get_db(), shares, template)
+            result = budget_strategy.apply(get_db(), shares, template, keep_fixed=keep)
             audit.note(f"Budget-Strategie {'/'.join(str(v // 100) for v in result['shares'].values())} angewandt")
             services.schedule_refresh()
             return result
         audit.skip()
-        return budget_strategy.plan(get_db(), shares)
+        return budget_strategy.plan(get_db(), shares, keep_fixed=keep)
     except budget_strategy.StrategyError as error:
         return _error(400, "invalid_request", str(error))
 

@@ -544,13 +544,20 @@ class MobileApiClient {
       _authenticatedJson(method: 'GET', path: '/api/v1/budget-strategy');
 
   /// Vorschlag zu einer Vorlage; mit [apply] setzt der Server die Budgets.
+  /// Ohne [keepFixed] werden auch Festbeträge neu aufgeteilt. Nur dann wird das
+  /// Feld gesendet: Ältere Server kennen es nicht.
   Future<Map<String, dynamic>> budgetStrategyPlan(
     String template, {
     bool apply = false,
+    bool keepFixed = true,
   }) => _authenticatedJson(
     method: 'POST',
     path: '/api/v1/budget-strategy',
-    body: {'template': template, 'apply': apply},
+    body: {
+      'template': template,
+      'apply': apply,
+      if (!keepFixed) 'keep_fixed': false,
+    },
   );
 
   Future<Map<String, dynamic>> syncStatus() =>

@@ -154,14 +154,17 @@ def _split(total_bp: int, weights: dict[int, int]) -> dict[int, int]:
     return out
 
 
-def plan(db: Database, shares: dict, today: date | None = None) -> dict:
-    """Vorschlag ohne zu speichern: je Kategorie Gruppe, bisherige Ausgaben und neuer Anteil."""
+def plan(db: Database, shares: dict, today: date | None = None, keep_fixed: bool = True) -> dict:
+    """Vorschlag ohne zu speichern: je Kategorie Gruppe, bisherige Ausgaben und neuer Anteil.
+
+    Mit ``keep_fixed=False`` werden auch Festbeträge neu aufgeteilt."""
     shares = _clean_shares(shares)
     today = today or date.today()
     cats = _expense_cats(db)
     units = _units(cats)
     avg = _spending(db, cats, units, today)
-    fixed = _fixed(cats)
+    all_fixed = _fixed(cats)
+    fixed = all_fixed if keep_fixed else {}
     period = analytics.period_income(db, today)
     income = period["cents"]
     # Festbeträge belegen ihren Teil der Gruppe; verteilt wird, was davon übrig bleibt.
@@ -210,18 +213,22 @@ def plan(db: Database, shares: dict, today: date | None = None) -> dict:
                          "budget_cents": income * result.get(u, 0) // 10_000})
     rows.sort(key=lambda r: (list(GROUPS).index(r["group"]), -r["share_bp"], r["name"]))
     return {"shares": shares, "income_cents": income, "estimated": period["fallback"], "income_mode": period["mode"],
+            "fixed_count": len(all_fixed), "keep_fixed": keep_fixed,
             "avg_total_cents": spent_total, "categories": rows, "hints": hints}
 
 
-def apply(db: Database, shares: dict, template: str | None = None, today: date | None = None) -> dict:
+def apply(db: Database, shares: dict, template: str | None = None, today: date | None = None,
+          keep_fixed: bool = True) -> dict:
     """Setzt die Prozent-Budgets nach dem Vorschlag und merkt sich die Strategie."""
-    proposal = plan(db, shares, today)
+    proposal = plan(db, shares, today, keep_fixed)
     units = {r["category_id"] for r in proposal["categories"]}
     # Prozent-Budgets außerhalb der Einheiten stammen aus einer früheren Aufteilung: entfernen.
-    # Festbeträge bleiben unangetastet.
+    # Festbeträge bleiben unangetastet, außer sie sollen mit aufgeteilt werden.
     for cid in _expense_cats(db):
         if cid not in units:
             db.execute("UPDATE categories SET budget_bp = NULL WHERE id = ? AND budget_bp IS NOT NULL", (cid,))
+            if not keep_fixed:
+                db.execute("UPDATE categories SET budget_cents = NULL WHERE id = ?", (cid,))
     for row in proposal["categories"]:
         if not row["fixed"]:
             db.update("categories", "id", row["category_id"], {"budget_bp": row["share_bp"] or None})

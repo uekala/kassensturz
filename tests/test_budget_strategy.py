@@ -222,3 +222,41 @@ def test_strategy_stays_within_the_income_when_fixed_budgets_are_big(db):
     db.update("categories", "id", _key(db, "wohnen"), {"budget_cents": 240_000})  # 80 % > 50 % Bedarf
     r = budget_strategy.plan(db, budget_strategy.TEMPLATES["ausgewogen"]["shares"])
     assert sum(x["share_bp"] for x in r["categories"]) <= 10_000
+
+
+def test_suggestions_never_plan_more_than_the_income(db):
+    from kassensturz.util import month_start
+
+    from kassensturz import analytics
+    periods.set_basis(db, periods.CALENDAR)
+    account = db.insert("accounts", {"name": "Testgiro", "kind": "giro", "created": "2026-01-01"})
+    salary_rules.create_rule(db, {"name": "Gehalt", "keyword": "Lohn", "expected_cents": 300_000,
+                                  "is_primary": True})
+    db.update("categories", "id", _key(db, "wohnen"), {"budget_cents": 250_000})
+    cursor = month_start(month_start(TODAY) - timedelta(days=1))
+    for _ in range(3):
+        # Viele kleine Buchungen: große Einzelausgaben lassen die Vorschläge bewusst aus
+        for key, cents in [("restaurant", -15_000)] * 10 + [("supermarkt", -10_000)] * 4:
+            day = cursor.isoformat()
+            db.insert("transactions", {"account_id": account, "booking_date": day, "amount_cents": cents,
+                                       "created": day, "is_transfer": 0, "category_id": _key(db, key)})
+        cursor = month_start(cursor - timedelta(days=1))
+    data = analytics.budget_suggestions(db)
+    planned = sum(i["suggested_cents"] - (i["current_cents"] or 0) for i in data["items"])
+    assert 250_000 + planned <= 300_000
+    assert any(i.get("capped") for i in data["items"])
+    assert data["free_cents"] >= 0
+
+
+def test_fixed_budgets_can_be_split_too(client, db):
+    _setup(db)
+    wohnen, freizeit = _key(db, "wohnen"), _key(db, "freizeit")
+    db.update("categories", "id", wohnen, {"budget_cents": 250_000})
+    db.update("categories", "id", freizeit, {"budget_cents": 200_000})
+    r = client.post("/api/budget-strategy", json={"template": "ausgewogen", "keep_fixed": False}).json()
+    assert r["fixed_count"] == 2 and not any(x["fixed"] for x in r["categories"])
+    client.post("/api/budget-strategy", json={"template": "ausgewogen", "apply": True, "keep_fixed": False})
+    assert db.scalar("SELECT budget_bp FROM categories WHERE id = ?", (wohnen,)) is not None
+    from kassensturz import services
+    plan = services.build_summary(db)["budget_plan"]
+    assert plan["planned_cents"] <= plan["income_cents"] and plan["over_cents"] == 0

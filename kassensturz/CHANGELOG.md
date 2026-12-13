@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.168
+
+- Budgetvorschläge bleiben im Einkommen: Erst die Senkungen, dann die Erhöhungen nach Größe; was nicht mehr ganz
+  passt, wird auf den freien Rest gekürzt („capped“) oder fällt weg. Wer alle übernimmt, liegt nie über dem
+  Einkommen. Ohne Einkommensregel wie bisher.
+- Automatisch aufteilen: Schalter „Festbeträge behalten“. Aus, werden auch Budgets mit festem Betrag neu als
+  Anteil aufgeteilt (`keep_fixed: false`, auch in der Mobile-API); feste Beträge an Unterkategorien werden dabei
+  entfernt. So lässt sich eine Überplanung mit einem Schritt beheben.
+
 ## 0.3.167
 
 - Prozent-Budgets können nicht mehr verplanen, als reinkommt: Ein Anteil wird nur gespeichert, wenn er zusammen
