@@ -185,3 +185,40 @@ def test_regular_income_ignores_a_bonus(db):
     assert income["cents"] == 300_000 and income["actual_cents"] == 600_000
     db.set_setting("budget_income_mode", "periode")
     assert analytics.period_income(db, TODAY)["cents"] == 600_000
+
+
+def test_warns_when_budgets_exceed_regular_income(client, db):
+    from kassensturz import services
+    _setup(db)
+    db.update("categories", "id", _key(db, "wohnen"), {"budget_cents": 250_000})
+    db.update("categories", "id", _key(db, "freizeit"), {"budget_cents": 100_000})
+    summary = services.build_summary(db)
+    plan = summary["budget_plan"]
+    assert (plan["planned_cents"], plan["income_cents"], plan["over_cents"]) == (350_000, 300_000, 50_000)
+    alert = next(a for a in services.alerts(db, summary) if a["key"].startswith("budget-plan:"))
+    assert "500,00" in alert["text"] or "500" in alert["text"]
+    assert client.get("/api/budgets").json()["plan_text"]
+    db.update("categories", "id", _key(db, "freizeit"), {"budget_cents": 20_000})
+    summary = services.build_summary(db)
+    assert summary["budget_plan"]["over_cents"] == 0
+    assert not [a for a in services.alerts(db, summary) if a["key"].startswith("budget-plan:")]
+
+
+def test_shares_can_not_plan_more_than_the_income(client, db):
+    _setup(db)
+    wohnen, freizeit = _key(db, "wohnen"), _key(db, "freizeit")
+    db.update("categories", "id", wohnen, {"budget_cents": 150_000})  # 50 % von 3.000 €
+    ok = client.patch(f"/api/categories/{freizeit}", json={"budget_bp": 5_000})
+    assert ok.status_code == 200
+    too_much = client.patch(f"/api/categories/{_key(db, 'supermarkt')}", json={"budget_bp": 100})
+    assert too_much.status_code == 400 and "0 % sind noch frei" in too_much.json()["detail"]
+    # Die Kategorie selbst zählt nicht mit: ändern geht
+    assert client.patch(f"/api/categories/{freizeit}", json={"budget_bp": 4_000}).status_code == 200
+    assert budget_strategy.free_share_bp(db) == 1_000
+
+
+def test_strategy_stays_within_the_income_when_fixed_budgets_are_big(db):
+    _setup(db)
+    db.update("categories", "id", _key(db, "wohnen"), {"budget_cents": 240_000})  # 80 % > 50 % Bedarf
+    r = budget_strategy.plan(db, budget_strategy.TEMPLATES["ausgewogen"]["shares"])
+    assert sum(x["share_bp"] for x in r["categories"]) <= 10_000

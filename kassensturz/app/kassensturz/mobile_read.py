@@ -280,8 +280,17 @@ def serialize_overview(
         "forecast": _forecast_dto(summary.get("forecast") or {}),
         "month": month_dto,
         "budgets": budgets,
+        "budget_plan": _budget_plan_dto(summary.get("budget_plan")),
         "alerts": alert_dto,
     }
+
+
+def _budget_plan_dto(plan: dict | None) -> dict | None:
+    """Budgets zusammen gegen das Einkommen; ``over_cents`` > 0 heißt: mehr verplant als reinkommt."""
+    if not plan:
+        return None
+    return {"planned_cents": int(plan["planned_cents"]), "income_cents": int(plan["income_cents"]),
+            "over_cents": int(plan["over_cents"]), "regular": plan.get("mode") == "stabil"}
 
 
 def alert_actions(item: dict) -> list[str]:

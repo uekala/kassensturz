@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.107
+
+- Budgets: Hinweis unter dem Balken, wenn die Budgets zusammen mehr ergeben als das Einkommen. Ein Anteil, der
+  mehr verplanen würde, wird mit Angabe des noch freien Anteils abgelehnt. Gehört zu Kassensturz 0.3.167.
+
 ## 0.3.106
 
 - Budgets: „Automatisch aufteilen (50/30/20 …)“ mit Vorschau, Übernehmen, Plan und Ist und Sparplan.

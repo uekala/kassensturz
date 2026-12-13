@@ -76,6 +76,7 @@ export async function renderBudgets(view, params, seq) {
       <p class="small muted" style="margin-top:6px">${person ? `Eigene Budgets von ${person.name}. Zahlen und Budgets zählen nur die eigenen Konten.` : "Budgets des Haushalts zählen die gemeinsamen Konten. Die Zahlen oben umfassen alle Konten."}</p>` : ""}
     <div class="cols"><div>
       <section class="section"><div class="section-head"><h2>${person ? `Budgets von ${person.name}` : "Budgets"}</h2>${person ? html`<span class="small muted">Strich: so viel wäre bis heute im Plan</span>` : html`<button class="link-btn" id="b-strategy">Automatisch aufteilen</button>`}</div>
+        ${data.plan_text ? html`<p class="small" style="color:var(--warn);margin:0 0 10px">${data.plan_text}</p>` : ""}
         ${data.budgets.length ? html`<div>${data.budgets.map(budgetRow)}</div>` : html`<p class="muted">Tipp auf eine Kategorie rechts oder unten, um ein Monatsbudget festzulegen.</p>`}
       </section>
       ${suggest.length ? html`<section class="section"><div class="section-head"><h2>Vorschläge</h2>${suggest.length > 1 ? html`<button class="link-btn" id="bs-all">Alle übernehmen</button>` : ""}</div>

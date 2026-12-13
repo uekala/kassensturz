@@ -723,6 +723,22 @@ def period_income(db: Database, on: date | None = None) -> dict:
     }
 
 
+def budget_plan(budget_rows: list[dict], income: dict) -> dict | None:
+    """Budgets zusammen gegen das Einkommen (regelmäßig oder der Periode). Ohne Einkommensregel: None."""
+    income_cents = int(income.get("cents") or 0)
+    if not income_cents:
+        return None
+    planned = sum(int(b.get("budget_cents") or 0) for b in budget_rows)
+    return {"planned_cents": planned, "income_cents": income_cents, "over_cents": max(0, planned - income_cents),
+            "mode": income.get("mode") or "stabil"}
+
+
+def budget_plan_text(plan: dict) -> str:
+    basis = "regelmäßig" if plan["mode"] == "stabil" else "in dieser Periode"
+    return (f"Zusammen {euro(plan['planned_cents'])} verplant, {basis} kommen {euro(plan['income_cents'])} rein – "
+            f"{euro(plan['over_cents'])} mehr als das Einkommen. Festbeträge prüfen oder automatisch aufteilen.")
+
+
 def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None = None) -> list[dict]:
     """Budgets des Monats mit Verbrauch. ``limits`` ersetzt die Budgets der Kategorien,
     etwa durch die eigenen einer Person; gezählt wird, was ``db`` an Buchungen zeigt.

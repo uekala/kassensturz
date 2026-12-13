@@ -717,6 +717,9 @@ class ServerBudgetPage extends StatelessWidget {
       (sum, item) => sum + _integer(item['spent_cents']),
     );
     final remaining = totalLimit - totalSpent;
+    final plan = data?['budget_plan'];
+    final overPlanned = plan is Map ? _integer(plan['over_cents']) : 0;
+    final regular = plan is Map && plan['regular'] == true;
     // Was sonst zur Planung gehört, als Kacheln statt einer Reihe Knöpfe.
     final tools = <Widget>[
       if (controller.canShowProjects && !controller.isReadOnly)
@@ -767,6 +770,17 @@ class ServerBudgetPage extends StatelessWidget {
             over: remaining < 0,
             height: 14,
           ),
+          if (overPlanned > 0 && plan is Map) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Zusammen ${formatEuro(_integer(plan['planned_cents']) / 100)} '
+              'verplant, ${regular ? 'regelmäßig' : 'in dieser Periode'} '
+              'kommen ${formatEuro(_integer(plan['income_cents']) / 100)} rein – '
+              '${formatEuro(overPlanned / 100)} mehr als das Einkommen. '
+              'Festbeträge prüfen oder automatisch aufteilen.',
+              style: textTheme.bodySmall?.copyWith(color: klar.warn),
+            ),
+          ],
           const SizedBox(height: 24),
           if (controller.financeLoading && data == null)
             const Center(child: CircularProgressIndicator())

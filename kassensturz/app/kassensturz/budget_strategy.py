@@ -49,6 +49,34 @@ def _fixed(cats: dict[int, dict]) -> dict[int, int]:
             if c.get("budget_bp") is None and c.get("budget_cents")}
 
 
+def free_share_bp(db: Database, category_id: int | None = None, today: date | None = None) -> int:
+    """Wie viel Prozent des Einkommens (Hundertstel) noch frei sind, ohne die Kategorie selbst.
+
+    Belegt sind die Anteile der übrigen Kategorien und ihre Festbeträge, gemessen am Einkommen der Budgets."""
+    rows = db.query("SELECT id, kind, budget_cents, budget_bp FROM categories WHERE kind = 'expense'")
+    income = analytics.period_income(db, today)["cents"]
+    used = 0
+    for r in rows:
+        if r["id"] == category_id:
+            continue
+        if r["budget_bp"] is not None:
+            used += int(r["budget_bp"])
+        elif r["budget_cents"] and income:
+            used += -(-int(r["budget_cents"]) * 10_000 // income)  # aufrunden
+    return max(0, 10_000 - used)
+
+
+def share_error(db: Database, category_id: int, share_bp: int) -> str | None:
+    """Fehlertext, wenn der Anteil mehr verplanen würde als das Einkommen; sonst None."""
+    free = free_share_bp(db, category_id)
+    if share_bp <= free:
+        return None
+    whole, frac = divmod(free, 100)
+    text = f"{whole},{frac:02d}".replace(",00", "")
+    return (f"Höchstens {text} % sind noch frei – mit mehr wären die Budgets zusammen höher als das Einkommen. "
+            "Andere Budgets verkleinern oder automatisch aufteilen.")
+
+
 def group_of(cats: dict[int, dict], cid: int) -> str:
     """Gruppe einer Kategorie: eigene Wahl, sonst Vorgabe, sonst die der Oberkategorie."""
     seen = set()
@@ -146,6 +174,12 @@ def plan(db: Database, shares: dict, today: date | None = None) -> dict:
             by_group[group_of(cats, u)][u] = avg[u]
     result = {}
     left_bp = {g: max(0, shares[g] - fixed_bp[g]) for g in GROUPS}
+    # Brauchen Festbeträge mehr als ihre Gruppe, geht das von den anderen Gruppen ab: zusammen nie über 100 %.
+    excess = sum(max(0, fixed_bp[g] - shares[g]) for g in GROUPS)
+    for g in ("wuensche", "sparen", "bedarf"):
+        take = min(excess, left_bp[g])
+        left_bp[g] -= take
+        excess -= take
     for g, weights in by_group.items():
         # Sparen richtet sich nach dem Ziel, nicht nach dem bisherigen Verhalten.
         result.update(_split(left_bp[g], {k: 0 for k in weights} if g == "sparen" else weights))
