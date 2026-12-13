@@ -183,7 +183,7 @@ class _LoansPageState extends State<LoansPage> {
             ? 'Leg deinen Kredit mit Restschuld, Sollzins und Monatsrate an. '
                   'Dann siehst du hier, was noch offen ist, wie lange du noch '
                   'zahlst und wie viel du schon getilgt hast.'
-            : 'Kredite legst du in Kassensturz in Home Assistant an: ein '
+            : 'Kredite legst du in der Kassensturz-Weboberfläche an: ein '
                   'Konto der Art „Kredit“ mit Restschuld, Sollzins und '
                   'Monatsrate. Dann erscheinen sie hier.',
         style: textTheme.bodyMedium,

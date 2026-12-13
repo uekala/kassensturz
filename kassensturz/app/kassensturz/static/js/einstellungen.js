@@ -46,7 +46,7 @@ export function calendarBox(cal) {
   }
   return html`<p class="small">Diese Adresse in Home Assistant unter <em>Einstellungen → Geräte & Dienste → Integration hinzufügen → Remote Calendar</em> eintragen:</p>
     <p class="small"><code class="cal-url" id="cal-url">${cal.url}</code></p>
-    <p class="small muted">Erreichbar nur im internen Netz von Home Assistant, nicht übers Handy. Wer die Adresse kennt, sieht die Termine mit Beträgen; eine neue Adresse macht die alte ungültig.</p>
+    <p class="small muted">Erreichbar nur im internen Netz des Servers, nicht übers Handy. Wer die Adresse kennt, sieht die Termine mit Beträgen; eine neue Adresse macht die alte ungültig.</p>
     ${cal.next.length ? html`<ul class="list">${cal.next.map((e) => html`<li class="row static"><span class="title">${e.summary}</span><span class="sub">${relDay(e.date)}</span></li>`)}</ul>
       <p class="small muted">${cal.count} Termine im nächsten Jahr.</p>` : html`<p class="small muted">Im nächsten Jahr steht noch nichts an.</p>`}
     <div class="actions" style="margin-top:8px"><button class="btn" id="cal-copy">Adresse kopieren</button><button class="btn" id="cal-renew">Neue Adresse</button><button class="btn" id="cal-off">Ausschalten</button></div>`.s;
@@ -137,7 +137,7 @@ export async function renderSettings(view, _params, seq) {
       </section>
       <section class="section">
         <div class="section-head"><h2>Haushalt</h2><button class="link-btn" id="p-add">Person hinzufügen</button></div>
-        <p class="small muted">Für Paare und Familien: Lege an, wer mitmacht, und ordne Konten und Handys zu. Jede Person sieht in der App ihre eigenen Konten und die gemeinsamen. Diese Oberfläche in Home Assistant ist die Verwaltung und zeigt immer alles.</p>
+        <p class="small muted">Für Paare und Familien: Lege an, wer mitmacht, und ordne Konten und Handys zu. Jede Person sieht in der App ihre eigenen Konten und die gemeinsamen. Diese Weboberfläche ist die Verwaltung und zeigt immer alles.</p>
         ${store.persons.length ? html`<ul class="list">${store.persons.map((p) => html`<li class="row static">
           <span class="title">${p.name}${p.is_child ? html` <span class="chip neutral">Kind</span>` : ""}</span>
           <span class="sub">${p.accounts === 1 ? "1 eigenes Konto" : `${p.accounts} eigene Konten`} · ${p.devices === 1 ? "1 Handy" : `${p.devices} Handys`}${store.persons.length > 1 ? ` · Anteil ${p.share_weight}` : ""}</span>
@@ -244,7 +244,7 @@ export async function renderSettings(view, _params, seq) {
       <section class="section">
         <div class="section-head"><h2>Änderungen</h2>${changes.total > changes.items.length ? html`<button class="link-btn" id="chg-all">Alle ${changes.total} ansehen</button>` : ""}</div>
         ${changes.items.length ? changeList(changes.items) : html`<p class="small muted">Noch nichts geändert.</p>`}
-        <p class="small muted">Wer wann was geändert hat, in Home Assistant oder am Handy. Bankabrufe und was Kassensturz von selbst erledigt, stehen nicht darin. Einträge bleiben gut ein Jahr.</p>
+        <p class="small muted">Wer wann was geändert hat, in der Weboberfläche oder am Handy. Bankabrufe und was Kassensturz von selbst erledigt, stehen nicht darin. Einträge bleiben gut ein Jahr.</p>
       </section>
     </div></div>`.s;
   // Sprungleiste: scrollt zur Gruppe und setzt den Fokus dorthin, damit Tastatur und Screenreader mitkommen.

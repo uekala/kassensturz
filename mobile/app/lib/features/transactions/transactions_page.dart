@@ -76,7 +76,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
       } on FormatException {
         // Ein älterer Server sendet die zum Bearbeiten nötigen Felder nicht.
         _showMessage(
-          'Bitte aktualisiere Kassensturz in Home Assistant, um Umsätze '
+          'Bitte aktualisiere den Kassensturz-Server, um Umsätze '
           'zu bearbeiten.',
         );
         return;

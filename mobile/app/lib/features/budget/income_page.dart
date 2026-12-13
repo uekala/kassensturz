@@ -108,8 +108,8 @@ class _IncomeViewState extends State<IncomeView> {
                 )
               else
                 Text(
-                  'Um Einkommen selbst einzutragen, aktualisiere Kassensturz '
-                  'in Home Assistant.',
+                  'Um Einkommen selbst einzutragen, aktualisiere den '
+                  'Kassensturz-Server.',
                   style: textTheme.bodySmall,
                 ),
             ],

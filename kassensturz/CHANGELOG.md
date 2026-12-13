@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.169
+
+- Texte nennen nicht mehr Home Assistant als Ort der Verwaltung, sondern die Weboberfläche bzw. den
+  Kassensturz-Server (Kassensturz läuft auch eigenständig, etwa auf Unraid). Die Hinweise zur
+  Home-Assistant-Anbindung (Sensoren, Kalender) bleiben.
+
 ## 0.3.168
 
 - Budgetvorschläge bleiben im Einkommen: Erst die Senkungen, dann die Erhöhungen nach Größe; was nicht mehr ganz

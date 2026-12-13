@@ -78,7 +78,7 @@ class _ReportPageState extends State<ReportPage> {
             bytes: bytes,
             errorText:
                 'Der Bericht ließ sich nicht anzeigen. Du findest ihn auch in '
-                'Kassensturz in Home Assistant unter Budgets.',
+                'der Kassensturz-Weboberfläche unter Budgets.',
           );
         },
       ),

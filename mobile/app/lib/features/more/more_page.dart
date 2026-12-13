@@ -368,7 +368,7 @@ class _MorePageState extends State<MorePage> {
                   title: 'Server aktualisieren',
                   subtitle:
                       'Dieser Server kann noch keine Umsätze speichern. '
-                      'Aktualisiere Kassensturz in Home Assistant.',
+                      'Aktualisiere den Kassensturz-Server.',
                 ),
               ],
               const SizedBox(height: 18),

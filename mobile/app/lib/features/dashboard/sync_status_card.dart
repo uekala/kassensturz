@@ -173,7 +173,7 @@ class SyncStatusCard extends StatelessWidget {
               status.keyMissing
                   ? 'Sobald der Schlüssel da ist, geht der Abruf wieder von '
                         'hier.'
-                  : 'Diese Banken lassen sich nur in Home Assistant abrufen.',
+                  : 'Diese Banken lassen sich nur in der Weboberfläche abrufen.',
               style: textTheme.bodyMedium,
             ),
         ],

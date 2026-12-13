@@ -61,7 +61,7 @@ export function renderEmpty(view) {
   view.innerHTML = html`
     <section class="empty">
       <h1>Noch keine Konten</h1>
-      <p class="muted">Lade einen Kontoauszug als Datei hoch oder verbinde dein Girokonto direkt per FinTS. Alles bleibt auf deinem Home Assistant.</p>
+      <p class="muted">Lade einen Kontoauszug als Datei hoch oder verbinde dein Girokonto direkt per FinTS. Alles bleibt auf deinem eigenen Server.</p>
       <div class="start-options">
         <button class="start-option" id="start-file">${raw(ICON.file)}<div><strong>Kontoauszug-Datei importieren</strong>
           <span>CSV, CAMT oder MT940 – von Sparkasse, Volksbank, ING, DKB, comdirect, N26, Revolut, PayPal, Amex und anderen.</span></div></button>
