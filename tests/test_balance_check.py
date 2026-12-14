@@ -8,9 +8,10 @@ def _account(db, name="Testkonto"):
     return db.insert("accounts", {"name": name, "kind": "giro"})
 
 
-def _add(db, acc, day, cents, who="Erfundener Laden"):
+def _add(db, acc, day, cents, who="Erfundener Laden", purpose=None):
     ledger.import_rows(db, acc, [{"booking_date": day, "amount_cents": cents, "counterparty": who,
-                                  "purpose": f"Test {day} {cents}"}], "openbanking")
+                                  "purpose": purpose if purpose is not None else f"Test {day} {cents}"}],
+                       "openbanking")
 
 
 def test_first_check_only_sets_the_starting_point(db):
@@ -84,8 +85,10 @@ def test_paypal_pay_later_does_not_count_as_drift(db):
     """PayPal-Raten zieht PayPal direkt vom Girokonto ein; der PayPal-Kontostand bleibt bei 0."""
     pp = db.insert("accounts", {"name": "Test-PayPal", "kind": "paypal"})
     ledger.check_balance(db, pp, 0, date(2026, 12, 1))
-    _add(db, pp, "2026-12-01", -15872, "PayPal (Europe) S.à r.l. et Cie, S.C.A.")
-    _add(db, pp, "2026-12-02", -31976, "Bezahlung nach 30 Tagen")
+    _add(db, pp, "2026-12-01", -15872, "PayPal (Europe) S.à r.l. et Cie, S.C.A.",
+         purpose="Ratenzahlung")
+    _add(db, pp, "2026-12-02", -31976, "PayPal (Europe) S.à r.l. et Cie, S.C.A.",
+         purpose="Bezahlung nach 30 Tagen")
     _add(db, pp, "2026-12-02", 9000, "Erfundene Person")
     _add(db, pp, "2026-12-02", -6277, "Erfundener Marktplatz")
     _add(db, pp, "2026-12-02", -2723, "Erfundene Bank")              # Rest aufs Bankkonto
@@ -103,8 +106,31 @@ def test_pay_later_words_still_count_on_other_accounts(db):
 def test_paypal_installment_is_a_transfer(db):
     """Die Rate tilgt einen Kauf, der schon als Ausgabe zählt – sie selbst ist keine zweite Ausgabe."""
     pp = db.insert("accounts", {"name": "Test-PayPal", "kind": "paypal"})
-    _add(db, pp, "2026-12-01", -15872, "PayPal (Europe) S.à r.l. et Cie, S.C.A.")
+    _add(db, pp, "2026-12-01", -15872, "PayPal (Europe) S.à r.l. et Cie, S.C.A.",
+         purpose="Ratenzahlung")
     _add(db, pp, "2026-12-01", -6277, "Erfundener Marktplatz")
     rows = {r["counterparty"]: r for r in db.query("SELECT counterparty, is_transfer FROM transactions")}
     assert rows["PayPal (Europe) S.à r.l. et Cie, S.C.A."]["is_transfer"] == 1
     assert rows["Erfundener Marktplatz"]["is_transfer"] == 0
+
+
+def test_paypal_merchant_pay_later_is_expense_and_counts_in_balance(db):
+    """Händlerkauf mit „Pay later“ ist Ausgabe: Empfänger ist der Händler, nicht PayPal Europe."""
+    pp = db.insert("accounts", {"name": "Test-PayPal", "kind": "paypal"})
+    ledger.check_balance(db, pp, 10000, date(2026, 12, 1))
+    _add(db, pp, "2026-12-02", -4999, "Erfundener Händler", purpose="Kauf Pay later")
+    row = db.one("SELECT is_transfer, rule_ref FROM transactions WHERE counterparty = ?",
+                 ("Erfundener Händler",))
+    assert row["is_transfer"] == 0
+    assert row["rule_ref"] != "paypal-credit"
+    assert ledger.check_balance(db, pp, 5001, date(2026, 12, 2)) == 0
+    assert ledger.balance_drift(db, pp, date(2026, 12, 10)) is None
+
+
+def test_paypal_europe_alone_is_not_credit(db):
+    """Nur PayPal Europe als Empfänger ohne Ratenwort ist keine Kredit-Umbuchung."""
+    pp = db.insert("accounts", {"name": "Test-PayPal", "kind": "paypal"})
+    _add(db, pp, "2026-12-01", -15872, "PayPal (Europe) S.à r.l. et Cie, S.C.A.")
+    row = db.one("SELECT is_transfer, rule_ref FROM transactions")
+    assert row["is_transfer"] == 0
+    assert row["rule_ref"] != "paypal-credit"
