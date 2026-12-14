@@ -178,7 +178,8 @@ def get_budgets(month: str = "", person: int | None = None):
                 "limits": household.own_budget_limits(db, person)}
     shared = db.part("shared")
     rows = analytics.budgets(shared, on)
-    plan = analytics.budget_plan(rows, analytics.period_income(shared, on))
+    # Einkommen haushaltsweit (Gehalt kann privat liegen); Verbrauch der Budgets bleibt gemeinsam.
+    plan = analytics.budget_plan(rows, analytics.period_income(analytics._budget_income_db(shared), on))
     return {"budgets": rows, "stats": analytics.month_stats(db, label),
             "plan": plan, "plan_text": analytics.budget_plan_text(plan) if plan and plan["over_cents"] else None,
             # Vorschläge aus den letzten vollen Monaten, wie in der App

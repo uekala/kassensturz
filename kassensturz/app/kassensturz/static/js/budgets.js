@@ -56,7 +56,9 @@ export async function renderBudgets(view, params, seq) {
   // Vorschläge nur für die Budgets des Haushalts und nur im laufenden Monat
   const suggest = !person && isCurrent && data.suggestions ? data.suggestions.items : [];
   const takeSuggestions = async (items) => {
-    try { for (const s of items) await api(`categories/${s.category_id}`, { method: "PATCH", body: { budget_cents: s.suggested_cents } }); }
+    // Senkungen zuerst: machen Platz, falls mehrere Vorschläge nacheinander gespeichert werden.
+    const ordered = [...items].sort((a, b) => (a.suggested_cents - (a.current_cents || 0)) - (b.suggested_cents - (b.current_cents || 0)));
+    try { for (const s of ordered) await api(`categories/${s.category_id}`, { method: "PATCH", body: { budget_cents: s.suggested_cents } }); }
     catch (e) { toast(e.message, { error: true }); rerender(); return; }
     toast(items.length === 1 ? "Budget gespeichert" : `${items.length} Budgets gespeichert`); rerender();
   };

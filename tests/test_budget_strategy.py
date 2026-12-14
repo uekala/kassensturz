@@ -266,6 +266,62 @@ def test_suggestions_never_plan_more_than_the_income(db):
     assert 250_000 + planned <= 300_000
     assert any(i.get("capped") for i in data["items"])
     assert data["free_cents"] >= 0
+    for item in data["items"]:
+        assert budget_strategy.fixed_error(db, item["category_id"], item["suggested_cents"]) is None
+
+
+def test_suggestions_cap_when_salary_is_on_a_private_account(db):
+    """Vorschläge laufen über die gemeinsamen Konten; Gehalt kann privat liegen – Deckel trotzdem greifen.
+
+    Repro: frei 100,39 €, Schnitt Shopping 280 € / Lebensmittel 120 € → ohne Fix ungekappt und Speichern
+    mit „Höchstens 100,39 € sind noch frei“."""
+    from kassensturz.util import month_start
+
+    from kassensturz import analytics, household
+
+    periods.set_basis(db, periods.CALENDAR)
+    db.set_setting("budget_income_mode", "periode")
+    anna = household.create_person(db, {"name": "Anna"})["id"]
+    shared = db.insert("accounts", {"name": "Gemeinsam", "kind": "giro", "created": "2026-01-01"})
+    own = db.insert("accounts", {"name": "Anna", "kind": "giro", "created": "2026-01-01",
+                                 "owner_person_id": anna})
+    # Ohne expected_cents: Einkommen nur aus Buchungen – und die liegen auf dem privaten Konto.
+    salary_rules.create_rule(db, {"name": "Gehalt", "keyword": "Lohn", "is_primary": True})
+    db.insert("transactions", {"account_id": own, "booking_date": TODAY.replace(day=1).isoformat(),
+                               "amount_cents": 300_000, "created": TODAY.replace(day=1).isoformat(),
+                               "is_transfer": 0, "counterparty": "Arbeitgeber Lohn", "purpose": "Lohn"})
+    db.update("categories", "id", _key(db, "wohnen"), {"budget_cents": 200_000})
+    db.update("categories", "id", _key(db, "mobilitaet"), {"budget_cents": 89_961})
+    assert budget_strategy.free_budget_cents(db, today=TODAY) == 10_039
+
+    cursor = month_start(month_start(TODAY) - timedelta(days=1))
+    for _ in range(3):
+        day = cursor.isoformat()
+        for _i in range(5):
+            db.insert("transactions", {"account_id": shared, "booking_date": day, "amount_cents": -5600,
+                                       "created": day, "is_transfer": 0, "category_id": _key(db, "shopping"),
+                                       "counterparty": f"Shop{_i}", "purpose": "x"})
+            db.insert("transactions", {"account_id": shared, "booking_date": day, "amount_cents": -2400,
+                                       "created": day, "is_transfer": 0, "category_id": _key(db, "lebensmittel"),
+                                       "counterparty": f"Food{_i}", "purpose": "x"})
+        cursor = month_start(cursor - timedelta(days=1))
+
+    view = db.part("shared")
+    data = analytics.budget_suggestions(view, TODAY)
+    assert data["free_cents"] is not None and data["free_cents"] >= 0
+    planned = sum(i["suggested_cents"] - (i["current_cents"] or 0) for i in data["items"])
+    assert planned <= 10_039
+    assert all(i["suggested_cents"] <= 10_039 for i in data["items"])
+    # Ungekappte Schnitte (280 / 120) dürfen nicht mehr als Vorschlag stehen.
+    assert all(i["suggested_cents"] < 28_000 for i in data["items"])
+    for item in data["items"]:
+        assert budget_strategy.fixed_error(db, item["category_id"], item["suggested_cents"], TODAY) is None
+    # Alle nacheinander übernehmen (wie die Oberfläche) bleibt unter dem Einkommen.
+    for item in sorted(data["items"],
+                       key=lambda i: i["suggested_cents"] - (i["current_cents"] or 0)):
+        assert budget_strategy.fixed_error(db, item["category_id"], item["suggested_cents"], TODAY) is None
+        db.update("categories", "id", item["category_id"],
+                  {"budget_cents": item["suggested_cents"], "budget_bp": None})
 
 
 def test_fixed_budgets_can_be_split_too(client, db):
