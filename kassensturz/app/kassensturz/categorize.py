@@ -672,7 +672,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 10
+RULES_VERSION = 11
 RULES_VERSION_KEY = "rules_version"
 
 
@@ -752,6 +752,10 @@ def suggest_pattern(tx: dict) -> str:
 
 
 def is_paypal_credit(tx: dict) -> bool:
-    """Eine Rate an PayPal selbst (Ratenzahlung, „Bezahlung nach 30 Tagen“) im PayPal-Konto."""
+    """Eine Rate an PayPal selbst (Ratenzahlung, „Bezahlung nach 30 Tagen“) im PayPal-Konto.
+
+    Beides nötig: Empfänger ist PayPal Europe und der Text nennt die Rate/den Kredit. Nur Ratenwörter
+    (etwa „Pay later“ beim Händlerkauf) reichen nicht – sonst fällt der Kauf als Umbuchung aus Ausgabe
+    und Kontostand."""
     cp, purpose, btext = norm(tx.get("counterparty")), norm(tx.get("purpose")), norm(tx.get("booking_text"))
-    return bool(PAYPAL_CREDIT_PAYEE.search(cp) or PAYPAL_CREDIT_WORDS.search(f"{cp} | {purpose} | {btext}"))
+    return bool(PAYPAL_CREDIT_PAYEE.search(cp) and PAYPAL_CREDIT_WORDS.search(f"{cp} | {purpose} | {btext}"))

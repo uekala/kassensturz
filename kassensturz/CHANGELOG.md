@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.170
+
+- PayPal: Ein Händlerkauf mit „Pay later“ / Ratentext zählt wieder als Ausgabe. Als Umbuchung (Rate an PayPal
+  selbst, ohne Einfluss auf den PayPal-Kontostand) gilt nur noch, wenn Empfänger PayPal Europe *und* der Text
+  die Rate bzw. den Kredit nennt – nicht mehr eines von beiden allein.
+
 ## 0.3.169
 
 - Texte nennen nicht mehr Home Assistant als Ort der Verwaltung, sondern die Weboberfläche bzw. den
