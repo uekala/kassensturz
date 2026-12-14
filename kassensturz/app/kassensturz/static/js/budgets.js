@@ -316,6 +316,8 @@ export async function strategySheet() {
   const keys = Object.keys(info.templates);
   let choice = keys.includes(info.chosen.template) ? info.chosen.template : "ausgewogen";
   let custom = info.chosen.template === "eigene" ? { ...info.chosen.shares } : { bedarf: 5000, wuensche: 3000, sparen: 2000 };
+  // Einmal: Wenn Festbeträge allein schon über dem Einkommen liegen, Haken lösen – sonst bleibt die Überplanung.
+  let releasedFixed = false;
   const pct = (bp) => (bp / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 });
   const shares = () => (choice === "eigene" ? custom : info.templates[choice].shares);
   const keep = () => $("#st-keep", sh.el).checked;
@@ -332,6 +334,11 @@ export async function strategySheet() {
     let plan;
     try { plan = await api("budget-strategy", { method: "POST", body: { shares: shares(), keep_fixed: keep() } }); }
     catch (e) { $("#st-plan", sh.el).innerHTML = html`<p class="small" style="color:var(--warn)">${e.message}</p>`.s; return; }
+    if (plan.fixed_over_income && keep() && !releasedFixed) {
+      releasedFixed = true;
+      $("#st-keep", sh.el).checked = false;
+      return draw();
+    }
     const groups = Object.keys(info.groups).map((g) => ({ g, rows: plan.categories.filter((r) => r.group === g) }));
     $("#st-plan", sh.el).innerHTML = html`
       ${plan.hints.map((h) => html`<p class="small" style="color:var(--warn)">${h}</p>`)}

@@ -33,6 +33,8 @@ class _StrategySheetState extends State<StrategySheet> {
   String? _error;
   bool _saving = false;
   bool _keepFixed = true;
+  // Einmal: Festbeträge über dem Einkommen → Haken lösen, sonst bleibt die Überplanung.
+  bool _releasedFixed = false;
 
   @override
   void initState() {
@@ -66,8 +68,22 @@ class _StrategySheetState extends State<StrategySheet> {
       (api) => api.budgetStrategyPlan(template, keepFixed: keep),
     );
     if (!mounted || template != _template || keep != _keepFixed) return;
+    final plan = result.data;
+    if (plan != null &&
+        plan['fixed_over_income'] == true &&
+        keep &&
+        !_releasedFixed) {
+      setState(() {
+        _releasedFixed = true;
+        _keepFixed = false;
+        _plan = null;
+        _error = result.error;
+      });
+      await _preview();
+      return;
+    }
     setState(() {
-      _plan = result.data;
+      _plan = plan;
       _error = result.error;
     });
   }

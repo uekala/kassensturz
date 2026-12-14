@@ -184,6 +184,22 @@ def _split(total_bp: int, weights: dict[int, int]) -> dict[int, int]:
     return out
 
 
+def _cap_percent_to_income(income: int, fixed_total: int, shares_by_cat: dict[int, int]) -> dict[int, int]:
+    """Kürzt Prozent-Anteile so, dass Festbeträge plus Anteile das Einkommen nicht übersteigen.
+
+    Festbeträge in Basispunkte umzurechnen rundet ab; ohne die Kürzung könnten die restlichen
+    Anteile die verplante Summe über das Monatseinkommen treiben (oft nur wenige Cent)."""
+    if not income or not shares_by_cat:
+        return shares_by_cat
+    room = max(0, income - fixed_total)
+    # income * max_bp // 10_000 <= room  ⇒  max_bp <= room * 10_000 // income
+    max_bp = room * 10_000 // income
+    total = sum(shares_by_cat.values())
+    if total <= max_bp:
+        return shares_by_cat
+    return _split(max_bp, shares_by_cat)
+
+
 def plan(db: Database, shares: dict, today: date | None = None, keep_fixed: bool = True) -> dict:
     """Vorschlag ohne zu speichern: je Kategorie Gruppe, bisherige Ausgaben und neuer Anteil.
 
@@ -197,6 +213,7 @@ def plan(db: Database, shares: dict, today: date | None = None, keep_fixed: bool
     fixed = all_fixed if keep_fixed else {}
     period = analytics.period_income(db, today)
     income = period["cents"]
+    fixed_total = sum(fixed.values())
     # Festbeträge belegen ihren Teil der Gruppe; verteilt wird, was davon übrig bleibt.
     fixed_bp = {g: 0 for g in GROUPS}
     for cid, cents in fixed.items():
@@ -216,8 +233,13 @@ def plan(db: Database, shares: dict, today: date | None = None, keep_fixed: bool
     for g, weights in by_group.items():
         # Sparen richtet sich nach dem Ziel, nicht nach dem bisherigen Verhalten.
         result.update(_split(left_bp[g], {k: 0 for k in weights} if g == "sparen" else weights))
+    # Abgerundete Festbetrags-Anteile würden sonst die Prozent-Budgets über das Einkommen schieben.
+    result = _cap_percent_to_income(income, fixed_total, result)
     spent_total = sum(avg.values())
     hints = []
+    if income and fixed_total > income:
+        hints.append(f"Die Festbeträge ({euro(fixed_total)}) liegen über dem Einkommen ({euro(income)}). "
+                     "Haken bei „Festbeträge behalten“ entfernen oder die Beträge anpassen.")
     for g in GROUPS:
         if left_bp[g] and not by_group[g]:
             hints.append(f"Für „{GROUPS[g]}“ gibt es keine Kategorie ohne Festbetrag – dieser Anteil bleibt frei.")
@@ -244,6 +266,7 @@ def plan(db: Database, shares: dict, today: date | None = None, keep_fixed: bool
     rows.sort(key=lambda r: (list(GROUPS).index(r["group"]), -r["share_bp"], r["name"]))
     return {"shares": shares, "income_cents": income, "estimated": period["fallback"], "income_mode": period["mode"],
             "fixed_count": len(all_fixed), "keep_fixed": keep_fixed,
+            "fixed_over_income": bool(income and fixed_total > income),
             "avg_total_cents": spent_total, "categories": rows, "hints": hints}
 
 
