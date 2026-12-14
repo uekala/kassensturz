@@ -739,6 +739,15 @@ def budget_plan_text(plan: dict) -> str:
             f"{euro(plan['over_cents'])} mehr als das Einkommen. Festbeträge prüfen oder automatisch aufteilen.")
 
 
+def _budget_income_db(db: Database) -> Database:
+    """Volle Datenbank fürs Einkommen der Budgets.
+
+    Kategorie-Budgets gelten haushaltsweit. Liegt das Gehalt auf einem privaten Konto, sieht eine
+    Sicht nur der gemeinsamen Konten die Buchung nicht – der Deckel und die Prozent-Budgets müssen
+    trotzdem dasselbe Einkommen nutzen wie beim Speichern (``fixed_error`` / ``share_error``)."""
+    return getattr(db, "parent", db)
+
+
 def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None = None) -> list[dict]:
     """Budgets des Monats mit Verbrauch. ``limits`` ersetzt die Budgets der Kategorien,
     etwa durch die eigenen einer Person; gezählt wird, was ``db`` an Buchungen zeigt.
@@ -761,7 +770,8 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
     out = []
     income, fell_back, has_rules = 0, False, False
     if limits is None:
-        income, fell_back, has_rules = _rule_income(db, start, end)
+        # Verbrauch aus ``db`` (z. B. nur gemeinsame Konten), Einkommen haushaltsweit.
+        income, fell_back, has_rules = _rule_income(_budget_income_db(db), start, end)
     for cid, c in cats.items():
         bp = c.get("budget_bp") if limits is None else None
         if bp is not None:
@@ -1147,15 +1157,30 @@ def _fit_income(db: Database, items: list[dict], today: date) -> tuple[list[dict
     """Vorschläge nur so weit, wie das Einkommen der Budgets reicht.
 
     Senkungen zuerst (sie machen Platz), dann Erhöhungen nach Größe; was nicht mehr ganz passt, wird auf den
-    freien Rest gekürzt oder fällt weg. Übernimmt man alle Vorschläge, liegen die Budgets so nie über dem Einkommen.
-    Ohne Einkommensregel bleibt alles, wie es ist."""
-    income = period_income(db, today)["cents"]
-    if not income:
+    freien Rest gekürzt oder fällt weg. Jeder einzelne Vorschlag bleibt zudem unter dem freien Rest dieser
+    Kategorie (ohne die anderen Vorschläge). Übernimmt man alle, liegen die Budgets nie über dem Einkommen.
+    Ohne Einkommensregel bleibt alles, wie es ist.
+
+    Das Einkommen kommt von der vollen Datenbank: Gehalt auf einem privaten Konto darf die Vorschläge der
+    gemeinsamen Budgets nicht ungekappt lassen, während Speichern denselben Deckel prüft."""
+    from . import budget_strategy
+
+    income_db = _budget_income_db(db)
+    free = budget_strategy.free_budget_cents(income_db, today=today)
+    if free is None:
         return items, None
-    free = income - sum(int(b.get("budget_cents") or 0) for b in budgets(db, today))
     out = []
     for item in sorted(items, key=lambda i: (i["suggested_cents"] >= (i["current_cents"] or 0), -i["average_cents"])):
         current = item["current_cents"] or 0
+        suggested = item["suggested_cents"]
+        # Einzeln: höchstens so viel, wie diese Kategorie allein darf (bisheriges Budget zählt nicht mit).
+        alone = budget_strategy.free_budget_cents(income_db, item["category_id"], today)
+        if alone is not None and suggested > alone:
+            step = 500 if alone <= 5000 else 1000 if alone <= 50000 else 5000
+            suggested = alone // step * step
+            if suggested <= current or suggested < 500:
+                continue
+            item = {**item, "suggested_cents": suggested, "capped": True}
         delta = item["suggested_cents"] - current
         if delta <= free:
             out.append(item)

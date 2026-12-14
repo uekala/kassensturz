@@ -55,7 +55,7 @@ def free_share_bp(db: Database, category_id: int | None = None, today: date | No
 
     Belegt sind die Anteile der übrigen Kategorien und ihre Festbeträge, gemessen am Einkommen der Budgets."""
     rows = db.query("SELECT id, kind, budget_cents, budget_bp FROM categories WHERE kind = 'expense'")
-    income = analytics.period_income(db, today)["cents"]
+    income = analytics.period_income(analytics._budget_income_db(db), today)["cents"]
     used = 0
     for r in rows:
         if r["id"] == category_id:
@@ -71,8 +71,9 @@ def free_budget_cents(db: Database, category_id: int | None = None, today: date 
     """Wie viele Cent des Monatseinkommens noch frei verplant werden dürfen, ohne die Kategorie selbst.
 
     Ohne Einkommensregel (Summe 0): None – dann gibt es keine Grenze in Euro.
-    Prozent-Budgets zählen mit ihrem Betrag am aktuellen Einkommen der Periode."""
-    income = analytics.period_income(db, today)["cents"]
+    Prozent-Budgets zählen mit ihrem Betrag am aktuellen Einkommen der Periode.
+    Das Einkommen kommt von der vollen Datenbank (Gehalt kann auf einem privaten Konto liegen)."""
+    income = analytics.period_income(analytics._budget_income_db(db), today)["cents"]
     if not income:
         return None
     rows = db.query("SELECT id, budget_cents, budget_bp FROM categories WHERE kind = 'expense'")
