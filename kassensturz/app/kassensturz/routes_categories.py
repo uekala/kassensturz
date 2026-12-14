@@ -55,6 +55,12 @@ def update_category(cid: int, body: dict = Body(...)):
     if "budget_cents" in body:
         b = body["budget_cents"]
         data["budget_cents"] = int(b) if b not in (None, "", 0) else None
+        if data["budget_cents"]:
+            # Festbetrag ersetzt einen Anteil, sonst bliebe der Anteil in der Summe wirksam.
+            data.setdefault("budget_bp", None)
+            problem = budget_strategy.fixed_error(get_db(), cid, data["budget_cents"])
+            if problem:
+                _err(400, problem)
     if "budget_bp" in body:
         data["budget_bp"] = _budget_bp(body["budget_bp"])
         if data["budget_bp"]:
