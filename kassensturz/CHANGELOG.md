@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.170
+
+- PayPal: Ein Händlerkauf mit „Pay later“ / Ratentext im Verwendungszweck zählt wieder als Ausgabe. Raten an
+  PayPal Europe bleiben Umbuchung (Empfänger PayPal Europe oder Ratenwort im Empfängernamen) – die Ratenwörter
+  greifen nicht mehr in Verwendungszweck/Buchungstext.
+
 ## 0.3.169
 
 - Texte nennen nicht mehr Home Assistant als Ort der Verwaltung, sondern die Weboberfläche bzw. den
