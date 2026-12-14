@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.172
+
+- Automatisch aufteilen mit „Festbeträge behalten“: Die restlichen Prozent-Anteile werden so gekürzt, dass
+  Festbeträge plus Anteile das Monatseinkommen nicht mehr überziehen (Rundung der Festbeträge in Basispunkte).
+  Liegen die Festbeträge allein schon über dem Einkommen, weist die Vorschau darauf hin und Web/App lösen den
+  Haken „Festbeträge behalten“, damit Übernehmen die Überplanung behebt.
+
 ## 0.3.171
 
 - Gehalt zum Monatsende: Ein fester Zahltag am 27. oder 28. gilt nicht mehr als Monatsende, nur Buchungen am

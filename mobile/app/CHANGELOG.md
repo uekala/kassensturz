@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.110
+
+- Automatisch aufteilen: Liegen Festbeträge über dem Einkommen, wird „Festbeträge behalten“ einmalig ausgeschaltet,
+  damit Übernehmen die Überplanung behebt. Gehört zu Kassensturz 0.3.172.
+
 ## 0.3.109
 
 - Hinweise verweisen auf die Weboberfläche bzw. den Kassensturz-Server statt auf Home Assistant, etwa beim
