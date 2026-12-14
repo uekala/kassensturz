@@ -755,6 +755,11 @@ def set_budget(db: Database, category_id: int, payload: dict) -> dict:
         return {"category_id": category_id, "name": category["name"],
                 "limit_cents": category["budget_cents"], "share_bp": value}
     # Ein Festbetrag ersetzt einen Anteil, sonst bliebe der Anteil wirksam.
+    if value:
+        from . import budget_strategy
+        problem = budget_strategy.fixed_error(db, category_id, value)
+        if problem:
+            raise _invalid(problem)
     db.update("categories", "id", category_id, {"budget_cents": value, "budget_bp": None})
     return {"category_id": category_id, "name": category["name"], "limit_cents": value}
 
