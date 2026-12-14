@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.171
+
+- Gehalt zum Monatsende: Ein fester Zahltag am 27. oder 28. gilt nicht mehr als Monatsende, nur Buchungen am
+  letzten Bankarbeitstag. Christi Himmelfahrt und Pfingstmontag zählen als bankfreie Tage (wie Karfreitag und
+  Ostermontag), damit der letzte Bankarbeitstag in solchen Monaten stimmt.
+
 ## 0.3.170
 
 - PayPal: Ein Händlerkauf mit „Pay later“ / Ratentext im Verwendungszweck zählt wieder als Ausgabe. Raten an
