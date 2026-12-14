@@ -220,3 +220,20 @@ def test_auto_basis_follows_the_primary_rule(db):
     assert periods.basis(db, date(2026, 12, 10)) == periods.SALARY
     assert periods.bounds(db, "2026-12") == (date(2026, 12, 1), date(2026, 12, 31))
     assert periods.month_of(db, date(2026, 11, 30)) == "2026-11"
+
+
+def test_fixed_pay_day_28_matches_the_contract_forecast(db):
+    """Zahltag am 28.: Prognose (kein Monatsende) und Gehaltsmonat zeigen denselben nächsten Tag."""
+    from kassensturz.contracts import next_after, paid_at_month_end
+
+    account = _giro(db)
+    _primary_rule(db, day=28)
+    periods.set_basis(db, periods.SALARY)
+    days = [date(2026, 9, 28), date(2026, 10, 28), date(2026, 11, 28)]
+    for day in days:
+        _book(db, account, day.isoformat(), 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    assert not paid_at_month_end(days)
+    nxt = next_after(days[-1], "monatlich", paid_at_month_end(days))
+    assert nxt == date(2026, 12, 28)
+    assert periods.bounds(db, "2027-01")[0] == nxt
+    assert periods.bounds(db, "2026-12") == (date(2026, 11, 28), date(2026, 12, 27))

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.176
+
+- Bankarbeitstage: Der 3. Oktober (Tag der Deutschen Einheit) gilt als bankfreier Tag, wie die übrigen
+  bundeseinheitlichen Feiertage. Ein fester Zahltag am 27. oder 28. bleibt nur dann „Monatsende“, wenn er der
+  letzte Bankarbeitstag ist (Test ergänzt, passt zum Gehaltsmonat aus 0.3.175).
+
 ## 0.3.175
 
 - Gehaltsmonat mit Hauptgehalt und Zahltag ab dem 15.: Der Monat beginnt mit dem Gehalt im Vormonat

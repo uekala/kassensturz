@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from kassensturz.contracts import deadline_for, detect, next_after, paid_at_month_end, upcoming
 from kassensturz.db import now_iso
-from kassensturz.util import add_months, is_bank_day, last_bank_day
+from kassensturz.util import add_months, at_month_end, is_bank_day, last_bank_day
 
 
 def _add_account(db):
@@ -171,6 +171,30 @@ def test_ascension_and_whit_monday_are_not_bank_days():
     assert last_bank_day(date(2004, 5, 1)) == date(2004, 5, 28)
     assert paid_at_month_end([date(2004, 3, 31), date(2004, 4, 30), date(2004, 5, 28)])
     assert next_after(date(2004, 4, 30), "monatlich", True) == date(2004, 5, 28)
+
+
+def test_german_unity_day_is_not_a_bank_day():
+    """3. Oktober (Tag der Deutschen Einheit): bundesweit bankfrei, auch an einem Werktag."""
+    assert not is_bank_day(date(2025, 10, 3))   # Freitag
+    assert not is_bank_day(date(2023, 10, 3))   # Dienstag
+    assert is_bank_day(date(2025, 10, 2))
+    assert is_bank_day(date(2025, 10, 6))
+
+
+def test_pay_day_27_or_28_counts_as_month_end_only_on_the_last_bank_day():
+    """paid_at_month_end nutzt at_month_end: Der 27./28. zählt nur, wenn danach kein Bankarbeitstag mehr kommt."""
+    assert at_month_end(date(2026, 2, 27))      # 28.02.2026 ist ein Samstag
+    assert at_month_end(date(2025, 11, 28))     # 29./30.11.2025 Wochenende
+    assert not at_month_end(date(2026, 8, 28))  # 31.08.2026 ist ein Montag
+    for days in (
+        [date(2025, 11, 28), date(2026, 2, 27), date(2026, 3, 31)],
+        [date(2026, 2, 27), date(2026, 8, 28), date(2026, 10, 28)],
+        [date(2026, m, 27) for m in range(1, 7)],
+    ):
+        expected = sum(map(at_month_end, days)) * 3 >= len(days) * 2
+        assert paid_at_month_end(days) is expected
+    assert paid_at_month_end([date(2025, 11, 28), date(2026, 2, 27), date(2026, 3, 31)])
+    assert not paid_at_month_end([date(2026, 2, 27), date(2026, 8, 28), date(2026, 10, 28)])
 
 
 def test_detected_month_end_salary_is_forecast_at_month_end(db):
