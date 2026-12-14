@@ -280,3 +280,29 @@ def test_fixed_budgets_can_be_split_too(client, db):
     from kassensturz import services
     plan = services.build_summary(db)["budget_plan"]
     assert plan["planned_cents"] <= plan["income_cents"] and plan["over_cents"] == 0
+
+
+def test_keep_fixed_does_not_overshoot_income_from_rounding(client, db):
+    """Festbeträge → Basispunkte rundet ab; die restlichen Anteile dürfen das Einkommen nicht überziehen."""
+    from kassensturz import services
+
+    _setup(db)
+    # Drei mal 500 €: je 16,66… % → abgerundet 4998 bp statt 5000, früher +60 Cent Überhang
+    for key in ("wohnen", "lebensmittel", "mobilitaet"):
+        db.update("categories", "id", _key(db, key), {"budget_cents": 50_000})
+    client.post("/api/budget-strategy", json={"template": "ausgewogen", "apply": True, "keep_fixed": True})
+    plan = services.build_summary(db)["budget_plan"]
+    assert plan["planned_cents"] <= plan["income_cents"]
+    assert plan["over_cents"] == 0
+
+
+def test_plan_marks_when_fixed_alone_exceed_income(client, db):
+    _setup(db)
+    db.update("categories", "id", _key(db, "wohnen"), {"budget_cents": 250_000})
+    db.update("categories", "id", _key(db, "freizeit"), {"budget_cents": 100_000})
+    kept = client.post("/api/budget-strategy", json={"template": "ausgewogen", "keep_fixed": True}).json()
+    assert kept["fixed_over_income"] is True
+    assert any("Festbeträge" in h and "über dem Einkommen" in h for h in kept["hints"])
+    freed = client.post("/api/budget-strategy", json={"template": "ausgewogen", "keep_fixed": False}).json()
+    assert freed["fixed_over_income"] is False
+    assert sum(x["budget_cents"] for x in freed["categories"]) <= freed["income_cents"]
