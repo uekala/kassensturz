@@ -77,14 +77,14 @@ def test_forecast_ends_before_an_early_salary_on_the_27th(db, monkeypatch):
 
 
 def test_forecast_falls_back_to_the_expected_day(db, monkeypatch):
-    """Ohne Buchung im Fenster beginnt die nächste Periode am erwarteten Tag."""
+    """Ohne Buchung im Fenster: Zahltag 28. im Vormonat eröffnet Dezember bis zum 27."""
     on = date(2026, 12, 10)
     _freeze(monkeypatch, on)
     _giro(db)
     periods.set_basis(db, periods.SALARY)
     _rule(db, 28)
-    assert periods.month_of(db, on) == "2026-11"
-    assert periods.bounds(db, "2026-11")[1] == date(2026, 12, 27)
+    assert periods.month_of(db, on) == "2026-12"
+    assert periods.bounds(db, "2026-12") == (date(2026, 11, 28), date(2026, 12, 27))
     fc = _run(db)
     assert (fc["forecast_basis"], fc["forecast_end"]) == ("hauptgehalt", "2026-12-27")
 

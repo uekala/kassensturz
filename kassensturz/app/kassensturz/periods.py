@@ -20,7 +20,9 @@ rechnen weiter in Kalendermonaten.
 
 Ein aktives Hauptgehalt mit erwartetem Tag bestimmt den Beginn, wenn nicht der Kalendermonat
 gewählt ist: die erste passende Buchung von fünf Tagen vor dem Tag bis fünf Tage danach,
-sonst der erwartete Tag. Ohne erwarteten Tag oder ohne Hauptgehalt bleibt die Erkennung oben.
+sonst der erwartete Tag. Liegt der Tag ab dem 15., zählt er im Vormonat (Gehalt am 28.11.
+öffnet den Gehaltsmonat Dezember); frühe Tage (1.–14.) liegen im Monat selbst. Ohne
+erwarteten Tag oder ohne Hauptgehalt bleibt die Erkennung oben.
 """
 from __future__ import annotations
 
@@ -133,10 +135,18 @@ def _rule_days(db: Database, rule: dict, lo: date, hi: date) -> list[date]:
 
 
 def _start(db: Database, first: date) -> date:
-    """Der erste Tag des Gehaltsmonats, dessen Kalendermonat mit ``first`` beginnt."""
+    """Der erste Tag des Gehaltsmonats, dessen Kalendermonat mit ``first`` beginnt.
+
+    Liegt der erwartete Zahltag ab dem 15. (wie das Gehaltsfenster ohne Regel vom 15. des
+    Vormonats bis zum 5.), beginnt der Monat mit diesem Tag im Vormonat: Gehalt am 28.11.
+    eröffnet den Gehaltsmonat Dezember. Frühe Zahltage (1.–14.) liegen im Monat selbst.
+    """
     rule = _ruling(db)
     if rule:
-        anchor = _on_expected(first, int(rule["expected_day"]))
+        day = int(rule["expected_day"])
+        # Ab dem 15. liegt der Zahltag im Vormonat – sonst im Monat von ``first``.
+        anchor_month = add_months(first, -1) if day >= WINDOW_BEFORE_DAY else first
+        anchor = _on_expected(anchor_month, day)
         span = timedelta(days=RULE_WINDOW_DAYS)
         days = _rule_days(db, rule, anchor - span, anchor + span)
         if not days:

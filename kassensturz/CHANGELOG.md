@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.175
+
+- Gehaltsmonat mit Hauptgehalt und Zahltag ab dem 15.: Der Monat beginnt mit dem Gehalt im Vormonat
+  (z. B. 28.11. eröffnet Dezember). Zuvor startete er erst am Zahltag im Label-Monat – „Diesen Monat“ in der
+  App zeigte dann keine Buchungen, „Letzten Monat“ die aktuellen.
+
 ## 0.3.174
 
 - Budgets: Nach erkanntem Hauptgehaltseingang wird die gewählte Strategie automatisch erneut angewandt –
