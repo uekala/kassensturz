@@ -343,11 +343,12 @@ class _BudgetSuggestionsPageState extends State<BudgetSuggestionsPage> {
       _error = null;
     });
     // Senkungen zuerst: machen Platz, wenn mehrere Vorschläge nacheinander gespeichert werden.
-    final ordered = [...chosen]..sort(
-      (a, b) => (a.suggestedCents - (a.currentCents ?? 0)).compareTo(
-        b.suggestedCents - (b.currentCents ?? 0),
-      ),
-    );
+    final ordered = [...chosen]
+      ..sort(
+        (a, b) => (a.suggestedCents - (a.currentCents ?? 0)).compareTo(
+          b.suggestedCents - (b.currentCents ?? 0),
+        ),
+      );
     for (final suggestion in ordered) {
       final failure = await widget.controller.setBudget(
         suggestion.categoryId,
