@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.111
+
+- Budgets vorschlagen: „Alle übernehmen“ speichert Senkungen zuerst. Gehört zu Kassensturz 0.3.173 (Vorschläge
+  ≤ freier Rest bis Einkommen, auch bei Gehalt auf privatem Konto).
+
 ## 0.3.110
 
 - Automatisch aufteilen: Liegen Festbeträge über dem Einkommen, wird „Festbeträge behalten“ einmalig ausgeschaltet,

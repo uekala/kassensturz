@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.173
+
+- Budget-Vorschläge bleiben unter dem freien Rest bis zum Einkommen – auch wenn das Gehalt auf einem privaten
+  Konto liegt und die Vorschläge nur gemeinsame Ausgaben auswerten. Jeder Vorschlag und „Alle übernehmen“
+  passen zum Deckel beim Speichern („Höchstens … sind noch frei“); Senkungen werden zuerst übernommen.
+
 ## 0.3.172
 
 - Automatisch aufteilen mit „Festbeträge behalten“: Die restlichen Prozent-Anteile werden so gekürzt, dass
