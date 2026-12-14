@@ -217,6 +217,26 @@ def test_shares_can_not_plan_more_than_the_income(client, db):
     assert budget_strategy.free_share_bp(db) == 1_000
 
 
+def test_fixed_budgets_can_not_plan_more_than_the_income(client, db):
+    _setup(db)
+    wohnen, freizeit, lebensmittel = _key(db, "wohnen"), _key(db, "freizeit"), _key(db, "lebensmittel")
+    assert client.patch(f"/api/categories/{wohnen}", json={"budget_cents": 250_000}).status_code == 200
+    # 2.500 + 1.000 = 3.500 über dem regelmäßigen Einkommen von 3.000 €
+    too = client.patch(f"/api/categories/{freizeit}", json={"budget_cents": 100_000})
+    assert too.status_code == 400
+    detail = too.json()["detail"]
+    assert "500,00 € sind noch frei" in detail
+    assert "höher als das Einkommen" in detail
+    # Genau der Rest geht
+    assert client.patch(f"/api/categories/{freizeit}", json={"budget_cents": 50_000}).status_code == 200
+    assert budget_strategy.free_budget_cents(db) == 0
+    # Die Kategorie selbst zählt nicht mit: nach Freigabe von Freizeit darf Wohnen wachsen
+    assert client.patch(f"/api/categories/{freizeit}", json={"budget_cents": 20_000}).status_code == 200
+    assert client.patch(f"/api/categories/{wohnen}", json={"budget_cents": 280_000}).status_code == 200
+    # Prozent und Festbetrag zusammen: 2.800 fest + 10 % = 3.100 > 3.000
+    assert client.patch(f"/api/categories/{lebensmittel}", json={"budget_bp": 1_000}).status_code == 400
+
+
 def test_strategy_stays_within_the_income_when_fixed_budgets_are_big(db):
     _setup(db)
     db.update("categories", "id", _key(db, "wohnen"), {"budget_cents": 240_000})  # 80 % > 50 % Bedarf

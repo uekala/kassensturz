@@ -14,6 +14,7 @@ from datetime import date, timedelta
 
 from . import analytics, periods, salary_rules, savings, sharing
 from .db import Database
+from .util import euro
 
 GROUPS = {"bedarf": "Bedarf", "wuensche": "Wünsche", "sparen": "Sparen & Investieren"}
 TEMPLATES = {
@@ -66,6 +67,26 @@ def free_share_bp(db: Database, category_id: int | None = None, today: date | No
     return max(0, 10_000 - used)
 
 
+def free_budget_cents(db: Database, category_id: int | None = None, today: date | None = None) -> int | None:
+    """Wie viele Cent des Monatseinkommens noch frei verplant werden dürfen, ohne die Kategorie selbst.
+
+    Ohne Einkommensregel (Summe 0): None – dann gibt es keine Grenze in Euro.
+    Prozent-Budgets zählen mit ihrem Betrag am aktuellen Einkommen der Periode."""
+    income = analytics.period_income(db, today)["cents"]
+    if not income:
+        return None
+    rows = db.query("SELECT id, budget_cents, budget_bp FROM categories WHERE kind = 'expense'")
+    used = 0
+    for r in rows:
+        if r["id"] == category_id:
+            continue
+        if r["budget_bp"] is not None:
+            used += income * int(r["budget_bp"]) // 10_000
+        elif r["budget_cents"]:
+            used += int(r["budget_cents"])
+    return max(0, income - used)
+
+
 def share_error(db: Database, category_id: int, share_bp: int) -> str | None:
     """Fehlertext, wenn der Anteil mehr verplanen würde als das Einkommen; sonst None."""
     free = free_share_bp(db, category_id)
@@ -74,6 +95,15 @@ def share_error(db: Database, category_id: int, share_bp: int) -> str | None:
     whole, frac = divmod(free, 100)
     text = f"{whole},{frac:02d}".replace(",00", "")
     return (f"Höchstens {text} % sind noch frei – mit mehr wären die Budgets zusammen höher als das Einkommen. "
+            "Andere Budgets verkleinern oder automatisch aufteilen.")
+
+
+def fixed_error(db: Database, category_id: int, limit_cents: int, today: date | None = None) -> str | None:
+    """Fehlertext, wenn der Festbetrag die Budgets über das Monatseinkommen treiben würde; sonst None."""
+    free = free_budget_cents(db, category_id, today)
+    if free is None or limit_cents <= free:
+        return None
+    return (f"Höchstens {euro(free)} sind noch frei – mit mehr wären die Budgets zusammen höher als das Einkommen. "
             "Andere Budgets verkleinern oder automatisch aufteilen.")
 
 
