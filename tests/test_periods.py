@@ -146,6 +146,21 @@ def test_primary_salary_on_the_expected_day(db):
     assert periods.month_of(db, date(2026, 11, 30)) == "2026-11"
 
 
+def test_primary_salary_on_the_28th_opens_the_next_month(db):
+    """Zahltag am 28.: Gehalt Ende November eröffnet den Gehaltsmonat Dezember – nicht erst ab 28.12."""
+    account = _giro(db)
+    _primary_rule(db, day=28)
+    periods.set_basis(db, periods.SALARY)
+    _book(db, account, "2026-11-28", 250000, counterparty="Erfundene Verwaltung", purpose="Lohn")
+    _book(db, account, "2026-12-01", -1200, counterparty="Erfundener Laden", purpose="Einkauf")
+    _book(db, account, "2026-12-14", -890, counterparty="Erfundener Laden", purpose="Einkauf")
+    assert periods.bounds(db, "2026-12") == (date(2026, 11, 28), date(2026, 12, 27))
+    assert periods.bounds(db, "2026-11") == (date(2026, 10, 28), date(2026, 11, 27))
+    assert periods.month_of(db, date(2026, 12, 14)) == "2026-12"
+    assert periods.month_of(db, date(2026, 11, 27)) == "2026-11"
+    assert periods.month_of(db, date(2026, 11, 28)) == "2026-12"
+
+
 def test_primary_salary_early_on_the_27th(db):
     """Gehalt am 27. vor dem erwarteten 1.: der Zeitraum beginnt an diesem Tag."""
     account = _giro(db)
