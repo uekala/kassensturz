@@ -167,11 +167,17 @@ def _easter(year: int) -> date:
 def is_bank_day(d: date) -> bool:
     """Ob Banken in Deutschland an diesem Tag Überweisungen gutschreiben.
 
-    Wochenende, Neujahr, Karfreitag, Ostermontag, 1. Mai, Heiligabend, beide Weihnachtstage und Silvester nicht."""
+    Wochenende, Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag,
+    Heiligabend, beide Weihnachtstage und Silvester nicht."""
     if d.weekday() >= 5 or (d.month, d.day) in ((1, 1), (5, 1), (12, 24), (12, 25), (12, 26), (12, 31)):
         return False
     easter = _easter(d.year)
-    return d not in (easter - timedelta(days=2), easter + timedelta(days=1))
+    return d not in (
+        easter - timedelta(days=2),
+        easter + timedelta(days=1),
+        easter + timedelta(days=39),
+        easter + timedelta(days=50),
+    )
 
 
 def last_bank_day(d: date) -> date:

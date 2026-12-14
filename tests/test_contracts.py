@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from kassensturz.contracts import deadline_for, detect, next_after, paid_at_month_end, upcoming
 from kassensturz.db import now_iso
-from kassensturz.util import add_months, last_bank_day
+from kassensturz.util import add_months, is_bank_day, last_bank_day
 
 
 def _add_account(db):
@@ -158,6 +158,19 @@ def test_month_end_salary_is_expected_on_the_last_bank_day():
     assert paid_at_month_end([date(2026, 10, 30), date(2026, 11, 30), date(2026, 12, 18)])
     assert not paid_at_month_end([date(2026, 9, 15), date(2026, 10, 15), date(2026, 11, 16)])
     assert not paid_at_month_end([date(2026, 9, 1), date(2026, 10, 1), date(2026, 11, 2)])
+    # Fester Zahltag 27./28.: liegt oft ≤4 Kalendertage vor Monatsende, ist aber kein Monatsende-Gehalt.
+    assert not paid_at_month_end([date(2026, m, 27) for m in range(1, 7)])
+    assert not paid_at_month_end([date(2026, m, 28) for m in (1, 3, 4, 5, 6, 7)])
+
+
+def test_ascension_and_whit_monday_are_not_bank_days():
+    """Christi Himmelfahrt und Pfingstmontag: kein Bankarbeitstag; letzter Banktag rückt vor."""
+    assert not is_bank_day(date(2025, 5, 29))   # Himmelfahrt 2025
+    assert not is_bank_day(date(2026, 5, 14))   # Himmelfahrt 2026
+    assert not is_bank_day(date(2004, 5, 31))   # Pfingstmontag = Monatsletzter
+    assert last_bank_day(date(2004, 5, 1)) == date(2004, 5, 28)
+    assert paid_at_month_end([date(2004, 3, 31), date(2004, 4, 30), date(2004, 5, 28)])
+    assert next_after(date(2004, 4, 30), "monatlich", True) == date(2004, 5, 28)
 
 
 def test_detected_month_end_salary_is_forecast_at_month_end(db):
@@ -176,6 +189,27 @@ def test_detected_month_end_salary_is_forecast_at_month_end(db):
     coming = [u["date"] for u in upcoming(db, today, today + timedelta(days=95)) if u["key"] == salary["key"] and not u["overdue"]]
     assert coming and all(date.fromisoformat(d) == last_bank_day(date.fromisoformat(d)) for d in coming)
     assert not any(d.endswith("-01") for d in coming)
+
+
+def test_fixed_pay_day_27_is_not_forecast_as_month_end(db):
+    """Gehalt immer am 27.: nächster Termin bleibt der 27., nicht der letzte Bankarbeitstag."""
+    account_id = _add_account(db)
+    # Sechs feste 27.: relative zum Testtag, damit die Erkennung im Lookback bleibt.
+    anchor = date.today().replace(day=1)
+    days = [add_months(anchor, -back).replace(day=27) for back in range(6, 0, -1)]
+    for day in days:
+        db.insert("transactions", {"account_id": account_id, "booking_date": day.isoformat(),
+                                   "amount_cents": 280000, "counterparty": "Musterstadt Verwaltung",
+                                   "purpose": "Bezuege", "created": now_iso()})
+
+    detect(db)
+
+    salary = db.one("SELECT * FROM contracts WHERE key = 'name:musterstadt verwaltung:in'")
+    expected = add_months(days[-1], 1)
+    month_end_due = last_bank_day(add_months(days[-1].replace(day=1), 1))
+    assert salary["next_due"] == expected.isoformat()
+    if expected != month_end_due:
+        assert salary["next_due"] != month_end_due.isoformat()
 
 
 def test_a_side_job_mid_month_does_not_end_the_period_until_the_salary(db, monkeypatch):
