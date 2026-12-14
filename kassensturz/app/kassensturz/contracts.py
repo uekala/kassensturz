@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 from .db import Database, now_iso
-from .util import add_months, at_month_end, counterparty_key, last_bank_day, month_end, norm
+from .util import add_months, at_month_end, counterparty_key, last_bank_day, norm
 
 # Name, Tage, Toleranz (Tage), Mindestanzahl Buchungen, Monate (für exakte Fortschreibung)
 INTERVALS = [
@@ -31,8 +31,6 @@ SALARY_MIN_MONTHS = 2
 # Welcher Eingang das Hauptgehalt ist. Ohne Angabe ist es der größte laufende Eingang.
 MAIN_INCOME_SETTING = "main_income"
 MAIN_INCOME_MIN_CENTS = 20000
-# Ein Eingang höchstens so viele Tage vor dem Monatsletzten zählt als „zum Monatsende“ (Wochenende, Feiertage).
-MONTH_END_DAYS = 4
 
 
 def monthly_factor(interval: str | None) -> float:
@@ -53,10 +51,12 @@ def next_after(d: date, interval: str, month_end_pay: bool = False) -> date:
 
 
 def paid_at_month_end(dates: list[date]) -> bool:
-    """Ob ein Eingang zum Monatsende kommt: Die meisten der letzten sechs Buchungen liegen in den letzten
-    Tagen ihres Monats. Kam das Gehalt einmal früher (vor Weihnachten), bleibt es trotzdem beim Monatsende."""
+    """Ob ein Eingang zum Monatsende kommt: Die meisten der letzten sechs Buchungen liegen am letzten
+    Bankarbeitstag ihres Monats (Wochenende und bundeseinheitliche Feiertage ausgenommen). Ein fester
+    Zahltag am 27. oder 28. zählt nicht als Monatsende, auch wenn der Kalendermonat nur wenige Tage länger
+    ist. Kam das Gehalt einmal früher (vor Weihnachten), bleibt es trotzdem beim Monatsende."""
     recent = dates[-6:]
-    near = sum(1 for d in recent if (month_end(d) - d).days <= MONTH_END_DAYS)
+    near = sum(1 for d in recent if at_month_end(d))
     return len(recent) >= 2 and near * 3 >= len(recent) * 2
 
 
