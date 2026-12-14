@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.174
+
+- Budgets: Nach erkanntem Hauptgehaltseingang wird die gewählte Strategie automatisch erneut angewandt –
+  Festbeträge (Fixkosten) bleiben, der Rest wird wie bei „Automatisch aufteilen“ mit behaltenen Festbeträgen
+  neu verteilt. Ohne gespeicherte Strategie oder ohne Hauptgehalts-Regel ändert sich nichts.
+
 ## 0.3.173
 
 - Budget-Vorschläge bleiben unter dem freien Rest bis zum Einkommen – auch wenn das Gehalt auf einem privaten

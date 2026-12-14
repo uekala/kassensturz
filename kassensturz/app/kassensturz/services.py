@@ -12,6 +12,7 @@ from . import (
     anomalies,
     audit,
     backup,
+    budget_strategy,
     card_bills,
     charging,
     contracts,
@@ -491,6 +492,11 @@ def refresh(db: Database | None = None, notify: bool = True) -> dict:
     except Exception:
         log.exception("Ladevorgänge aus Ladecockpit nicht gelesen")
     planned.settle(db)  # geplante Ausgaben abhaken, die eindeutig bezahlt sind
+    try:
+        # Vor der Übersicht: Festbeträge behalten, Rest nach gewählter Strategie neu verteilen.
+        budget_strategy.maybe_reapply_on_primary_salary(getattr(db, "parent", db))
+    except Exception:
+        log.exception("Budgets nach Gehalt nicht neu aufgeteilt")
     if ha.available():
         try:
             marktwert.pull(getattr(db, "parent", db), ha.state(marktwert.ENTITY))

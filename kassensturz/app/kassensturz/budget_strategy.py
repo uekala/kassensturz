@@ -23,6 +23,8 @@ TEMPLATES = {
     "geniesser": {"name": "Genießer", "shares": {"bedarf": 5000, "wuensche": 4000, "sparen": 1000}},
 }
 SETTING = "budget_strategy"
+# Höchste Buchungs-ID, bis zu der ein automatisches Aufteilen nach Hauptgehalt schon geprüft wurde.
+SALARY_TX_KEY = "budget_strategy_salary_tx"
 LOOKBACK_DAYS = 90
 # Vorgabe je Standardkategorie; eigene Kategorien erben die Gruppe der Oberkategorie, sonst Wünsche.
 DEFAULT_GROUP = {
@@ -289,6 +291,46 @@ def apply(db: Database, shares: dict, template: str | None = None, today: date |
     db.set_setting(SETTING, {"template": template if template in TEMPLATES else "eigene",
                              "shares": proposal["shares"]})
     return proposal
+
+
+def maybe_reapply_on_primary_salary(db: Database, today: date | None = None) -> dict | None:
+    """Nach neuem Hauptgehalt die gewählte Strategie erneut anwenden, Festbeträge behalten.
+
+    Braucht eine gespeicherte Strategie und eine aktive Hauptgehalts-Regel. Beim ersten Lauf nur
+    den Stand merken, damit alte Buchungen nichts auslösen. Ohne Treffer rückt nur der Stand vor."""
+    chosen = db.get_setting(SETTING, None) or {}
+    raw_shares = chosen.get("shares")
+    if not isinstance(raw_shares, dict):
+        return None
+    try:
+        shares = _clean_shares(raw_shares)
+    except StrategyError:
+        return None
+    primary = [r for r in salary_rules.list_rules(db)
+               if r.get("active") and int(r.get("is_primary") or 0) == 1]
+    if not primary:
+        return None
+    max_id = int(db.scalar("SELECT COALESCE(MAX(id), 0) FROM transactions") or 0)
+    seen = db.get_setting(SALARY_TX_KEY)
+    if seen is None:
+        db.set_setting(SALARY_TX_KEY, max_id)
+        return None
+    seen = int(seen)
+    if max_id <= seen:
+        if max_id < seen:
+            db.set_setting(SALARY_TX_KEY, max_id)
+        return None
+    rows = db.query(
+        "SELECT id, account_id, amount_cents, counterparty, counterparty_iban, purpose, is_transfer "
+        "FROM transactions WHERE id > ? AND amount_cents > 0 AND COALESCE(is_transfer, 0) = 0 "
+        "ORDER BY id",
+        (seen,))
+    hit = any(salary_rules.match_rule(db, tx, primary) for tx in rows)
+    db.set_setting(SALARY_TX_KEY, max_id)
+    if not hit:
+        return None
+    template = chosen.get("template")
+    return apply(db, shares, template if template in TEMPLATES else None, today=today, keep_fixed=True)
 
 
 def set_group(db: Database, category_id: int, group: str | None) -> None:

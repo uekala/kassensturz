@@ -362,3 +362,77 @@ def test_plan_marks_when_fixed_alone_exceed_income(client, db):
     freed = client.post("/api/budget-strategy", json={"template": "ausgewogen", "keep_fixed": False}).json()
     assert freed["fixed_over_income"] is False
     assert sum(x["budget_cents"] for x in freed["categories"]) <= freed["income_cents"]
+
+
+def test_primary_salary_reapplies_strategy_keeping_fixed(db):
+    """Neues Hauptgehalt: Strategie erneut, Festbeträge unverändert, Rest neu als Anteile."""
+    account = _setup(db)
+    wohnen, freizeit = _key(db, "wohnen"), _key(db, "freizeit")
+    db.update("categories", "id", wohnen, {"budget_cents": 100_000})
+    budget_strategy.apply(db, budget_strategy.TEMPLATES["ausgewogen"]["shares"], "ausgewogen", keep_fixed=True)
+    fixed_before = db.scalar("SELECT budget_cents FROM categories WHERE id = ?", (wohnen,))
+    freizeit_bp_before = db.scalar("SELECT budget_bp FROM categories WHERE id = ?", (freizeit,))
+    assert fixed_before == 100_000 and freizeit_bp_before
+
+    # Stand merken, ohne die bisherigen Buchungen als Gehalt zu werten.
+    assert budget_strategy.maybe_reapply_on_primary_salary(db) is None
+    assert db.get_setting(budget_strategy.SALARY_TX_KEY) is not None
+
+    # Weiteres Ausgabenmuster: Freizeit stärker → neuer Anteil nach Gehalt
+    _book(db, account, -40_000, _key(db, "restaurant"), days_ago=5)
+    day = TODAY.isoformat()
+    db.insert("transactions", {"account_id": account, "booking_date": day, "amount_cents": 300_000,
+                               "created": day, "is_transfer": 0, "counterparty": "Arbeitgeber Lohn",
+                               "purpose": "Lohn", "source": "fints"})
+
+    result = budget_strategy.maybe_reapply_on_primary_salary(db)
+    assert result is not None and result["keep_fixed"] is True
+    assert db.scalar("SELECT budget_cents FROM categories WHERE id = ?", (wohnen,)) == 100_000
+    assert db.scalar("SELECT budget_bp FROM categories WHERE id = ?", (wohnen,)) is None
+    # Freizeit hat weiter einen Anteil; festes Wohnen bleibt Festbetrag.
+    assert db.scalar("SELECT budget_bp FROM categories WHERE id = ?", (freizeit,)) is not None
+    # Ohne neues Gehalt kein zweites Mal.
+    assert budget_strategy.maybe_reapply_on_primary_salary(db) is None
+
+
+def test_primary_salary_does_nothing_without_strategy(db):
+    account = _setup(db)
+    budget_strategy.maybe_reapply_on_primary_salary(db)  # Stand setzen
+    day = TODAY.isoformat()
+    db.insert("transactions", {"account_id": account, "booking_date": day, "amount_cents": 300_000,
+                               "created": day, "is_transfer": 0, "counterparty": "Arbeitgeber Lohn",
+                               "purpose": "Lohn", "source": "fints"})
+    assert budget_strategy.maybe_reapply_on_primary_salary(db) is None
+    assert db.scalar("SELECT COUNT(*) FROM categories WHERE budget_bp IS NOT NULL") == 0
+
+
+def test_non_primary_income_does_not_reapply(db):
+    account = _setup(db)
+    salary_rules.create_rule(db, {"name": "Nebenjob", "keyword": "Honorar", "expected_cents": 50_000})
+    budget_strategy.apply(db, budget_strategy.TEMPLATES["ausgewogen"]["shares"], "ausgewogen")
+    budget_strategy.maybe_reapply_on_primary_salary(db)
+    before = db.scalar("SELECT budget_bp FROM categories WHERE builtin_key = 'freizeit'")
+    day = TODAY.isoformat()
+    db.insert("transactions", {"account_id": account, "booking_date": day, "amount_cents": 50_000,
+                               "created": day, "is_transfer": 0, "counterparty": "Kunde",
+                               "purpose": "Honorar", "source": "fints"})
+    assert budget_strategy.maybe_reapply_on_primary_salary(db) is None
+    assert db.scalar("SELECT budget_bp FROM categories WHERE builtin_key = 'freizeit'") == before
+
+
+def test_refresh_reapplies_budgets_after_primary_salary(db):
+    from kassensturz import services
+
+    account = _setup(db)
+    wohnen = _key(db, "wohnen")
+    db.update("categories", "id", wohnen, {"budget_cents": 80_000})
+    budget_strategy.apply(db, budget_strategy.TEMPLATES["sparfokus"]["shares"], "sparfokus", keep_fixed=True)
+    budget_strategy.maybe_reapply_on_primary_salary(db)
+    day = TODAY.isoformat()
+    db.insert("transactions", {"account_id": account, "booking_date": day, "amount_cents": 300_000,
+                               "created": day, "is_transfer": 0, "counterparty": "Arbeitgeber Lohn",
+                               "purpose": "Lohn", "source": "fints"})
+    services.refresh(db, notify=False)
+    assert db.scalar("SELECT budget_cents FROM categories WHERE id = ?", (wohnen,)) == 80_000
+    assert db.get_setting(budget_strategy.SETTING)["template"] == "sparfokus"
+    assert db.scalar("SELECT SUM(budget_bp) FROM categories") is not None
