@@ -198,6 +198,61 @@ void main() {
     );
   });
 
+  testWidgets('a booking can be marked as a transfer', (tester) async {
+    for (final cents in [-6277, 6277]) {
+      Map<String, dynamic>? sent;
+      final transport = ScriptedTransport((request) {
+        final path = request.uri.path;
+        if (path == '/api/v1/triage') {
+          return jsonResponse(200, {
+            'items': sent == null ? [_transaction(1, '', cents)] : <Object>[],
+            'total': sent == null ? 1 : 0,
+            'expense_cents': 0,
+          });
+        }
+        if (path == '/api/v1/categories') {
+          return jsonResponse(200, {
+            'items': [
+              {'id': 5, 'name': 'Wohnen', 'kind': 'expense', 'parent_id': null},
+              {'id': 7, 'name': 'Gehalt', 'kind': 'income', 'parent_id': null},
+              {
+                'id': 8,
+                'name': 'Umbuchung',
+                'kind': 'transfer',
+                'parent_id': null,
+              },
+            ],
+          });
+        }
+        if (request.method == 'PATCH') {
+          sent = jsonDecode(request.body!) as Map<String, dynamic>;
+          return jsonResponse(200, {
+            'transaction': _transaction(1, '', cents),
+            'also_changed': 0,
+            'learned': false,
+          });
+        }
+        return serverAnswer(request, capabilities: _capabilities);
+      });
+      final controller = (await tester.runAsync(() => _controller(transport)))!;
+      addTearDown(controller.dispose);
+
+      await _pump(
+        tester,
+        TriagePage(key: ValueKey(cents), controller: controller),
+      );
+      final names = tester
+          .widgetList<ActionChip>(find.byType(ActionChip))
+          .map((chip) => (chip.label as Text).data);
+      expect(names, ['Umbuchung', cents > 0 ? 'Gehalt' : 'Wohnen']);
+
+      await tester.tap(find.text('Umbuchung'));
+      await tester.pumpAndSettle();
+      expect(sent, {'category_id': 8});
+      expect(find.text('Alles zugeordnet.'), findsOneWidget);
+    }
+  });
+
   testWidgets('budget suggestions are accepted one by one or all at once', (
     tester,
   ) async {

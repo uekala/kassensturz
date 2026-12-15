@@ -1,5 +1,9 @@
 # Änderungen der Mobile-App
 
+## 0.3.115
+
+- Zuordnen: „Umbuchung“ steht jetzt ganz vorn in der Auswahl, bei Ausgaben wie bei Einnahmen. Bisher fehlte sie.
+
 ## 0.3.114
 
 - Übersicht: In der Karte „Bankabruf“ holt „Kurse abrufen“ die Kurse aller Positionen, mit dem Zeitpunkt des letzten
