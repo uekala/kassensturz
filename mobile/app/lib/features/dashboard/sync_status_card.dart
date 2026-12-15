@@ -79,6 +79,11 @@ class SyncStatusCard extends StatelessWidget {
     final running = controller.bankSyncRunning || status.running;
     final last = status.lastSync;
     final next = status.nextSync;
+    final question = controller.bankQuestion;
+    final pricesAt = status.pricesAt;
+    // Der Knopf für die Banken steht unten neben dem für die Kurse.
+    final startable =
+        status.sources > 0 && question == null && !running && status.canStart;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -132,12 +137,12 @@ class SyncStatusCard extends StatelessWidget {
                   child: const Text('Stand je Bank'),
                 ),
               ),
-            const SizedBox(height: 12),
-            if (controller.bankQuestion != null)
+            if (!startable) const SizedBox(height: 12),
+            if (question != null)
               BankQuestionPanel(
-                key: ValueKey(controller.bankQuestion!.qid),
+                key: ValueKey(question.qid),
                 controller: controller,
-                question: controller.bankQuestion!,
+                question: question,
               )
             else if (running)
               Row(
@@ -156,13 +161,7 @@ class SyncStatusCard extends StatelessWidget {
                   ),
                 ],
               )
-            else if (status.canStart)
-              OutlinedButton.icon(
-                onPressed: () => _start(context),
-                icon: const Icon(Icons.sync_rounded, size: 18),
-                label: const Text('Jetzt abrufen'),
-              )
-            else if (status.waitMinutes > 0)
+            else if (!startable && status.waitMinutes > 0)
               Text(
                 status.waitMinutes == 1
                     ? 'Erneut abrufen geht in einer Minute. Banken erlauben '
@@ -171,7 +170,7 @@ class SyncStatusCard extends StatelessWidget {
                           'Banken erlauben nur wenige Abrufe am Tag.',
                 style: textTheme.bodyMedium,
               )
-            else
+            else if (!startable)
               Text(
                 status.keyMissing
                     ? 'Sobald der Schlüssel da ist, geht der Abruf wieder von '
@@ -180,38 +179,52 @@ class SyncStatusCard extends StatelessWidget {
                 style: textTheme.bodyMedium,
               ),
           ],
-          if (prices)
-            _PricesRow(
-              controller: controller,
-              fetchedAt: status.pricesAt,
-              separated: status.sources > 0,
+          if (prices) ...[
+            if (status.sources > 0) const SizedBox(height: 16),
+            Text('Kurse', style: textTheme.labelMedium),
+            const SizedBox(height: 4),
+            Text(
+              pricesAt == null
+                  ? 'Noch nicht abgerufen'
+                  : 'Stand: ${formatMoment(pricesAt, now)}',
+              style: textTheme.titleMedium,
             ),
+          ],
+          if (startable || prices) ...[
+            const SizedBox(height: 12),
+            // Nebeneinander; nur bei sehr großer Schrift untereinander.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (startable)
+                  OutlinedButton.icon(
+                    onPressed: () => _start(context),
+                    icon: const Icon(Icons.sync_rounded, size: 18),
+                    label: const Text('Jetzt abrufen'),
+                  ),
+                if (prices) _PricesButton(controller: controller),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Kurse der Depots, gleich beim Bankabruf: wann sie zuletzt kamen und ein Knopf
-/// zum Holen. Anders als bei den Banken gibt es dafür keine Wartezeit.
-class _PricesRow extends StatefulWidget {
-  const _PricesRow({
-    required this.controller,
-    required this.fetchedAt,
-    required this.separated,
-  });
+/// Holt die Kurse der Depots, gleich beim Bankabruf. Anders als bei den Banken
+/// gibt es dafür keine Wartezeit.
+class _PricesButton extends StatefulWidget {
+  const _PricesButton({required this.controller});
 
   final MobileConnectionController controller;
-  final DateTime? fetchedAt;
-
-  /// Mit Abstand zum Bankabruf darüber.
-  final bool separated;
 
   @override
-  State<_PricesRow> createState() => _PricesRowState();
+  State<_PricesButton> createState() => _PricesButtonState();
 }
 
-class _PricesRowState extends State<_PricesRow> {
+class _PricesButtonState extends State<_PricesButton> {
   bool _fetching = false;
 
   Future<void> _fetch() async {
@@ -241,28 +254,16 @@ class _PricesRowState extends State<_PricesRow> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final at = widget.fetchedAt;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.separated) const SizedBox(height: 16),
-        Text('Kurse', style: textTheme.labelMedium),
-        const SizedBox(height: 4),
-        Text(
-          at == null
-              ? 'Noch nicht abgerufen'
-              : 'Stand: ${formatMoment(at, widget.controller.now)}',
-          style: textTheme.titleMedium,
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _fetching ? null : _fetch,
-          icon: const Icon(Icons.trending_up_rounded, size: 18),
-          label: Text(_fetching ? 'Einen Moment …' : 'Kurse abrufen'),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: _fetching ? null : _fetch,
+    // Gleich breit wie das Symbol, damit die Zeile beim Holen nicht umbricht.
+    icon: _fetching
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.trending_up_rounded, size: 18),
+    label: const Text('Kurse abrufen'),
+  );
 }

@@ -1,5 +1,9 @@
 # Änderungen der Mobile-App
 
+## 0.3.117
+
+- Übersicht: „Jetzt abrufen“ und „Kurse abrufen“ stehen in der Karte „Bankabruf“ nebeneinander.
+
 ## 0.3.116
 
 - Kategorien: Eigene Kategorien lassen sich unter eine andere Oberkategorie verschieben und löschen. Gehört zu

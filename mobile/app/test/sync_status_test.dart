@@ -613,6 +613,29 @@ void main() {
     expect(find.text('Stand: heute, 09:00 Uhr'), findsOneWidget);
   });
 
+  testWidgets('both fetch buttons share one line', (tester) async {
+    final transport = ScriptedTransport((request) {
+      if (request.uri.path == '/api/v1/sync') {
+        return jsonResponse(200, {
+          ..._status(),
+          'prices': {'count': 5, 'prices_at': '2026-11-15T08:00:00'},
+        });
+      }
+      return serverAnswer(
+        request,
+        capabilities: [..._capabilities, 'holdings'],
+      );
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+
+    await _pump(tester, controller);
+    final banks = tester.getCenter(find.text('Jetzt abrufen'));
+    final prices = tester.getCenter(find.text('Kurse abrufen'));
+    expect(prices.dy, banks.dy);
+    expect(prices.dx, greaterThan(banks.dx));
+  });
+
   testWidgets('without positions there is no price button', (tester) async {
     final transport = ScriptedTransport((request) {
       if (request.uri.path == '/api/v1/sync') {
