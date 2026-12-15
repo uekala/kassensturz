@@ -811,6 +811,14 @@ Wiederkehrende Zahlungen werden über Gläubiger-ID und Mandatsreferenz erkannt,
 jährlich). Steigt der Betrag, erscheint ein Hinweis mit den Mehrkosten pro Jahr. Zu jedem Vertrag kannst du Kundennummer,
 Vertragsende und Kündigungsfrist hinterlegen; Kassensturz erinnert dann rechtzeitig vor Fristende.
 
+**Buchung einem Vertrag zuordnen** (ab 0.3.177, App 0.3.112): Bucht ein Anbieter von einem anderen Konto, mit neuem Mandat
+oder unter anderem Namen ab, erkennt Kassensturz das nicht immer als denselben Vertrag. Öffne die Buchung und wähle unter
+„Vertrag“ den richtigen; zur Wahl stehen alle Verträge, auch beendete und die anderer Konten. Mit dem Haken gilt das auch
+für alle Buchungen des Empfängers mit ähnlichem Betrag, auch für künftige. Zwei getrennt erkannte Verträge werden so
+wieder einer. Laufen beide Zahlungen gleichzeitig, lehnt Kassensturz das Zusammenlegen ab, weil die Prognose sonst nur
+noch eine davon erwarten würde. Eine Nachzahlung mit deutlich anderem Betrag ändert den erwarteten Betrag nicht.
+„Zuordnung aufheben“ überlässt die Buchung wieder der Erkennung.
+
 „Kündigung schreiben“ erzeugt ein Kündigungsschreiben (fristgerecht, zu einem Datum oder als Sonderkündigung bei
 Preiserhöhung) inklusive Widerruf des SEPA-Mandats. Es lässt sich als E-Mail öffnen, kopieren oder als PDF drucken.
 Dafür einmal unter *Einstellungen* Name und Anschrift eintragen. Die Schreiben sind Vorlagen, keine Rechtsberatung.

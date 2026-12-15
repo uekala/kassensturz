@@ -89,6 +89,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const exportCapability = 'export';
   static const healthCheckCapability = 'health.check';
   static const contractsManageCapability = 'contracts.manage';
+  static const contractsAssignCapability = 'contracts.assign';
   static const accountsDeleteCapability = 'accounts.delete';
   static const inboxCapability = 'inbox';
   static const importMappingCapability = 'import.mapping';
@@ -1480,6 +1481,8 @@ class MobileConnectionController extends ChangeNotifier {
       _capabilities.contains(resetCapability) && !isReadOnly;
   bool get canManageProjects =>
       _capabilities.contains(projectsManageCapability) && !isReadOnly;
+  bool get canAssignContract =>
+      _capabilities.contains(contractsAssignCapability) && !isReadOnly;
   bool get canLinkCharging =>
       _capabilities.contains(chargingLinkCapability) && !isReadOnly;
 
@@ -1643,6 +1646,21 @@ class MobileConnectionController extends ChangeNotifier {
         () => _apiClient.setTransactionProject(transactionId, projectId),
         capability: projectsCapability,
       );
+
+  /// Ordnet einen Umsatz einem Vertrag zu, mit [series] auch alle ähnlichen.
+  /// Null, wenn es geklappt hat.
+  Future<String?> setTransactionContract(
+    int transactionId,
+    String? contractKey, {
+    bool series = false,
+  }) => _write(
+    () => _apiClient.setTransactionContract(
+      transactionId,
+      contractKey,
+      series: series,
+    ),
+    capability: contractsAssignCapability,
+  );
 
   /// Ordnet mehrere Buchungen einer Kategorie oder einem Projekt zu (siehe
   /// [MobileApiClient.bulkUpdateTransactions]). Null bei Erfolg, sonst die Meldung.

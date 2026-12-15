@@ -429,6 +429,19 @@ CREATE TABLE IF NOT EXISTS project_tx(
 );
 CREATE INDEX IF NOT EXISTS project_tx_project ON project_tx(project_id);
 
+-- Von Hand zugeordnete Verträge. Mit tx_id gilt der Eintrag für eine Buchung, mit series_key für alle Buchungen
+-- dieses Empfängers oder Mandats, deren Betrag höchstens um tol_cents von amount_cents abweicht.
+CREATE TABLE IF NOT EXISTS contract_links(
+  id INTEGER PRIMARY KEY,
+  contract_key TEXT NOT NULL,
+  tx_id INTEGER UNIQUE,
+  series_key TEXT,
+  amount_cents INTEGER,
+  tol_cents INTEGER,
+  created TEXT
+);
+CREATE INDEX IF NOT EXISTS contract_links_contract ON contract_links(contract_key);
+
 -- Einmalige Ausgaben, die schon feststehen. Offen zählen sie in der Prognose mit.
 -- Regelmäßige Umbuchung zwischen eigenen Konten, von Hand angelegt oder eine erkannte bestätigt (status active),
 -- oder eine erkannte Reihe, die nicht in die Prognose soll (status excluded, nur detected_key zählt).
@@ -589,7 +602,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 27
+SCHEMA_VERSION = 28
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {
@@ -622,6 +635,9 @@ _SCOPED_VIEWS = {
     "imports": "SELECT * FROM main.imports WHERE account_id IS NULL OR account_id IN ({accounts})",
     "csv_profiles": "SELECT * FROM main.csv_profiles WHERE account_id IS NULL OR account_id IN ({accounts})",
     "contracts": "SELECT * FROM main.contracts WHERE account_id IS NULL OR account_id IN ({accounts})",
+    "contract_links": "SELECT * FROM main.contract_links WHERE contract_key IN "
+                      "(SELECT key FROM main.contracts WHERE account_id IS NULL OR account_id IN ({accounts})) "
+                      "AND (tx_id IS NULL OR tx_id IN (SELECT id FROM main.transactions WHERE account_id IN ({accounts})))",
     "cancellation_events": "SELECT * FROM main.cancellation_events WHERE contract_key IN "
                            "(SELECT key FROM main.contracts WHERE account_id IS NULL OR account_id IN ({accounts}))",
     # Ein Ziel gehört wie ein Konto einer Person oder allen; hängt es an einem Konto, muss auch das sichtbar sein

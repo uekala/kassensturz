@@ -9,6 +9,7 @@ import '../charging/charging_widgets.dart';
 import '../more/rules_section.dart';
 import '../payee/payee_page.dart';
 import '../projects/project_section.dart';
+import 'contract_section.dart';
 import 'receipts_section.dart';
 import 'share_section.dart';
 import 'split_section.dart';
@@ -469,6 +470,7 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
     final canTax = existing != null && controller.canTagTax;
     final canWarranty = isExpense && controller.canSetWarranty;
     final canProjects = existing != null && controller.canShowProjects;
+    final canContract = existing != null && controller.canAssignContract;
     final canReceipts = existing != null && controller.canUseReceipts;
     final canShare = existing != null && controller.canShareExpenses;
     final canMoneyBack = isExpense && controller.canManagePlans;
@@ -478,6 +480,7 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
       if (canTax) 'Steuer',
       if (canWarranty) 'Garantie',
       if (canProjects) 'Projekt',
+      if (canContract) 'Vertrag',
       if (canReceipts) 'Belege',
       if (canShare) 'Teilen',
       if (canMoneyBack) 'Erstattung',
@@ -699,6 +702,11 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
               ],
               if (existing != null && canProjects)
                 ProjectSection(
+                  controller: widget.controller,
+                  transactionId: existing.id,
+                ),
+              if (existing != null && canContract)
+                ContractSection(
                   controller: widget.controller,
                   transactionId: existing.id,
                 ),

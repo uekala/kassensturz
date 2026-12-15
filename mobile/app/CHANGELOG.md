@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.112
+
+- Umsatz bearbeiten: Unter „Weitere Angaben“ steht der Vertrag der Buchung und lässt sich ändern, auch auf einen Vertrag
+  von einem anderen Konto, auf Wunsch gleich für alle ähnlichen und künftigen Buchungen. Gehört zu Kassensturz 0.3.177.
+
 ## 0.3.111
 
 - Budgets vorschlagen: „Alle übernehmen“ speichert Senkungen zuerst. Gehört zu Kassensturz 0.3.173 (Vorschläge

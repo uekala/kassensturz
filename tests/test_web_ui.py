@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -129,6 +130,26 @@ def test_several_transactions_get_one_category(page, server):
     sync_api.expect(page.locator("#toast")).to_contain_text("geändert")
     items = _call(server, "api/transactions?limit=500")["items"]
     assert {t["category_name"] for t in items if t["id"] in ids} == {"Freizeit"}
+
+
+def test_booking_is_put_into_a_contract_by_hand(page, server):
+    choices = {c["key"]: c for c in _call(server, "api/contracts")["items"] if c["kind"] == "expense"}
+    tx = next(t for t in _call(server, "api/transactions?limit=100&kind=out")["items"] if not t["contract_key"])
+    target = next(iter(choices.values()))
+    page.goto(page.base + f"#/umsaetze?q={urllib.parse.quote(tx['counterparty'])}")
+    page.locator(f'#tx-list [data-tx="{tx["id"]}"]').click()
+    page.click("#tx-contract-edit summary")
+    page.click("#tx-contract-save")  # ohne Auswahl passiert nichts
+    page.select_option("#tx-contract-key", target["key"])
+    page.click("#tx-contract-save")
+    sync_api.expect(page.locator("#toast")).to_contain_text("ugeordnet")
+    sync_api.expect(page.locator("#tx-contract-box")).to_contain_text(f"{target['name']}, von dir zugeordnet")
+    if shot := os.environ.get("KASSENSTURZ_SHOT"):
+        page.locator("#tx-contract-edit summary").click()
+        page.locator("#tx-contract-box").scroll_into_view_if_needed()
+        page.screenshot(path=shot)
+    page.click("#tx-contract-auto")
+    sync_api.expect(page.locator("#tx-contract-box")).to_contain_text("zu keinem Vertrag")
 
 
 def test_main_income_is_shown_and_can_be_chosen(page):

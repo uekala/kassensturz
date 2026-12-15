@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.177
+
+- Verträge von Hand zuordnen: In jeder Buchung lässt sich unter „Vertrag“ ein anderer Vertrag wählen, auch einer, der
+  bisher von einem anderen Konto abgebucht wurde oder den Kassensturz nicht als denselben erkannt hat. Auf Wunsch gilt
+  das auch für alle ähnlichen und künftigen Buchungen des Empfängers. Aus zwei erkannten Verträgen wird so wieder einer,
+  mit durchgehendem Verlauf, und die Prognose erwartet die nächste Zahlung vom richtigen Konto.
+- Eine Nachzahlung mit deutlich anderem Betrag gehört nach dem Zuordnen zum Vertrag, ändert aber weder den erwarteten
+  Betrag noch den nächsten Termin. Jede Zuordnung lässt sich wieder aufheben.
+
 ## 0.3.176
 
 - Bankarbeitstage: Der 3. Oktober (Tag der Deutschen Einheit) gilt als bankfreier Tag, wie die übrigen

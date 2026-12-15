@@ -148,7 +148,7 @@ def _reads(client, headers: dict) -> dict:
     # Was die App für eine einzelne Buchung nachlädt.
     listed = out["GET /api/v1/transactions"]["body"].get("items") or []
     for tx in listed[:6] + [t for t in listed[6:] if "TESLA" in str(t.get("counterparty"))]:
-        for tail in ("receipts", "share", "project", "charging"):
+        for tail in ("receipts", "share", "project", "charging", "contract"):
             path = f"/api/v1/transactions/{tx['id']}/{tail}"
             response = client.get(path, headers=headers)
             out[f"GET {path}"] = {"status": response.status_code, "body": response.json()}
