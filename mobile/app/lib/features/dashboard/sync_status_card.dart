@@ -290,9 +290,13 @@ class _TwoColumns extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Expanded(child: Align(alignment: Alignment.topLeft, child: left)),
+      Expanded(
+        child: Align(alignment: Alignment.topLeft, child: left),
+      ),
       const SizedBox(width: 8),
-      Expanded(child: Align(alignment: Alignment.topLeft, child: right)),
+      Expanded(
+        child: Align(alignment: Alignment.topLeft, child: right),
+      ),
     ],
   );
 }
