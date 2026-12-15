@@ -221,7 +221,7 @@ void main() {
     addTearDown(controller.dispose);
 
     await _pump(tester, controller);
-    expect(find.text('Stand: heute, 06:30 Uhr'), findsOneWidget);
+    expect(find.text('heute, 06:30 Uhr'), findsOneWidget);
     expect(find.text('Nächster von selbst: morgen, 06:30 Uhr'), findsOneWidget);
 
     await tester.tap(find.text('Jetzt abrufen'));
@@ -600,7 +600,7 @@ void main() {
     addTearDown(controller.dispose);
 
     await _pump(tester, controller);
-    expect(find.text('Stand: gestern, 23:05 Uhr'), findsOneWidget);
+    expect(find.text('gestern, 23:05 Uhr'), findsOneWidget);
     // Die Wartezeit der Banken gilt nicht für die Kurse.
     expect(find.text('Jetzt abrufen'), findsNothing);
 
@@ -610,10 +610,10 @@ void main() {
 
     expect(fetched, 1);
     expect(find.text('4 Kurse geholt, 1 nicht.'), findsOneWidget);
-    expect(find.text('Stand: heute, 09:00 Uhr'), findsOneWidget);
+    expect(find.text('heute, 09:00 Uhr'), findsOneWidget);
   });
 
-  testWidgets('both fetch buttons share one line', (tester) async {
+  testWidgets('fetch buttons stand below their section', (tester) async {
     final transport = ScriptedTransport((request) {
       if (request.uri.path == '/api/v1/sync') {
         return jsonResponse(200, {
@@ -634,6 +634,28 @@ void main() {
     final prices = tester.getCenter(find.text('Kurse abrufen'));
     expect(prices.dy, banks.dy);
     expect(prices.dx, greaterThan(banks.dx));
+    final bankLeft = tester.getTopLeft(find.text('Bankabruf')).dx;
+    final pricesLeft = tester.getTopLeft(find.text('Kurse')).dx;
+    final buttons = find.byWidgetPredicate((w) => w is OutlinedButton);
+    expect(buttons, findsNWidgets(2));
+    expect(tester.getTopLeft(buttons.first).dx, bankLeft);
+    expect(tester.getTopLeft(buttons.last).dx, pricesLeft);
+
+    // Auf einem schmalen Handy stehen die Abschnitte untereinander.
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(find.text('Kurse')).dx, bankLeft);
+    expect(
+      tester.getTopLeft(find.text('Kurse')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Jetzt abrufen')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Kurse abrufen')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Kurse')).dy),
+    );
   });
 
   testWidgets('without positions there is no price button', (tester) async {
