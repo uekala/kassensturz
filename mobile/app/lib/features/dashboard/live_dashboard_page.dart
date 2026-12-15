@@ -5,6 +5,7 @@ import '../../core/formatting.dart';
 import '../../core/privacy.dart';
 import '../../core/tile_usage.dart';
 import '../../core/networking/mobile_connection_controller.dart';
+import '../../core/notifications/phone_notices.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'afford_sheet.dart';
 import 'everyday_page.dart';
@@ -15,6 +16,7 @@ import '../more/categories_page.dart';
 import '../more/contracts_page.dart';
 import '../more/household_page.dart';
 import '../more/papers_page.dart';
+import '../notices/notices_page.dart';
 import '../projects/projects_page.dart';
 import '../rewards/challenge_card.dart';
 import '../rewards/rewards_page.dart';
@@ -27,12 +29,16 @@ class LiveDashboardPage extends StatelessWidget {
     required this.controller,
     required this.onOpenTransactions,
     required this.onOpenAnalysis,
+    this.notices,
     super.key,
   });
 
   final MobileConnectionController controller;
   final VoidCallback onOpenTransactions;
   final VoidCallback onOpenAnalysis;
+
+  /// Für den einmaligen Hinweis auf Mitteilungen.
+  final PhoneNotices? notices;
 
   @override
   Widget build(BuildContext context) {
@@ -236,6 +242,8 @@ class LiveDashboardPage extends StatelessWidget {
                   style: textTheme.bodySmall,
                 ),
               ],
+              if (notices case final notices?)
+                NoticesOffer(controller: controller, notices: notices),
               if (controller.news != null) ...[
                 const SizedBox(height: 18),
                 NewsCard(controller: controller),

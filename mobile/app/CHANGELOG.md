@@ -1,5 +1,14 @@
 # Änderungen der Mobile-App
 
+## 0.3.119
+
+- Benachrichtigungen kommen auf Wunsch von der App selbst statt aus Home Assistant: neue Buchungen, Hinweise, Wochen- und
+  Monatsrückblick, und wenn ein Abruf dich braucht. Einschalten über den Hinweis auf der Übersicht oder unter
+  *Einstellungen → Benachrichtigungen* (Android); dort wählst du auch, was kommt. Ein Tippen öffnet die passende Seite, etwa
+  die Umsätze oder den Vertrag. Die
+  App fragt dafür etwa alle 15 Minuten deinen Server, auch wenn sie zu ist; ein fremder Dienst ist nicht beteiligt. Im
+  Privatmodus stehen auch dort keine Beträge, auf dem Sperrbildschirm nur „Neue Mitteilung“. Gehört zu Kassensturz 0.3.182.
+
 ## 0.3.118
 
 - Erfolge: Ist ein Sparziel erreicht, gibt es einen Glückwunsch mit Konfetti. Am Monatsanfang kommt eine Medaille für die

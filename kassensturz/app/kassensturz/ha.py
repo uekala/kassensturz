@@ -241,11 +241,13 @@ def fire_once(db: Database, key: str, event: str, data: dict) -> bool:
     return fire(event, data)
 
 
-def notify(db: Database, key: str, title: str, message: str, service: str | None) -> bool:
+def notify(db: Database, key: str, title: str, message: str, service: str | None,
+           muted: bool = False) -> bool:
+    """Eine Meldung, je Schlüssel einmal. ``muted``: nur merken, weil die App sie selbst zeigt."""
     if db.one("SELECT key FROM notices WHERE key = ?", (key,)):
         return False
     db.execute("INSERT OR IGNORE INTO notices(key, created) VALUES(?, ?)", (key, now_iso()))
-    if not available():
+    if muted or not available():
         return False
     service = (service or "").strip()
     if service.startswith("notify.") and len(service) > 7:

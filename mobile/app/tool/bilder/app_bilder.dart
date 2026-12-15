@@ -21,6 +21,7 @@ import 'package:kassensturz_mobile/core/design/app_theme.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
 import 'package:kassensturz_mobile/core/networking/rewards.dart';
+import 'package:kassensturz_mobile/core/notifications/phone_notices.dart';
 import 'package:kassensturz_mobile/features/rewards/celebration.dart';
 
 import '../../test/support/fake_server.dart';
@@ -92,6 +93,7 @@ class _Phone {
     WidgetTester tester, {
     String view = 'anna',
     bool dark = false,
+    PhoneNotices? notices,
     MobileHttpResponse? Function(RecordedRequest request)? instead,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -116,7 +118,10 @@ class _Phone {
     await tester.pumpWidget(
       RepaintBoundary(
         key: frame,
-        child: KassensturzApp(mobileConnectionController: controller),
+        child: KassensturzApp(
+          mobileConnectionController: controller,
+          phoneNotices: notices,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -496,6 +501,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await _Phone(tester, frame).shot('39-glueckwunsch', settle: false);
     await tester.pumpAndSettle();
+  });
+
+  _scene('Benachrichtigungen', (tester) async {
+    var on = false;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      PhoneNotices.channel,
+      (call) async => call.method == 'state'
+          ? {
+              'on': on,
+              'kinds': ['bookings', 'hints'],
+            }
+          : null,
+    );
+    final notices = PhoneNotices(
+      supported: true,
+      readOffer: () async => null,
+      writeOffer: (_) async {},
+    );
+    final phone = await _Phone.start(tester, notices: notices);
+    await phone.shot('40-hinweis-mitteilungen');
+    on = true;
+    if (await phone.open(find.byTooltip('Einstellungen'), 'Einstellungen') &&
+        await phone.open(find.text('Benachrichtigungen'), 'Mitteilungen')) {
+      await phone.shot('41-benachrichtigungen');
+    }
+    phone.done();
   });
 
   _scene('Einstellungen', (tester) async {

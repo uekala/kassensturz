@@ -921,6 +921,22 @@ ein Budget überschritten ist, der tägliche Abruf eine TAN braucht, eine Bank s
 (abschaltbar mit `notify_new_transactions`). Ohne `notify_service` landen sie als persistente
 Benachrichtigung in Home Assistant, mit zum Beispiel `notify.mobile_app_pixel` direkt auf dem Handy.
 
+### Benachrichtigungen direkt von der App
+
+In der App unter *Einstellungen → Benachrichtigungen* (Android). Sie kommen dann von der Kassensturz-App statt aus Home
+Assistant:
+
+- Die App fragt etwa alle 15 Minuten deinen Server, auch wenn sie geschlossen ist. Android verschiebt das, wenn das Handy
+  lange ruht. Google oder ein anderer Dienst ist nicht beteiligt. Unterwegs muss der Server erreichbar sein, bei Tailscale
+  also die Verbindung laufen; sonst kommen die Meldungen nach, sobald er es wieder ist (bis zu drei Tage alte).
+- Home Assistant schickt an `notify_service` nichts mehr, sobald ein Handy selbst meldet. Der eigene Dienst einer Person
+  schweigt, sobald ihr Handy selbst meldet. Sensoren und Ereignisse für Automationen bleiben.
+- Jede Person bekommt nur Meldungen zu ihren eigenen und den gemeinsamen Konten, auch Warnungen und Rückblicke.
+- Öffnest du die App 30 Tage nicht, endet wie die Anmeldung auch das, und Home Assistant übernimmt wieder.
+- Auf derselben Seite lassen sich neue Buchungen, Warnungen und Rückblicke einzeln ausschalten, für jedes Handy getrennt.
+- Ein Tippen öffnet, worum es geht: die Umsätze, den Vertrag, die Budgets, die Auswertung oder die Übersicht.
+- Die Schalter `notify_new_transactions`, `notify_month_review` und `notify_week_review` gelten auch hier.
+
 ### Fertige Karte fürs Dashboard
 
 Eine Karte mit allem Wichtigen: frei verfügbar, Kontostand, Prognose und Ausgaben des Monats, die Budgets mit Ampel,

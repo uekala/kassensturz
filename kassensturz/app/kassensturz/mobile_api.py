@@ -194,6 +194,8 @@ CAPABILITIES = (
     "categories.manage",
     # Monatsmedaille, Abzeichen und Wochen-Challenge (/api/v1/rewards, …/seen, …/challenge)
     "rewards",
+    # Mitteilungen selbst abholen statt über Home Assistant (PUT /api/v1/notices, GET …/new)
+    "notices",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",

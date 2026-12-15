@@ -4,6 +4,7 @@ import 'package:quick_actions/quick_actions.dart';
 import '../core/design/app_appearance.dart';
 import '../core/design/app_theme.dart';
 import '../core/networking/mobile_connection_controller.dart';
+import '../core/notifications/phone_notices.dart';
 import '../core/privacy.dart';
 import '../core/share/shared_files.dart';
 import '../core/security/app_lock.dart';
@@ -18,6 +19,7 @@ class KassensturzApp extends StatelessWidget {
     this.mobileConnectionController,
     this.updateChecker,
     this.appLock,
+    this.phoneNotices,
     this.quickActions,
     this.sharedFiles,
     this.receiptPicker,
@@ -38,6 +40,9 @@ class KassensturzApp extends StatelessWidget {
 
   /// Fingerprint lock; tests pass their own.
   final AppLock? appLock;
+
+  /// Mitteilungen des Handys; Tests geben ihre eigenen.
+  final PhoneNotices? phoneNotices;
 
   /// Sucht nach neueren App-Releases; Tests geben ihre eigene Prüfung mit.
   final UpdateChecker? updateChecker;
@@ -69,6 +74,7 @@ class KassensturzApp extends StatelessWidget {
         mobileConnectionController: mobileConnectionController,
         updateChecker: updateChecker,
         appLock: lock,
+        phoneNotices: phoneNotices,
         quickActions: quickActions,
         sharedFiles: sharedFiles,
         receiptPicker: receiptPicker,

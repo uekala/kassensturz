@@ -158,6 +158,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("PATCH", "/api/v1/categories/{category_id}"): "Kategorie geändert",
     ("DELETE", "/api/v1/categories/{category_id}"): "Kategorie gelöscht",
     ("PUT", "/api/v1/rewards"): "Erfolge",
+    ("PUT", "/api/v1/notices"): "Mitteilungen der App",
     ("POST", "/api/v1/rewards/challenge"): "Wochen-Challenge begonnen",
     ("DELETE", "/api/v1/rewards/challenge"): "Wochen-Challenge beendet",
     ("DELETE", "/api/v1/learned/{learned_id}"): "Gelerntes vergessen",

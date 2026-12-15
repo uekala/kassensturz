@@ -27,6 +27,7 @@ from . import (
     inbox,
     ledger,
     marktwert,
+    mitteilungen,
     openbanking,
     options,
     papers,
@@ -509,33 +510,37 @@ def refresh(db: Database | None = None, notify: bool = True) -> dict:
         summary["all_balances"] = net_worth(summary["accounts"], include_excluded=True)
         ha.push_sensors(summary)
     if notify:
+        default = opts.get("notify_service")
+
+        def tell(key: str, title: str, text: str, service: str | None = default) -> None:
+            ha.notify(db, key, title, text, service, muted=mitteilungen.replaces(db, service, default))
+
         for a in alerts(db, summary):
             if a["level"] in ("critical", "warning"):
-                ha.notify(db, a["key"], f"Kassensturz: {a['title']}", a["text"],
-                          _alert_service(db, a, opts.get("notify_service")))
+                tell(a["key"], f"Kassensturz: {a['title']}", a["text"], _alert_service(db, a, default))
         for arrival in expected.arrivals(db):
-            ha.notify(db, arrival["key"], f"Kassensturz: {arrival['title']}", arrival["text"],
-                      _alert_service(db, arrival, opts.get("notify_service")))
+            tell(arrival["key"], f"Kassensturz: {arrival['title']}", arrival["text"], _alert_service(db, arrival, default))
         # Ein Fehler in einem Rückblick darf Meldungen zu neuen Buchungen und Ereignisse nicht aufhalten.
         try:
             review = month_review_notice(db)
             if review and opts.get("notify_month_review", True):
-                ha.notify(db, review["key"], review["title"], review["message"], opts.get("notify_service"))
+                tell(review["key"], review["title"], review["message"])
         except Exception:
             log.exception("Monatsabschluss nicht erstellt")
         try:
             week = week_review_notice(db, summary) if opts.get("notify_week_review", True) else None
             if week:
-                ha.notify(db, week["key"], week["title"], week["message"], opts.get("notify_service"))
+                tell(week["key"], week["title"], week["message"])
         except Exception:
             log.exception("Wochenrückblick nicht erstellt")
         rows = new_auto_transactions(db)
         if opts.get("notify_new_transactions", True):
             # Je Empfänger eine Meldung mit dem, was er sehen darf.
-            for service, own_rows in household.notice_targets(db, rows, opts.get("notify_service")).items():
+            for service, own_rows in household.notice_targets(db, rows, default).items():
                 notice = transactions_notice(own_rows)
                 key = notice["key"] + (f":{service}" if service else "")
-                ha.notify(db, key, notice["title"], notice["message"], service or opts.get("notify_service"))
+                tell(key, notice["title"], notice["message"], service or default)
+        mitteilungen.collect(db, rows, summary)
         if opts.get("events", True):
             for event, data in transaction_events(rows, large_transaction_cents(opts)):
                 ha.fire(event, data)
@@ -646,8 +651,10 @@ def _watch_background_job(job) -> None:
         time.sleep(5)
     if job.state == "error":
         db = get_db()
-        ha.notify(db, f"sync:{job.connection_id}:{date.today()}", "Kassensturz: Abruf braucht dich",
-                  f"{job.name}: {job.error}", options.load().get("notify_service"))
+        key, title, text = f"sync:{job.connection_id}:{date.today()}", "Kassensturz: Abruf braucht dich", f"{job.name}: {job.error}"
+        service = options.load().get("notify_service")
+        ha.notify(db, key, title, text, service, muted=mitteilungen.replaces(db, service, service))
+        mitteilungen.sync_failed(db, job.connection_id, key, title, text)
 
 
 def start_background() -> None:

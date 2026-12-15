@@ -5,9 +5,11 @@ import '../../core/design/app_theme.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_pairing_payload.dart';
+import '../../core/notifications/phone_notices.dart';
 import '../../core/privacy.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/update/update_check.dart';
+import '../notices/notices_page.dart';
 import '../rewards/rewards_page.dart';
 import 'admin_page.dart';
 import 'categories_page.dart';
@@ -18,6 +20,7 @@ class MorePage extends StatefulWidget {
     required this.controller,
     this.updates,
     this.appLock,
+    this.notices,
     super.key,
   });
 
@@ -25,6 +28,9 @@ class MorePage extends StatefulWidget {
   final AppLock? appLock;
 
   final MobileConnectionController controller;
+
+  /// Mitteilungen des Handys; ohne sie ist der Schalter ausgeblendet.
+  final PhoneNotices? notices;
 
   /// Vorhanden in Release-Builds auf Android; zeigt den Update-Schalter.
   final UpdateChecker? updates;
@@ -80,6 +86,7 @@ class _MorePageState extends State<MorePage> {
   void initState() {
     super.initState();
     _loadLock();
+    widget.notices?.load();
     final updates = widget.updates;
     if (updates != null && updates.supported) {
       updates.enabled.then((value) {
@@ -184,7 +191,9 @@ class _MorePageState extends State<MorePage> {
     );
     controller.dispose();
     if (value == null || !mounted) return;
-    await widget.controller.setInternalUrl(value);
+    if (await widget.controller.setInternalUrl(value)) {
+      await widget.notices?.setInternal(widget.controller.session?.internalUrl);
+    }
   }
 
   Future<void> _disconnect() async {
@@ -209,7 +218,10 @@ class _MorePageState extends State<MorePage> {
         ],
       ),
     );
-    if (confirmed == true) await widget.controller.logout();
+    if (confirmed != true) return;
+    await widget.controller.logout();
+    // Mit der Anmeldung endet am Server auch der Schlüssel für Mitteilungen.
+    await widget.notices?.turnOff();
   }
 
   static String _formatSync(DateTime? value) {
@@ -502,6 +514,26 @@ class _MorePageState extends State<MorePage> {
                     value: hidden,
                     onChanged: PrivacyMode.set,
                   ),
+                  if (widget.notices case final notices?
+                      when notices.supported && state.canUseNotices)
+                    ValueListenableBuilder<NoticeState?>(
+                      valueListenable: notices.state,
+                      builder: (context, value, _) => KlarTile(
+                        icon: Icons.notifications_outlined,
+                        title: 'Benachrichtigungen',
+                        subtitle: value?.on ?? false
+                            ? 'Kommen direkt von dieser App'
+                            : 'Ausgeschaltet – tippen zum Einschalten',
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => NoticesPage(
+                              controller: widget.controller,
+                              notices: notices,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (widget.appLock != null)
                     _SwitchTile(
                       icon: Icons.fingerprint_rounded,

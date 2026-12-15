@@ -42,6 +42,7 @@ from .mobile_erfolge import router as mobile_erfolge_router
 from .mobile_extras import router as mobile_extras_router
 from .mobile_finanzguru import router as mobile_finanzguru_router
 from .mobile_konten import router as mobile_konten_router
+from .mobile_mitteilungen import router as mobile_mitteilungen_router
 from .mobile_security import (
     InMemoryRateLimiter,
     address_in_networks,
@@ -186,6 +187,8 @@ MOBILE_RATE_LIMITS = {
     ("GET", "/api/v1/news"): ("overview", 120, 60),
     ("GET", "/api/v1/networth"): ("stats", 60, 60),
     ("POST", "/api/v1/news/seen"): ("news-seen", 30, 60),
+    ("GET", "/api/v1/notices/new"): ("notices", 30, 60),
+    ("PUT", "/api/v1/notices"): ("notices-switch", 10, 60),
     ("GET", "/api/v1/papers"): ("stats", 60, 60),
     ("GET", "/api/v1/budgets/suggestions"): ("stats", 60, 60),
     ("GET", "/api/v1/budget-strategy"): ("stats", 60, 60),
@@ -253,6 +256,7 @@ app.include_router(mobile_contracts_router)
 app.include_router(mobile_konten_router)
 app.include_router(mobile_finanzguru_router)
 app.include_router(mobile_erfolge_router)
+app.include_router(mobile_mitteilungen_router)
 
 
 

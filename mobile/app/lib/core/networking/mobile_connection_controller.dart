@@ -71,6 +71,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const manageCapability = 'manage';
   static const categoriesManageCapability = 'categories.manage';
   static const rewardsCapability = 'rewards';
+  static const noticesCapability = 'notices';
   static const payeeCapability = 'payee';
   static const payeeGroupCapability = 'payee.group';
   static const scanCapability = 'receipts.scan';
@@ -477,6 +478,10 @@ class MobileConnectionController extends ChangeNotifier {
   /// Medaillen, Abzeichen und Wochen-Challenge (Kassensturz 0.3.181).
   bool get canShowRewards =>
       _capabilities.contains(rewardsCapability) && !isReadOnly;
+
+  /// Mitteilungen zeigt das Handy selbst (Kassensturz 0.3.182).
+  bool get canUseNotices =>
+      _capabilities.contains(noticesCapability) && !isReadOnly;
 
   ServerRewards? _rewards;
   ServerRewards? get rewards => _rewards;
