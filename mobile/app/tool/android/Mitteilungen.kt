@@ -263,6 +263,8 @@ object Mitteilungen {
                 .setContentText(text(message))
                 .setStyle(Notification.BigTextStyle().bigText(text(message)))
                 .setContentIntent(open)
+                // Ohne eigene Gruppe bündelt Android sie, und ein Tipp auf das Bündel öffnet nur die App.
+                .setGroup("mitteilung-$id")
                 .setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setPublicVersion(locked)
