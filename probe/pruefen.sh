@@ -1,4 +1,5 @@
 set -uo pipefail
+export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
 P=de.uekala.kassensturz.kassensturz_mobile
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
@@ -9,7 +10,10 @@ echo no | avdmanager create avd -n probe -k "$I" -d pixel_6 >/dev/null
 python3 probe/server.py > probe/aus/server.txt 2>&1 &
 SERVER=$!
 emulator -avd probe -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > probe/aus/emulator.txt 2>&1 &
+EMU=$!
+sleep 20; if ! kill -0 $EMU 2>/dev/null; then cat probe/aus/emulator.txt; avdmanager list avd; ls -R "$ANDROID_HOME/system-images" | head -20; df -h /; kill $SERVER; exit 1; fi
 timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
+tail -5 probe/aus/emulator.txt
 adb install -r mobile/app/build/app/outputs/flutter-apk/app-debug.apk
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 prefs() { # Schlüssel, Privatmodus
@@ -46,6 +50,6 @@ adb shell am force-stop $P; prefs falsch false
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8
 adb shell cmd jobscheduler run -f $P 4711; sleep 20; stand
 adb shell dumpsys jobscheduler $P | grep -c 'JOB #' || true
-echo "== Abstürze"; adb logcat -d | grep -E 'FATAL|AndroidRuntime' | head -20
+echo "== Abstürze"; timeout 60 adb logcat -d | grep -E 'FATAL|AndroidRuntime' | head -20
 cat probe/aus/server.txt
-kill $SERVER; adb emu kill
+kill $SERVER $EMU; adb kill-server; sleep 3; kill -9 $EMU 2>/dev/null; exit 0
