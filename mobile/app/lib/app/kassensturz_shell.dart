@@ -20,7 +20,9 @@ import '../core/security/app_lock.dart';
 import '../core/update/update_check.dart';
 import '../features/dashboard/live_dashboard_page.dart';
 import '../features/more/connect_required_page.dart';
+import '../features/more/contract_detail_page.dart';
 import '../features/more/more_page.dart';
+import '../features/more/papers_page.dart';
 import '../features/rewards/celebration.dart';
 import '../features/transactions/quick_entry_sheet.dart';
 import '../features/transactions/receipt_scan_page.dart';
@@ -78,6 +80,7 @@ class _KassensturzShellState extends State<KassensturzShell>
   int _selectedIndex = 0;
   late final MobileConnectionController _mobileConnectionController;
   late final UpdateChecker _updates = widget.updateChecker ?? UpdateChecker();
+  late final PhoneNotices _notices = widget.phoneNotices ?? PhoneNotices();
 
   @override
   void initState() {
@@ -90,6 +93,8 @@ class _KassensturzShellState extends State<KassensturzShell>
     _checkForUpdate();
     _setUpShortcuts();
     _setUpSharing();
+    unawaited(_notices.loadOffer());
+    unawaited(_notices.listen(_openNotice));
   }
 
   StreamSubscription<List<String>>? _shared;
@@ -231,6 +236,50 @@ class _KassensturzShellState extends State<KassensturzShell>
     }
   }
 
+  /// Öffnet, worum es in einer angetippten Mitteilung geht. Unbekannte Ziele
+  /// führen zur Übersicht; dort steht jeder Hinweis mit seinen Knöpfen.
+  Future<void> _openNotice(String target) async {
+    await _restored;
+    if (!mounted) return;
+    final controller = _mobileConnectionController;
+    if (!controller.isConnected) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    final cut = target.indexOf(':');
+    final page = cut < 0 ? target : target.substring(0, cut);
+    final detail = cut < 0 ? '' : target.substring(cut + 1);
+    setState(
+      () => _selectedIndex = switch (page) {
+        'transactions' => 1,
+        'planning' when !controller.isReadOnly => 2,
+        _ => 0,
+      },
+    );
+    final Widget? above = switch (page) {
+      'contract' when controller.canManageContracts => ContractDetailPage(
+        controller: controller,
+        contractKey: detail,
+        name: 'Vertrag',
+      ),
+      'papers' when controller.canShowPapers => PapersPage(
+        controller: controller,
+      ),
+      'analysis' when controller.canShowStats => AnalysisPage(
+        controller: controller,
+        month: DateTime.tryParse('$detail-01'),
+      ),
+      _ => null,
+    };
+    if (above != null) {
+      unawaited(
+        Navigator.of(
+          context,
+        ).push<void>(MaterialPageRoute(builder: (_) => above)),
+      );
+    }
+    // Die Mitteilung ist oft neuer als das, was die App zuletzt geladen hat.
+    await controller.loadFinancialData();
+  }
+
   Future<void> _checkForUpdate() async {
     final update = await _updates.check();
     if (update == null || !mounted) return;
@@ -307,7 +356,7 @@ class _KassensturzShellState extends State<KassensturzShell>
             controller: _mobileConnectionController,
             updates: _updates,
             appLock: widget.appLock,
-            notices: widget.phoneNotices ?? PhoneNotices(),
+            notices: _notices,
           ),
         ),
       ),
@@ -458,6 +507,7 @@ class _KassensturzShellState extends State<KassensturzShell>
           controller: controller,
           onOpenTransactions: _openTransactions,
           onOpenAnalysis: _openAnalysis,
+          notices: _notices,
         ),
       ),
       _serverData(() => TransactionsPage(controller: controller)),

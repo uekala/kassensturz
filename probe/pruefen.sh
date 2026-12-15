@@ -19,7 +19,7 @@ adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 prefs() { # Schlüssel, Privatmodus
   cat > /tmp/m.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map><string name="url">https://10.0.2.2:8443</string><string name="internal">https://10.0.2.2:9</string><string name="token">$1</string><long name="after" value="4" /><boolean name="private" value="$2" /></map>
+<map><string name="url">https://10.0.2.2:8443</string><string name="internal">https://10.0.2.2:9</string><string name="token">$1</string><long name="after" value="4" /><boolean name="private" value="$2" /><set name="kinds"><string>bookings</string><string>hints</string></set></map>
 X
   adb push /tmp/m.xml /data/local/tmp/m.xml >/dev/null; adb shell chmod 644 /data/local/tmp/m.xml
   adb shell "run-as $P sh -c 'mkdir -p shared_prefs && cat /data/local/tmp/m.xml > shared_prefs/mitteilungen.xml'"
@@ -36,6 +36,12 @@ adb shell input keyevent HOME; sleep 3; adb shell am kill $P; sleep 2; echo "Pro
 adb shell cmd jobscheduler run -f $P 4711; sleep 25
 zeige; stand
 adb shell cmd statusbar expand-notifications; sleep 4; adb exec-out screencap -p > probe/aus/2-mitteilungen.png
+echo "== 2b antippen bei beendeter App"
+ziel() { adb shell dumpsys activity activities | grep -E 'Intent.*OEFFNEN' | head -3; adb shell dumpsys activity top | grep -iE 'ACTIVITY.*kassensturz' | head -2; }
+tippe() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r'text=\"$1\".*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', s); print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else print('')"); echo "Punkt: [$XY]"; [ -n "$XY" ] && adb shell input tap $XY; }
+adb logcat -c; tippe "Vertrag wird teurer"; sleep 12; ziel; echo "Prozess: [$(adb shell pidof $P)]"
+echo "== 2c antippen bei laufender App"
+adb shell cmd statusbar expand-notifications; sleep 4; tippe "2 neue Buchungen"; sleep 6; ziel
 echo "== 3 nochmal: nichts Neues"
 adb shell cmd jobscheduler run -f $P 4711; sleep 10; stand
 echo "== 4 Privatmodus"
@@ -51,5 +57,6 @@ adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8
 adb shell cmd jobscheduler run -f $P 4711; sleep 20; stand
 adb shell dumpsys jobscheduler $P | grep -c 'JOB #' || true
 echo "== Abstürze"; timeout 60 adb logcat -d | grep -E 'FATAL|AndroidRuntime' | head -20
+echo "== Ziele"; timeout 60 adb logcat -d -s KSPROBE | tail -5
 cat probe/aus/server.txt
 kill $SERVER $EMU; adb kill-server; sleep 3; kill -9 $EMU 2>/dev/null; exit 0

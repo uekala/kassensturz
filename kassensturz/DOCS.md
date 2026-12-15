@@ -933,6 +933,8 @@ Assistant:
   schweigt, sobald ihr Handy selbst meldet. Sensoren und Ereignisse für Automationen bleiben.
 - Jede Person bekommt nur Meldungen zu ihren eigenen und den gemeinsamen Konten, auch Warnungen und Rückblicke.
 - Öffnest du die App 30 Tage nicht, endet wie die Anmeldung auch das, und Home Assistant übernimmt wieder.
+- Auf derselben Seite lassen sich neue Buchungen, Warnungen und Rückblicke einzeln ausschalten, für jedes Handy getrennt.
+- Ein Tippen öffnet, worum es geht: die Umsätze, den Vertrag, die Budgets, die Auswertung oder die Übersicht.
 - Die Schalter `notify_new_transactions`, `notify_month_review` und `notify_week_review` gelten auch hier.
 
 ### Fertige Karte fürs Dashboard

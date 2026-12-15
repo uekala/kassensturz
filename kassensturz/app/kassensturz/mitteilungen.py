@@ -23,6 +23,10 @@ SHOW_DAYS = 3
 # Danach bleibt nur der Schlüssel, damit derselbe Hinweis nicht noch einmal kommt.
 TEXT_DAYS = 14
 BATCH = 20
+# Arten, die sich in der App einzeln ausschalten lassen; das Handy wählt selbst aus, was es zeigt.
+BOOKINGS, HINTS, REVIEWS = "bookings", "hints", "reviews"
+# Seite, die ein Tippen öffnet. Die Übersicht zeigt jeden Hinweis mit seinen Knöpfen, deshalb ist sie die Regel.
+_PAGES = {"budget": "planning", "own-budget": "planning", "budget-plan": "planning", "warranty": "papers"}
 
 
 def _who(person_id: int | None) -> int:
@@ -75,7 +79,7 @@ def device_for(db: Database, token: str, now: datetime | None = None) -> dict | 
 def pull(db: Database, person_id: int | None, after: int, now: datetime | None = None) -> dict:
     """Neues seit ``after``, ältestes zuerst; ``after`` in der Antwort ist der nächste Stand."""
     rows = db.query(
-        "SELECT id, title, message FROM phone_notices WHERE person_id = ? AND id > ? AND created >= ? AND title != '' "
+        "SELECT id, title, message, kind, target FROM phone_notices WHERE person_id = ? AND id > ? AND created >= ? AND title != '' "
         "ORDER BY id LIMIT ?", (_who(person_id), after, _stamp(_now(now) - timedelta(days=SHOW_DAYS)), BATCH))
     return {"items": rows, "after": rows[-1]["id"] if rows else after}
 
@@ -99,14 +103,21 @@ def replaces(db: Database, service: str | None, default: str | None) -> bool:
 
 # --- Was gemeldet wird -------------------------------------------------------------
 
-def _add(db: Database, person_id: int | None, key: str, title: str, message: str) -> None:
+def _target(alert: dict) -> str:
+    if alert.get("contract"):
+        return f"contract:{alert['contract']}"
+    return _PAGES.get(alert["key"].split(":", 1)[0], "overview")
+
+
+def _add(db: Database, person_id: int | None, key: str, title: str, message: str, kind: str = HINTS,
+         target: str = "overview") -> None:
     # Der Name der App steht schon über jeder Mitteilung.
     title = title.removeprefix("Kassensturz: ")
     title = title[:1].upper() + title[1:]
     if db.one("SELECT 1 FROM phone_notices WHERE person_id = ? AND key = ?", (_who(person_id), key)):
         return
-    db.execute("INSERT OR IGNORE INTO phone_notices(person_id, key, title, message, created) VALUES(?, ?, ?, ?, ?)",
-               (_who(person_id), key, title, message, _stamp(_now())))
+    db.execute("INSERT OR IGNORE INTO phone_notices(person_id, key, title, message, kind, target, created) "
+               "VALUES(?, ?, ?, ?, ?, ?, ?)", (_who(person_id), key, title, message, kind, target, _stamp(_now())))
 
 
 def _collect_for(db: Database, person_id: int | None, rows: list[dict], summary: dict | None = None) -> None:
@@ -118,19 +129,21 @@ def _collect_for(db: Database, person_id: int | None, rows: list[dict], summary:
         summary = services.build_summary(view)
     for alert in services.alerts(view, summary):
         if alert["level"] in ("critical", "warning"):
-            _add(db, person_id, alert["key"], alert["title"], alert["text"])
+            _add(db, person_id, alert["key"], alert["title"], alert["text"], HINTS, _target(alert))
     for arrival in expected.arrivals(view):
-        _add(db, person_id, arrival["key"], arrival["title"], arrival["text"])
+        _add(db, person_id, arrival["key"], arrival["title"], arrival["text"], BOOKINGS, "transactions")
     review = services.month_review_notice(view) if opts.get("notify_month_review", True) else None
     week = services.week_review_notice(view, summary) if opts.get("notify_week_review", True) else None
-    for notice in (review, week):
-        if notice:
-            _add(db, person_id, notice["key"], notice["title"], notice["message"])
+    if review:
+        _add(db, person_id, review["key"], review["title"], review["message"], REVIEWS,
+             f"analysis:{review['key'].removeprefix('review:')}")
+    if week:
+        _add(db, person_id, week["key"], week["title"], week["message"], REVIEWS, "analysis")
     if rows and opts.get("notify_new_transactions", True):
         seen = {r["id"] for r in view.query("SELECT id FROM transactions WHERE id >= ?", (min(r["id"] for r in rows),))}
         notice = services.transactions_notice([r for r in rows if r["id"] in seen])
         if notice:
-            _add(db, person_id, notice["key"], notice["title"], notice["message"])
+            _add(db, person_id, notice["key"], notice["title"], notice["message"], BOOKINGS, "transactions")
 
 
 def collect(db: Database, rows: list[dict], summary: dict | None = None) -> None:

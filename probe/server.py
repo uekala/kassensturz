@@ -1,6 +1,7 @@
 import http.server, json, ssl, sys, urllib.parse
-ITEMS = [{"id": 5, "title": "2 neue Buchungen", "message": "−12,34 € Erfundener Markt (Girokonto)\n+1.500,00 € Erfundene Firma (Girokonto)"},
-         {"id": 6, "title": "Vertrag wird teurer", "message": "Zuletzt 15,99 € statt 13,99 €"}]
+ITEMS = [{"id": 5, "title": "2 neue Buchungen", "message": "−12,34 € Erfundener Markt (Girokonto)\n+1.500,00 € Erfundene Firma (Girokonto)", "kind": "bookings", "target": "transactions"},
+         {"id": 6, "title": "Vertrag wird teurer", "message": "Zuletzt 15,99 € statt 13,99 €", "kind": "hints", "target": "contract:abc"},
+         {"id": 7, "title": "Deine Woche", "message": "ausgeblendet", "kind": "reviews", "target": "analysis"}]
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         after = int(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("after", ["0"])[0])
