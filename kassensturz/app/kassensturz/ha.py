@@ -78,6 +78,7 @@ def state(entity_id: str) -> dict | None:
 
 
 SENSOR_PROBE = "sensor.kassensturz_kontostand"
+ASSETS_PROBE = "sensor.kassensturz_sachwerte"
 
 
 def missing(entity_id: str = SENSOR_PROBE) -> bool:

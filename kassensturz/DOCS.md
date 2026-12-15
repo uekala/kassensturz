@@ -885,7 +885,9 @@ Kündigungsfristen von Verträgen meldet Kassensturz schon länger, siehe Vertr�
 ## Home Assistant
 
 Mit `sensors: true` legt Kassensturz diese Sensoren an und aktualisiert sie alle 15 Minuten sowie nach jedem Import.
-Nach einem Neustart von Home Assistant sind sie spätestens nach einer Minute wieder da:
+Nach einem Neustart von Home Assistant sind sie spätestens nach einer Minute wieder da. Sollen keine Kontostände nach
+Home Assistant, die Marktwert-Schätzung aber weiterlaufen: `sensors: false` und `sensor_assets: true`, dann gibt es nur
+`sensor.kassensturz_sachwerte`. Schon angelegte Sensoren verschwinden erst mit dem nächsten Neustart von Home Assistant.
 
 | Sensor | Inhalt |
 |---|---|
@@ -1068,6 +1070,7 @@ actions:
 | `fints_product_id` | Produkt-ID für den Bankabruf |
 | `sync_time` | Uhrzeit des täglichen Abrufs (HH:MM) |
 | `sensors` | Sensoren in Home Assistant anlegen |
+| `sensor_assets` | Nur `sensor.kassensturz_sachwerte` anlegen, wenn `sensors` aus ist (Standard: aus) |
 | `notify_service` | z. B. `notify.mobile_app_pixel`, leer für persistente Benachrichtigungen |
 | `notify_new_transactions` | Meldung bei neuen Buchungen aus dem automatischen Abruf und dem Eingangsordner (Standard: an) |
 | `notify_month_review` | Monatsabschluss des Vormonats in der ersten Woche des Monats (Standard: an) |

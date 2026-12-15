@@ -8,6 +8,9 @@ configuration:
   sensors:
     name: Sensoren in Home Assistant anlegen
     description: Kontostand, Prognose, Fixkosten, Budgets, Vermögen und Sparziele als sensor.kassensturz_* bereitstellen.
+  sensor_assets:
+    name: Nur die Sachwerte bereitstellen
+    description: Wirkt, wenn die Sensoren aus sind. Dann gibt es nur sensor.kassensturz_sachwerte für die Marktwert-Schätzung von Fahrzeugen und Immobilien, keine Kontostände.
   notify_service:
     name: Benachrichtigungsdienst
     description: "Optional, z. B. notify.mobile_app_pixel. Leer lassen für persistente Benachrichtigungen in Home Assistant."

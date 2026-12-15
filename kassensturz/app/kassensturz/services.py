@@ -509,6 +509,10 @@ def refresh(db: Database | None = None, notify: bool = True) -> dict:
         summary["assets"] = marktwert.describe(db)
         summary["all_balances"] = net_worth(summary["accounts"], include_excluded=True)
         ha.push_sensors(summary)
+    elif opts.get("sensor_assets") and ha.available():
+        assets = marktwert.describe(db)
+        if assets:
+            ha.push_assets(assets)
     if notify:
         default = opts.get("notify_service")
 
@@ -574,6 +578,17 @@ def _refresh_loop() -> None:
 # Wie oft geprüft wird, ob Home Assistant die Sensoren nach einem Neustart verloren hat
 SENSOR_PROBE_SECONDS = 60
 
+
+def sensor_probe(db: Database, opts: dict) -> str | None:
+    """Der Sensor, an dem sich zeigt, ob Home Assistant ihn nach einem Neustart vergessen hat; ``None`` ohne Sensoren."""
+    if opts.get("sensors", True):
+        return ha.SENSOR_PROBE
+    # Ohne Sachwerte wird nichts geschrieben; die Nachfrage fände den Sensor nie und liefe jede Minute ins Leere.
+    if opts.get("sensor_assets") and marktwert.describe(db):
+        return ha.ASSETS_PROBE
+    return None
+
+
 # Zeitpunkt des letzten Durchlaufs; /healthz meldet, wenn der Zeitplan steht.
 _last_tick = time.monotonic()
 
@@ -616,10 +631,10 @@ def _scheduler_loop() -> None:
             if time.time() - last_push > 900:
                 last_push = time.time()
                 schedule_refresh()
-            elif opts.get("sensors", True) and time.time() - last_probe > SENSOR_PROBE_SECONDS:
+            elif time.time() - last_probe > SENSOR_PROBE_SECONDS and (probe := sensor_probe(get_db(), opts)):
                 # Nach einem Neustart von Home Assistant fehlen die Sensoren, bis Kassensturz sie wieder schreibt.
                 last_probe = time.time()
-                if ha.missing():
+                if ha.missing(probe):
                     log.info("Sensoren fehlen in Home Assistant, werden neu geschrieben")
                     last_push = time.time()
                     schedule_refresh()

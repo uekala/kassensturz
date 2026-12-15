@@ -11,6 +11,7 @@ DEFAULTS = {
     "fints_product_id": "",
     "sync_time": "06:30",
     "sensors": True,
+    "sensor_assets": False,
     "notify_service": "",
     "notify_new_transactions": True,
     "notify_month_review": True,
@@ -27,7 +28,7 @@ DEFAULTS = {
     "web_pin_reset": False,
 }
 
-VERSION = "0.3.182"
+VERSION = "0.3.183"
 
 
 def load() -> dict:
