@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.113
+
+- Girokonto: Ein Knopf auf der Kontokarte öffnet Dispo-Rahmen und Dispozins. Dort steht auch, ob der Rahmen von der Bank
+  kommt oder von Hand eingetragen ist, und „Zinssatz suchen“ schlägt Sätze von der Website deiner Bank vor. Gehört zu
+  Kassensturz 0.3.178.
+
 ## 0.3.112
 
 - Umsatz bearbeiten: Unter „Weitere Angaben“ steht der Vertrag der Buchung und lässt sich ändern, auch auf einen Vertrag

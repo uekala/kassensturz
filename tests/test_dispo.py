@@ -27,7 +27,7 @@ def test_status_counts_used_available_and_interest():
            "overdraft_rate_milli": 12_000}
     assert dispo.status(acc) == {"limit_cents": 200_000, "rate_milli": 12_000, "used_cents": 50_000,
                                  "available_cents": 150_000, "over_cents": 0, "interest_month_cents": 500,
-                                 "warn": True, "everyday_override_cents": None}
+                                 "warn": True, "everyday_override_cents": None, "limit_source": "hand"}
     plus = dispo.status({**acc, "balance_now": 30_000})
     assert (plus["used_cents"], plus["available_cents"], plus["interest_month_cents"]) == (0, 230_000, 0)
     no_rate = dispo.status({**acc, "overdraft_cents": None, "overdraft_rate_milli": None})
@@ -48,9 +48,12 @@ def test_limit_and_rate_are_saved_and_checked(client, db):
     tg = client.post("/api/accounts", json={"name": "KS-Tagesgeld", "kind": "tagesgeld"}).json()["id"]
     assert client.patch(f"/api/accounts/{tg}", json={"overdraft_cents": 100}).status_code == 400
     # Wird aus dem Girokonto etwas anderes, gilt der Dispo nicht mehr.
+    db.update("accounts", "id", aid, {"overdraft_checked": "2020-01-01"})
     assert client.patch(f"/api/accounts/{aid}", json={"kind": "sonstiges"}).status_code == 200
-    row = db.one("SELECT overdraft_cents, overdraft_rate_milli FROM accounts WHERE id = ?", (aid,))
-    assert (row["overdraft_cents"], row["overdraft_rate_milli"]) == (None, None)
+    row = db.one("SELECT overdraft_cents, overdraft_rate_milli, overdraft_source, overdraft_checked "
+                 "FROM accounts WHERE id = ?", (aid,))
+    assert (row["overdraft_cents"], row["overdraft_rate_milli"], row["overdraft_source"],
+            row["overdraft_checked"]) == (None, None, None, None)
 
 
 def test_phone_can_set_overdraft_on_giro_only(db):
@@ -302,3 +305,116 @@ def test_own_everyday_amount_replaces_the_automatic_rate_everywhere(client, db):
     assert off["month_cents"] == 0 and "Alltag ist aus" in off["explain"] and analytics.daily_parts(db, [acc])["total"] == 0
     back = client.post("/api/forecast/everyday/fixed", json={"cents": None}).json()
     assert back["fixed_cents"] is None and analytics.daily_parts(db, [acc])["total"] == auto
+
+
+def test_limit_source_and_hand_beats_the_bank(client, db):
+    """Quelle bank, hand oder leer. Gleicher Rahmen ändert die Quelle nicht. Die Bank überschreibt hand nicht."""
+    assert dispo.source({}) is None
+    assert dispo.source({"overdraft_cents": 10}) == "hand"
+    assert dispo.source({"overdraft_source": "bank", "overdraft_cents": 10}) == "bank"
+    assert dispo.source({"overdraft_source": "hand"}) == "hand"
+    bank = {"kind": "giro", "balance_now": 0, "balance_known": True,
+            "overdraft_cents": 10, "overdraft_source": "bank"}
+    assert dispo.status(bank)["limit_source"] == "bank"
+
+    made = client.post("/api/accounts", json={"name": "KS-Quelle", "kind": "giro", "overdraft_cents": 80_000})
+    assert made.status_code == 200, made.text
+    aid = made.json()["id"]
+    assert db.scalar("SELECT overdraft_source FROM accounts WHERE id = ?", (aid,)) == "hand"
+    # Das Formular schickt den Rahmen bei jedem Speichern mit. Eine mitgeschickte Quelle zählt nicht.
+    same = client.patch(f"/api/accounts/{aid}", json={"overdraft_cents": 80_000, "overdraft_source": "bank"})
+    assert same.status_code == 200
+    assert db.scalar("SELECT overdraft_source FROM accounts WHERE id = ?", (aid,)) == "hand"
+    db.update("accounts", "id", aid, {"overdraft_checked": "2020-01-01"})
+    assert client.patch(f"/api/accounts/{aid}", json={"overdraft_cents": 0}).status_code == 200
+    row = db.one("SELECT overdraft_cents, overdraft_source, overdraft_checked FROM accounts WHERE id = ?", (aid,))
+    assert (row["overdraft_cents"], row["overdraft_source"], row["overdraft_checked"]) == (None, None, None)
+
+    assert dispo.from_bank(db, aid, 50_000) is True
+    assert dispo.from_bank(db, aid, 50_000) is False
+    assert db.scalar("SELECT overdraft_source FROM accounts WHERE id = ?", (aid,)) == "bank"
+    assert client.patch(f"/api/accounts/{aid}", json={"overdraft_cents": 50_000}).status_code == 200
+    assert db.scalar("SELECT overdraft_source FROM accounts WHERE id = ?", (aid,)) == "bank"
+    assert dispo.from_bank(db, aid, 0) is True
+    cleared = db.one("SELECT overdraft_cents, overdraft_source FROM accounts WHERE id = ?", (aid,))
+    assert (cleared["overdraft_cents"], cleared["overdraft_source"]) == (None, None)
+
+    db.update("accounts", "id", aid, {"overdraft_cents": 40_000, "overdraft_source": None})
+    assert dispo.from_bank(db, aid, 90_000) is False
+    assert dispo.from_bank(db, aid, 0) is False
+    assert db.scalar("SELECT overdraft_cents FROM accounts WHERE id = ?", (aid,)) == 40_000
+
+    tg = db.insert("accounts", {"name": "KS-TG-Dispo", "kind": "tagesgeld"})
+    assert dispo.from_bank(db, tg, 10_000) is False
+    assert db.scalar("SELECT overdraft_cents FROM accounts WHERE id = ?", (tg,)) is None
+    assert dispo.from_bank(db, aid, None) is False
+    assert dispo.from_bank(db, aid, -1) is False
+    assert dispo.from_bank(db, aid, dispo.MAX_LIMIT_CENTS + 1) is False
+    assert dispo.from_bank(db, aid, True) is False
+    assert db.scalar("SELECT overdraft_cents FROM accounts WHERE id = ?", (aid,)) == 40_000
+
+
+def test_phone_sets_hand_and_cannot_send_the_source(db):
+    acc = giro(db)
+    item, _note = mobile_write.update_account(db, acc, {"overdraft_cents": 20_000})
+    assert item["overdraft"]["limit_source"] == "hand"
+    mobile_write.update_account(db, acc, {"overdraft_cents": 20_000})
+    assert db.scalar("SELECT overdraft_source FROM accounts WHERE id = ?", (acc,)) == "hand"
+    try:
+        mobile_write.update_account(db, acc, {"overdraft_source": "bank"})
+    except mobile_write.MobileWriteError as error:
+        assert error.status == 400
+    else:
+        raise AssertionError("Die Quelle darf das Handy nicht setzen")
+    mobile_write.update_account(db, acc, {"overdraft_cents": None})
+    row = db.one("SELECT overdraft_cents, overdraft_source FROM accounts WHERE id = ?", (acc,))
+    assert (row["overdraft_cents"], row["overdraft_source"]) == (None, None)
+
+
+def test_hisal_keeps_the_credit_line_and_ignores_other_currencies():
+    """HISAL hängt die Kreditlinie an den Saldo. Ohne das Feld und bei anderer Währung passiert nichts."""
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from fints.client import FinTS3Client
+
+    from kassensturz import fints_sync
+
+    original = FinTS3Client._get_balance
+    try:
+        fints_sync._patch_credit_line()
+
+        class _Booked:
+            def __init__(self, balance):
+                self.balance = balance
+
+            def as_mt940_Balance(self):
+                return self.balance
+
+        class _Response:
+            def __init__(self, segment):
+                self.segment = segment
+
+            def response_segments(self, command_seg, kind):
+                assert kind == "HISAL"
+                return [self.segment] if self.segment is not None else []
+
+        credit = SimpleNamespace(amount=Decimal("1500.00"), currency="EUR")
+        balance = SimpleNamespace()
+        got = FinTS3Client._get_balance(None, "cmd", _Response(SimpleNamespace(
+            balance_booked=_Booked(balance), line_of_credit=credit)))
+        assert got.line_of_credit is credit
+        assert fints_sync._line_of_credit_cents(got) == 150_000
+        assert FinTS3Client._get_balance.__name__ == "_get_balance"
+
+        bare = FinTS3Client._get_balance(None, "cmd", _Response(SimpleNamespace(
+            balance_booked=_Booked(SimpleNamespace()))))
+        assert fints_sync._line_of_credit_cents(bare) is None
+        usd = SimpleNamespace(line_of_credit=SimpleNamespace(amount=Decimal("9.00"), currency="USD"))
+        assert fints_sync._line_of_credit_cents(usd) is None
+        zero = SimpleNamespace(line_of_credit=SimpleNamespace(amount=Decimal("0"), currency="EUR"))
+        assert fints_sync._line_of_credit_cents(zero) == 0
+        missing = FinTS3Client._get_balance(None, "cmd", _Response(None))
+        assert missing is None
+    finally:
+        FinTS3Client._get_balance = original

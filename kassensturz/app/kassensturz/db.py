@@ -563,6 +563,10 @@ MIGRATIONS = {
                  ("saving_cents", "INTEGER"), ("saving_next", "TEXT"),
                  # Girokonto: Dispo-Rahmen und Dispozins in Tausendstel Prozent pro Jahr, siehe dispo.py
                  ("overdraft_cents", "INTEGER"), ("overdraft_rate_milli", "INTEGER"),
+                 # Quelle des Rahmens: bank vom Abruf, hand von Hand. Leer mit Rahmen gilt als hand.
+                 ("overdraft_source", "TEXT"),
+                 # ISO-Datum der letzten Abfrage der Kontodetails, auch wenn sie scheitert.
+                 ("overdraft_checked", "TEXT"),
                  # Girokonto: 0 schaltet die Warnungen nach der Prognose ab (heute im Minus meldet es weiter)
                  ("forecast_warn", "INTEGER DEFAULT 1"),
                  # Girokonto: Ausgaben je Monat von Hand statt der Alltagsrate aus den Buchungen (0: keine)
@@ -602,7 +606,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 29
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

@@ -55,6 +55,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const loansListCapability = 'loans.list';
   static const loansLinkCapability = 'loans.link';
   static const overdraftCapability = 'accounts.overdraft';
+  static const overdraftSearchCapability = 'accounts.overdraft.search';
   static const accountForecastCapability = 'accounts.forecast';
   static const transfersCapability = 'transfers';
   static const changesCapability = 'changes';
@@ -539,6 +540,10 @@ class MobileConnectionController extends ChangeNotifier {
   /// Ob der Server den Dispo eines Girokontos kennt (Kassensturz 0.3.132).
   bool get canEditOverdraft =>
       canManageAccounts && _capabilities.contains(overdraftCapability);
+
+  /// Ob der Server den Dispozins einer Bank im Netz suchen kann.
+  bool get canSearchOverdraftRate =>
+      canEditOverdraft && _capabilities.contains(overdraftSearchCapability);
 
   /// Ob sich ein Kredit mit dem Empfänger seiner Rate verknüpfen lässt (Kassensturz 0.3.118).
   bool get canLinkLoans =>

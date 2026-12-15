@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.178
+
+- Dispo mit eigenem Blatt: Beim Girokonto öffnet der Knopf „Dispo“ Rahmen und Zinssatz. Bisher standen beide weit unten
+  im Kontoformular.
+- Der Dispo-Rahmen kommt vom Bankabruf, wenn deine Bank ihn mitliefert, per Open Banking (Abfrage höchstens alle 7 Tage)
+  und per FinTS. Ein von Hand eingetragener Rahmen bleibt immer stehen; leerst du ihn, gilt wieder der Wert der Bank.
+- Dispozins suchen: „Zinssatz suchen“ schlägt Sätze von der Website deiner Bank vor, jeweils mit Fundstelle und Zitat.
+  Gesucht wird nur nach dem Banknamen, gespeichert wird erst mit „Speichern“.
+- Behoben: Bei der Suche nach Anbietern fehlte der Textauszug zu den Treffern.
+
 ## 0.3.177
 
 - Verträge von Hand zuordnen: In jeder Buchung lässt sich unter „Vertrag“ ein anderer Vertrag wählen, auch einer, der

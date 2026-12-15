@@ -627,7 +627,7 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
         from . import dispo
 
         try:
-            data.update(dispo.clean(account["kind"], payload))
+            data.update(dispo.with_source(account, dispo.clean(account["kind"], payload)))
         except dispo.DispoError as error:
             raise _invalid(str(error)) from None
         notes.append(f"Dispo von „{account['name']}“ geändert")

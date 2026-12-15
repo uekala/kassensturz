@@ -33,6 +33,7 @@ class _ResultsParser(HTMLParser):
         classes = set((attrs.get("class") or "").split())
         if tag == "a" and "result__a" in classes:
             self._current = {"title": "", "url": attrs.get("href", ""), "snippet": ""}
+            self.results.append(self._current)
             self._capture = "title"
         elif self._current and tag in ("a", "div") and "result__snippet" in classes:
             self._capture = "snippet"
@@ -42,11 +43,8 @@ class _ResultsParser(HTMLParser):
             self._current[self._capture] += data
 
     def handle_endtag(self, tag):
-        if self._current and tag == "a" and self._capture == "title":
-            self._capture = None
-            self.results.append(self._current)
-            self._current = None
-        elif self._current and tag == "div" and self._capture == "snippet":
+        # Der Auszug steht erst nach dem Titel, in einem eigenen a oder div. Der Treffer bleibt darum offen.
+        if (self._capture == "title" and tag == "a") or (self._capture == "snippet" and tag in ("a", "div")):
             self._capture = None
 
 
@@ -67,18 +65,13 @@ def _result_url(raw: str) -> str | None:
     return parsed.geturl()
 
 
-def search_provider(provider_name: str) -> dict:
-    """Sucht öffentliche Treffer; Kundendaten werden ausdrücklich nicht übergeben."""
-    provider_name = " ".join((provider_name or "").split())[:120]
-    if len(provider_name) < 2:
-        raise ValueError("Anbietername fehlt oder ist zu kurz.")
-
-    query = f'"{provider_name}" Kündigung Kontakt Impressum'
+def search_public(query: str, timeout=TIMEOUT) -> list[dict]:
+    """Eine Suche: Suchtext hinein, Trefferliste heraus. Hinaus geht nur der Suchtext."""
     response = requests.get(
         SEARCH_URL,
         params={"q": query},
         headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
-        timeout=TIMEOUT,
+        timeout=timeout,
         allow_redirects=False,
         stream=True,
     )
@@ -112,12 +105,20 @@ def search_provider(provider_name: str) -> dict:
             "url": url,
             "domain": host,
             "snippet": " ".join(item["snippet"].split())[:500],
-            "source_type": "official_candidate",
-            "verified": False,
         })
         if len(results) >= MAX_RESULTS:
             break
+    return results
 
+
+def search_provider(provider_name: str) -> dict:
+    """Sucht öffentliche Treffer; Kundendaten werden ausdrücklich nicht übergeben."""
+    provider_name = " ".join((provider_name or "").split())[:120]
+    if len(provider_name) < 2:
+        raise ValueError("Anbietername fehlt oder ist zu kurz.")
+
+    query = f'"{provider_name}" Kündigung Kontakt Impressum'
+    results = [{**hit, "source_type": "official_candidate", "verified": False} for hit in search_public(query)]
     return {
         "provider_name": provider_name,
         "query": query,
@@ -184,7 +185,7 @@ PAGE_TIMEOUT = 6
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
     """HTTPS-Verbindung zu einer vorab geprüften IP, die trotzdem das TLS des Hosts prüft."""
 
-    def __init__(self, host: str, address: str, timeout: int):
+    def __init__(self, host: str, address: str, timeout: float):
         super().__init__(host, port=443, timeout=timeout, context=ssl.create_default_context())
         self._pinned_address = address
 
@@ -223,11 +224,10 @@ class _PageEvidenceParser(HTMLParser):
             self.title.append(data)
 
 
-def fetch_public_page_evidence(raw_url: str) -> dict:
+def fetch_public_html(raw_url: str, timeout: float = PAGE_TIMEOUT) -> dict:
     """Holt eine kleine HTML-Seite über eine DNS-gebundene, TLS-geprüfte Verbindung.
 
-    Weiterleitungen werden absichtlich nicht verfolgt. Seite und ausgelesene Daten bleiben
-    nicht vertrauenswürdige Belege; diese Funktion markiert nie einen Anbieterkontakt als geprüft.
+    Weiterleitungen werden absichtlich nicht verfolgt. Der Inhalt bleibt ein nicht vertrauenswürdiger Beleg.
     """
     checked = inspect_public_https_url(raw_url)
     parsed = urlparse(raw_url)
@@ -239,7 +239,7 @@ def fetch_public_page_evidence(raw_url: str) -> dict:
     connection = None
     for address in checked["addresses"]:
         try:
-            connection = _PinnedHTTPSConnection(checked["host"], address, PAGE_TIMEOUT)
+            connection = _PinnedHTTPSConnection(checked["host"], address, timeout)
             connection.request(
                 "GET",
                 path,
@@ -282,18 +282,24 @@ def fetch_public_page_evidence(raw_url: str) -> dict:
             html = body.decode(charset, errors="replace")
         except LookupError:
             html = body.decode("utf-8", errors="replace")
-        parser = _PageEvidenceParser()
-        parser.feed(html)
-        return {
-            "url": raw_url,
-            "host": checked["host"],
-            "http_status": response.status,
-            "page_title": " ".join(" ".join(parser.title).split())[:200],
-            "emails_found": sorted(parser.emails)[:20],
-            "status": "page_fetched_unverified",
-            "verified": False,
-            "notice": "Die Seite wurde über eine geprüfte öffentliche IP mit TLS-Hostprüfung abgerufen. Inhalt und E-Mail-Adressen sind ungeprüfte Hinweise, keine bestätigten Anbieterkontakte.",
-        }
+        return {"host": checked["host"], "http_status": response.status, "html": html}
     finally:
         if connection:
             connection.close()
+
+
+def fetch_public_page_evidence(raw_url: str) -> dict:
+    """Titel und E-Mail-Adressen einer Seite. Markiert nie einen Anbieterkontakt als geprüft."""
+    page = fetch_public_html(raw_url)
+    parser = _PageEvidenceParser()
+    parser.feed(page["html"])
+    return {
+        "url": raw_url,
+        "host": page["host"],
+        "http_status": page["http_status"],
+        "page_title": " ".join(" ".join(parser.title).split())[:200],
+        "emails_found": sorted(parser.emails)[:20],
+        "status": "page_fetched_unverified",
+        "verified": False,
+        "notice": "Die Seite wurde über eine geprüfte öffentliche IP mit TLS-Hostprüfung abgerufen. Inhalt und E-Mail-Adressen sind ungeprüfte Hinweise, keine bestätigten Anbieterkontakte.",
+    }

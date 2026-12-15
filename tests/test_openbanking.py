@@ -1,5 +1,5 @@
 import time
-from datetime import date
+from datetime import date, timedelta
 
 import eb_mock
 import pytest
@@ -238,3 +238,150 @@ def test_savings_reported_as_current_account_by_product_name(account, expected):
     from kassensturz import openbanking
 
     assert openbanking._kind_for(account, "C24 Bank")[0] == expected
+
+
+# --- Dispo-Rahmen von der Bank ---------------------------------------------------------------
+
+@pytest.mark.parametrize("details,expected", [
+    ({"credit_limit": {"currency": "EUR", "amount": "1000.00"}}, 100_000),
+    ({"credit_limit": {"currency": "eur", "amount": "-500.5"}}, 50_050),
+    ({"credit_limit": {"currency": "EUR", "amount": "0"}}, 0),
+    ({"credit_limit": {"currency": "USD", "amount": "1000.00"}}, None),
+    ({"credit_limit": {"amount": "1000.00"}}, None),
+    ({"credit_limit": {"currency": "EUR", "amount": "unbekannt"}}, None),
+    ({"credit_limit": {"currency": "EUR"}}, None),
+    ({"credit_limit": "1000"}, None),
+    ({"credit_limit": None}, None),
+    ({}, None),
+    ([], None),
+    (None, None),
+])
+def test_credit_limit_only_in_euro_and_without_sign(details, expected):
+    from kassensturz import openbanking
+
+    assert openbanking.credit_limit_cents(details) == expected
+
+
+def _connect(client, bank, code):
+    """Verbindet das Konto, wartet den ersten Abruf ab und gibt (Verbindung, Konto) zurück."""
+    from kassensturz import fints_sync
+
+    client.put("/api/eb/config", json={"app_id": eb_mock.APP_ID, "private_key": bank.pem})
+    auth = client.post("/api/eb/auth", json={"aspsp": "N26", "country": "DE"}).json()
+    r = client.post("/api/eb/complete",
+                    json={"text": f"https://enablebanking.com/?code={code}&state={auth['state']}"}).json()
+    job = _wait(fints_sync.JOBS[r["job"]["id"]])
+    assert job.state == "done", job.error
+    return r["id"], r["accounts"][0]["id"]
+
+
+def _sync_again(eb_id):
+    from kassensturz import openbanking
+
+    return _wait(openbanking.start_sync(eb_id))
+
+
+def _details_calls(bank):
+    return len([q for q in bank.requests if q[1] == "/accounts/acc-1/details"])
+
+
+def _limit_row(db, aid):
+    row = db.one("SELECT overdraft_cents, overdraft_source, overdraft_checked FROM accounts WHERE id = ?", (aid,))
+    return row["overdraft_cents"], row["overdraft_source"], row["overdraft_checked"]
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_credit_limit_is_taken_over_when_linking(client, db, bank, known):
+    """Schon die Antwort auf die Freigabe kann den Rahmen enthalten, bei neuen und bei bekannten Konten."""
+    from kassensturz import openbanking
+
+    if known:
+        client.post("/api/accounts", json={"name": "N26", "kind": "giro", "iban": eb_mock.IBAN})
+    eb_id = db.insert("eb_sessions", {"aspsp_name": "N26", "aspsp_country": "DE", "status": "active"})
+    account = {"uid": "acc-1", "account_id": {"iban": eb_mock.IBAN}, "name": "Hauptkonto", "currency": "EUR",
+               "cash_account_type": "CACC", "identification_hash": "hash-1",
+               "credit_limit": {"currency": "EUR", "amount": "1500.00"}}
+    out = openbanking.link_accounts(db, eb_id, "N26", [account])
+    assert out[0]["new"] is not known
+    assert _limit_row(db, out[0]["id"]) == (150_000, "bank", None)
+    # Erneute Freigabe ohne die Angabe lässt den Rahmen stehen.
+    openbanking.link_accounts(db, eb_id, "N26", [{**account, "credit_limit": None}])
+    assert _limit_row(db, out[0]["id"])[:2] == (150_000, "bank")
+
+
+def test_sync_asks_for_the_credit_limit_every_seven_days(client, db, bank):
+    today = date.today()
+    eb_id, aid = _connect(client, bank, "good-limit-1")
+    # Die Bank nennt keinen Rahmen: gefragt ist gefragt, eingetragen wird nichts.
+    assert _details_calls(bank) == 1
+    assert _limit_row(db, aid) == (None, None, today.isoformat())
+
+    bank.credit_limit = {"currency": "EUR", "amount": "1000.00"}
+    assert _sync_again(eb_id).state == "done"
+    db.update("accounts", "id", aid, {"overdraft_checked": (today - timedelta(days=6)).isoformat()})
+    assert _sync_again(eb_id).state == "done"
+    assert _details_calls(bank) == 1 and _limit_row(db, aid)[0] is None
+
+    db.update("accounts", "id", aid, {"overdraft_checked": (today - timedelta(days=7)).isoformat()})
+    assert _sync_again(eb_id).state == "done"
+    assert _details_calls(bank) == 2
+    assert _limit_row(db, aid) == (100_000, "bank", today.isoformat())
+
+    # Ein unlesbares Datum sperrt nicht, und die Bank darf ihren eigenen Wert ändern.
+    bank.credit_limit = {"currency": "EUR", "amount": "2500.00"}
+    db.update("accounts", "id", aid, {"overdraft_checked": "kaputt"})
+    assert _sync_again(eb_id).state == "done"
+    assert _limit_row(db, aid) == (250_000, "bank", today.isoformat())
+    acc = next(a for a in client.get("/api/accounts").json() if a["id"] == aid)
+    assert acc["dispo"]["limit_cents"] == 250_000 and acc["dispo"]["limit_source"] == "bank"
+
+
+def test_sync_never_asks_when_the_limit_was_entered_by_hand(client, db, bank):
+    eb_id, aid = _connect(client, bank, "good-limit-2")
+    assert client.patch(f"/api/accounts/{aid}", json={"overdraft_cents": 30_000}).status_code == 200
+    db.update("accounts", "id", aid, {"overdraft_checked": None})
+    bank.credit_limit = {"currency": "EUR", "amount": "1000.00"}
+    before = _details_calls(bank)
+    assert _sync_again(eb_id).state == "done"
+    assert _details_calls(bank) == before and _limit_row(db, aid) == (30_000, "hand", None)
+
+    # Geleert: Der nächste Abruf füllt wieder.
+    assert client.patch(f"/api/accounts/{aid}", json={"overdraft_cents": None}).status_code == 200
+    assert _sync_again(eb_id).state == "done"
+    assert _limit_row(db, aid) == (100_000, "bank", date.today().isoformat())
+
+
+def test_sync_does_not_ask_for_savings_accounts(client, db, bank):
+    eb_id, aid = _connect(client, bank, "good-limit-3")
+    db.update("accounts", "id", aid, {"kind": "tagesgeld", "overdraft_checked": None})
+    before = _details_calls(bank)
+    assert _sync_again(eb_id).state == "done"
+    assert _details_calls(bank) == before and _limit_row(db, aid) == (None, None, None)
+
+
+@pytest.mark.parametrize("failure", [(500, "ASPSP_ERROR"), (404, "NOT_FOUND"), (429, "ASPSP_RATE_LIMIT_EXCEEDED")])
+def test_failed_details_do_not_stop_the_sync(client, db, bank, failure):
+    bank.failures = {"details": failure}
+    eb_id, aid = _connect(client, bank, "good-limit-4")
+    # Umsätze und Kontostand sind trotzdem da.
+    assert db.scalar("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (aid,)) == 10
+    acc = next(a for a in client.get("/api/accounts").json() if a["id"] == aid)
+    assert acc["balance_now"] == 123456
+    assert _limit_row(db, aid) == (None, None, date.today().isoformat())
+    # Auch nach einem Fehler gilt der Abstand, sonst fragt jeder Abruf erneut.
+    asked = _details_calls(bank)
+    assert _sync_again(eb_id).state == "done"
+    assert _details_calls(bank) == asked
+    # Ein schon bekannter Rahmen bleibt bei einem Fehler stehen.
+    db.update("accounts", "id", aid, {"overdraft_cents": 80_000, "overdraft_source": "bank", "overdraft_checked": None})
+    assert _sync_again(eb_id).state == "done"
+    assert _details_calls(bank) > asked and _limit_row(db, aid)[:2] == (80_000, "bank")
+
+
+def test_expired_consent_at_the_details_ends_the_session(client, db, bank):
+    eb_id, aid = _connect(client, bank, "good-limit-5")
+    db.update("accounts", "id", aid, {"overdraft_checked": None})
+    bank.failures = {"details": (422, "EXPIRED_SESSION")}
+    job = _sync_again(eb_id)
+    assert job.state == "error" and "abgelaufen" in job.error
+    assert db.scalar("SELECT status FROM eb_sessions WHERE id = ?", (eb_id,)) == "expired"

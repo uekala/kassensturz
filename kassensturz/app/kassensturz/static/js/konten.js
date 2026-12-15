@@ -329,6 +329,80 @@ export function dispoLine(d) {
   return parts.join(" · ");
 }
 
+// Dispozins in Tausendstel Prozent: null für leer, undefined für etwas, das kein Zins von 0 bis 30 ist.
+function parseOverdraftRate(text) {
+  const value = text.trim().replace("%", "").trim();
+  if (value === "") return null;
+  const pct = Number(value.replace(",", "."));
+  return pct >= 0 && pct <= 30 ? Math.round(pct * 1000) : undefined;
+}
+
+const LIMIT_SOURCE = {
+  bank: "Kommt vom Bankabruf.",
+  hand: "Von Hand eingetragen. Leeren, dann gilt beim nächsten Abruf wieder der Wert der Bank, falls sie einen liefert.",
+};
+
+// Treffer der Zinssuche. Titel, Zitat und Adresse stammen von fremden Seiten: html maskiert sie, Links nur mit https.
+function rateResults(found) {
+  const link = (url, label) => /^https:\/\//i.test(url || "") ? html`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>` : label;
+  const several = found.suggestions.length;
+  return html`${found.suggestions.map((item) => html`<div class="alert info" style="display:block;cursor:default;margin:10px 0">
+      <strong>${PCT.format(item.rate_milli / 1000)} %</strong> <span class="small muted">${link(item.url, item.domain)} · ${dFull(item.checked_on)}</span>
+      <p class="small">„${item.quote}“</p><button type="button" class="btn small" data-rate="${item.rate_milli}">Übernehmen</button></div>`)}
+    ${found.notice ? html`<p class="small muted">${found.notice}</p>` : ""}
+    ${several ? "" : html`${found.links.map((item) => html`<p class="small">${link(item.url, item.title || item.domain)}</p>`)}
+      ${found.search_url ? html`<p class="small">${link(found.search_url, "Selbst suchen")}</p>` : ""}`}`.s;
+}
+
+// Dispo-Rahmen und Dispozins eines Girokontos. Die Suche schlägt nur vor, gespeichert wird erst mit „Speichern“.
+export function dispoSheet(a) {
+  const limit = a.overdraft_cents || null;
+  const rate = a.overdraft_rate_milli ?? null;
+  const line = a.dispo && (a.dispo.limit_cents || a.dispo.used_cents) ? dispoLine(a.dispo) : "";
+  const sh = openSheet(html`${sheetHead(`Dispo ${a.name}`)}
+    ${line ? html`<p class="small muted">${line}</p>` : ""}
+    <label class="field"><span>Dispo-Rahmen</span><input class="input" id="ds-limit" inputmode="decimal" value="${toInput(limit)}" placeholder="z. B. 2.000,00"></label>
+    <p class="small muted" style="margin-top:-6px">${LIMIT_SOURCE[a.dispo && a.dispo.limit_source] || "Manche Banken liefern den Rahmen beim Abruf mit, sonst steht er im Kontoauszug."}</p>
+    <label class="field"><span>Dispozins in % pro Jahr</span><input class="input" id="ds-rate" inputmode="decimal" value="${rate === null ? "" : PCT.format(rate / 1000)}" placeholder="z. B. 11,9"></label>
+    <label class="field"><span>Bank</span><input class="input" id="ds-bank" value="${a.bank || ""}" maxlength="80" autocomplete="off"></label>
+    <button type="button" class="btn small" id="ds-search">Zinssatz suchen</button>
+    <p class="small muted" style="margin-top:6px">Gesucht wird nur nach dem Banknamen.</p>
+    <div id="ds-found" aria-live="polite"></div>
+    <div class="actions"><button class="btn primary" id="ds-save">Speichern</button></div>`.s);
+  const search = $("#ds-search", sh.el);
+  const found = $("#ds-found", sh.el);
+  search.onclick = async () => {
+    search.disabled = true;
+    search.textContent = "Suche …";
+    found.innerHTML = "";
+    try {
+      found.innerHTML = rateResults(await api(`accounts/${a.id}/overdraft-rate?bank=${encodeURIComponent($("#ds-bank", sh.el).value.trim())}`));
+      on(found, "[data-rate]", "click", (_event, el) => {
+        $("#ds-rate", sh.el).value = PCT.format(Number(el.dataset.rate) / 1000);
+        toast("Eingetragen. Jetzt noch speichern.");
+      });
+    } catch (error) { toast(error.message, { error: true }); }
+    finally { search.disabled = false; search.textContent = "Zinssatz suchen"; }
+  };
+  $("#ds-save", sh.el).onclick = async () => {
+    const text = $("#ds-limit", sh.el).value.trim();
+    const cents = text === "" ? null : parseMoney(text);
+    if (text !== "" && cents === null) { fieldError($("#ds-limit", sh.el), "Bitte einen Betrag eintragen"); return; }
+    const newRate = parseOverdraftRate($("#ds-rate", sh.el).value);
+    if (newRate === undefined) { fieldError($("#ds-rate", sh.el), "Bitte eine Zahl zwischen 0 und 30 eintragen"); return; }
+    const newLimit = Math.abs(cents || 0) || null;
+    const body = {};
+    if (newLimit !== limit) body.overdraft_cents = newLimit;
+    if (newRate !== rate) body.overdraft_rate_milli = newRate;
+    const save = $("#ds-save", sh.el);
+    save.disabled = true;
+    try {
+      if (Object.keys(body).length) await api(`accounts/${a.id}`, { method: "PATCH", body });
+      sh.close(); toast("Dispo gespeichert"); rerender();
+    } catch (error) { toast(error.message, { error: true }); save.disabled = false; }
+  };
+}
+
 // Prognose eines Girokontos zum Nachrechnen: woraus sich der Verlauf bis zum nächsten Gehalt zusammensetzt.
 export async function accountForecastSheet(id) {
   let f;
@@ -441,6 +515,7 @@ export function accountSheet(a) {
       <div class="actions" style="margin-top:0">${a.kind === "depot" || a.kind === "vl" ? html`<button class="btn small" id="ac-hold">Positionen${a.holdings_count ? ` (${a.holdings_count})` : ""}</button>` : ""}
       ${a.holdings_count ? "" : html`<button class="btn small" id="ac-bal">${a.kind === "kredit" ? "Restschuld eintragen" : VALUE_KINDS.has(a.kind) ? "Wert eintragen" : "Kontostand eintragen"}</button>`}
       ${a.kind === "giro" && a.in_forecast && a.balance_known ? html`<button class="btn small" id="ac-fc-view">Prognose</button>` : ""}
+      ${a.kind === "giro" ? html`<button class="btn small" id="ac-dispo-open">Dispo</button>` : ""}
       ${a.kind === "kredit" ? html`<button class="btn small" id="ac-loan">Tilgungsplan</button>` : html`<a class="btn small" href="#/umsaetze?account=${a.id}" data-close>Buchungen ansehen</a>`}</div>
       ${a.dispo && (a.dispo.limit_cents || a.dispo.used_cents) ? html`<p class="small muted" style="margin:4px 0 10px">${dispoLine(a.dispo)}</p>` : ""}
       ${a.drift_cents ? html`<div class="alert warning" style="margin:10px 0"><div><strong>Kontostand passt nicht zu den Buchungen</strong>
@@ -486,11 +561,11 @@ export function accountSheet(a) {
       <p class="small muted" style="margin-top:-6px">Mit Zins und Rate rechnet Kassensturz den Tilgungsplan: Restschuld, Enddatum, Zinsen und was eine Sondertilgung bringt. Mit Kreditbetrag und Beginn reicht das sogar ohne eingetragene Restschuld.</p>
     </div>
     <div id="ac-dispo" ${a.kind === "giro" ? "" : raw("hidden")}>
-      <div class="field-row">
+      ${!isNew && a.kind === "giro" ? "" : html`<div class="field-row">
         <label class="field"><span>Dispo-Rahmen</span><input class="input" id="ac-od" inputmode="decimal" value="${toInput(a.overdraft_cents)}" placeholder="z. B. 2.000,00"></label>
         <label class="field"><span>Dispozins in % pro Jahr</span><input class="input" id="ac-od-rate" inputmode="decimal" value="${a.overdraft_rate_milli === null || a.overdraft_rate_milli === undefined ? "" : PCT.format(a.overdraft_rate_milli / 1000)}" placeholder="z. B. 11,9"></label>
       </div>
-      <p class="small muted" style="margin-top:-6px">Steht im Kontoauszug oder im Online-Banking. Kassensturz zeigt dann, was bis zum Ende des Rahmens noch geht, was das Minus im Monat ungefähr kostet, und warnt, wenn das Konto nach der Prognose bis zum nächsten Gehalt ins Minus oder über den Rahmen rutscht.</p>
+      <p class="small muted" style="margin-top:-6px">Steht im Kontoauszug oder im Online-Banking. Kassensturz zeigt dann, was bis zum Ende des Rahmens noch geht, was das Minus im Monat ungefähr kostet, und warnt, wenn das Konto nach der Prognose bis zum nächsten Gehalt ins Minus oder über den Rahmen rutscht.</p>`}
       <label class="field"><span>Ausgaben im Monat für die Prognose (leer: aus den Buchungen)</span><input class="input" id="ac-od-every" inputmode="decimal" value="${a.everyday_override_cents === null || a.everyday_override_cents === undefined ? "" : toInput(a.everyday_override_cents)}" placeholder="automatisch"></label>
       <p class="small muted" style="margin-top:-6px">Für Konten, deren Ausgaben die Automatik nicht trifft, etwa ein Verrechnungskonto, das du von Hand auffüllst: 0 heißt keine Ausgaben.</p>
       <label class="check"><input type="checkbox" id="ac-od-warn" ${a.forecast_warn === 0 ? "" : raw("checked")}><span>Warnen, wenn das Konto nach der Prognose ins Minus rutscht</span></label>
@@ -588,11 +663,13 @@ export function accountSheet(a) {
     }
     if (!isNew) body.archived = $("#ac-arch", sh.el).checked ? 1 : 0;
     if (body.kind === "giro") {
-      const odRate = $("#ac-od-rate", sh.el).value.trim().replace("%", "").trim();
-      const odPct = odRate === "" ? null : Number(odRate.replace(",", "."));
-      if (odPct !== null && !(odPct >= 0 && odPct <= 30)) { toast("Der Dispozins ist keine Zahl zwischen 0 und 30"); return; }
-      body.overdraft_rate_milli = odPct === null ? null : Math.round(odPct * 1000);
-      body.overdraft_cents = Math.abs(parseMoney($("#ac-od", sh.el).value) || 0) || null;
+      // Ein bestehendes Girokonto hat dafür sein eigenes Blatt (dispoSheet).
+      if ($("#ac-od", sh.el)) {
+        const odRate = parseOverdraftRate($("#ac-od-rate", sh.el).value);
+        if (odRate === undefined) { toast("Der Dispozins ist keine Zahl zwischen 0 und 30"); return; }
+        body.overdraft_rate_milli = odRate;
+        body.overdraft_cents = Math.abs(parseMoney($("#ac-od", sh.el).value) || 0) || null;
+      }
       body.forecast_warn = $("#ac-od-warn", sh.el).checked ? 1 : 0;
       const every = $("#ac-od-every", sh.el).value.trim();
       body.everyday_override_cents = every === "" ? null : Math.abs(parseMoney(every) || 0);
@@ -617,6 +694,7 @@ export function accountSheet(a) {
     } catch (e) { toast(e.message, { error: true }); }
     finally { save.disabled = false; imageField.disabled = false; removeImage.disabled = false; }
   };
+  if ($("#ac-dispo-open", sh.el)) $("#ac-dispo-open", sh.el).onclick = () => { sh.close(); dispoSheet(a); };
   if ($("#ac-fc-view", sh.el)) $("#ac-fc-view", sh.el).onclick = () => { sh.close(); accountForecastSheet(a.id); };
   $("#ac-kind", sh.el).onchange = (e) => {
     const kind = e.target.value;
