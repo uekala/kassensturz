@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.180
+
+- Eigene Kategorien verschieben und löschen, im Web unter Einstellungen → Kategorien & Regeln und in der App. Beim
+  Verschieben behalten die Buchungen ihre Kategorie, Auswertung und Budgets zählen sie bei der neuen Oberkategorie. Beim
+  Löschen gehen Buchungen, Regeln und Verträge an die Oberkategorie oder „Sonstiges“.
+- App-Schnittstelle: `custom` in `GET /api/v1/categories`, `parent_id` in `PATCH /api/v1/categories/{id}`, neu
+  `DELETE /api/v1/categories/{id}`. Neue Fähigkeit `categories.manage`.
+
 ## 0.3.179
 
 - Kurse abrufen, wo auch die Banken abgerufen werden: Unter „Konten“ und in der Übersicht steht neben dem Bankabruf ein

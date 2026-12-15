@@ -68,6 +68,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const importCapability = 'import';
   static const accountsManageCapability = 'accounts.manage';
   static const manageCapability = 'manage';
+  static const categoriesManageCapability = 'categories.manage';
   static const payeeCapability = 'payee';
   static const payeeGroupCapability = 'payee.group';
   static const scanCapability = 'receipts.scan';
@@ -466,6 +467,10 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Ob dieses Handy Projekte, Sparziele und Kategorien pflegen darf.
   bool get canManage => _capabilities.contains(manageCapability) && !isReadOnly;
+
+  /// Ob sich eigene Kategorien verschieben und löschen lassen (Kassensturz 0.3.180).
+  bool get canMoveCategories =>
+      canManage && _capabilities.contains(categoriesManageCapability);
 
   /// Ob dieses Handy Konten anlegen, umbenennen und ausblenden darf.
   bool get canManageAccounts =>

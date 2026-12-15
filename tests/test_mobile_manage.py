@@ -83,6 +83,46 @@ def test_categories_are_added_and_renamed(db, monkeypatch):
         assert "Erfundener Sport" in names
 
 
+def test_own_categories_are_moved_and_deleted(db, monkeypatch):
+    reset_mobile_guards(monkeypatch)
+    ids = {r["builtin_key"]: r["id"] for r in db.query("SELECT id, builtin_key FROM categories WHERE builtin_key IS NOT NULL")}
+    acc = db.insert("accounts", {"name": "KS-Giro", "kind": "giro"})
+    with https_client() as client:
+        headers = paired_headers(client)
+        assert "categories.manage" in client.get("/api/v1/me", headers=headers).json()["capabilities"]
+        bike = client.post("/api/v1/categories", json={"name": "Erfundenes Rad", "parent_id": ids["mobilitaet"]},
+                           headers=headers).json()["id"]
+        tx = db.insert("transactions", {"account_id": acc, "booking_date": "2026-12-01", "amount_cents": -5000,
+                                        "counterparty": "Erfundener Laden", "category_id": bike, "category_locked": 1})
+        items = {c["id"]: c for c in client.get("/api/v1/categories", headers=headers).json()["items"]}
+        assert items[bike]["custom"] is True and items[ids["auto"]]["custom"] is False
+
+        url = f"/api/v1/categories/{bike}"
+        assert client.patch(url, json={"parent_id": ids["freizeit"]}, headers=headers).status_code == 200
+        row = db.one("SELECT name, parent_id FROM categories WHERE id = ?", (bike,))
+        assert (row["name"], row["parent_id"]) == ("Erfundenes Rad", ids["freizeit"])
+        assert db.scalar("SELECT category_id FROM transactions WHERE id = ?", (tx,)) == bike
+        assert db.scalar("SELECT text FROM audit_log ORDER BY id DESC LIMIT 1") == "Kategorie „Erfundenes Rad“ gehört jetzt zu „Freizeit“"
+
+        # Nicht unter sich selbst, eine Unterkategorie, eine Einnahme oder die Umbuchung
+        for bad in (bike, ids["auto"], ids["gehalt"], ids["umbuchung"], 999999, "1", True):
+            assert client.patch(url, json={"parent_id": bad}, headers=headers).status_code == 400, bad
+        # Eingebaute bleiben, wo sie sind
+        assert client.patch(f"/api/v1/categories/{ids['auto']}", json={"parent_id": None}, headers=headers).status_code == 400
+        assert client.delete(f"/api/v1/categories/{ids['auto']}", headers=headers).status_code == 400
+
+        # Als Oberkategorie mit Kind darf sie nicht mehr unter eine andere
+        assert client.patch(url, json={"parent_id": None}, headers=headers).status_code == 200
+        child = client.post("/api/v1/categories", json={"name": "Erfundenes Zubehör", "parent_id": bike}, headers=headers).json()["id"]
+        assert client.patch(url, json={"parent_id": ids["freizeit"]}, headers=headers).status_code == 400
+        assert client.delete(f"/api/v1/categories/{child}", headers=headers).json() == {"ok": True}
+
+        client.patch(url, json={"parent_id": ids["freizeit"]}, headers=headers)
+        assert client.delete(url, headers=headers).json() == {"ok": True}
+        assert db.scalar("SELECT category_id FROM transactions WHERE id = ?", (tx,)) == ids["freizeit"]
+        assert client.delete(url, headers=headers).status_code == 404
+
+
 def test_learned_entries_are_listed_and_forgotten(db, monkeypatch):
     reset_mobile_guards(monkeypatch)
     category = db.scalar("SELECT id FROM categories WHERE kind = 'expense' ORDER BY id LIMIT 1")

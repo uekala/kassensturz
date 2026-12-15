@@ -116,4 +116,81 @@ void main() {
     expect(find.text('Erfundener Laden'), findsNothing);
     expect(find.text('Noch nichts gelernt.'), findsOneWidget);
   });
+
+  testWidgets('an own category is moved and deleted', (tester) async {
+    final writes = <RecordedRequest>[];
+    final transport = ScriptedTransport((request) {
+      final path = request.uri.path;
+      if (path == '/api/v1/categories/8') {
+        writes.add(request);
+        return jsonResponse(200, {'ok': true});
+      }
+      if (path == '/api/v1/learned') {
+        return jsonResponse(200, {'items': <Object>[]});
+      }
+      if (path == '/api/v1/categories') {
+        return jsonResponse(200, {
+          'items': [
+            {'id': 5, 'name': 'Mobilität', 'kind': 'expense', 'custom': false},
+            {'id': 6, 'name': 'Freizeit', 'kind': 'expense', 'custom': false},
+            {'id': 7, 'name': 'Gehalt', 'kind': 'income', 'custom': false},
+            {
+              'id': 8,
+              'name': 'Erfundenes Rad',
+              'kind': 'expense',
+              'parent_id': 5,
+              'custom': true,
+            },
+          ],
+        });
+      }
+      return serverAnswer(
+        request,
+        capabilities: [..._capabilities, 'categories.manage'],
+      );
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: CategoriesPage(controller: controller),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+
+    // Eine eingebaute Kategorie lässt sich nur umbenennen.
+    await tester.tap(find.text('Mobilität'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kategorie umbenennen'), findsOneWidget);
+    expect(find.text('Kategorie löschen'), findsNothing);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Erfundenes Rad'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    expect(find.text('Gehalt').hitTestable(), findsNothing);
+    await tester.tap(find.text('Freizeit').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(writes.single.method, 'PATCH');
+    expect(jsonDecode(writes.single.body!), {'parent_id': 6});
+    expect(find.text('Kategorie bearbeiten'), findsNothing);
+
+    await tester.tap(find.text('Erfundenes Rad'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kategorie löschen'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('gehen an „Mobilität“'), findsOneWidget);
+    await tester.tap(find.text('Löschen'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(writes.last.method, 'DELETE');
+    expect(find.text('Kategorie gelöscht.'), findsOneWidget);
+  });
 }

@@ -280,3 +280,20 @@ def test_prices_are_fetched_next_to_the_banks(page):
     page.goto(page.base + "#/konten")
     sync_api.expect(page.locator("#a-new")).to_be_visible()
     assert page.locator("#a-prices").count() == 0
+
+
+def test_own_category_is_moved_and_deleted(page, server):
+    cats = {c["builtin_key"]: c["id"] for c in _call(server, "api/categories")}
+    own = _call(server, "api/categories", "POST", {"name": "Erfundenes Rad", "parent_id": cats["mobilitaet"]})["id"]
+    _open(page, "einstellungen?bereich=kategorien")
+    row = page.locator(f'[data-cat-edit="{own}"]')
+    sync_api.expect(row).to_contain_text("unter Mobilität")
+    row.click()
+    page.locator("#kb-parent").select_option(str(cats["freizeit"]))
+    page.locator("#kb-save").click()
+    sync_api.expect(page.locator(f'[data-cat-edit="{own}"]')).to_contain_text("unter Freizeit")
+    page.locator(f'[data-cat-edit="{own}"]').click()
+    page.locator("#kb-del").click()
+    page.locator("#kb-del").click()
+    sync_api.expect(page.locator(f'[data-cat-edit="{own}"]')).to_have_count(0)
+    assert own not in [c["id"] for c in _call(server, "api/categories")]

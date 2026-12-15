@@ -800,6 +800,11 @@ mehrere Kategorien aufteilen, in der Weboberfläche und in der App: In der App �
 Kategorie auf *Auf mehrere Kategorien aufteilen*. Je Teil wählst du Kategorie und Betrag; was übrig bleibt, behält die
 Kategorie der Buchung. Auswertung und Budgets rechnen mit den Teilen.
 
+**Eigene Kategorien** legst du in der App unter *Kategorien* oder im Web unter *Einstellungen → Kategorien & Regeln* an.
+Dort lassen sie sich auch umbenennen, unter eine andere Oberkategorie verschieben und löschen. Beim Verschieben behalten
+alle Buchungen ihre Kategorie und zählen in Auswertung und Budgets bei der neuen Oberkategorie. Beim Löschen gehen sie
+samt Regeln an die Oberkategorie, ohne eine an „Sonstiges“. Die eingebauten Kategorien lassen sich nur umbenennen.
+
 In der App stehen die eigenen Regeln unter *Mehr → Kategorien, Regeln, Gelerntes*: anlegen (Suchbegriff, Kategorie,
 für alle Buchungen, nur Ausgaben oder nur Einnahmen), mit dem Schalter aus- und wieder einschalten oder löschen. Nach
 jeder Änderung ordnet Kassensturz neu zu und sagt, wie viele Buchungen sich geändert haben.

@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter, Body
 
-from . import analytics, audit, budget_strategy, categorize, household, periods
+from . import analytics, audit, budget_strategy, categorize, household, kategorien, periods
 from .db import get_db, now_iso
 from .util import euro
 from .web import _changed, _err
@@ -72,7 +72,12 @@ def update_category(cid: int, body: dict = Body(...)):
         if group is not None and group not in budget_strategy.GROUPS:
             _err(400, "Unbekannte Gruppe.")
         data["budget_group"] = group
-    before = db.one("SELECT name, budget_cents, budget_bp FROM categories WHERE id = ?", (cid,))
+    if "parent_id" in body:
+        try:
+            data["parent_id"] = kategorien.check_parent(db, cid, body["parent_id"])
+        except kategorien.CategoryError as error:
+            _err(400, str(error))
+    before = db.one("SELECT name, parent_id, budget_cents, budget_bp FROM categories WHERE id = ?", (cid,))
     db.update("categories", "id", cid, data)
     if before:
         _note_category(before, data)
@@ -84,6 +89,8 @@ def _note_category(before: dict, data: dict) -> None:
     parts = []
     if "name" in data and data["name"] != before["name"]:
         parts.append(f"Kategorie „{before['name']}“ heißt jetzt „{data['name']}“")
+    if "parent_id" in data and data["parent_id"] != before["parent_id"]:
+        parts.append(kategorien.moved_text(get_db(), data.get("name") or before["name"], data["parent_id"]))
     if "budget_cents" in data and data["budget_cents"] != before["budget_cents"]:
         name = data.get("name") or before["name"]
         if data["budget_cents"] is None:
@@ -108,20 +115,12 @@ def _note_category(before: dict, data: dict) -> None:
 @router.delete("/api/categories/{cid}")
 def delete_category(cid: int):
     db = get_db()
-    cat = db.one("SELECT * FROM categories WHERE id = ?", (cid,))
-    if not cat:
+    if not db.one("SELECT id FROM categories WHERE id = ?", (cid,)):
         _err(404, "Kategorie nicht gefunden.")
-    audit.subject(cat["name"])
-    if cat["builtin_key"]:
-        _err(400, "Eingebaute Kategorien lassen sich nur umbenennen.")
-    fallback = cat["parent_id"] or db.scalar("SELECT id FROM categories WHERE builtin_key = 'sonstiges'")
-    with db.tx():
-        db.execute("UPDATE transactions SET category_id = ? WHERE category_id = ?", (fallback, cid))
-        db.execute("UPDATE splits SET category_id = ? WHERE category_id = ?", (fallback, cid))
-        db.execute("UPDATE rules SET category_id = ? WHERE category_id = ?", (fallback, cid))
-        db.execute("DELETE FROM learned_categories WHERE category_id = ?", (cid,))
-        db.execute("UPDATE categories SET parent_id = ? WHERE parent_id = ?", (cat["parent_id"], cid))
-        db.execute("DELETE FROM categories WHERE id = ?", (cid,))
+    try:
+        audit.subject(kategorien.delete(db, cid)["name"])
+    except kategorien.CategoryError as error:
+        _err(400, str(error))
     _changed()
     return {"ok": True}
 

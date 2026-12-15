@@ -215,6 +215,8 @@ export async function renderSettings(view, _params, seq) {
       <section class="section">
         <div class="section-head"><h2>Kategorien</h2><button class="link-btn" id="k-add">Unterkategorie hinzufügen</button></div>
         <p class="small muted">${topCats().map((c) => c.name).join(", ")}.</p>
+        ${store.cats.some((c) => !c.builtin_key) ? html`<h3 class="sheet-sub">Eigene</h3><ul class="list">${store.cats.filter((c) => !c.builtin_key).map((c) => html`<li><button class="row" data-cat-edit="${c.id}">
+          <span class="title">${c.name}</span><span class="sub">${c.parent_id ? `unter ${store.cats.find((p) => p.id === c.parent_id)?.name || "?"}` : "Oberkategorie"}</span></button></li>`)}</ul>` : ""}
       </section>
       <h2 class="group-title" id="grp-steuer" tabindex="-1">Steuer &amp; Garantien<span class="small muted">Belege für später</span></h2>
       <section class="section">
@@ -376,6 +378,7 @@ export async function renderSettings(view, _params, seq) {
   on(view, "[data-pg-join]", "click", (_e, el) => separate(el.dataset.pgJoin, false));
   $("#r-add").onclick = () => ruleSheet();
   $("#k-add").onclick = () => categorySheet();
+  on(view, "[data-cat-edit]", "click", (_e, el) => ownCategorySheet(store.cats.find((c) => c.id === Number(el.dataset.catEdit))));
   $("#d-recat").onclick = async () => { const r = await api("recategorize", { method: "POST" }); toast(`${r.recategorized} Buchungen neu zugeordnet`); };
   if ($("#d-demo")) $("#d-demo").onclick = async () => { await api("demo", { method: "POST" }); toast("Beispieldaten geladen"); go(""); };
   if ($("#d-demo-off")) confirmButton($("#d-demo-off"), "Wirklich entfernen?", async () => { await api("demo", { method: "DELETE" }); toast("Beispieldaten entfernt"); rerender(); });
@@ -454,6 +457,32 @@ export function categorySheet() {
     try { await api("categories", { method: "POST", body: { name: $("#ka-name", sh.el).value, parent_id: Number($("#ka-parent", sh.el).value) } }); sh.close(); toast("Kategorie hinzugefügt"); rerender(); }
     catch (e) { toast(e.message, { error: true }); }
   };
+}
+
+// Eine selbst angelegte Kategorie umbenennen, unter eine andere Oberkategorie verschieben oder löschen.
+export function ownCategorySheet(c) {
+  const tops = topCats().filter((t) => t.kind === c.kind && t.id !== c.id);
+  const hasChildren = store.cats.some((x) => x.parent_id === c.id);
+  const parent = tops.find((t) => t.id === c.parent_id);
+  const sh = openSheet(html`${sheetHead("Kategorie bearbeiten")}
+    <label class="field"><span>Name</span><input class="input" id="kb-name" maxlength="60" value="${c.name}"></label>
+    ${hasChildren ? html`<p class="small muted">Sie hat Unterkategorien und bleibt deshalb Oberkategorie.</p>`
+      : html`<label class="field"><span>Gehört zu</span><select id="kb-parent"><option value="">Keiner, eigene Oberkategorie</option>
+          ${tops.map((t) => html`<option value="${t.id}" ${t.id === c.parent_id ? raw("selected") : ""}>${t.name}</option>`)}</select></label>
+        <p class="small muted" style="margin-top:-6px">Beim Verschieben behalten alle Buchungen diese Kategorie.</p>`}
+    <div class="actions"><button class="btn primary" id="kb-save">Speichern</button><button class="btn danger" id="kb-del">Kategorie löschen</button></div>
+    <p class="small muted">Beim Löschen gehen ihre Buchungen und Regeln an „${parent ? parent.name : c.kind === "income" ? "Sonstige Einnahmen" : "Sonstiges"}“.</p>`.s);
+  $("#kb-save", sh.el).onclick = async () => {
+    const name = $("#kb-name", sh.el).value.trim();
+    if (!name) { fieldError($("#kb-name", sh.el), "Bitte gib der Kategorie einen Namen."); return; }
+    const body = { name };
+    if ($("#kb-parent", sh.el)) body.parent_id = Number($("#kb-parent", sh.el).value) || null;
+    try { await api(`categories/${c.id}`, { method: "PATCH", body }); sh.close(); toast("Kategorie gespeichert"); rerender(); }
+    catch (e) { toast(e.message, { error: true }); }
+  };
+  confirmButton($("#kb-del", sh.el), "Wirklich löschen?", async () => {
+    await api(`categories/${c.id}`, { method: "DELETE" }); sh.close(); toast("Kategorie gelöscht"); rerender();
+  });
 }
 
 export function salarySheet(rule) {
