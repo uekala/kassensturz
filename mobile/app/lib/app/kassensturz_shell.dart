@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/design/app_theme.dart';
 import '../core/networking/mobile_connection_controller.dart';
+import '../core/notifications/phone_notices.dart';
 import '../features/accounts/cash_account_dialog.dart';
 import '../features/accounts/server_finance_pages.dart';
 import '../features/accounts/statement_import.dart';
@@ -39,6 +40,7 @@ class KassensturzShell extends StatefulWidget {
     this.mobileConnectionController,
     this.updateChecker,
     this.appLock,
+    this.phoneNotices,
     this.quickActions,
     this.sharedFiles,
     this.receiptPicker,
@@ -46,6 +48,7 @@ class KassensturzShell extends StatefulWidget {
   });
 
   final AppLock? appLock;
+  final PhoneNotices? phoneNotices;
 
   /// Woher ein Kontoauszug auf der Konten-Seite kommt; Tests geben ihre eigene Quelle.
   final StatementPicker statementPicker;
@@ -304,6 +307,7 @@ class _KassensturzShellState extends State<KassensturzShell>
             controller: _mobileConnectionController,
             updates: _updates,
             appLock: widget.appLock,
+            notices: widget.phoneNotices ?? PhoneNotices(),
           ),
         ),
       ),

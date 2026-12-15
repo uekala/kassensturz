@@ -78,7 +78,7 @@ def _opaque_secret() -> str:
 
 
 def _typed_hash(kind: str, value: str) -> str:
-    if kind not in {"pairing", "access", "refresh"}:
+    if kind not in {"pairing", "access", "refresh", "notice"}:
         raise ValueError("Unsupported mobile secret type.")
     if not isinstance(value, str) or not value:
         raise ValueError("Mobile secret must be a non-empty string.")

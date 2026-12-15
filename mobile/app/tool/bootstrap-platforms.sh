@@ -113,6 +113,7 @@ PY
 
 python3 "$(dirname "${BASH_SOURCE[0]}")/configure-android-manifest.py"
 python3 "$(dirname "${BASH_SOURCE[0]}")/configure-android-app-lock.py"
+python3 "$(dirname "${BASH_SOURCE[0]}")/configure-android-notices.py"
 
 echo "Android- und iOS-Projektdateien wurden erstellt."
 echo "Das Kassensturz-App-Icon wurde eingerichtet."

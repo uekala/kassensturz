@@ -337,6 +337,22 @@ CREATE TABLE IF NOT EXISTS goals(
 );
 
 -- Erfolge je Person (0: Gerät ohne Person): Monatsmedaille, Abzeichen, erreichtes Sparziel, geschaffte Challenge.
+-- Mitteilungen, die die App selbst abholt; person_id 0 = Handy ohne Person
+CREATE TABLE IF NOT EXISTS phone_notices(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  person_id INTEGER NOT NULL,
+  key TEXT NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created TEXT NOT NULL,
+  UNIQUE(person_id, key)
+);
+CREATE TABLE IF NOT EXISTS phone_notice_tokens(
+  device_id TEXT NOT NULL PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS achievements(
   id INTEGER PRIMARY KEY,
   person_id INTEGER NOT NULL DEFAULT 0,
@@ -634,7 +650,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 30
+SCHEMA_VERSION = 31
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

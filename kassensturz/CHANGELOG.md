@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.182
+
+- Benachrichtigungen kann die Handy-App jetzt selbst zeigen, ohne Home Assistant und ohne fremden Dienst. Sobald sie in der
+  App eingeschaltet sind, schickt Home Assistant sie nicht mehr zusätzlich. Sensoren und Ereignisse bleiben. Jede Person
+  bekommt nur, was sie sehen darf, auch bei Warnungen und Rückblicken.
+- App-Schnittstelle: `PUT /api/v1/notices` und `GET /api/v1/notices/new` mit eigenem Schlüssel je Gerät, der nur
+  Mitteilungen lesen darf. Neue Fähigkeit `notices`, nicht für Kinderhandys.
+
 ## 0.3.181
 
 - Erfolge für die App: Monatsmedaille für gehaltene Budgets, zwölf Abzeichen, ein Glückwunsch zum erreichten Sparziel und
