@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.120
+
+- Schrift einheitlicher: Fließtexte, Beschriftungen und Hinweise stehen nicht mehr gesperrt (die Laufweite von Material 3
+  fiel weg), so passen sie zu den eng gesetzten Beträgen und Überschriften. Auf der Übersicht haben die Hinweise denselben
+  Textgrad wie die Karte „Bankabruf“, und „Stand je Bank“ beginnt an derselben Kante wie die Texte darüber.
+
 ## 0.3.119
 
 - Benachrichtigungen kommen auf Wunsch von der App selbst statt aus Home Assistant: neue Buchungen, Hinweise, Wochen- und

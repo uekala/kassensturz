@@ -214,11 +214,14 @@ abstract final class AppTheme {
     }
 
     TextStyle text(Color color, double size, FontWeight weight, double height) {
+      // Ohne eigenen Wert bliebe die Laufweite von Material 3 (0,1 bis 0,5): Fließtext wirkte dann gesperrt,
+      // neben den eng gesetzten Beträgen und Überschriften.
       return TextStyle(
         color: color,
         fontSize: size,
         height: height,
         fontWeight: weight,
+        letterSpacing: 0,
       );
     }
 

@@ -6,6 +6,13 @@ import '../../core/networking/mobile_models.dart';
 import 'bank_question_panel.dart';
 import 'bank_renew_sheet.dart';
 
+/// Textknöpfe in der Karte beginnen an derselben Kante wie die Texte darüber, statt um ihren Innenabstand eingerückt.
+final _flushLeft = TextButton.styleFrom(
+  padding: EdgeInsets.zero,
+  minimumSize: const Size(0, 44),
+  alignment: Alignment.centerLeft,
+);
+
 /// Sagt, wie alt die Bankdaten sind, und ruft auf Wunsch ab. Die Seite herunterziehen
 /// lädt nur vom Server neu; das hier ist der Weg, die Banken zu fragen.
 class SyncStatusCard extends StatelessWidget {
@@ -120,6 +127,7 @@ class SyncStatusCard extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
+                    style: _flushLeft,
                     onPressed: () => showBankRenewSheet(
                       context,
                       controller: controller,
@@ -133,6 +141,7 @@ class SyncStatusCard extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
+                  style: _flushLeft,
                   onPressed: () => _showBanks(context, status, now),
                   child: const Text('Stand je Bank'),
                 ),
