@@ -8,6 +8,9 @@ configuration:
   sensors:
     name: Create sensors in Home Assistant
     description: Provide balance, forecast, fixed costs and budgets as sensor.kassensturz_*.
+  sensor_assets:
+    name: Provide assets only
+    description: Takes effect when the sensors are off. Then only sensor.kassensturz_sachwerte exists, for estimating the market value of vehicles and property, without any account balances.
   notify_service:
     name: Notification service
     description: "Optional, e.g. notify.mobile_app_pixel. Leave empty for persistent notifications."

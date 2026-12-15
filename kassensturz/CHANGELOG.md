@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.183
+
+- Neue Option `sensor_assets`: Ist `sensors` aus, schickt Kassensturz auf Wunsch nur noch die Sachwerte an Home Assistant.
+  So läuft die Marktwert-Schätzung für Fahrzeuge und Immobilien weiter, ohne dass Kontostände, Budgets oder Schulden dort
+  stehen.
+
 ## 0.3.182
 
 - Benachrichtigungen kann die Handy-App jetzt selbst zeigen, ohne Home Assistant und ohne fremden Dienst. Sobald sie in der
