@@ -528,6 +528,22 @@ Die Berichte in Home Assistant umfassen den ganzen Haushalt. In der App (ab 0.3.
 *Auswertung → Monatsbericht als PDF* und im Jahresrückblick oben rechts; sie zeigen nur die Konten, die die Person
 sieht, und beachten *Ich / Gemeinsam*. Die App zeigt die Datei nur an und speichert sie nicht. Kassensturz schreibt die Datei selbst, ohne Dienst im Internet.
 
+## Erfolge
+
+In der App unter *Erfolge*, für jede Person getrennt und dort auch abschaltbar:
+
+- **Monatsmedaille:** Am dritten Tag nach dem Monatswechsel zählt Kassensturz, wie viele Budgets im letzten Monat gehalten
+  haben. Gold gibt es für alle, Silber ab drei Vierteln, Bronze ab der Hälfte. Die Medaille bleibt, auch wenn du ein Budget
+  später änderst. Es zählt der Auswertungsmonat, also auch der Gehaltsmonat.
+- **Glückwunsch:** Ein erreichtes Sparziel wird einmal gefeiert. Ziele, die beim ersten Öffnen schon erreicht waren,
+  zählen nur für die Abzeichen.
+- **Abzeichen:** zwölf Stück, etwa für das erste Sparziel, einen Monat ohne Dispo oder alle Buchungen zugeordnet. Wofür es
+  eines gibt, steht dabei.
+- **Wochen-Challenge:** sieben Tage ab heute mit einem Limit in einer Kategorie samt Unterkategorien. Kassensturz schlägt
+  Kategorien aus deinen letzten acht Wochen vor. Das Ergebnis kommt drei Tage nach dem Ende, weil Banken nachbuchen.
+
+Nicht geschafftes meldet Kassensturz nicht. Kinderhandys zeigen keine Erfolge.
+
 ## Sparziele und Jahreskosten
 
 **Sparziele** legst du auf der Budgetseite an: wofür, wie viel, optional bis wann und auf welchem Konto das Geld liegt. Mit

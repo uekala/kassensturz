@@ -150,6 +150,8 @@ def delete_person(db: Database, person_id: int) -> dict:
             raise HouseholdError(409, "Mit dieser Person ist noch ein Ausgleich offen. Gleicht das zuerst aus.")
         sharing.forget_person(db, person_id)
         db.execute("DELETE FROM person_budgets WHERE person_id = ?", (person_id,))
+        db.execute("DELETE FROM achievements WHERE person_id = ?", (person_id,))
+        db.execute("DELETE FROM challenges WHERE person_id = ?", (person_id,))
         db.execute("UPDATE mobile_devices SET person_id = NULL WHERE person_id = ?", (person_id,))
         db.execute("UPDATE mobile_pairings SET person_id = NULL WHERE person_id = ?", (person_id,))
         db.execute("DELETE FROM persons WHERE id = ?", (person_id,))

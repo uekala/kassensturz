@@ -336,6 +336,34 @@ CREATE TABLE IF NOT EXISTS goals(
   created TEXT
 );
 
+-- Erfolge je Person (0: Gerät ohne Person): Monatsmedaille, Abzeichen, erreichtes Sparziel, geschaffte Challenge.
+CREATE TABLE IF NOT EXISTS achievements(
+  id INTEGER PRIMARY KEY,
+  person_id INTEGER NOT NULL DEFAULT 0,
+  key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  detail TEXT,
+  level TEXT,
+  earned_on TEXT NOT NULL,
+  seen INTEGER NOT NULL DEFAULT 0,
+  created TEXT,
+  UNIQUE(person_id, key)
+);
+
+-- Freiwillige Wochen-Challenge: höchstens limit_cents in einer Kategorie.
+CREATE TABLE IF NOT EXISTS challenges(
+  id INTEGER PRIMARY KEY,
+  person_id INTEGER NOT NULL DEFAULT 0,
+  category_id INTEGER NOT NULL,
+  limit_cents INTEGER NOT NULL,
+  start TEXT NOT NULL,
+  end TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'running',
+  spent_cents INTEGER,
+  created TEXT
+);
+
 CREATE TABLE IF NOT EXISTS receipts(
   id INTEGER PRIMARY KEY,
   tx_id INTEGER NOT NULL,
@@ -606,7 +634,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 29
+SCHEMA_VERSION = 30
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

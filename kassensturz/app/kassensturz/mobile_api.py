@@ -192,6 +192,8 @@ CAPABILITIES = (
     "contracts.assign",
     # Eigene Kategorien verschieben und löschen (PATCH mit parent_id, DELETE /api/v1/categories/{id})
     "categories.manage",
+    # Monatsmedaille, Abzeichen und Wochen-Challenge (/api/v1/rewards, …/seen, …/challenge)
+    "rewards",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",

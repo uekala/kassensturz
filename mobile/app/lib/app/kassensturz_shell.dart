@@ -20,6 +20,7 @@ import '../core/update/update_check.dart';
 import '../features/dashboard/live_dashboard_page.dart';
 import '../features/more/connect_required_page.dart';
 import '../features/more/more_page.dart';
+import '../features/rewards/celebration.dart';
 import '../features/transactions/quick_entry_sheet.dart';
 import '../features/transactions/receipt_scan_page.dart';
 import '../features/transactions/receipts_section.dart';
@@ -495,7 +496,10 @@ class _KassensturzShellState extends State<KassensturzShell>
                 builder: (context, _) => _notice(),
               ),
               Expanded(
-                child: IndexedStack(index: _selectedIndex, children: pages),
+                child: RewardsGate(
+                  controller: controller,
+                  child: IndexedStack(index: _selectedIndex, children: pages),
+                ),
               ),
             ],
           ),

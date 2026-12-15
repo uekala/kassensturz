@@ -38,6 +38,7 @@ from . import (
 from .db import close_db, get_db
 from .mobile_api import router as mobile_api_router
 from .mobile_contracts import router as mobile_contracts_router
+from .mobile_erfolge import router as mobile_erfolge_router
 from .mobile_extras import router as mobile_extras_router
 from .mobile_finanzguru import router as mobile_finanzguru_router
 from .mobile_konten import router as mobile_konten_router
@@ -251,6 +252,7 @@ app.include_router(mobile_extras_router)
 app.include_router(mobile_contracts_router)
 app.include_router(mobile_konten_router)
 app.include_router(mobile_finanzguru_router)
+app.include_router(mobile_erfolge_router)
 
 
 

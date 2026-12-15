@@ -8,6 +8,7 @@ import '../../core/networking/mobile_pairing_payload.dart';
 import '../../core/privacy.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/update/update_check.dart';
+import '../rewards/rewards_page.dart';
 import 'admin_page.dart';
 import 'categories_page.dart';
 import 'pairing_scanner_page.dart';
@@ -401,6 +402,20 @@ class _MorePageState extends State<MorePage> {
                         MaterialPageRoute(
                           builder: (_) =>
                               CategoriesPage(controller: widget.controller),
+                        ),
+                      ),
+                    ),
+                  if (widget.controller.canShowRewards)
+                    KlarTile(
+                      icon: Icons.emoji_events_outlined,
+                      title: 'Erfolge',
+                      subtitle: widget.controller.rewards?.enabled == false
+                          ? 'Ausgeschaltet'
+                          : 'Medaillen, Abzeichen, Challenge',
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              RewardsPage(controller: widget.controller),
                         ),
                       ),
                     ),

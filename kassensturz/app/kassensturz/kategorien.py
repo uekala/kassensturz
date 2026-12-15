@@ -50,7 +50,7 @@ def delete(db: Database, category_id: int) -> dict:
     rest = "sonstige_einnahmen" if cat["kind"] == "income" else "sonstiges"
     fallback = cat["parent_id"] or db.scalar("SELECT id FROM categories WHERE builtin_key = ?", (rest,))
     with db.tx():
-        for table in ("transactions", "splits", "rules", "contracts"):
+        for table in ("transactions", "splits", "rules", "contracts", "challenges"):
             db.execute(f"UPDATE {table} SET category_id = ? WHERE category_id = ?", (fallback, category_id))
         db.execute("DELETE FROM learned_categories WHERE category_id = ?", (category_id,))
         db.execute("DELETE FROM person_budgets WHERE category_id = ?", (category_id,))
