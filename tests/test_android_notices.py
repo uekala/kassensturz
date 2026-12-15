@@ -21,6 +21,7 @@ def test_connects_the_activity_and_registers_the_job_once(tmp_path):
     folder = main / "kotlin" / "de"
     activity = (folder / "MainActivity.kt").read_text("utf-8")
     assert activity.count("Mitteilungen.attach(") == 1 and activity.count("Mitteilungen.permissionAnswered(") == 1
+    assert activity.count("Mitteilungen.opened(intent)") == 1 and activity.count("import android.content.Intent\n") == 1
     assert activity.count("import io.flutter.embedding.engine.FlutterEngine") == 1
     assert "setRecentsScreenshotEnabled(false)" in activity and activity.count("{") == activity.count("}")
     source = (folder / "Mitteilungen.kt").read_text("utf-8")

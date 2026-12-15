@@ -39,9 +39,14 @@ BODY = """
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         Mitteilungen.permissionAnswered(requestCode, grantResults)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        Mitteilungen.opened(intent)
+    }
 }
 """
-IMPORT = "import io.flutter.embedding.engine.FlutterEngine"
+IMPORTS = ("import android.content.Intent", "import io.flutter.embedding.engine.FlutterEngine")
 # Das K der App, einfarbig und ohne den Rand des App-Symbols.
 ICON = """<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -95,7 +100,8 @@ def connected(code: str) -> str:
     opening = re.search(r"^import .*$", code, re.MULTILINE)
     if opening is None:
         raise NoticesSetupError("MainActivity.kt hat keine Importe.")
-    return code if IMPORT in code else code[: opening.start()] + IMPORT + "\n" + code[opening.start() :]
+    missing = "".join(line + "\n" for line in IMPORTS if line not in code)
+    return code[: opening.start()] + missing + code[opening.start() :]
 
 
 def manifest_with_job(manifest: str) -> str:

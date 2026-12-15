@@ -9,6 +9,7 @@ import '../../core/notifications/phone_notices.dart';
 import '../../core/privacy.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/update/update_check.dart';
+import '../notices/notices_page.dart';
 import '../rewards/rewards_page.dart';
 import 'admin_page.dart';
 import 'categories_page.dart';
@@ -49,8 +50,6 @@ class _MorePageState extends State<MorePage> {
   bool _updateCheck = true;
   bool _lockEnabled = false;
   bool _lockSupported = false;
-  bool _noticesOn = false;
-  bool _noticesBusy = false;
 
   Future<void> _loadLock() async {
     final lock = widget.appLock;
@@ -62,61 +61,6 @@ class _MorePageState extends State<MorePage> {
       _lockSupported = supported;
       _lockEnabled = enabled;
     });
-  }
-
-  Future<void> _loadNotices() async {
-    final on = await widget.notices?.isOn ?? false;
-    if (mounted) setState(() => _noticesOn = on);
-  }
-
-  Future<void> _setNotices(bool value) async {
-    final notices = widget.notices;
-    final session = widget.controller.session;
-    if (notices == null || session == null || _noticesBusy) return;
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _noticesBusy = true);
-    try {
-      if (value && !await notices.askPermission()) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: const Text(
-              'Android erlaubt Kassensturz keine Benachrichtigungen.',
-            ),
-            action: SnackBarAction(
-              label: 'Einstellungen',
-              onPressed: notices.openSettings,
-            ),
-          ),
-        );
-        return;
-      }
-      final answer = await widget.controller.request(
-        'PUT',
-        '/api/v1/notices',
-        body: {'enabled': value},
-      );
-      final data = answer.data;
-      if (data == null) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(answer.error ?? 'Das hat nicht geklappt.')),
-        );
-        return;
-      }
-      if (value) {
-        await notices.turnOn(
-          url: session.serverUrl,
-          internal: session.internalUrl,
-          token: data['token'] as String,
-          after: data['after'] as int,
-          private: PrivacyMode.hidden.value,
-        );
-      } else {
-        await notices.turnOff();
-      }
-      await _loadNotices();
-    } finally {
-      if (mounted) setState(() => _noticesBusy = false);
-    }
   }
 
   /// Das Ein- und Ausschalten der Sperre braucht den Fingerabdruck, damit sie niemand
@@ -142,7 +86,7 @@ class _MorePageState extends State<MorePage> {
   void initState() {
     super.initState();
     _loadLock();
-    _loadNotices();
+    widget.notices?.load();
     final updates = widget.updates;
     if (updates != null && updates.supported) {
       updates.enabled.then((value) {
@@ -278,7 +222,6 @@ class _MorePageState extends State<MorePage> {
     await widget.controller.logout();
     // Mit der Anmeldung endet am Server auch der Schlüssel für Mitteilungen.
     await widget.notices?.turnOff();
-    await _loadNotices();
   }
 
   static String _formatSync(DateTime? value) {
@@ -571,16 +514,25 @@ class _MorePageState extends State<MorePage> {
                     value: hidden,
                     onChanged: PrivacyMode.set,
                   ),
-                  if ((widget.notices?.supported ?? false) &&
-                      state.canUseNotices)
-                    _SwitchTile(
-                      icon: Icons.notifications_outlined,
-                      title: 'Benachrichtigungen',
-                      subtitle: _noticesOn
-                          ? 'Kommen von dieser App statt aus Home Assistant'
-                          : 'Neue Buchungen und Hinweise direkt aufs Handy',
-                      value: _noticesOn,
-                      onChanged: _noticesBusy ? null : _setNotices,
+                  if (widget.notices case final notices?
+                      when notices.supported && state.canUseNotices)
+                    ValueListenableBuilder<NoticeState?>(
+                      valueListenable: notices.state,
+                      builder: (context, value, _) => KlarTile(
+                        icon: Icons.notifications_outlined,
+                        title: 'Benachrichtigungen',
+                        subtitle: value?.on ?? false
+                            ? 'Kommen direkt von dieser App'
+                            : 'Ausgeschaltet – tippen zum Einschalten',
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => NoticesPage(
+                              controller: widget.controller,
+                              notices: notices,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   if (widget.appLock != null)
                     _SwitchTile(

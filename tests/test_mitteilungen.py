@@ -160,3 +160,22 @@ def test_the_api_hands_out_a_key_that_only_reads_notices(db, monkeypatch):
             assert client.get(path, headers={"Authorization": f"Bearer {second['token']}"}).status_code == 401
         assert client.put("/api/v1/notices", json={"enabled": False}, headers=headers).json() == {"enabled": False}
         assert new(second["token"]).status_code == 401
+
+
+def test_each_notice_names_its_kind_and_the_page_to_open(db, home, sent, monkeypatch):
+    start = _phone(db, "a", home["anna"])
+    hints = [{"key": "price:abc:-1599", "contract": "abc", "level": "warning", "title": "Preis", "text": ""},
+             {"key": "budget:4:2026-12", "level": "warning", "title": "Budget", "text": ""},
+             {"key": "warranty:9:2027-01-01", "level": "warning", "title": "Garantie", "text": ""},
+             {"key": "low:ks-test", "level": "critical", "title": "Knapp", "text": ""}]
+    monkeypatch.setattr(services, "alerts", lambda view, summary: hints)
+    monkeypatch.setattr(services, "month_review_notice",
+                        lambda view: {"key": "review:2026-11", "title": "Monat", "message": ""})
+    monkeypatch.setattr(services, "week_review_notice",
+                        lambda view, summary: {"key": "week:2026-51", "title": "Woche", "message": ""})
+    _fetched(db, home["accounts"]["anna"], "KS-EINS")
+    services.refresh(db)
+    out = {n["title"]: (n["kind"], n["target"]) for n in mitteilungen.pull(db, home["anna"], start["after"])["items"]}
+    assert out == {"Preis": ("hints", "contract:abc"), "Budget": ("hints", "planning"), "Garantie": ("hints", "papers"),
+                   "Knapp": ("hints", "overview"), "Monat": ("reviews", "analysis:2026-11"),
+                   "Woche": ("reviews", "analysis"), "Neue Buchung": ("bookings", "transactions")}

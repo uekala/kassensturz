@@ -37,10 +37,15 @@ object Mitteilungen {
     private const val JOB = 4711
     private const val PERMISSION = 4712
     private const val NOTE_CHANNEL = "hinweise"
+    private const val OPEN = "kassensturz.mitteilung.OEFFNEN"
+    private const val TARGET = "ziel"
+    private val ALL = setOf("bookings", "hints", "reviews")
     private const val EVERY_MS = 15 * 60 * 1000L
     private const val MAX_ANSWER = 256 * 1024
     private val amount = Regex("""(?:[−+-]\s?)?\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?\s?€""")
     private var asked: MethodChannel.Result? = null
+    private var channel: MethodChannel? = null
+    private var target: String? = null
 
     private fun store(context: Context): SharedPreferences =
         context.getSharedPreferences("mitteilungen", Context.MODE_PRIVATE)
@@ -48,9 +53,23 @@ object Mitteilungen {
     fun attach(activity: Activity, messenger: BinaryMessenger) {
         // Nach einem Update der App oder einem erzwungenen Stopp läuft der Auftrag sonst nicht weiter.
         if (isOn(activity)) schedule(activity, replace = false)
-        MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
+        // Aus der Liste der offenen Apps gestartet, trägt die App noch die alte Mitteilung bei sich.
+        if (activity.intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) remember(activity.intent)
+        val calls = MethodChannel(messenger, CHANNEL)
+        channel = calls
+        calls.setMethodCallHandler { call, result ->
             when (call.method) {
-                "isOn" -> result.success(isOn(activity))
+                "state" -> result.success(mapOf("on" to isOn(activity), "kinds" to kinds(activity).toList()))
+                "setKinds" -> {
+                    val wanted = call.argument<List<String>>("kinds").orEmpty().toSet()
+                    store(activity).edit().putStringSet("kinds", wanted).apply()
+                    result.success(null)
+                }
+                // Wohin die angetippte Mitteilung führt, genau einmal.
+                "takeTarget" -> {
+                    result.success(target)
+                    target = null
+                }
                 "askPermission" -> askPermission(activity, result)
                 "turnOn" -> {
                     store(activity).edit()
@@ -61,7 +80,7 @@ object Mitteilungen {
                         .putBoolean("private", call.argument<Boolean>("private") ?: false)
                         .apply()
                     schedule(activity, replace = true)
-                    show(activity, 0, "Benachrichtigungen sind an", "Ab jetzt meldet sich Kassensturz hier.")
+                    show(activity, 0, "Benachrichtigungen sind an", "Ab jetzt meldet sich Kassensturz hier.", "overview")
                     result.success(null)
                 }
                 "turnOff" -> {
@@ -85,13 +104,24 @@ object Mitteilungen {
         }
     }
 
+    private fun remember(intent: Intent) {
+        if (intent.action == OPEN) target = intent.getStringExtra(TARGET)
+    }
+
+    /** Eine Mitteilung wurde angetippt, während die App schon lief. */
+    fun opened(intent: Intent) {
+        remember(intent)
+        if (target != null) channel?.invokeMethod("opened", null)
+    }
+
+    private fun kinds(context: Context): Set<String> = store(context).getStringSet("kinds", null) ?: ALL
+
     private fun isOn(context: Context) = store(context).getString("token", null) != null
 
     fun turnOff(context: Context) {
         context.getSystemService(JobScheduler::class.java).cancel(JOB)
-        // Ob Beträge verborgen sind, bleibt gemerkt; alles andere geht.
-        val private = store(context).getBoolean("private", false)
-        store(context).edit().clear().putBoolean("private", private).apply()
+        // Die Auswahl und ob Beträge verborgen sind, bleiben gemerkt; Adressen und Schlüssel gehen.
+        store(context).edit().remove("token").remove("url").remove("internal").remove("after").apply()
     }
 
     private fun schedule(context: Context, replace: Boolean) {
@@ -156,7 +186,16 @@ object Mitteilungen {
                 if (saved.getString("token", null) != token) return
                 for (index in 0 until items.length()) {
                     val item = items.getJSONObject(index)
-                    show(context, item.getLong("id").toInt(), item.getString("title"), item.getString("message"))
+                    val kind = item.getString("kind")
+                    // Eine Art, die diese App noch nicht kennt, lieber zeigen als verschlucken.
+                    if (kind in ALL && kind !in kinds(context)) continue
+                    show(
+                        context,
+                        item.getLong("id").toInt(),
+                        item.getString("title"),
+                        item.getString("message"),
+                        item.getString("target"),
+                    )
                 }
                 saved.edit().putLong("after", answer.getLong("after")).apply()
                 return
@@ -196,7 +235,7 @@ object Mitteilungen {
         }
     }
 
-    private fun show(context: Context, id: Int, title: String, message: String) {
+    private fun show(context: Context, id: Int, title: String, message: String, target: String) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -205,9 +244,16 @@ object Mitteilungen {
         }
         val hide = store(context).getBoolean("private", false)
         fun text(value: String) = if (hide) amount.replace(value, "••• €") else value
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        }
+        // Die Nummer der Mitteilung hält die Ziele auseinander; sonst teilten sich alle das letzte.
+        val open = PendingIntent.getActivity(
+            context,
+            id,
+            Intent(context, MainActivity::class.java)
+                .setAction(OPEN)
+                .putExtra(TARGET, target)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         // Auf dem Sperrbildschirm steht ohne Entsperren nur, dass es etwas gibt.
         val locked = builder(context).setContentTitle("Kassensturz").setContentText("Neue Mitteilung").build()
         manager.notify(

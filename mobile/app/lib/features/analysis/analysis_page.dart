@@ -31,9 +31,12 @@ const _monthNames = [
 /// Ausgaben nach Kategorie, die letzten zwölf Monate und der Saldoverlauf.
 /// Alle Zahlen kommen vom Server; die Seite zeichnet sie nur.
 class AnalysisPage extends StatefulWidget {
-  const AnalysisPage({required this.controller, super.key});
+  const AnalysisPage({required this.controller, this.month, super.key});
 
   final MobileConnectionController controller;
+
+  /// Womit die Seite anfängt; ohne Angabe der laufende Monat.
+  final DateTime? month;
 
   @override
   State<AnalysisPage> createState() => _AnalysisPageState();
@@ -46,7 +49,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
   void initState() {
     super.initState();
     final now = DateTime.now();
-    _month = DateTime(now.year, now.month);
+    _month = widget.month ?? DateTime(now.year, now.month);
     // Das Laden benachrichtigt die Zuhörer sofort; warten, bis dieser Build fertig ist.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.controller.loadStats(month: _key(_month));

@@ -344,6 +344,8 @@ CREATE TABLE IF NOT EXISTS phone_notices(
   key TEXT NOT NULL,
   title TEXT NOT NULL,
   message TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  target TEXT NOT NULL,
   created TEXT NOT NULL,
   UNIQUE(person_id, key)
 );
