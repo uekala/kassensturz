@@ -339,8 +339,8 @@ export async function txSheet(t) {
       ${t.counterparty_iban ? html`<dt>IBAN</dt><dd>${t.counterparty_iban}</dd>` : ""}
       ${t.creditor_id ? html`<dt>Gläubiger-ID</dt><dd>${t.creditor_id}${t.mandate_ref ? `, Mandat ${t.mandate_ref}` : ""}</dd>` : ""}
       ${t.charging ? html`<dt>Laden</dt><dd>${chargingLine(t.charging)}</dd>` : ""}
-      ${t.contract_key ? html`<dt>Vertrag</dt><dd><button class="link-btn" id="tx-contract">Vertrag ansehen</button></dd>` : ""}
     </dl>
+    <div id="tx-contract-box"></div>
     <h3>Kategorie</h3>
     <p class="small muted">${t.splits.length ? "Aufgeteilt in " + t.splits.map((s) => `${catName(s.category_id)} ${money(s.amount_cents)}`).join(", ") : `${t.is_transfer ? "Umbuchung" : catName(t.category_id)}, ${how}.`}</p>
     <details id="tx-cat-details"><summary class="link-btn">Kategorie ändern</summary>
@@ -412,11 +412,50 @@ export async function txSheet(t) {
   $("#tx-split", sh.el).onclick = () => { sh.close(); splitSheet(t); };
   if ($("#tx-expect", sh.el)) $("#tx-expect", sh.el).onclick = () => { sh.close(); expectedNewSheet(t); };
   if ($("#tx-reset", sh.el)) $("#tx-reset", sh.el).onclick = async () => { await api(`transactions/${t.id}/reset`, { method: "POST" }); sh.close(); toast("Wieder automatisch zugeordnet"); rerender(); };
-  if ($("#tx-contract", sh.el)) $("#tx-contract", sh.el).onclick = async () => {
-    const list = await api("contracts");
-    const c = list.items.find((x) => x.key === t.contract_key);
-    sh.close();
+  drawContract($("#tx-contract-box", sh.el), t, () => sh.close());
+}
+
+// Der Vertrag einer Buchung: ansehen, einem anderen zuordnen oder die Erkennung entscheiden lassen. Wirkt sofort.
+export async function drawContract(box, t, close) {
+  let d;
+  try { d = await api(`transactions/${t.id}/contract`); } catch { return; }
+  if (!box.isConnected || !d.assignable || (!d.contract_key && !d.choices.length)) return;
+  const how = d.link === "tx" ? "von dir zugeordnet" : d.link === "series" ? "von dir zugeordnet, mit allen ähnlichen Buchungen" : "automatisch erkannt";
+  const option = (c) => html`<option value="${c.key}" ${c.key === d.contract_key ? raw("selected") : ""}>${[`${c.name}, ${money(c.amount_cents)} ${c.interval}`, c.account_name].filter(Boolean).join(", ")}</option>`;
+  const running = d.choices.filter((c) => c.active), ended = d.choices.filter((c) => !c.active);
+  box.innerHTML = html`<h3>Vertrag</h3>
+    <p class="small muted">${d.contract_key ? `${d.contract_name}, ${how}.` : "Gehört bisher zu keinem Vertrag."}</p>
+    <div class="actions" style="margin-top:0">
+      ${d.contract_key ? html`<button class="btn small" type="button" id="tx-contract">Vertrag ansehen</button>` : ""}
+      ${d.link ? html`<button class="btn small" type="button" id="tx-contract-auto">Zuordnung aufheben</button>` : ""}
+    </div>
+    ${d.choices.length ? html`<details id="tx-contract-edit"><summary class="link-btn">${d.contract_key ? "Anderem Vertrag zuordnen" : "Einem Vertrag zuordnen"}</summary>
+      <label class="field"><span>Vertrag, auch von einem anderen Konto</span><select class="input" id="tx-contract-key">
+        <option value="">Bitte wählen</option>
+        ${running.length ? html`<optgroup label="Laufend">${running.map(option)}</optgroup>` : ""}
+        ${ended.length ? html`<optgroup label="Nicht mehr abgebucht">${ended.map(option)}</optgroup>` : ""}</select></label>
+      ${d.series_count != null ? html`<label class="check"><input type="checkbox" id="tx-contract-series">
+        <span>Auch künftige Buchungen dieses Empfängers mit ähnlichem Betrag
+        <span class="muted small">(${d.series_count ? `jetzt ${d.series_count} weitere` : "bisher keine weitere"})</span></span></label>` : ""}
+      <div class="actions" style="margin-bottom:18px"><button class="btn small primary" type="button" id="tx-contract-save">Zuordnen</button></div></details>` : ""}`.s;
+  const put = async (body, msg) => {
+    let r;
+    try { r = await api(`transactions/${t.id}/contract`, { method: "PUT", body }); } catch (e) { toast(e.message, { error: true }); return; }
+    toast(msg(r));
+    rerender();
+    drawContract(box, t, close);
+  };
+  if ($("#tx-contract", box)) $("#tx-contract", box).onclick = async () => {
+    const c = (await api("contracts")).items.find((x) => x.key === d.contract_key);
+    close();
     if (c) contractSheet(c);
+  };
+  if ($("#tx-contract-auto", box)) $("#tx-contract-auto", box).onclick = () => put({ contract_key: null }, () => "Zuordnung aufgehoben");
+  if ($("#tx-contract-save", box)) $("#tx-contract-save", box).onclick = () => {
+    const key = $("#tx-contract-key", box).value;
+    if (!key) { fieldError($("#tx-contract-key", box), "Bitte einen Vertrag wählen"); return; }
+    put({ contract_key: key, series: Boolean($("#tx-contract-series", box)?.checked) },
+      (r) => r.count ? `Zugeordnet, ${r.count} weitere gleich mit` : "Dem Vertrag zugeordnet");
   };
 }
 

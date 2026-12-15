@@ -95,6 +95,7 @@ def delete_contract(key: str):
         _err(404, "Vertrag nicht gefunden.")
     if c["manual"]:
         db.execute("UPDATE transactions SET contract_key = NULL WHERE contract_key = ?", (key,))
+        db.execute("DELETE FROM contract_links WHERE contract_key = ?", (key,))
         db.execute("DELETE FROM contracts WHERE key = ?", (key,))
     else:
         db.update("contracts", "key", key, {"status": "ignored"})

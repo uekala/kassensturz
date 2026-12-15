@@ -393,6 +393,7 @@ def delete_transaction(db: Database, tx_id: int) -> None:
                 "not_deletable",
                 "Bankumsätze können nicht gelöscht werden.",
             )
+        db.execute("DELETE FROM contract_links WHERE tx_id = ?", (tx_id,))
         db.execute("DELETE FROM splits WHERE tx_id = ?", (tx_id,))
         db.execute(
             "DELETE FROM transactions WHERE id = ? AND source = ?",
@@ -940,6 +941,7 @@ def delete_contract(db: Database, key: str) -> None:
     with db.tx():
         if contract["manual"]:
             db.execute("UPDATE transactions SET contract_key = NULL WHERE contract_key = ?", (key,))
+            db.execute("DELETE FROM contract_links WHERE contract_key = ?", (key,))
             db.execute("DELETE FROM contracts WHERE key = ?", (key,))
         else:
             db.update("contracts", "key", key, {"status": "ignored", "updated": now_iso()})

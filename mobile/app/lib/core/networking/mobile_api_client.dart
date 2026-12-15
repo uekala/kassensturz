@@ -1186,6 +1186,34 @@ class MobileApiClient {
     );
   }
 
+  /// Der Vertrag eines Umsatzes und die Verträge, zu denen er gehören kann.
+  Future<Map<String, dynamic>> transactionContract(int transactionId) {
+    if (transactionId <= 0) {
+      throw const FormatException('Die Buchung ist ungültig.');
+    }
+    return _authenticatedJson(
+      method: 'GET',
+      path: '/api/v1/transactions/$transactionId/contract',
+    );
+  }
+
+  /// Ordnet einen Umsatz oder mit [series] auch alle ähnlichen einem Vertrag
+  /// zu. Mit null entscheidet wieder die Erkennung.
+  Future<Map<String, dynamic>> setTransactionContract(
+    int transactionId,
+    String? contractKey, {
+    bool series = false,
+  }) {
+    if (transactionId <= 0 || (contractKey != null && contractKey.isEmpty)) {
+      throw const FormatException('Der Vertrag ist ungültig.');
+    }
+    return _authenticatedJson(
+      method: 'PUT',
+      path: '/api/v1/transactions/$transactionId/contract',
+      body: {'contract_key': contractKey, 'series': series},
+    );
+  }
+
   /// Ordnet mehrere Buchungen auf einmal einer Kategorie oder einem Projekt
   /// zu. Genau eines von [categoryId] oder [project] ist gesetzt; ein
   /// Projekt von null nimmt die Buchungen aus ihrem Projekt.

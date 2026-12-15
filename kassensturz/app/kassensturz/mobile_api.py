@@ -28,6 +28,7 @@ from . import (
     budget_strategy,
     categorize,
     charging,
+    contract_links,
     expected,
     holdings,
     household,
@@ -184,6 +185,8 @@ CAPABILITIES = (
     "banks.connect",
     # Budgets nach Strategie wie 50/30/20 aufteilen, Plan und Ist (GET/POST /api/v1/budget-strategy)
     "budgets.strategy",
+    # Buchung oder ganze Reihe einem Vertrag zuordnen (GET/PUT /api/v1/transactions/{id}/contract)
+    "contracts.assign",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -2120,6 +2123,48 @@ async def set_transaction_project(tx_id: str, request: Request):
         name = db.scalar("SELECT name FROM projects WHERE id = ?", (payload["project_id"],)) if payload["project_id"] else None
         audit.note(f"{audit.tx_label(row)}: " + (f"Projekt „{name}“" if name else "aus dem Projekt genommen"), row["account_id"])
     return {"project_id": payload["project_id"]}
+
+
+@router.get("/api/v1/transactions/{tx_id}/contract")
+def transaction_contract(tx_id: str, request: Request):
+    """Der Vertrag eines Umsatzes und die Verträge zur Auswahl, soweit die Person sie sieht."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(tx_id)
+    if parsed is None or not household.sees_transaction(get_db(), device.person_id, parsed):
+        return _not_found("Buchung")
+    try:
+        return contract_links.info(get_db(), parsed, _view(device))
+    except contract_links.LinkError as error:
+        return _plan_error(error)
+
+
+@router.put("/api/v1/transactions/{tx_id}/contract")
+async def set_transaction_contract(tx_id: str, request: Request):
+    """Einen Umsatz oder seine ganze Reihe einem Vertrag zuordnen; null überlässt ihn wieder der Erkennung."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    db = get_db()
+    parsed = _transaction_id(tx_id)
+    if parsed is None or not household.sees_transaction(db, device.person_id, parsed):
+        return _not_found("Buchung")
+    payload = await _json_object(request)
+    if (payload is None or "contract_key" not in payload or set(payload) - {"contract_key", "series"}
+            or not isinstance(payload["contract_key"], (str, type(None))) or not isinstance(payload.get("series", False), bool)):
+        return _error(400, "invalid_request", "Erwartet werden contract_key und series.")
+    key = payload["contract_key"] or None
+    if key and not household.sees_contract(db, device.person_id, key):
+        return _not_found("Vertrag")
+    try:
+        result = contract_links.assign(db, parsed, key, payload.get("series", False))
+    except contract_links.LinkError as error:
+        return _plan_error(error)
+    row = db.one("SELECT * FROM transactions WHERE id = ?", (parsed,))
+    audit.note(f"{audit.tx_label(row)}: {contract_links.describe(db, result, key)}", row["account_id"])
+    services.schedule_refresh()
+    return result
 
 
 # Eigene Budgets einer anderen Person stehen nicht im Protokoll am Handy.

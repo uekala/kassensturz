@@ -8,7 +8,17 @@ from fastapi import APIRouter, Body, File, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 
-from . import audit, categorize, charging, mobile_read, mobile_write, papers, projects, receipt_scan
+from . import (
+    audit,
+    categorize,
+    charging,
+    contract_links,
+    mobile_read,
+    mobile_write,
+    papers,
+    projects,
+    receipt_scan,
+)
 from .db import get_db, now_iso
 from .util import search_amount
 from .web import _changed, _err
@@ -349,6 +359,31 @@ def set_splits(tx_id: int, body: dict = Body(...)):
                tx["account_id"])
     _changed()
     return {"ok": True}
+
+
+@router.get("/api/transactions/{tx_id}/contract")
+def transaction_contract(tx_id: int):
+    """Der Vertrag einer Buchung und die Verträge, denen sie zugeordnet werden kann."""
+    try:
+        return contract_links.info(get_db(), tx_id)
+    except contract_links.LinkError as error:
+        _err(error.status, error.message)
+
+
+@router.put("/api/transactions/{tx_id}/contract")
+def set_transaction_contract(tx_id: int, body: dict = Body(...)):
+    """Eine Buchung oder ihre ganze Reihe (``series``) einem Vertrag zuordnen; null überlässt sie der Erkennung."""
+    key, series = body.get("contract_key"), body.get("series", False)
+    if "contract_key" not in body or not isinstance(key, (str, type(None))) or not isinstance(series, bool):
+        _err(400, "Erwartet werden contract_key und series.")
+    db = get_db()
+    try:
+        result = contract_links.assign(db, tx_id, key or None, series)
+    except contract_links.LinkError as error:
+        _err(error.status, error.message)
+    _note_tx(db, tx_id, contract_links.describe(db, result, key or None))
+    _changed()
+    return result
 
 
 @router.get("/api/transactions/{tx_id}/suggest-rule")

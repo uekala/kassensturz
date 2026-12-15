@@ -140,6 +140,7 @@ def test_pairing_returns_secret_once_and_me_endpoint_authenticates_device(
             "import.finanzguru",
             "banks.connect",
             "budgets.strategy",
+            "contracts.assign",
         ]
 
         replay = client.post(

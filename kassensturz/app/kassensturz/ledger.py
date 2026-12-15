@@ -405,6 +405,7 @@ def entries(db: Database, start: str | None = None, end: str | None = None, acco
 def delete_account(db: Database, account_id: int) -> None:
     with db.tx():
         db.execute("DELETE FROM splits WHERE tx_id IN (SELECT id FROM transactions WHERE account_id = ?)", (account_id,))
+        db.execute("DELETE FROM contract_links WHERE tx_id IN (SELECT id FROM transactions WHERE account_id = ?)", (account_id,))
         db.execute("DELETE FROM transactions WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM imports WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM valuations WHERE account_id = ?", (account_id,))
