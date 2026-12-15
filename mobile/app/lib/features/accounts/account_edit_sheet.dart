@@ -37,8 +37,6 @@ Future<void> showAccountEditSheet(
   String? assetDetails,
   int? loanAssetId,
   bool overdraft = false,
-  int? overdraftCents,
-  int? overdraftRateMilli,
   bool forecastWarn = true,
   int? everydayOverrideCents,
 }) => showModalBottomSheet<void>(
@@ -58,8 +56,6 @@ Future<void> showAccountEditSheet(
       assetDetails: assetDetails,
       loanAssetId: loanAssetId,
       overdraft: overdraft,
-      overdraftCents: overdraftCents,
-      overdraftRateMilli: overdraftRateMilli,
       forecastWarn: forecastWarn,
       everydayOverrideCents: everydayOverrideCents,
     ),
@@ -78,8 +74,6 @@ class AccountEditSheet extends StatefulWidget {
     this.assetDetails,
     this.loanAssetId,
     this.overdraft = false,
-    this.overdraftCents,
-    this.overdraftRateMilli,
     this.forecastWarn = true,
     this.everydayOverrideCents,
     super.key,
@@ -104,10 +98,9 @@ class AccountEditSheet extends StatefulWidget {
   /// Bei einem Kredit: der Sachwert dahinter.
   final int? loanAssetId;
 
-  /// Ein Girokonto hat einen Dispo-Rahmen und einen Dispozins.
+  /// Ein Girokonto hat eine Prognose mit Ausgaben und Warnung. Rahmen und Zins
+  /// des Dispos stehen in einem eigenen Blatt (overdraft_sheet.dart).
   final bool overdraft;
-  final int? overdraftCents;
-  final int? overdraftRateMilli;
 
   /// Ob Kassensturz warnt, wenn das Konto nach der Prognose ins Minus rutscht.
   final bool forecastWarn;
@@ -131,8 +124,6 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   DateTime? _start;
   late final TextEditingController _loss;
   late final TextEditingController _details;
-  late final TextEditingController _odLimit;
-  late final TextEditingController _odRate;
   late bool _warn = widget.forecastWarn;
   late final _every = TextEditingController(
     text: switch (widget.everydayOverrideCents) {
@@ -155,16 +146,6 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     _name = TextEditingController(text: widget.name);
     _details = TextEditingController(text: widget.assetDetails ?? '');
     _assetId = widget.loanAssetId;
-    final limit = widget.overdraftCents;
-    _odLimit = TextEditingController(
-      text: limit == null
-          ? ''
-          : (limit / 100).toStringAsFixed(2).replaceAll('.', ','),
-    );
-    final odRate = widget.overdraftRateMilli;
-    _odRate = TextEditingController(
-      text: odRate == null ? '' : formatPercentMilli(odRate),
-    );
     final loss = widget.depreciationMilli;
     _loss = TextEditingController(
       text: loss == null ? '' : formatPercentMilli(loss),
@@ -182,8 +163,6 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     _down.dispose();
     _loss.dispose();
     _details.dispose();
-    _odLimit.dispose();
-    _odRate.dispose();
     _every.dispose();
     super.dispose();
   }
@@ -362,26 +341,6 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
       changes['loan_asset_id'] = _assetId;
     }
     if (widget.overdraft) {
-      final limitText = _odLimit.text.trim();
-      final limit = limitText.isEmpty || limitText == '0'
-          ? 0
-          : parseAmountToCents(limitText);
-      if (limit == null) {
-        setState(() => _error = 'Bitte gib den Dispo-Rahmen als Betrag ein.');
-        return;
-      }
-      if (limit != (widget.overdraftCents ?? 0)) {
-        changes['overdraft_cents'] = limit == 0 ? null : limit;
-      }
-      final rateText = _odRate.text.trim().replaceAll('%', '').trim();
-      final rate = rateText.isEmpty ? null : _rateMilli(rateText);
-      if (rateText.isNotEmpty && rate == null) {
-        setState(() => _error = 'Der Dispozins muss zwischen 0 und 30 liegen.');
-        return;
-      }
-      if (rate != widget.overdraftRateMilli) {
-        changes['overdraft_rate_milli'] = rate;
-      }
       if (_warn != widget.forecastWarn) {
         changes['forecast_warn'] = _warn;
       }
@@ -635,38 +594,6 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
               _detailsField(),
             ],
             if (!_isNew && widget.overdraft) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _odLimit,
-                enabled: !_saving,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Dispo-Rahmen (leer: keiner)',
-                  suffixText: '€',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _odRate,
-                enabled: !_saving,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Dispozins pro Jahr',
-                  suffixText: '%',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Steht im Kontoauszug oder im Online-Banking. Kassensturz '
-                'zeigt dann, was noch verfügbar ist und was ein Minus kostet, '
-                'und warnt, wenn das Konto bis zum nächsten Gehalt ins Minus '
-                'rutscht.',
-                style: textTheme.bodySmall,
-              ),
               const SizedBox(height: 12),
               TextField(
                 controller: _every,

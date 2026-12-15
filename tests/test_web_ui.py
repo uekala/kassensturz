@@ -195,3 +195,58 @@ def test_bon_is_booked_as_cash_with_the_photo(page, server):
 # Ein 1×1-Pixel-PNG; als Beleg reicht das.
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
                     "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+
+
+def test_overdraft_has_its_own_sheet_and_takes_a_found_rate(page, server):
+    """Rahmen und Zins eines Girokontos stehen im eigenen Blatt; die Suche schlägt nur vor. Nichts geht ins Netz."""
+    aid = _call(server, "api/accounts", "POST", {"name": "KS-Dispo-Giro", "kind": "giro"})["id"]
+    _call(server, f"api/accounts/{aid}", "PATCH", {"bank": "Musterbank"})
+    found = {"bank": "Musterbank", "status": "found", "links": [], "search_url": "https://duckduckgo.com/?q=x",
+             "notice": "Bitte vergleichen.",
+             "suggestions": [{"rate_milli": 11_900, "url": "https://musterbank.example/preise", "domain": "musterbank.example",
+                              "title": "Preise", "quote": "<img src=x onerror=alert(1)> Dispozins 11,9 %",
+                              "checked_on": "2026-12-15"},
+                             {"rate_milli": 9_900, "url": "javascript:alert(1)", "domain": "boese.example",
+                              "title": "", "quote": "Dispozins 9,9 %", "checked_on": "2026-12-15"}]}
+    asked = []
+
+    def answer(route):
+        asked.append(route.request.url)
+        route.fulfill(json=found)
+
+    page.route("**/overdraft-rate?*", answer)
+    saved = []
+    page.on("request", lambda r: saved.append(r.post_data_json) if r.method == "PATCH" else None)
+    _open(page, "konten")
+    page.locator(f'[data-acc="{aid}"]').first.click()
+    sync_api.expect(page.locator("#ac-od")).to_have_count(0)
+    page.locator("#ac-dispo-open").click()
+    page.locator("#ds-limit").fill("1.500,00")
+    page.locator("#ds-search").click()
+    sync_api.expect(page.locator("#ds-found")).to_contain_text("<img src=x")
+    assert page.locator("#ds-found img").count() == 0
+    assert [a.get_attribute("href") for a in page.locator("#ds-found a").all()] == ["https://musterbank.example/preise"]
+    page.locator('[data-rate="11900"]').click()
+    sync_api.expect(page.locator("#ds-rate")).to_have_value("11,9")
+    assert saved == [] and asked[0].endswith("?bank=Musterbank")
+    page.locator("#ds-rate").fill("45")
+    page.locator("#ds-save").click()
+    sync_api.expect(page.locator("#ds-rate")).to_have_attribute("aria-invalid", "true")
+    page.locator("#ds-rate").fill("11,9")
+    page.locator("#ds-save").click()
+    sync_api.expect(page.locator("#ds-save")).to_have_count(0)
+    assert saved == [{"overdraft_cents": 150_000, "overdraft_rate_milli": 11_900}]
+    # Das große Formular lässt den Dispo in Ruhe.
+    page.locator(f'[data-acc="{aid}"]').first.click()
+    page.locator("#ac-save").click()
+    sync_api.expect(page.locator("#ac-save")).to_have_count(0)
+    assert "overdraft_cents" not in saved[-1] and "forecast_warn" in saved[-1]
+    account = next(a for a in _call(server, "api/accounts") if a["id"] == aid)
+    assert (account["overdraft_cents"], account["overdraft_rate_milli"]) == (150_000, 11_900)
+
+
+def test_a_new_account_still_takes_the_overdraft(page):
+    _open(page, "konten")
+    page.locator("#a-new").click()
+    sync_api.expect(page.locator("#ac-od")).to_be_visible()
+    sync_api.expect(page.locator("#ac-dispo-open")).to_have_count(0)

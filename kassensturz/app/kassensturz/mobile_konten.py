@@ -14,6 +14,8 @@ from fastapi.responses import Response
 from . import (
     audit,
     categorize,
+    dispo,
+    dispo_zins,
     household,
     importers,
     inbox,
@@ -85,6 +87,20 @@ def delete_account(account_id: str, request: Request):
     categorize.recategorize(db)
     services.schedule_refresh()
     return {"ok": True, "deleted_transactions": count}
+
+
+@router.get("/api/v1/accounts/{account_id}/overdraft-rate")
+def overdraft_rate(account_id: str, request: Request, bank: str = ""):
+    """Vorschläge für den Dispozins wie im Web. Gesucht wird nur nach dem Banknamen, gespeichert wird nichts."""
+    device, row = _own_account(request, account_id)
+    if row is None:
+        return device
+    if row["kind"] not in dispo.KINDS:
+        return _not_found("Konto")
+    try:
+        return dispo_zins.for_account(row, bank)
+    except ValueError as error:
+        return _error(400, "invalid_request", str(error))
 
 
 # --- Import mit Spaltenzuordnung ------------------------------------------------------------

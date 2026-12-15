@@ -21,6 +21,7 @@ import 'holdings_page.dart';
 import 'loan_sheet.dart';
 import 'loans_page.dart';
 import 'net_worth_trend.dart';
+import 'overdraft_sheet.dart';
 import 'statement_import.dart';
 
 /// Konten, wie der Server sie meldet; verwaltet werden sie in der Weboberfläche.
@@ -140,8 +141,6 @@ class ServerAccountsPage extends StatelessWidget {
                   : null,
               overdraft:
                   account['type'] == 'giro' && controller.canEditOverdraft,
-              overdraftCents: _overdraftValue(account, 'limit_cents'),
-              overdraftRateMilli: _overdraftValue(account, 'rate_milli'),
               everydayOverrideCents: _overdraftValue(
                 account,
                 'everyday_override_cents',
@@ -149,6 +148,19 @@ class ServerAccountsPage extends StatelessWidget {
               forecastWarn: switch (account['overdraft']) {
                 {'warn': false} => false,
                 _ => true,
+              },
+            )
+          : null,
+      onOverdraft: account['type'] == 'giro' && controller.canEditOverdraft
+          ? () => showOverdraftSheet(
+              context,
+              controller: controller,
+              accountId: _integer(account['id']),
+              limitCents: _overdraftValue(account, 'limit_cents'),
+              rateMilli: _overdraftValue(account, 'rate_milli'),
+              limitSource: switch (account['overdraft']) {
+                {'limit_source': final String source} => source,
+                _ => null,
               },
             )
           : null,
@@ -580,10 +592,14 @@ class _AccountPanel extends StatelessWidget {
     this.showOwnership = false,
     this.onTap,
     this.onEdit,
+    this.onOverdraft,
   });
 
   /// Öffnet Umbenennen, Zins und Rate, Ausblenden; null, wenn das nicht geht.
   final VoidCallback? onEdit;
+
+  /// Öffnet Rahmen und Zins des Dispos; nur bei einem Girokonto.
+  final VoidCallback? onOverdraft;
 
   final Map<String, dynamic> account;
   final MobileConnectionController controller;
@@ -654,6 +670,20 @@ class _AccountPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(detail, style: textTheme.bodySmall),
+                if (onOverdraft != null)
+                  TextButton(
+                    onPressed: onOverdraft,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      _overdraftValue(account, 'limit_cents') == null
+                          ? 'Dispo eintragen'
+                          : 'Dispo ändern',
+                    ),
+                  ),
               ],
             ),
           ),

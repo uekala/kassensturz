@@ -101,6 +101,8 @@ CAPABILITIES = (
     "loans.link",
     # Dispo-Rahmen und -Zins eines Girokontos (PATCH /api/v1/accounts/{id}, Feld overdraft in der Kontenliste)
     "accounts.overdraft",
+    # Dispozins der Bank im Netz suchen (GET /api/v1/accounts/{id}/overdraft-rate)
+    "accounts.overdraft.search",
     # Prognose je Girokonto mit Bestandteilen (GET /api/v1/accounts/{id}/forecast)
     "accounts.forecast",
     # Regelmäßige Umbuchungen anlegen, bestätigen, ausschließen (GET/POST /api/v1/transfers)
