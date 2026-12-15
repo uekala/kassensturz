@@ -767,7 +767,7 @@ def set_budget(db: Database, category_id: int, payload: dict) -> dict:
 
 def list_categories(db: Database) -> dict:
     rows = db.query(
-        "SELECT id, name, parent_id, kind, color, budget_cents FROM categories ORDER BY sort, name"
+        "SELECT id, name, parent_id, kind, color, budget_cents, builtin_key FROM categories ORDER BY sort, name"
     )
     return {
         "items": [
@@ -778,6 +778,8 @@ def list_categories(db: Database) -> dict:
                 "kind": row.get("kind"),
                 "color": row.get("color"),
                 "budget_cents": row.get("budget_cents"),
+                # Selbst angelegt: lässt sich verschieben und löschen
+                "custom": not row.get("builtin_key"),
             }
             for row in rows
         ]

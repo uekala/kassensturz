@@ -4,6 +4,7 @@ import '../../core/design/app_theme.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'category_sheet.dart';
 import 'manage_sheets.dart';
 import 'rules_section.dart';
 
@@ -42,6 +43,13 @@ class _CategoriesPageState extends State<CategoriesPage> {
 
   Future<void> _edit({ServerCategory? category, ServerCategory? parent}) {
     final controller = widget.controller;
+    if (category != null && category.custom && controller.canMoveCategories) {
+      return showCategorySheet(
+        context,
+        controller: controller,
+        category: category,
+      );
+    }
     return showManageSheet(
       context,
       title: category != null
@@ -95,8 +103,12 @@ class _CategoriesPageState extends State<CategoriesPage> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
               Text(
-                'Tippe auf eine Kategorie, um sie umzubenennen. Das Plus legt '
-                'eine Unterkategorie an.',
+                widget.controller.canMoveCategories
+                    ? 'Tippe auf eine Kategorie, um sie umzubenennen. Eigene '
+                          'kannst du dort auch verschieben und löschen. Das '
+                          'Plus legt eine Unterkategorie an.'
+                    : 'Tippe auf eine Kategorie, um sie umzubenennen. Das '
+                          'Plus legt eine Unterkategorie an.',
                 style: textTheme.bodySmall,
               ),
               const SizedBox(height: 8),

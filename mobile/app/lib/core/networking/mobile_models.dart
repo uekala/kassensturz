@@ -81,6 +81,7 @@ class ServerCategory {
     required this.kind,
     this.parentId,
     this.budgetCents,
+    this.custom = false,
   });
 
   factory ServerCategory.fromJson(Map<String, dynamic> json) => ServerCategory(
@@ -91,6 +92,7 @@ class ServerCategory {
     budgetCents: json['budget_cents'] is int
         ? json['budget_cents'] as int
         : null,
+    custom: json['custom'] == true,
   );
 
   static List<ServerCategory> listFrom(Map<String, dynamic> response) =>
@@ -103,6 +105,9 @@ class ServerCategory {
 
   /// Monatsbudget in Cent, null, wenn die Kategorie keines hat.
   final int? budgetCents;
+
+  /// Selbst angelegt; nur solche lassen sich verschieben und löschen.
+  final bool custom;
 }
 
 class ServerContract {

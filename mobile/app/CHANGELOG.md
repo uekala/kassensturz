@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.116
+
+- Kategorien: Eigene Kategorien lassen sich unter eine andere Oberkategorie verschieben und löschen. Gehört zu
+  Kassensturz 0.3.180.
+
 ## 0.3.115
 
 - Zuordnen: „Umbuchung“ steht jetzt ganz vorn in der Auswahl, bei Ausgaben wie bei Einnahmen. Bisher fehlte sie.

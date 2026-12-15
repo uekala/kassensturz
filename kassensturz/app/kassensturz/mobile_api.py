@@ -33,6 +33,7 @@ from . import (
     holdings,
     household,
     importers,
+    kategorien,
     ledger,
     loans,
     mobile_import,
@@ -189,6 +190,8 @@ CAPABILITIES = (
     "budgets.strategy",
     # Buchung oder ganze Reihe einem Vertrag zuordnen (GET/PUT /api/v1/transactions/{id}/contract)
     "contracts.assign",
+    # Eigene Kategorien verschieben und löschen (PATCH mit parent_id, DELETE /api/v1/categories/{id})
+    "categories.manage",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -1847,25 +1850,63 @@ async def create_category(request: Request):
 
 
 @router.patch("/api/v1/categories/{category_id}")
-async def rename_category(category_id: str, request: Request):
+async def change_category(category_id: str, request: Request):
+    """Eine Kategorie umbenennen; eine eigene auch unter eine andere Oberkategorie verschieben."""
     device, payload = await _adult_payload(request)
     if isinstance(device, Response):
         return device
     parsed = _transaction_id(category_id)
     db = get_db()
-    before = db.one("SELECT id, name FROM categories WHERE id = ?", (parsed,)) if parsed is not None else None
+    before = db.one("SELECT id, name, parent_id FROM categories WHERE id = ?", (parsed,)) if parsed is not None else None
     if before is None:
         return _not_found("Kategorie")
-    name = payload.get("name")
-    if set(payload) != {"name"} or not isinstance(name, str) or not " ".join(name.split()):
-        return _error(400, "invalid_request", "Bitte gib der Kategorie einen Namen.")
-    name = " ".join(name.split())[:60]
-    if db.one("SELECT id FROM categories WHERE lower(name) = lower(?) AND id != ?", (name, parsed)):
-        return _error(409, "duplicate", "Eine Kategorie mit diesem Namen gibt es schon.")
-    db.update("categories", "id", parsed, {"name": name})
-    audit.subject(f"{before['name']} heißt jetzt {name}")
+    if not payload or set(payload) - {"name", "parent_id"}:
+        return _error(400, "invalid_request", "Die Anfrage enthält unbekannte Felder.")
+    data, notes = {}, []
+    if "name" in payload:
+        name = payload["name"]
+        if not isinstance(name, str) or not " ".join(name.split()):
+            return _error(400, "invalid_request", "Bitte gib der Kategorie einen Namen.")
+        data["name"] = " ".join(name.split())[:60]
+        if db.one("SELECT id FROM categories WHERE lower(name) = lower(?) AND id != ?", (data["name"], parsed)):
+            return _error(409, "duplicate", "Eine Kategorie mit diesem Namen gibt es schon.")
+        if data["name"] != before["name"]:
+            notes.append(f"Kategorie „{before['name']}“ heißt jetzt „{data['name']}“")
+    name = data.get("name", before["name"])
+    if "parent_id" in payload:
+        try:
+            data["parent_id"] = kategorien.check_parent(db, parsed, payload["parent_id"])
+        except kategorien.CategoryError as error:
+            return _error(400, "invalid_request", str(error))
+        if data["parent_id"] != before["parent_id"]:
+            notes.append(kategorien.moved_text(db, name, data["parent_id"]))
+    db.update("categories", "id", parsed, data)
+    for text in notes:
+        audit.note(text)
+    if not notes:
+        audit.skip()
     services.schedule_refresh()
     return {"id": parsed, "name": name}
+
+
+@router.delete("/api/v1/categories/{category_id}")
+def delete_category(category_id: str, request: Request):
+    """Eine eigene Kategorie löschen; ihre Buchungen gehen an die Oberkategorie oder „Sonstiges“."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    db = get_db()
+    if household.is_child(db, device.person_id):
+        return _error(403, "read_only", "Mit diesem Handy lässt sich nichts ändern.")
+    parsed = _transaction_id(category_id)
+    if parsed is None or not db.one("SELECT id FROM categories WHERE id = ?", (parsed,)):
+        return _not_found("Kategorie")
+    try:
+        audit.subject(kategorien.delete(db, parsed)["name"])
+    except kategorien.CategoryError as error:
+        return _error(400, "invalid_request", str(error))
+    services.schedule_refresh()
+    return {"ok": True}
 
 
 @router.get("/api/v1/learned")
