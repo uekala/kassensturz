@@ -36,12 +36,28 @@ adb shell input keyevent HOME; sleep 3; adb shell am kill $P; sleep 2; echo "Pro
 adb shell cmd jobscheduler run -f $P 4711; sleep 25
 zeige; stand
 adb shell cmd statusbar expand-notifications; sleep 4; adb exec-out screencap -p > probe/aus/2-mitteilungen.png
-echo "== 2b antippen bei beendeter App"
-ziel() { adb shell dumpsys activity activities | grep -E 'Intent.*OEFFNEN' | head -3; adb shell dumpsys activity top | grep -iE 'ACTIVITY.*kassensturz' | head -2; }
-tippe() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r'text=\"$1\".*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', s); print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else print('')"); echo "Punkt: [$XY]"; [ -n "$XY" ] && adb shell input tap $XY; }
-adb logcat -c; tippe "Vertrag wird teurer"; sleep 12; ziel; echo "Prozess: [$(adb shell pidof $P)]"
-echo "== 2c antippen bei laufender App"
-adb shell cmd statusbar expand-notifications; sleep 4; tippe "2 neue Buchungen"; sleep 6; ziel
+cat > /tmp/punkt.py <<'PY'
+import re, sys
+for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
+    if f'text="{sys.argv[1]}"' in node:
+        a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        print((a + c) // 2, (b + d) // 2); break
+PY
+ziele() { timeout 30 adb logcat -d -s KSPROBE | grep -c Ziel; }
+tippe() {
+  for mal in 1 2 3; do
+    adb shell cmd statusbar expand-notifications; sleep 3
+    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+    XY=$(adb shell cat /sdcard/u.xml | python3 /tmp/punkt.py "$1"); echo "Versuch $mal, Punkt [$XY]"
+    vorher=$(ziele); [ -n "$XY" ] && adb shell input tap $XY; sleep 10
+    [ "$(ziele)" -gt "$vorher" ] && break
+  done
+  timeout 30 adb logcat -d -s KSPROBE | grep Ziel
+  adb shell dumpsys activity activities | grep -E 'topResumedActivity' | head -1
+}
+adb logcat -c
+echo "== 2b antippen bei beendeter App"; adb shell am kill $P; adb shell input keyevent HOME; sleep 2; echo "Prozess: [$(adb shell pidof $P)]"; tippe "Vertrag wird teurer"
+echo "== 2c antippen bei laufender App"; tippe "2 neue Buchungen"
 echo "== 3 nochmal: nichts Neues"
 adb shell cmd jobscheduler run -f $P 4711; sleep 10; stand
 echo "== 4 Privatmodus"
