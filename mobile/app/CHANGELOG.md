@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.121
+
+- Übersicht: Die Karte „Bankabruf“ hat zwei Spalten, links die Banken, rechts die Kurse, jeweils mit Zeitpunkt und dem
+  eigenen Knopf darunter. Auf schmalen Handys und bei großer Schrift stehen sie untereinander.
+
 ## 0.3.120
 
 - Schrift einheitlicher: Fließtexte, Beschriftungen und Hinweise stehen nicht mehr gesperrt (die Laufweite von Material 3
