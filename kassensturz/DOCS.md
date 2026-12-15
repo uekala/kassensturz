@@ -345,7 +345,8 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
   archiviere oder lösche das alte. Für Trade Republic gibt es den Transaktionsexport (Abschnitt „Trade Republic“). Für andere Depots
   ohne FinTS (etwa Scalable) und für Krypto trägst du die
   Positionen selbst ein: Wertpapier nach ISIN, WKN oder Name suchen oder Kryptowährung wählen, Stückzahl und auf Wunsch
-  den Einstand angeben. Den Kurs holt Kassensturz alle sechs Stunden und auf Knopfdruck aus dem Netz, Wertpapiere über
+  den Einstand angeben. Den Kurs holt Kassensturz alle sechs Stunden und auf Knopfdruck aus dem Netz (*Kurse abrufen* neben dem
+  Bankabruf unter *Konten*, in der Übersicht, in der App oder in den Positionen selbst), Wertpapiere über
   Yahoo Finance (Kurse in fremder Währung umgerechnet in Euro), Krypto über CoinGecko. Dabei gehen nur die Kürzel hinaus,
   keine Stückzahlen, Beträge oder Kontodaten. Krypto legst du am besten in ein eigenes Konto der Art Depot, etwa
   „Krypto“. Der Wert des Depots ist dann die Summe der Positionen, jeden Tag im Verlauf; *Wert eintragen* und die

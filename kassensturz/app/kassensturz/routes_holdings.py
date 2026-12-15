@@ -59,6 +59,11 @@ def delete_holding(hid: int):
     return {"ok": True}
 
 
+@router.get("/api/holdings/prices")
+def price_state():
+    return holdings.price_state(get_db())
+
+
 @router.post("/api/holdings/prices")
 def refresh_prices():
     result = holdings.update_prices(get_db())

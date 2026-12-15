@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.179
+
+- Kurse abrufen, wo auch die Banken abgerufen werden: Unter „Konten“ und in der Übersicht steht neben dem Bankabruf ein
+  Knopf „Kurse abrufen“ für alle Positionen mit Kurs aus dem Netz, mit dem Zeitpunkt des letzten Abrufs. Bisher ging das
+  nur in den Positionen eines Depots.
+- App-Schnittstelle: Feld `prices` (`count`, `prices_at`) in `GET /api/v1/sync`.
+
 ## 0.3.178
 
 - Dispo mit eigenem Blatt: Beim Girokonto öffnet der Knopf „Dispo“ Rahmen und Zinssatz. Bisher standen beide weit unten

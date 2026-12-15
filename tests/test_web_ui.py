@@ -250,3 +250,33 @@ def test_a_new_account_still_takes_the_overdraft(page):
     page.locator("#a-new").click()
     sync_api.expect(page.locator("#ac-od")).to_be_visible()
     sync_api.expect(page.locator("#ac-dispo-open")).to_have_count(0)
+
+
+def test_prices_are_fetched_next_to_the_banks(page):
+    state = {"count": 3, "prices_at": "2026-11-14T23:05:00"}
+    fetched = []
+
+    def answer(route):
+        if route.request.method == "POST":
+            fetched.append(1)
+            state["prices_at"] = "2026-11-15T09:00:00"
+            route.fulfill(json={"updated": 2, "failed": 1})
+        else:
+            route.fulfill(json=state)
+
+    page.route("**/api/holdings/prices", answer)
+    page.goto(page.base + "#/konten")
+    sync_api.expect(page.get_by_text("3 Positionen im Depot")).to_be_visible()
+    page.locator("#a-prices").click()
+    sync_api.expect(page.locator("#toast")).to_have_text("2 Kurse geholt, 1 nicht")
+    sync_api.expect(page.get_by_text("2026 09:00, alle sechs Stunden")).to_be_visible()
+    _open(page, "")
+    page.locator("#ov-prices").click()
+    sync_api.expect(page.locator("#toast")).to_have_text("2 Kurse geholt, 1 nicht")
+    sync_api.expect(page.locator("#ov-prices")).to_be_enabled()
+    assert len(fetched) == 2
+    # Ohne Positionen kein Knopf
+    state["count"] = 0
+    page.goto(page.base + "#/konten")
+    sync_api.expect(page.locator("#a-new")).to_be_visible()
+    assert page.locator("#a-prices").count() == 0

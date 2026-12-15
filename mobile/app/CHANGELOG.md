@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.114
+
+- Übersicht: In der Karte „Bankabruf“ holt „Kurse abrufen“ die Kurse aller Positionen, mit dem Zeitpunkt des letzten
+  Abrufs. Gehört zu Kassensturz 0.3.179.
+
 ## 0.3.113
 
 - Girokonto: Ein Knopf auf der Kontokarte öffnet Dispo-Rahmen und Dispozins. Dort steht auch, ob der Rahmen von der Bank

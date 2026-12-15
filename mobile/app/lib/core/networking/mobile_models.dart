@@ -530,6 +530,8 @@ class ServerSyncStatus {
     this.question,
     this.lastSync,
     this.nextSync,
+    this.priceCount = 0,
+    this.pricesAt,
   });
 
   factory ServerSyncStatus.fromJson(Map<String, dynamic> json) {
@@ -630,6 +632,9 @@ class ServerSyncStatus {
     }
     final added = runMap['added'];
     final wait = json['wait_minutes'];
+    final prices = json['prices'];
+    final priceCount = prices is Map ? prices['count'] : null;
+    final pricesAt = prices is Map ? prices['prices_at'] : null;
     return ServerSyncStatus(
       running: runMap['state'] == 'running',
       canStart: json['can_start'] == true,
@@ -644,6 +649,8 @@ class ServerSyncStatus {
       sources: count,
       lastSync: DateTime.tryParse(_optionalString(json, 'last_sync') ?? ''),
       nextSync: DateTime.tryParse(_optionalString(json, 'next_sync') ?? ''),
+      priceCount: priceCount is int ? priceCount : 0,
+      pricesAt: pricesAt is String ? DateTime.tryParse(pricesAt) : null,
     );
   }
 
@@ -675,6 +682,11 @@ class ServerSyncStatus {
   /// Ältester Stand aller Banken; null, bis jede Bank einmal abgerufen wurde.
   final DateTime? lastSync;
   final DateTime? nextSync;
+
+  /// Positionen mit Kurs aus dem Netz und wann die Kurse zuletzt kamen;
+  /// ältere Server senden beides nicht.
+  final int priceCount;
+  final DateTime? pricesAt;
 }
 
 /// "heute, 06:30 Uhr", "gestern, …", "morgen, …" oder das Datum.

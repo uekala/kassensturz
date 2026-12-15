@@ -61,3 +61,6 @@ def test_positions_respect_persons(db, monkeypatch):
         assert client.post(f"/api/v1/accounts/{depot}/holdings", json={"symbol": "X", "quantity": 1}, headers=ben_h).status_code == 404
         anna_h = headers_for(client, anna)
         assert client.get(f"/api/v1/accounts/{depot}/holdings", headers=anna_h).json()["total_cents"] == 1000
+        # „Kurse abrufen“ beim Bankabruf zählt nur die Positionen, die diese Person sieht.
+        assert client.get("/api/v1/sync", headers=anna_h).json()["prices"]["count"] == 1
+        assert client.get("/api/v1/sync", headers=ben_h).json()["prices"] == {"count": 0, "prices_at": None}

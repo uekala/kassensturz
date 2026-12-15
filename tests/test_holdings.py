@@ -351,3 +351,17 @@ def test_fints_leaves_accounts_alone_that_come_through_open_banking(db):
     assert not fints_sync.via_open_banking(db, "DE22123456780000000002")
     assert not fints_sync.via_open_banking(db, "DE33123456780000000003")
     assert not fints_sync.via_open_banking(db, None)
+
+
+def test_price_state_counts_only_positions_with_prices_from_the_net(client, db, monkeypatch):
+    assert client.get("/api/holdings/prices").json() == {"count": 0, "prices_at": None}
+    fake_net(monkeypatch, {"chart/": chart(10.0)})
+    aid, old = depot(client, "KS-Aktiv"), depot(client, "KS-Archiv")
+    holdings.add(db, aid, {"symbol": "KSA.DE", "name": "KS A", "quantity": 1})
+    holdings.add(db, old, {"symbol": "KSB.DE", "name": "KS B", "quantity": 1})
+    db.update("accounts", "id", old, {"archived": 1})
+    assert client.post("/api/holdings/prices").json() == {"updated": 1, "failed": 0}
+    state = client.get("/api/holdings/prices").json()
+    assert state["count"] == 1 and state["prices_at"] == db.get_setting(holdings.PRICES_AT_KEY)
+    db.execute("UPDATE holdings SET source = 'bank' WHERE account_id = ?", (aid,))
+    assert client.get("/api/holdings/prices").json()["count"] == 0
