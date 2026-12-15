@@ -39,6 +39,35 @@ def _patch_mt940() -> None:
     fints.client.mt940_to_array = mt940_to_array
 
 
+def _patch_credit_line() -> None:
+    """python-fints 5.0.1 verwirft die Kreditlinie. Der Name _get_balance muss bleiben:
+    nach einer TAN macht die Bibliothek über den Methodennamen weiter."""
+    import fints.client
+
+    def _get_balance(self, command_seg, response):
+        for resp in response.response_segments(command_seg, "HISAL"):
+            balance = resp.balance_booked.as_mt940_Balance()
+            if balance is not None:
+                balance.line_of_credit = getattr(resp, "line_of_credit", None)
+            return balance
+
+    fints.client.FinTS3Client._get_balance = _get_balance
+
+
+def _line_of_credit_cents(balance) -> int | None:
+    """Kreditlinie am Saldo in Cent, nur EUR. Fehlt das Feld, ist das None."""
+    credit = getattr(balance, "line_of_credit", None) if balance is not None else None
+    if credit is None or getattr(credit, "currency", None) != "EUR":
+        return None
+    amount = getattr(credit, "amount", None)
+    if amount is None:
+        return None
+    try:
+        return round(amount * 100)
+    except (TypeError, ValueError, ArithmeticError):
+        return None
+
+
 class JobCancelled(Exception):
     pass
 
@@ -346,6 +375,7 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
     from fints.client import FinTSOperations
 
     _patch_mt940()
+    _patch_credit_line()
     db = get_db()
     product_id = (options.load().get("fints_product_id") or "").strip()
     if not product_id:
@@ -429,6 +459,10 @@ def _sync(job: Job, conn: dict, pin: str, history_days: int | None, background: 
                     if bal is not None and getattr(bal, "amount", None) is not None:
                         cents = round(bal.amount.amount * 100)
                         res_meta = {"balance_cents": cents, "balance_date": (bal.date or date.today()).isoformat()}
+                    limit = _line_of_credit_cents(bal)
+                    if limit is not None:
+                        from . import dispo
+                        dispo.from_bank(db, acc["id"], limit)
                 except Exception as exc:
                     log.info("Saldo nicht verfügbar: %s", exc)
             r = ledger.import_rows(db, acc["id"], rows, "fints", f"FinTS {conn['name']}", res_meta)

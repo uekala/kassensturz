@@ -71,8 +71,13 @@ deutlich größer als alles, was in den letzten sechs Wochen mit der Karte bezah
 Prognose nehmen* oder *So lassen*. Außerhalb der Prognose steht das Minus der Karte bei den Schulden im Vermögen, und
 nur deine regelmäßige Zahlung an die Karte zählt als feste Abbuchung. Einkäufe mit der Karte zählen weiter in den Budgets.
 
-**Dispokredit:** Beim Girokonto trägst du Dispo-Rahmen und Dispozins ein (stehen im Kontoauszug oder im
-Online-Banking; der Bankabruf liefert sie nicht). Das Konto zeigt dann, was bis zum Ende des Rahmens noch geht und was
+**Dispokredit:** Beim Girokonto öffnet der Knopf „Dispo“ den Dispo-Rahmen und den Dispozins (ab 0.3.178, App 0.3.113;
+beim Anlegen eines Kontos stehen beide im Formular). Liefert deine Bank den Rahmen beim Abruf mit, trägt Kassensturz ihn
+ein; per Open Banking fragt es höchstens alle 7 Tage danach. Was du von Hand einträgst, überschreibt der Abruf nie.
+Leerst du das Feld, gilt beim nächsten Abruf wieder der Wert der Bank. Den Zinssatz liefert der Abruf nicht, er steht im
+Kontoauszug oder im Online-Banking. „Zinssatz suchen“ schlägt Sätze von der Website deiner Bank vor, mit Link und Zitat:
+An die Suchmaschine DuckDuckGo geht dabei nur der Name der Bank, danach ruft Kassensturz die gefundenen Seiten der Bank
+ab. Gespeichert wird erst mit „Speichern“; es gilt der Satz im Kontoauszug. Das Konto zeigt dann, was bis zum Ende des Rahmens noch geht und was
 ein Minus ungefähr an Zinsen im Monat kostet; die Bank rechnet taggenau und bucht meist zum Quartalsende ab. Zusätzlich
 zur Warnung für alle Konten zusammen rechnet Kassensturz für jedes Girokonto in der Prognose eine eigene Prognose:
 Verträge und geplante Ausgaben dieses Kontos, regelmäßige Überträge (auch zwischen eigenen Konten) und seine

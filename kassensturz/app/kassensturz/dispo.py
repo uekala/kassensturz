@@ -1,8 +1,9 @@
 """Dispokredit eines Girokontos: Rahmen, Zinssatz, was davon genutzt ist und wann ein Konto ins Minus rutscht.
 
-Rahmen und Zinssatz trägst du beim Konto von Hand ein; der Bankabruf liefert nur den Kontostand. Die
-Dispozinsen sind eine Schätzung: Die Bank rechnet taggenau auf den jeweiligen Sollsaldo und belastet sie
-meist zum Quartalsende. Hier steht, was der heutige Stand in einem Monat ungefähr kostet.
+Rahmen und Zinssatz trägst du von Hand ein. Liefert die Bank einen Rahmen, übernimmt Kassensturz ihn;
+ein von Hand gesetzter Wert bleibt. Die Dispozinsen sind eine Schätzung: Die Bank rechnet taggenau auf
+den jeweiligen Sollsaldo und belastet sie meist zum Quartalsende. Hier steht, was der heutige Stand in
+einem Monat ungefähr kostet.
 
 Die Warnung je Konto rechnet wie die große Prognose, nur für ein Konto: heutiger Stand, feste Zahlungen
 dieses Kontos (Verträge, geplante Ausgaben, regelmäßige Überträge, auch zwischen eigenen Konten) und die
@@ -66,6 +67,63 @@ def clean(kind: str | None, data: dict) -> dict:
     return out
 
 
+def source(account: dict | None) -> str | None:
+    """„bank“, „hand“ oder None. Ein gesetzter Rahmen ohne Quelle ist Altbestand und gilt als von Hand."""
+    account = account or {}
+    value = account.get("overdraft_source")
+    if value in ("bank", "hand"):
+        return value
+    if account.get("overdraft_cents"):
+        return "hand"
+    return None
+
+
+def _limit(value):
+    """Leer oder 0 heißt: kein Rahmen."""
+    return None if value in (None, "", 0) else value
+
+
+def with_source(existing: dict | None, data: dict) -> dict:
+    """Quelle setzen, wenn der Rahmen sich ändert. Der gleiche Wert ändert sie nicht: das Formular
+    schickt den Rahmen bei jedem Speichern mit. Leeren setzt die Quelle auf NULL, dann darf der
+    nächste Abruf wieder füllen. Aus einem Girokonto wird eine andere Art: Quelle und Prüfdatum weg."""
+    existing = existing or {}
+    if existing.get("kind") in KINDS and "kind" in data and data.get("kind") not in KINDS:
+        data["overdraft_source"] = None
+        data["overdraft_checked"] = None
+    if "overdraft_cents" not in data:
+        return data
+    if _limit(existing.get("overdraft_cents")) == _limit(data.get("overdraft_cents")):
+        return data
+    if _limit(data.get("overdraft_cents")) is not None:
+        data["overdraft_source"] = "hand"
+    else:
+        data["overdraft_source"] = None
+        data["overdraft_checked"] = None
+    return data
+
+
+def from_bank(db: Database, account_id: int, cents: int | None) -> bool:
+    """Rahmen von der Bank. Nur ein Girokonto, und nie über einen Wert von Hand.
+    None und Ungültiges tun nichts. 0 löscht nur einen Wert mit Quelle bank. True bei Änderung."""
+    if cents is None or isinstance(cents, bool) or not isinstance(cents, int):
+        return False
+    if cents != 0 and not 1 <= cents <= MAX_LIMIT_CENTS:
+        return False
+    row = db.one("SELECT kind, overdraft_cents, overdraft_source FROM accounts WHERE id = ?", (account_id,))
+    if not row or row.get("kind") not in KINDS or source(row) == "hand":
+        return False
+    if cents == 0:
+        if row.get("overdraft_source") == "bank" and row.get("overdraft_cents"):
+            db.update("accounts", "id", account_id, {"overdraft_cents": None, "overdraft_source": None})
+            return True
+        return False
+    if row.get("overdraft_cents") == cents and row.get("overdraft_source") == "bank":
+        return False
+    db.update("accounts", "id", account_id, {"overdraft_cents": cents, "overdraft_source": "bank"})
+    return True
+
+
 def monthly_interest(used_cents: int, rate_milli: int | None) -> int | None:
     """Ungefähre Dispozinsen für einen Monat auf ``used_cents`` (positiv)."""
     if rate_milli is None or used_cents <= 0:
@@ -83,6 +141,7 @@ def status(account: dict) -> dict | None:
     used = max(0, -balance) if balance is not None else 0
     return {
         "limit_cents": limit,
+        "limit_source": source(account),
         "rate_milli": rate,
         "used_cents": used,
         # Was bis zum Ende des Rahmens noch geht; ohne Rahmen nicht bekannt.

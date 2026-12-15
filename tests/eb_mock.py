@@ -30,6 +30,7 @@ class Bank:
         self.always_limit = False
         # Antwortet bei einem Endpunkt des Kontos mit einem Fehler: {"balances": (422, "ASPSP_ERROR")}
         self.failures = {}
+        self.credit_limit = None  # optional {"currency": "EUR", "amount": "1000.00"}
         self.requests = []
         self.code_counter = 0
         today = date.today()
@@ -70,6 +71,10 @@ def start(bank: Bank):
             return True
 
         def _send(self, status, data):
+            if isinstance(data, dict) and data.get("session_id") and bank.credit_limit is not None:
+                for account in data.get("accounts") or []:
+                    if isinstance(account, dict):
+                        account["credit_limit"] = bank.credit_limit
             body = json.dumps(data).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -106,6 +111,11 @@ def start(bank: Bank):
                         {"balance_type": "CLBD", "balance_amount": {"amount": "1234.56", "currency": "EUR"},
                          "reference_date": date.today().isoformat()},
                     ]})
+                if u.path.endswith("/details"):
+                    body = {"uid": "acc-1", "currency": "EUR", "cash_account_type": "CACC"}
+                    if bank.credit_limit is not None:
+                        body["credit_limit"] = bank.credit_limit
+                    return self._send(200, body)
                 if u.path.endswith("/transactions"):
                     dfrom = date.fromisoformat(q["date_from"])
                     if (date.today() - dfrom).days > bank.history_limit_days and (bank.always_limit or "acc-1" not in bank.fresh):

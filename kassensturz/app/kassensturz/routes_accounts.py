@@ -79,6 +79,7 @@ def _allowance_rules(existing: dict | None, data: dict) -> dict:
     if existing and data.get("kind") and data["kind"] not in dispo.KINDS and existing.get("overdraft_cents"):
         # Wird aus dem Girokonto etwas anderes, gilt sein Dispo nicht mehr.
         data.update({"overdraft_cents": None, "overdraft_rate_milli": None})
+    dispo.with_source(existing, data)
     try:
         return wertverlust.rules(existing, sparrate.rules(existing, allowance.rules(get_db(), existing, data)))
     except (allowance.AllowanceError, sparrate.SavingError, wertverlust.DepreciationError) as error:

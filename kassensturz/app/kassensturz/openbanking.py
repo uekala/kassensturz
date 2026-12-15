@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
-from . import ledger, secrets_store
+from . import dispo, ledger, secrets_store
 from .db import Database, get_db, now_iso
 from .fints_sync import JOBS, Job, UserFacingError
 from .util import clean_purpose, parse_amount
@@ -332,6 +332,20 @@ def _kind_for(account: dict, aspsp: str) -> tuple[str, str | None]:
     return "giro", None
 
 
+def credit_limit_cents(details) -> int | None:
+    """Kredit oder Überziehung aus den Kontodetails, nur Euro und ohne Vorzeichen.
+    Enable Banking: credit_limit mit currency und amount. Unlesbares oder andere Währung ist None."""
+    if not isinstance(details, dict):
+        return None
+    limit = details.get("credit_limit")
+    if not isinstance(limit, dict):
+        return None
+    if str(limit.get("currency") or "").upper() != "EUR":
+        return None
+    cents = parse_amount(limit.get("amount"))
+    return None if cents is None else abs(cents)
+
+
 def link_accounts(db: Database, eb_id: int, aspsp: str, accounts: list[dict]) -> list[dict]:
     out = []
     for a in accounts:
@@ -349,6 +363,7 @@ def link_accounts(db: Database, eb_id: int, aspsp: str, accounts: list[dict]) ->
             row = db.one("SELECT * FROM accounts WHERE iban = ? ORDER BY archived, id LIMIT 1", (iban,))
         if row:
             db.update("accounts", "id", row["id"], {"eb_session_id": eb_id, "eb_uid": uid, "eb_ident": ident or row.get("eb_ident")})
+            dispo.from_bank(db, row["id"], credit_limit_cents(a))
             out.append({"id": row["id"], "name": row["name"], "new": False})
             continue
         kind, settle = _kind_for(a, aspsp)
@@ -362,6 +377,7 @@ def link_accounts(db: Database, eb_id: int, aspsp: str, accounts: list[dict]) ->
             "settlement_pattern": settle, "in_forecast": 0 if kind == "tagesgeld" else 1, "created": now_iso(),
             "eb_session_id": eb_id, "eb_uid": uid, "eb_ident": ident,
         })
+        dispo.from_bank(db, aid, credit_limit_cents(a))
         out.append({"id": aid, "name": name, "new": True})
     if out:
         from . import categorize
@@ -472,6 +488,31 @@ def fetch_transactions(db: Database, uid: str, date_from: date, psu: dict | None
     return out
 
 
+def _refresh_credit_limit(db: Database, acc: dict, psu: dict | None) -> None:
+    """Kontodetails höchstens alle 7 Tage, nur Girokonto und nicht bei einem Rahmen von Hand.
+    overdraft_checked wird auch gesetzt, wenn der Aufruf scheitert. Nur eine erloschene Freigabe
+    (session_gone) bricht den Abruf ab, wie beim Kontostand. Andere Fehler werden nur vermerkt."""
+    if acc.get("kind") not in dispo.KINDS or dispo.source(acc) == "hand":
+        return
+    checked = str(acc.get("overdraft_checked") or "")[:10]
+    if checked:
+        try:
+            if (date.today() - date.fromisoformat(checked)).days < 7:
+                return
+        except ValueError:
+            pass
+    try:
+        details = call("GET", f"/accounts/{acc['eb_uid']}/details", db=db, psu=psu) or {}
+    except Exception as exc:
+        db.update("accounts", "id", acc["id"], {"overdraft_checked": date.today().isoformat()})
+        if isinstance(exc, EBError) and exc.session_gone:
+            raise
+        log.info("Dispo-Rahmen nicht verfügbar: %s", exc)
+        return
+    db.update("accounts", "id", acc["id"], {"overdraft_checked": date.today().isoformat()})
+    dispo.from_bank(db, acc["id"], credit_limit_cents(details))
+
+
 def _sync(job: Job, eb_id: int, psu: dict | None) -> dict:
     db = get_db()
     sess = db.one("SELECT * FROM eb_sessions WHERE id = ?", (eb_id,))
@@ -518,6 +559,7 @@ def _sync(job: Job, eb_id: int, psu: dict | None) -> dict:
                 if exc.session_gone or exc.rate_limited:
                     raise
                 log.info("Kontostand nicht verfügbar: %s", exc)
+            _refresh_credit_limit(db, acc, psu)
             r = ledger.import_rows(db, acc["id"], rows, "openbanking", f"Open Banking {sess['aspsp_name']}", meta)
             if meta:
                 ledger.set_balance_anchor(db, acc["id"], meta["balance_cents"], meta["balance_date"])
