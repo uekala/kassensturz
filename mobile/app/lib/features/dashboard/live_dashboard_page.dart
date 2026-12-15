@@ -620,7 +620,7 @@ class _AlertRow extends StatelessWidget {
                   ),
                   if (message.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text(message, style: textTheme.bodySmall),
+                    Text(message, style: textTheme.bodyMedium),
                   ],
                   if (act != null && actions.isNotEmpty)
                     Wrap(
