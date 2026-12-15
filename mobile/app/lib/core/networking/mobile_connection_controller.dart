@@ -7,6 +7,7 @@ import 'mobile_error_messages.dart';
 import 'mobile_models.dart';
 import 'mobile_session.dart';
 import 'mobile_session_store.dart';
+import 'rewards.dart';
 
 /// Was die App gerade über ihre Verbindung zum Kassensturz-Server weiß.
 enum ServerLinkState { notPaired, connected, unreachable }
@@ -69,6 +70,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const accountsManageCapability = 'accounts.manage';
   static const manageCapability = 'manage';
   static const categoriesManageCapability = 'categories.manage';
+  static const rewardsCapability = 'rewards';
   static const payeeCapability = 'payee';
   static const payeeGroupCapability = 'payee.group';
   static const scanCapability = 'receipts.scan';
@@ -471,6 +473,27 @@ class MobileConnectionController extends ChangeNotifier {
   /// Ob sich eigene Kategorien verschieben und löschen lassen (Kassensturz 0.3.180).
   bool get canMoveCategories =>
       canManage && _capabilities.contains(categoriesManageCapability);
+
+  /// Medaillen, Abzeichen und Wochen-Challenge (Kassensturz 0.3.181).
+  bool get canShowRewards =>
+      _capabilities.contains(rewardsCapability) && !isReadOnly;
+
+  ServerRewards? _rewards;
+  ServerRewards? get rewards => _rewards;
+
+  /// Merkt sich auf dem Server, was schon gefeiert wurde. Geht das schief, kommt
+  /// der Glückwunsch beim nächsten Laden noch einmal.
+  Future<void> celebrated(List<Reward> shown) async {
+    _rewards = _rewards?.celebrated();
+    _notifyIfMounted();
+    await request(
+      'POST',
+      '/api/v1/rewards/seen',
+      body: {
+        'keys': [for (final reward in shown) reward.key],
+      },
+    );
+  }
 
   /// Ob dieses Handy Konten anlegen, umbenennen und ausblenden darf.
   bool get canManageAccounts =>
@@ -936,6 +959,17 @@ class MobileConnectionController extends ChangeNotifier {
       } else {
         _triageTotal = 0;
         _triageExpenseCents = 0;
+      }
+      if (canShowRewards) {
+        try {
+          _rewards = ServerRewards.fromJson(
+            await _read(() => _apiClient.call('GET', '/api/v1/rewards')),
+          );
+        } catch (_) {
+          // Eine Zugabe; die Zahlen hängen nicht davon ab.
+        }
+      } else {
+        _rewards = null;
       }
       if (canWriteTransactions) {
         try {
@@ -1837,6 +1871,7 @@ class MobileConnectionController extends ChangeNotifier {
   }
 
   void _forgetServerData() {
+    _rewards = null;
     _overview = null;
     _transactionPage = null;
     _financeError = null;

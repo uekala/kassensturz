@@ -157,6 +157,9 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/categories"): "Kategorie angelegt",
     ("PATCH", "/api/v1/categories/{category_id}"): "Kategorie geändert",
     ("DELETE", "/api/v1/categories/{category_id}"): "Kategorie gelöscht",
+    ("PUT", "/api/v1/rewards"): "Erfolge",
+    ("POST", "/api/v1/rewards/challenge"): "Wochen-Challenge begonnen",
+    ("DELETE", "/api/v1/rewards/challenge"): "Wochen-Challenge beendet",
     ("DELETE", "/api/v1/learned/{learned_id}"): "Gelerntes vergessen",
     ("PUT", "/api/v1/accounts/{account_id}/value"): "Wert eingetragen",
     ("PUT", "/api/v1/accounts/{account_id}/loan/payee"): "Kreditrate verknüpft",
@@ -229,7 +232,7 @@ LABELS: dict[tuple[str, str], str] = {
 # Anfragen, die nichts ändern, was jemand nachlesen muss: Anmeldung, Vorschauen, Prüfungen, TAN-Antworten.
 SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/v1/pair"), ("POST", "/api/v1/auth/refresh"), ("POST", "/api/v1/auth/logout"),
-    ("POST", "/api/v1/news/seen"), ("POST", "/api/v1/contracts/{key:path}/letter"),
+    ("POST", "/api/v1/news/seen"), ("POST", "/api/v1/rewards/seen"), ("POST", "/api/v1/contracts/{key:path}/letter"),
     ("POST", "/api/jobs/{job_id}/answer"), ("POST", "/api/jobs/{job_id}/cancel"),
     ("POST", "/api/import/analyze"), ("POST", "/api/import/remap"), ("POST", "/api/import/finanzguru/preview"),
     ("POST", "/api/inbox/analyze"), ("POST", "/api/inbox/scan"), ("POST", "/api/health/backup-check"), ("POST", "/api/health/restore-rehearsal"), ("POST", "/api/import/finanzguru/compare"),

@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.118
+
+- Erfolge: Ist ein Sparziel erreicht, gibt es einen Glückwunsch mit Konfetti. Am Monatsanfang kommt eine Medaille für die
+  gehaltenen Budgets des letzten Monats, dazu zwölf Abzeichen zum Sammeln und eine freiwillige Wochen-Challenge mit einem
+  Limit in einer Kategorie. Alles unter „Erfolge“, dort lässt es sich auch ausschalten. Gehört zu Kassensturz 0.3.181.
+
 ## 0.3.117
 
 - Übersicht: „Jetzt abrufen“ und „Kurse abrufen“ stehen in der Karte „Bankabruf“ nebeneinander.

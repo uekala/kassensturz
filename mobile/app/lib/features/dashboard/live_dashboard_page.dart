@@ -16,6 +16,8 @@ import '../more/contracts_page.dart';
 import '../more/household_page.dart';
 import '../more/papers_page.dart';
 import '../projects/projects_page.dart';
+import '../rewards/challenge_card.dart';
+import '../rewards/rewards_page.dart';
 import 'news_card.dart';
 import 'plans.dart';
 import 'sync_status_card.dart';
@@ -58,6 +60,8 @@ class LiveDashboardPage extends StatelessWidget {
         final income = _asInt(month['income_cents']);
         final expense = _asInt(month['expense_cents']).abs();
         final transactions = controller.transactionItems;
+        final rewards = controller.rewards;
+        final challenge = rewards?.challenge;
         final textTheme = Theme.of(context).textTheme;
         // Das Handy eines Kindes zeigt das eigene Geld des Kindes. Monat und
         // Prognose des Haushalts werden ihm nicht geschickt.
@@ -175,6 +179,15 @@ class LiveDashboardPage extends StatelessWidget {
               open: () =>
                   _push(context, CategoriesPage(controller: controller)),
             ),
+          if (rewards != null && rewards.enabled)
+            'erfolge': tile(
+              'erfolge',
+              icon: Icons.emoji_events_outlined,
+              title: 'Erfolge',
+              subtitle:
+                  '${rewards.earned} von ${rewards.badges.length} Abzeichen',
+              open: () => _push(context, RewardsPage(controller: controller)),
+            ),
         };
 
         return RefreshIndicator(
@@ -248,6 +261,15 @@ class LiveDashboardPage extends StatelessWidget {
                   action: 'Los',
                   onTap: () =>
                       _push(context, TriagePage(controller: controller)),
+                ),
+              ],
+              if (challenge != null) ...[
+                const SizedBox(height: 12),
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () =>
+                      _push(context, RewardsPage(controller: controller)),
+                  child: ChallengeCard(challenge: challenge),
                 ),
               ],
               if (alerts.isNotEmpty) ...[

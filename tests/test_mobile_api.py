@@ -143,6 +143,7 @@ def test_pairing_returns_secret_once_and_me_endpoint_authenticates_device(
             "budgets.strategy",
             "contracts.assign",
             "categories.manage",
+            "rewards",
         ]
 
         replay = client.post(

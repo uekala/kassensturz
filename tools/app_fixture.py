@@ -185,7 +185,16 @@ def build() -> dict:
         services.refresh(notify=False)
         views = {}
         for key, device in (("anna", "Annas Handy"), ("mia", "Mias Handy")):
-            views[key] = _reads(client, _pair(client, admin, persons[key], device))
+            headers = _pair(client, admin, persons[key], device)
+            if key == "anna":
+                # Eine laufende Wochen-Challenge für Karte und Seite „Erfolge“
+                food = next(c["id"] for c in _ok(admin.get("/api/categories"), "Kategorien") if c["builtin_key"] == "restaurant")
+                _ok(client.post("/api/v1/rewards/challenge", json={"category_id": food, "limit_cents": 3000},
+                                headers=headers), "Challenge")
+            views[key] = _reads(client, headers)
+            if key == "anna":  # Kinderhandys fragen nicht danach
+                views[key]["GET /api/v1/rewards"] = {"status": 200, "body": _ok(client.get("/api/v1/rewards", headers=headers),
+                                                                               "Erfolge")}
     failed = [f"{view}: {name} → {answer['status']}" for view, answers in views.items()
               for name, answer in answers.items() if answer["status"] >= 500]
     if failed:

@@ -23,6 +23,8 @@ def test_fixture_holds_an_answer_for_every_page_of_the_app(tmp_path):
     assert overview["budgets"] and overview["goals"] and anna["GET /api/v1/contracts"]["body"]["items"]
     assert anna["GET /api/v1/household/sharing"]["body"]["items"]
     assert anna["GET /api/v1/transactions"]["body"]["items"][0]["counterparty"]
+    rewards = anna["GET /api/v1/rewards"]["body"]
+    assert rewards["challenge"] and len(rewards["badges"]) == 12 and "GET /api/v1/rewards" not in mia
     # Das Kind sieht nur sein Taschengeld und kann nichts ändern.
     child = mia["GET /api/v1/overview"]["body"]
     assert [a["ownership"] for a in child["accounts"]] == ["mine"] and child["household"]["read_only"] is True

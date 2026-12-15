@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.181
+
+- Erfolge für die App: Monatsmedaille für gehaltene Budgets, zwölf Abzeichen, ein Glückwunsch zum erreichten Sparziel und
+  eine freiwillige Wochen-Challenge. Alles gilt je Person, rechnet nur mit dem, was sie sieht, und lässt sich ausschalten.
+  Verdientes bleibt, auch wenn ein Budget später geändert wird; Verpasstes meldet Kassensturz nicht.
+- App-Schnittstelle: `GET` und `PUT /api/v1/rewards`, `POST …/seen`, `POST` und `DELETE …/challenge`. Neue Fähigkeit
+  `rewards`, nicht für Kinderhandys.
+
 ## 0.3.180
 
 - Eigene Kategorien verschieben und löschen, im Web unter Einstellungen → Kategorien & Regeln und in der App. Beim

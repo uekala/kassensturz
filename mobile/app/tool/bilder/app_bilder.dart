@@ -17,8 +17,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kassensturz_mobile/app/kassensturz_app.dart';
+import 'package:kassensturz_mobile/core/design/app_theme.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
+import 'package:kassensturz_mobile/core/networking/rewards.dart';
+import 'package:kassensturz_mobile/features/rewards/celebration.dart';
 
 import '../../test/support/fake_server.dart';
 
@@ -57,6 +60,13 @@ Map<String, dynamic> _body(String view, String path) {
 MobileHttpResponse _replay(String view, RecordedRequest request) {
   final answer = _answers(view)['${request.method} ${request.uri.path}'];
   if (answer is Map<String, dynamic>) {
+    if (request.uri.path == '/api/v1/rewards') {
+      // Sonst läge der Glückwunsch über jedem Bild; er hat sein eigenes.
+      return jsonResponse(answer['status'] as int, {
+        ...answer['body'] as Map<String, dynamic>,
+        'new': <Object>[],
+      });
+    }
     return MobileHttpResponse(
       statusCode: answer['status'] as int,
       body: jsonEncode(answer['body']),
@@ -114,8 +124,9 @@ class _Phone {
   }
 
   /// Speichert, was auf dem Bildschirm ist, doppelt so scharf, wie der Bildschirm groß ist.
-  Future<void> shot(String name) async {
-    await tester.pumpAndSettle();
+  /// Ohne [settle] mitten in einer Bewegung.
+  Future<void> shot(String name, {bool settle = true}) async {
+    if (settle) await tester.pumpAndSettle();
     final boundary =
         frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     await tester.runAsync(() async {
@@ -433,6 +444,59 @@ void main() {
       await phone.shot(name);
     });
   }
+
+  _scene('Erfolge', (tester) async {
+    final phone = await _Phone.start(tester, dark: true);
+    if (await phone.open(find.text('Erfolge'), 'Erfolge')) {
+      await phone.shot('37-erfolge');
+      await phone.down();
+      await phone.shot('38-erfolge-unten');
+      await phone.back();
+    }
+    phone.done();
+  });
+
+  _scene('Glückwunsch', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final frame = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: frame,
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showCelebration(context, const [
+                  Reward(
+                    key: 'goal:1',
+                    kind: 'goal',
+                    title: 'Motorradtour',
+                    detail: 'Sparziel erreicht',
+                  ),
+                  Reward(
+                    key: 'badge:goal_1',
+                    kind: 'badge',
+                    title: 'Erstes Sparziel',
+                  ),
+                ]),
+                child: const Text('auf'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('auf'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 700));
+    await _Phone(tester, frame).shot('39-glueckwunsch', settle: false);
+    await tester.pumpAndSettle();
+  });
 
   _scene('Einstellungen', (tester) async {
     final phone = await _Phone.start(tester);
