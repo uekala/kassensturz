@@ -460,6 +460,13 @@ def update_prices(db: Database) -> dict:
     return {"updated": done, "failed": failed}
 
 
+def price_state(db) -> dict:
+    """Wie viele Positionen Kurse aus dem Netz bekommen und wann sie zuletzt geholt wurden; für die Knöpfe beim Bankabruf."""
+    count = int(db.scalar("SELECT COUNT(*) FROM holdings h JOIN accounts a ON a.id = h.account_id "
+                          "WHERE h.source IN ('hand', 'datei') AND a.archived = 0") or 0)
+    return {"count": count, "prices_at": db.get_setting(PRICES_AT_KEY) if count else None}
+
+
 def prices_due(db: Database, now: datetime | None = None) -> bool:
     """Ob es von Hand gepflegte Positionen gibt und ihre Kurse älter als ein paar Stunden sind."""
     if not db.scalar("SELECT 1 FROM holdings WHERE source IN ('hand', 'datei') LIMIT 1"):

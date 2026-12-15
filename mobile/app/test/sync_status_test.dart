@@ -573,6 +573,67 @@ void main() {
     expect(find.text('In 12 Minuten geht es wieder.'), findsOneWidget);
   });
 
+  testWidgets('prices are fetched next to the banks', (tester) async {
+    var fetched = 0;
+    final transport = ScriptedTransport((request) {
+      if (request.uri.path == '/api/v1/holdings/prices') {
+        fetched += 1;
+        return jsonResponse(200, {'updated': 4, 'failed': 1});
+      }
+      if (request.uri.path == '/api/v1/sync') {
+        return jsonResponse(200, {
+          ..._status(canStart: false, wait: 30),
+          'prices': {
+            'count': 5,
+            'prices_at': fetched == 0
+                ? '2026-11-14T23:05:00'
+                : '2026-11-15T09:00:00',
+          },
+        });
+      }
+      return serverAnswer(
+        request,
+        capabilities: [..._capabilities, 'holdings'],
+      );
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+
+    await _pump(tester, controller);
+    expect(find.text('Stand: gestern, 23:05 Uhr'), findsOneWidget);
+    // Die Wartezeit der Banken gilt nicht für die Kurse.
+    expect(find.text('Jetzt abrufen'), findsNothing);
+
+    await tester.tap(find.text('Kurse abrufen'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+
+    expect(fetched, 1);
+    expect(find.text('4 Kurse geholt, 1 nicht.'), findsOneWidget);
+    expect(find.text('Stand: heute, 09:00 Uhr'), findsOneWidget);
+  });
+
+  testWidgets('without positions there is no price button', (tester) async {
+    final transport = ScriptedTransport((request) {
+      if (request.uri.path == '/api/v1/sync') {
+        return jsonResponse(200, {
+          ..._status(),
+          'prices': {'count': 0, 'prices_at': null},
+        });
+      }
+      return serverAnswer(
+        request,
+        capabilities: [..._capabilities, 'holdings'],
+      );
+    });
+    final controller = (await tester.runAsync(() => _controller(transport)))!;
+    addTearDown(controller.dispose);
+
+    await _pump(tester, controller);
+    expect(find.text('Jetzt abrufen'), findsOneWidget);
+    expect(find.text('Kurse abrufen'), findsNothing);
+  });
+
   testWidgets('older servers show no card', (tester) async {
     final transport = ScriptedTransport(serverAnswer);
     final controller = (await tester.runAsync(() => _controller(transport)))!;

@@ -70,7 +70,9 @@ class SyncStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = controller.syncStatus;
-    if (status == null || status.sources == 0) return const SizedBox.shrink();
+    if (status == null) return const SizedBox.shrink();
+    final prices = status.priceCount > 0 && controller.canEditHoldings;
+    if (status.sources == 0 && !prices) return const SizedBox.shrink();
     final klar = KlarColors.of(context);
     final textTheme = Theme.of(context).textTheme;
     final now = controller.now;
@@ -88,96 +90,179 @@ class SyncStatusCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Bankabruf', style: textTheme.labelMedium),
-          const SizedBox(height: 4),
-          Text(
-            last == null
-                ? 'Noch nicht alle Banken abgerufen'
-                : 'Stand: ${formatMoment(last, now)}',
-            style: textTheme.titleMedium,
-          ),
-          if (next != null) ...[
-            const SizedBox(height: 2),
+          if (status.sources > 0) ...[
+            Text('Bankabruf', style: textTheme.labelMedium),
+            const SizedBox(height: 4),
             Text(
-              'Nächster von selbst: ${formatMoment(next, now)}',
-              style: textTheme.bodyMedium,
+              last == null
+                  ? 'Noch nicht alle Banken abgerufen'
+                  : 'Stand: ${formatMoment(last, now)}',
+              style: textTheme.titleMedium,
             ),
-          ],
-          for (final problem in status.problems) ...[
-            const SizedBox(height: 6),
-            Text(problem, style: TextStyle(color: klar.warn, fontSize: 13)),
-          ],
-          if (controller.canRenewBanks)
-            for (final renewal in status.renewals)
+            if (next != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Nächster von selbst: ${formatMoment(next, now)}',
+                style: textTheme.bodyMedium,
+              ),
+            ],
+            for (final problem in status.problems) ...[
+              const SizedBox(height: 6),
+              Text(problem, style: TextStyle(color: klar.warn, fontSize: 13)),
+            ],
+            if (controller.canRenewBanks)
+              for (final renewal in status.renewals)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => showBankRenewSheet(
+                      context,
+                      controller: controller,
+                      id: renewal.id,
+                      name: renewal.name,
+                    ),
+                    child: Text('Freigabe für ${renewal.name} erneuern'),
+                  ),
+                ),
+            if (status.banks.length > 1)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
-                  onPressed: () => showBankRenewSheet(
-                    context,
-                    controller: controller,
-                    id: renewal.id,
-                    name: renewal.name,
-                  ),
-                  child: Text('Freigabe für ${renewal.name} erneuern'),
+                  onPressed: () => _showBanks(context, status, now),
+                  child: const Text('Stand je Bank'),
                 ),
               ),
-          if (status.banks.length > 1)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => _showBanks(context, status, now),
-                child: const Text('Stand je Bank'),
+            const SizedBox(height: 12),
+            if (controller.bankQuestion != null)
+              BankQuestionPanel(
+                key: ValueKey(controller.bankQuestion!.qid),
+                controller: controller,
+                question: controller.bankQuestion!,
+              )
+            else if (running)
+              Row(
+                children: [
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Die Banken werden abgerufen …',
+                      style: textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              )
+            else if (status.canStart)
+              OutlinedButton.icon(
+                onPressed: () => _start(context),
+                icon: const Icon(Icons.sync_rounded, size: 18),
+                label: const Text('Jetzt abrufen'),
+              )
+            else if (status.waitMinutes > 0)
+              Text(
+                status.waitMinutes == 1
+                    ? 'Erneut abrufen geht in einer Minute. Banken erlauben '
+                          'nur wenige Abrufe am Tag.'
+                    : 'Erneut abrufen geht in ${status.waitMinutes} Minuten. '
+                          'Banken erlauben nur wenige Abrufe am Tag.',
+                style: textTheme.bodyMedium,
+              )
+            else
+              Text(
+                status.keyMissing
+                    ? 'Sobald der Schlüssel da ist, geht der Abruf wieder von '
+                          'hier.'
+                    : 'Diese Banken lassen sich nur in der Weboberfläche abrufen.',
+                style: textTheme.bodyMedium,
               ),
-            ),
-          const SizedBox(height: 12),
-          if (controller.bankQuestion != null)
-            BankQuestionPanel(
-              key: ValueKey(controller.bankQuestion!.qid),
+          ],
+          if (prices)
+            _PricesRow(
               controller: controller,
-              question: controller.bankQuestion!,
-            )
-          else if (running)
-            Row(
-              children: [
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Die Banken werden abgerufen …',
-                    style: textTheme.bodyMedium,
-                  ),
-                ),
-              ],
-            )
-          else if (status.canStart)
-            OutlinedButton.icon(
-              onPressed: () => _start(context),
-              icon: const Icon(Icons.sync_rounded, size: 18),
-              label: const Text('Jetzt abrufen'),
-            )
-          else if (status.waitMinutes > 0)
-            Text(
-              status.waitMinutes == 1
-                  ? 'Erneut abrufen geht in einer Minute. Banken erlauben '
-                        'nur wenige Abrufe am Tag.'
-                  : 'Erneut abrufen geht in ${status.waitMinutes} Minuten. '
-                        'Banken erlauben nur wenige Abrufe am Tag.',
-              style: textTheme.bodyMedium,
-            )
-          else
-            Text(
-              status.keyMissing
-                  ? 'Sobald der Schlüssel da ist, geht der Abruf wieder von '
-                        'hier.'
-                  : 'Diese Banken lassen sich nur in der Weboberfläche abrufen.',
-              style: textTheme.bodyMedium,
+              fetchedAt: status.pricesAt,
+              separated: status.sources > 0,
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Kurse der Depots, gleich beim Bankabruf: wann sie zuletzt kamen und ein Knopf
+/// zum Holen. Anders als bei den Banken gibt es dafür keine Wartezeit.
+class _PricesRow extends StatefulWidget {
+  const _PricesRow({
+    required this.controller,
+    required this.fetchedAt,
+    required this.separated,
+  });
+
+  final MobileConnectionController controller;
+  final DateTime? fetchedAt;
+
+  /// Mit Abstand zum Bankabruf darüber.
+  final bool separated;
+
+  @override
+  State<_PricesRow> createState() => _PricesRowState();
+}
+
+class _PricesRowState extends State<_PricesRow> {
+  bool _fetching = false;
+
+  Future<void> _fetch() async {
+    setState(() => _fetching = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final result = await widget.controller.request(
+      'POST',
+      '/api/v1/holdings/prices',
+      reload: true,
+    );
+    if (mounted) setState(() => _fetching = false);
+    final updated = result.data?['updated'];
+    final failed = result.data?['failed'];
+    final fetched = updated == 1 ? '1 Kurs geholt' : '$updated Kurse geholt';
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            result.error ??
+                (failed is int && failed > 0
+                    ? '$fetched, $failed nicht.'
+                    : '$fetched.'),
+          ),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final at = widget.fetchedAt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.separated) const SizedBox(height: 16),
+        Text('Kurse', style: textTheme.labelMedium),
+        const SizedBox(height: 4),
+        Text(
+          at == null
+              ? 'Noch nicht abgerufen'
+              : 'Stand: ${formatMoment(at, widget.controller.now)}',
+          style: textTheme.titleMedium,
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _fetching ? null : _fetch,
+          icon: const Icon(Icons.trending_up_rounded, size: 18),
+          label: Text(_fetching ? 'Einen Moment …' : 'Kurse abrufen'),
+        ),
+      ],
     );
   }
 }

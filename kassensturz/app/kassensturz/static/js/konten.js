@@ -9,8 +9,8 @@ import { ACCOUNT_ICONS, accountAvatar, accountLayout, groupAccounts, openAccount
 /* ------------------------------------------------------------------ Konten & Bankzugänge */
 export async function renderAccounts(view, _params, seq) {
   const hasLoans = store.accounts.some((a) => a.kind === "kredit" && !a.archived);
-  const [conns, settings, eb, box, networth, loanList] = await Promise.all([api("connections"), api("settings"), api("eb"), api("inbox"), api("networth"),
-    hasLoans ? api("loans") : Promise.resolve(null)]);
+  const [conns, settings, eb, box, networth, loanList, prices] = await Promise.all([api("connections"), api("settings"), api("eb"), api("inbox"), api("networth"),
+    hasLoans ? api("loans") : Promise.resolve(null), api("holdings/prices")]);
   if (seq !== renderSeq) return;
   const accounts = store.accounts;
   const source = (a) => {
@@ -119,6 +119,13 @@ export async function renderAccounts(view, _params, seq) {
           : html`<p class="small muted">Umsätze automatisch über die offizielle EU-Schnittstelle abrufen – auch bei N26, Revolut und anderen Banken ohne FinTS. Über Enable Banking, für eigene Konten kostenlos.</p>
             <div class="actions"><button class="btn small primary" id="eb-setup">Open Banking einrichten</button></div>`}
       </section>
+      ${prices.count ? html`<section class="section">
+        <div class="section-head"><h2>Kurse</h2></div>
+        <ul class="list"><li class="row static" style="grid-template-columns:1fr auto">
+          <span class="title">${prices.count === 1 ? "1 Position" : `${prices.count} Positionen`} im Depot</span>
+          <span class="sub">${prices.prices_at ? `Zuletzt ${dFull(prices.prices_at.slice(0, 10))} ${prices.prices_at.slice(11, 16)}` : "Noch nicht abgerufen"}, alle sechs Stunden automatisch</span>
+          <span style="grid-row:1/span 2;grid-column:2"><button class="btn small primary" id="a-prices">${raw(ICON.sync)}Kurse abrufen</button></span></li></ul>
+      </section>` : ""}
       <section class="section">
         <div class="section-head"><h2>Bankzugänge per FinTS</h2></div>
         ${!settings.product_id ? html`<p class="note">Für FinTS braucht Kassensturz eine Produkt-ID. Die Registrierung bei der Deutschen Kreditwirtschaft ist kostenlos:
@@ -137,6 +144,7 @@ export async function renderAccounts(view, _params, seq) {
   $("#a-bank").onclick = () => bankChooser(eb);
   $("#a-transfers").onclick = () => transfersSheet();
   $("#a-new").onclick = () => accountSheet(null);
+  if ($("#a-prices")) $("#a-prices").onclick = (e) => fetchPrices(e.currentTarget);
   $("#a-category").onclick = () => openAccountCategorySheet(() => toast("Kontokategorie angelegt"));
   on(view, "[data-account-layout]", "click", (_event, button) => {
     if (button.dataset.accountLayout === accountLayout) return;
@@ -856,6 +864,17 @@ const parseQty = (text) => {
   return t && Number.isFinite(n) && n > 0 ? n : null;
 };
 
+// Kurse aller Positionen mit Kurs aus dem Netz holen; der Knopf ist so lange gesperrt. true, wenn es geklappt hat.
+export async function fetchPrices(button) {
+  button.disabled = true;
+  try {
+    const r = await api("holdings/prices", { method: "POST" });
+    toast(r.failed ? `${r.updated} Kurse geholt, ${r.failed} nicht` : r.updated === 1 ? "1 Kurs geholt" : `${r.updated} Kurse geholt`);
+  } catch (e) { toast(e.message, { error: true }); button.disabled = false; return false; }
+  rerender();
+  return true;
+}
+
 export async function holdingsSheet(a) {
   const sh = openSheet(html`${sheetHead(`Positionen ${a.name}`)}<div class="progress"><div class="spinner"></div><span>Lade …</span></div>`.s);
   let data;
@@ -872,10 +891,8 @@ export async function holdingsSheet(a) {
     <div class="actions"><button class="btn primary" id="ho-add">Position hinzufügen</button>
       ${manual ? html`<button class="btn" id="ho-prices">Kurse jetzt holen</button>` : ""}</div>`.s);
   $("#ho-add", sh.el).onclick = () => { sh.close(); holdingSheet(a, null); };
-  if ($("#ho-prices", sh.el)) $("#ho-prices", sh.el).onclick = async () => {
-    const r = await api("holdings/prices", { method: "POST" });
-    toast(r.failed ? `${r.updated} Kurse geholt, ${r.failed} nicht` : `${r.updated} Kurse geholt`);
-    sh.close(); holdingsSheet(a); rerender();
+  if ($("#ho-prices", sh.el)) $("#ho-prices", sh.el).onclick = async (e) => {
+    if (await fetchPrices(e.currentTarget)) { sh.close(); holdingsSheet(a); }
   };
   on(sh.el, "[data-hid]", "click", (_e, row) => {
     const item = data.items.find((i) => i.id === Number(row.dataset.hid));

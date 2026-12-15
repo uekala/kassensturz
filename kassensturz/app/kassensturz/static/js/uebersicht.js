@@ -3,7 +3,7 @@
 import { affordHtml, budgetSheet } from "./budgets.js";
 import { accountAvatar } from "./account-appearance.js";
 import { $, D, ICON, VALUE_KINDS, api, dFull, dShort, esc, fieldError, fmtMonth, fmtShort, heroMoney, html, money, moneyRound, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso } from "./core.js";
-import { accountForecastSheet, accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet } from "./konten.js";
+import { accountForecastSheet, accountSheet, balanceSheet, bankChooser, ebConnectSheet, ebSetupSheet, fetchPrices } from "./konten.js";
 import { pickImportFile } from "./import.js";
 import { go, renderSeq, rerender } from "./router.js";
 import { contractSheet } from "./vertraege.js";
@@ -70,7 +70,7 @@ function chargingSheet(ch) {
 }
 
 export async function renderOverview(view, _params, seq) {
-  const [o, ch] = await Promise.all([api("overview"), api("charging").catch(() => null)]);
+  const [o, ch, prices] = await Promise.all([api("overview"), api("charging").catch(() => null), api("holdings/prices").catch(() => null)]);
   if (seq !== renderSeq) return;
   const fc = o.forecast;
   const free = fc.free_cents;
@@ -157,7 +157,7 @@ export async function renderOverview(view, _params, seq) {
         </section>
         ${ch && ch.count ? chargingSection(ch) : ""}
         <section class="section">
-          <div class="section-head"><h2>Konten</h2><span class="head-links"><button class="link-btn" id="ov-bank">Bank abrufen</button><button class="link-btn" id="ov-import">Datei importieren</button><a href="#/konten">Verwalten</a></span></div>
+          <div class="section-head"><h2>Konten</h2><span class="head-links"><button class="link-btn" id="ov-bank">Bank abrufen</button>${prices && prices.count ? html`<button class="link-btn" id="ov-prices">Kurse abrufen</button>` : ""}<button class="link-btn" id="ov-import">Datei importieren</button><a href="#/konten">Verwalten</a></span></div>
           <div class="accounts-strip">${accounts}</div>
           <p class="small muted" style="margin-top:12px">Diesen Monat: Einnahmen <span class="num pos">${money(o.month.income_cents, { plus: true })}</span>,
             Ausgaben <span class="num">${money(-o.month.expense_cents)}</span>. Fixkosten insgesamt ${money(o.fixed_monthly_cents)} im Monat.</p>
@@ -197,6 +197,7 @@ export async function renderOverview(view, _params, seq) {
   $("#plan-add").onclick = () => plannedEditSheet(null);
   $("#ov-import").onclick = () => pickImportFile();
   $("#ov-bank").onclick = async () => { try { bankChooser(await api("eb")); } catch (err) { toast(err.message, { error: true }); } };
+  if ($("#ov-prices")) $("#ov-prices").onclick = (e) => fetchPrices(e.currentTarget);
   on(view, "[data-plan]", "click", (_e, el) => plannedSheet(o.planned.open.find((x) => x.id === Number(el.dataset.plan))));
   // Der Knopf entsteht erst mit dem Ergebnis, darum hört der Rahmen zu.
   $("#afford-out").addEventListener("click", (e) => {

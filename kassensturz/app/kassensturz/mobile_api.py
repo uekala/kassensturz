@@ -795,6 +795,8 @@ def _sync_for(device, state: dict) -> dict:
     adult = not household.is_child(get_db(), device.person_id)
     out = _sync_public(state, renew=adult)
     out["question"] = banksync.question() if adult else None
+    # Positionen mit Kursen aus dem Netz: Die App bietet „Kurse abrufen“ gleich neben dem Bankabruf an.
+    out["prices"] = holdings.price_state(_view(device)) if adult else None
     return out
 
 
