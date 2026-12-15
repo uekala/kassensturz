@@ -151,13 +151,14 @@ class _TriagePageState extends State<TriagePage> {
       );
     } else {
       final income = current.amountCents > 0;
-      final choices = widget.controller.categories
-          .where(
-            (category) =>
-                category.kind == (income ? 'income' : 'expense') &&
-                category.id != current.categoryId,
-          )
-          .toList();
+      // Umbuchung steht vorn: Sie passt bei Ausgaben wie Einnahmen und ginge am
+      // Ende der langen Liste unter.
+      final choices = [
+        for (final kind in ['transfer', income ? 'income' : 'expense'])
+          for (final category in widget.controller.categories)
+            if (category.kind == kind && category.id != current.categoryId)
+              category,
+      ];
       ServerCategory? suggested;
       for (final category in choices) {
         if (category.id == current.suggestedCategoryId) suggested = category;
