@@ -170,9 +170,9 @@ void main() {
         existing: ServerTransaction.fromJson(_booking),
       ),
     );
-    await tester.ensureVisible(find.text('Kategorie'));
+    await tester.ensureVisible(find.text('Sonstiges'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Kategorie'));
+    await tester.tap(find.text('Sonstiges'));
     await tester.pumpAndSettle();
     await tester.longPress(find.text('Wohnen'));
     await tester.pumpAndSettle();
