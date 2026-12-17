@@ -138,10 +138,9 @@ void main() {
       expect(find.textContaining('3 weitere Buchungen'), findsOneWidget);
       await tester.tap(find.text(answer));
       await tester.pumpAndSettle();
-      expect(
-        [for (final put in server.puts) put['overwrite']],
-        answer == 'So lassen' ? [false] : [false, true],
-      );
+      expect([
+        for (final put in server.puts) put['overwrite'],
+      ], answer == 'So lassen' ? [false] : [false, true]);
       await tester.tap(find.text('Fertig'));
       await tester.pumpAndSettle();
     }
