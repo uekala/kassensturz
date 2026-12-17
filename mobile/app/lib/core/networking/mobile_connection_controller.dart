@@ -100,6 +100,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const importMappingCapability = 'import.mapping';
   static const finanzguruCapability = 'import.finanzguru';
   static const banksConnectCapability = 'banks.connect';
+  static const payeeCategoryCapability = 'payee.category';
 
   final MobileApiClient _apiClient;
   final Duration _readRetryDelay;
@@ -1532,6 +1533,10 @@ class MobileConnectionController extends ChangeNotifier {
       _capabilities.contains(projectsManageCapability) && !isReadOnly;
   bool get canAssignContract =>
       _capabilities.contains(contractsAssignCapability) && !isReadOnly;
+
+  /// Ob langes Drücken eine Kategorie für alle Buchungen eines Empfängers setzt.
+  bool get canAssignPayee =>
+      _capabilities.contains(payeeCategoryCapability) && !isReadOnly;
   bool get canLinkCharging =>
       _capabilities.contains(chargingLinkCapability) && !isReadOnly;
 

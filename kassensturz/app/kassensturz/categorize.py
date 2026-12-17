@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -114,7 +115,124 @@ COMPOUND_TERMS: dict[str, list[str]] = {
                    "*orthopaedie*", "*kieferorthopaed*"],
     "bildung": ["*fahrschule", "*nachhilfe", "*volkshochschule", "*buchhandlung"],
 }
-BUILTIN_RULES = [(key, sign, terms + COMPOUND_TERMS.get(key, [])) for key, sign, terms in BUILTIN_RULES]
+
+# Weitere Händler, Versicherer und Anbieter, deren Name überall eindeutig ist, auch im Verwendungszweck.
+MORE_TERMS: dict[str, list[str]] = {
+    "auto": ["autodoc", "reifendirekt", "reifen.com", "motointegrator", "oponeo", "cleancar", "imo car wash",
+             "pv automotive", "ace auto club", "driver center"],
+    "laden": ["wirelane", "compleo", "circle k", "sprint tank", "oil! tankstelle", "aral ag", "incharge"],
+    "oepnv": ["bogestra", "blablacar", "stadtmobil", "oebb", "ns groep", "ruhrbahn", "dsw21", "ueestra",
+              "sbb mobile"],
+    "parken": ["goldbeck parking", "parkdepot", "wemolo", "peter park", "asfinag", "parkmobile", "toll collect",
+               "tollcollect", "park control", "yellowbrick"],
+    "energie": ["gelsenwasser", "new niederrhein", "badenova", "suewag", "innogy", "westenergie", "extraenergie",
+                "gruenwelt", "enpal", "rabot energy", "rabot charge", "voltego", "e wie einfach", "montana energie",
+                "techem", "brunata", "ista deutschland", "immergruen energie", "octopus energy germany", "enni energie"],
+    "internet": ["premiumsim", "simplytel", "simon mobile", "fonic", "netzclub", "ayyildiz", "netaachen",
+                 "wilhelm.tel", "tele columbus", "dns:net", "unsere gruene glasfaser", "discotel", "crash tarife",
+                 "airalo", "holafly", "handyvertrag.de"],
+    "versicherungen": [
+        "*versicherung", "versicherungs-ag", "haftpflichtkasse", "hannoversche leben", "versicherungskammer",
+        "basler sach", "baloise", "janitos", "ammerlaender", "interlloyd", "interrisk", "itzehoer", "mecklenburgische",
+        "swiss life", "stuttgarter leben", "volkswohl bund", "canada life", "admiraldirekt", "friday insurance",
+        "wefox", "mhplus", "viactiv", "big direkt gesund", "petolo", "petplan", "uelzener", "hepster", "wertgarantie",
+        "assurant", "neodigital", "lv 1871", "deurag", "oerag", "ks auxilia", "bavariadirekt", "nexible",
+        "kaufmaennische krankenkasse", "hanseatische krankenkasse", "siemens-betriebskrankenkasse", "helvetia vers*",
+        "concordia vers*", "dialog lebensvers*", "rechtsschutzvers*", "haftpflichtvers*", "krankenvers*", "agila haustier*"],
+    "streaming": ["rtl interactive", "youtubepremium", "google youtube", "soundcloud", "blinkist", "nextory",
+                  "hbo max", "wowtv"],
+    "software": ["protonmail", "surfshark", "expressvpn", "cyberghost", "deepl", "grammarly", "evernote", "todoist",
+                 "mcafee", "avira", "cursor ai", "anysphere", "unraid", "lime technology", "filen cloud",
+                 "meshy", "x.ai", "norton lifelock", "nortonlifelock"],
+    "presse": ["rp digital", "funke medien", "axel springer", "bildplus", "stiftung warentest", "pressreader",
+               "substack", "kicker online", "olympia-verlag", "neue zuercher zeitung"],
+    "supermarkt": ["flaschenpost", "durstexpress", "bringmeister", "wasgau", "feneberg", "tante enso", "eurogida",
+                   "superbiomarkt", "ebl naturkost", "vollcorner", "mix markt", "hit handelsgruppe", "albert heijn",
+                   "carrefour", "delhaize", "dirk van den broek", "jumbo supermarkten", "marley spoon", "every foods",
+                   "motatos", "go asia", "sb-warenhaus", "e neukauf", "cap markt", "cap-markt", "migros", "spar markt",
+                   "eurospar", "interspar", "back werk", "back-werk", "helal market", "sueper market", "suepermarket",
+                   "korodrogerie", "koro handels"],
+    "drogerie": ["budnikowsky", "notino", "sephora", "parfumdreams", "haarstudio", "haarwerk", "haarsalon", "essanelle",
+                 "yves rocher", "the body shop", "mueller drogerie*", "mueller ltd", "dm drogerie*", "dm-drogerie*",
+                 "pieper stadt-parfuemerie"],
+    "restaurant": ["takeaway.com", "sausalitos", "maredo", "brasserie", "osteria", "taverna", "lokanta", "ocakbasi",
+                   "kumpir", "cigkoefte", "bar celona", "espresso house", "autogrill", "serways", "dean & david",
+                   "lecrobag", "yormas", "ditsch", "gasthof", "gasthaus", "ramen", "poke bowl", "tank & rast gastro*",
+                   "doener*"],
+    "hobby": ["egym", "wellpass", "rsg group", "mayersche", "uci kino", "phantasialand", "movie park", "europa-park",
+              "sea life", "legoland", "louis motorrad", "detlev louis", "polo motorrad", "games workshop",
+              "canyon bicycles", "westlotto", "lotto24", "toto-lotto", "tipico", "bwin", "freizeitpark", "fitness first",
+              "easyfitness"],
+    "reisen": ["corendon", "agoda", "hostelworld", "trip.com", "opodo", "fluege.de", "kiwi.com", "alltours", "dertour",
+               "aida cruises", "msc cruises", "center parcs", "landal", "roompot", "premier inn", "holiday inn",
+               "vrbo", "fewo-direkt", "secret escapes", "urlaubsguru", "qatar airways", "emirates", "ajet",
+               "austrian airlines", "swiss international air", "interrail", "b&b hotels"],
+    "kleidung": ["best secret", "bestsecret", "zalando lounge", "mister lady", "orsay", "hallhuber", "engelhorn sports", "engelhorn gmbh",
+                 "tamaris", "peek cloppenburg", "peek und cloppenburg", "defshop", "ulla popken", "wellensteyn",
+                 "marc o'polo", "marc o polo", "nkd", "levi's", "jack jones", "modehaus"],
+    "elektronik": ["back market", "backmarket", "refurbed", "xiaomi", "lenovo", "asgoodasnew", "grover", "ugreen",
+                   "samsung electronics", "dell gmbh", "dell products", "anker innovations", "expert techno*"],
+    "online": ["limango", "baby walz", "babyone", "tausendkind", "jako-o", "hse24", "home shopping europe", "klingel gmbh"],
+    "haushalt": ["raiffeisen markt", "raiffeisenmarkt", "einrichtungshaus ostermann", "ostermann trends", "zurbrueggen", "maec-geiz",
+                 "pfennigpfeiffer", "jawoll", "lampenwelt", "emma matratzen", "bett1", "wayfair",
+                 "maisons du monde", "flying tiger", "nanu nana", "contorion", "toolineo", "vorwerk deutschland", "vorwerk vertrieb", "miele & cie"],
+    "gesundheit": ["redcare", "apodiscounter", "brillen.de", "eyes + more", "smile eyes", "bfs health finance",
+                   "mediserv", "deutsche verrechnungsstelle", "buedingen dental", "health coevo", "alexianer",
+                   "dentaprime", "mediclin", "radiologie*", "dermatologie", "mvz", "augenarzt", "kinderarzt", "augenaerzte",
+                   "dialyse*", "frauenarzt", "geers hoer*"],
+    "bildung": ["fernuniversitaet", "iu internationale", "sofatutor", "simpleclub", "preply", "lingoda", "masterclass"],
+    "sparen": ["bitvavo", "etoro", "interactive brokers", "depotuebertrag"],
+    "kredite": ["bank11", "ald automotive", "leaseplan", "ayvens", "hyundai capital", "stellantis financial",
+                "swk bank", "toyota kreditbank", "toyota leasing", "fca bank", "rci banque", "psa bank", "ca auto bank",
+                "santander consumer*"],
+    "spenden": ["krebshilfe", "islamic relief", "plan international", "save the children", "sos kinderdorf",
+                "sos-kinderdoerfer", "world vision", "malteser hilfsdienst", "johanniter-unfall-hilfe", "johanniter",
+                "amnesty international", "dkms", "welthungerhilfe", "muslime helfen", "aktion mensch", "islamische gemeinde"],
+}
+
+# Namen, die mitten im Text etwas anderes heißen können („bp“, „jet“, „mango“). Sie zählen nur, wenn der
+# Empfänger damit beginnt; „VISA“ oder „Kartenzahlung“ davor stört nicht.
+NAME_TERMS: dict[str, list[str]] = {
+    "auto": ["gtue", "kues", "avd", "first stop", "premio"],
+    "laden": ["bp", "jet", "hem", "bft", "q1", "tinq", "sb tank"],
+    "oepnv": ["dvg", "cambio", "miles", "sbb", "mvv", "vbb", "rmv", "vvs"],
+    "energie": ["swk", "octopus", "ista", "lechwerke"],
+    "internet": ["htp"],
+    "versicherungen": ["vgh", "helvetia", "concordia", "dfv", "universa", "kkh", "hkk", "sbk", "sdk", "dkv", "luko",
+                       "clark germany", "agila", "oeffentliche versicherung*", "oeffentliche braunschweig"],
+    "streaming": ["wow", "sky"],
+    "software": ["eset", "xai"],
+    "presse": ["waz", "nzz", "test.de", "steady"],
+    "supermarkt": ["coop", "spar", "koro", "basic ag", "yufka", "bakkal", "v-markt", "getnow", "oebel"],
+    "drogerie": ["dm", "lush", "barbier"],
+    "restaurant": ["wok", "ramen", "poke", "mongo's", "mongos"],
+    "hobby": ["uci", "lotto"],
+    "reisen": ["fti", "enterprise"],
+    "kleidung": ["mango", "reserved", "olymp"],
+    "elektronik": ["samsung", "dell", "anker", "expert"],
+    "online": ["hse"],
+    "bildung": ["sgd", "ils", "ogs"],
+    "sparen": ["vivid", "bsh"],
+    "kredite": ["santander", "ikano"],
+    "haushalt": ["hellweg", "smidt wohncenter"],
+}
+
+# Ganze Namen, in denen ein kürzerer Begriff aus einer anderen Kategorie steckt: „Uber Eats“ ist keine
+# Taxifahrt, die „ADAC Versicherung“ keine Werkstatt. Sie gelten vor allen anderen Wörtern.
+SPECIFIC_RULES: list[tuple[str, str, list[str]]] = [
+    ("restaurant", "out", ["uber eats", "ubereats", "uber *eats", "uber * eats"]),
+    ("versicherungen", "out", ["adac versicherung*", "adac autoversicherung", "kfz-versicherung", "kfz versicherung"]),
+    ("supermarkt", "out", ["amazon fresh"]),
+    ("streaming", "out", ["amazon video", "amazon prime*", "amzn prime*", "amazon music"]),
+    ("kredite", "out", ["tesla financial*", "tesla finance"]),
+    ("energie", "out", ["maingau energie"]),
+    ("haushalt", "out", ["globus baumarkt", "h&m home", "zara home"]),
+    ("sparen", "out", ["debeka bausparkasse", "ing depot", "comdirect depot"]),
+    ("online", "out", ["kaufland.de", "lidl onlineshop"]),
+]
+BUILTIN_RULES = [r for r in BUILTIN_RULES if r[1] == "in"] + SPECIFIC_RULES + [
+    (key, sign, terms + COMPOUND_TERMS.get(key, []) + MORE_TERMS.get(key, []))
+    for key, sign, terms in BUILTIN_RULES if sign != "in"]
 
 TRANSFER_WORDS = re.compile(r"(?<![a-z])(umbuchung|eigenuebertrag|kontouebertrag|eigene konten|own account|transfer to own)")
 # Im Aktivitätsbericht von PayPal kommen dazu die Zeilen, die einen Kauf finanzieren: Kreditkarte, PayPal-Käuferkredit
@@ -203,6 +321,22 @@ def _compile(term: str) -> re.Pattern:
 
 
 _BUILTIN_COMPILED = [(key, sign, [_compile(t) for t in terms]) for key, sign, terms in BUILTIN_RULES]
+_NAME_COMPILED = [(key, [_compile(t) for t in terms]) for key, terms in NAME_TERMS.items()]
+
+
+def _by_name(tx: dict) -> str | None:
+    """Kategorie (Schlüssel) zu einem Namen, der nur am Anfang des Empfängers zählt (siehe ``NAME_TERMS``)."""
+    name = norm(tx.get("counterparty"))
+    if "*" in name and _is_generic(counterparty_key(name.split("*", 1)[0])):
+        name = name.split("*", 1)[1].strip()  # „SumUp *Mango“
+    words = name.split()
+    while words and words[0] in CARD_WORDS:
+        words.pop(0)
+    name = " ".join(words)
+    for key, patterns in _NAME_COMPILED:
+        if any(rx.match(name) for rx in patterns):
+            return key
+    return None
 
 
 def ensure_categories(db: Database) -> None:
@@ -230,6 +364,9 @@ class Context:
     shared: frozenset = frozenset()
     cat_key: dict = field(default_factory=dict)
     hints: dict = field(default_factory=dict)
+    # Gelerntes je Gruppe ähnlicher Namen: {(Gruppe, in/out): Kategorie} und die Funktion Name -> Gruppe.
+    similar: dict = field(default_factory=dict)
+    canon: Callable[[str], str] = str
     # Gegenbuchungen auf eigenen Konten: (Betrag, Name) -> [(Konto, Tag)] und die Namen, die dabei vorkommen.
     mirrors: dict = field(default_factory=dict)
     own_names: frozenset = frozenset()
@@ -309,6 +446,28 @@ def shared_ids(db: Database, keys: list[str] | None = None) -> frozenset:
     return frozenset(k for k, v in names.items() if len(v) >= SHARED_MIN_PAYEES)
 
 
+def _groups(db: Database):
+    from . import payees  # payees nutzt die Namen von hier
+
+    return payees.category_groups(db)
+
+
+def _similar(learned: dict, grouping, cats: dict) -> dict[tuple[str, str], int]:
+    """Was für eine Gruppe ähnlicher Namen gelernt ist, sofern alle Schreibweisen dieselbe Kategorie haben.
+
+    Umbuchungen und „Sonstiges“ gehen nicht auf andere Namen über."""
+    found: dict[tuple[str, str], set] = {}
+    for (key, sign), category in learned.items():
+        if ":" not in key:
+            found.setdefault((grouping.canon(key), sign), set()).add(category)
+    out = {}
+    for group, categories in found.items():
+        cat = cats.get(next(iter(categories))) if len(categories) == 1 else None
+        if cat and cat["kind"] != "transfer" and cat["builtin_key"] not in ("sonstiges", "sonstige_einnahmen"):
+            out[group] = cat["id"]
+    return out
+
+
 def build_context(db: Database) -> Context:
     cats = db.query("SELECT id, builtin_key, kind FROM categories")
     accounts = db.query("SELECT id, iban, kind, settlement_pattern FROM accounts WHERE archived = 0")
@@ -346,6 +505,9 @@ def build_context(db: Database) -> Context:
         on = _day(a["balance_date"])
         if on is not None:
             cards.append((a["id"], int(a["balance_cents"]), on))
+    learned = {(r["key"], r["sign"]): r["category_id"]
+               for r in db.query("SELECT key, sign, category_id FROM learned_categories")}
+    grouping = _groups(db)
     return Context(
         cat_by_key={c["builtin_key"]: c["id"] for c in cats if c["builtin_key"]},
         cat_kind={c["id"]: c["kind"] for c in cats},
@@ -353,7 +515,9 @@ def build_context(db: Database) -> Context:
         settlements=settlements,
         account_kind={a["id"]: a["kind"] for a in accounts},
         user_rules=rules,
-        learned={(r["key"], r["sign"]): r["category_id"] for r in db.query("SELECT key, sign, category_id FROM learned_categories")},
+        learned=learned,
+        similar=_similar(learned, grouping, {c["id"]: c for c in cats}),
+        canon=grouping.canon,
         shared=shared_ids(db),
         cat_key={c["id"]: c["builtin_key"] for c in cats},
         hints=telling_words(db, AUTO_MIN_PAYEES, AUTO_PURITY),
@@ -431,10 +595,19 @@ def classify(tx: dict, ctx: Context) -> tuple[int | None, int, str | None]:
             if rx.search(cp) or rx.search(purpose) or rx.search(btext):
                 return (ctx.cat_by_key.get(key), 0, f"builtin:{key}")
 
-    if amount > 0:
+    if amount < 0:
+        named = _by_name(tx)
+        if named:
+            return (ctx.cat_by_key.get(named), 0, f"builtin:{named}")
+    else:
         refund = _refund_category(tx, ctx, cp, purpose, btext)
         if refund:
             return (refund, 0, "refund")
+
+    # „Café Beispiel Krefeld“, wenn „Café Beispiel“ schon gelernt ist: dieselbe Gegenstelle, anders geschrieben.
+    similar = ctx.similar.get((ctx.canon(payee_key(tx)), _sign_of(amount)))
+    if similar is not None:
+        return (similar, 0, "similar")
 
     hint = _hint(tx, ctx.hints)
     if hint in ctx.cat_kind and ctx.cat_kind[hint] != "transfer":
@@ -471,7 +644,8 @@ def _refund_category(tx: dict, ctx: Context, cp: str, purpose: str, btext: str) 
             continue
         if any(rx.search(cp) for rx in patterns):
             return ctx.cat_by_key.get(key)
-    return None
+    named = _by_name(tx)
+    return ctx.cat_by_key.get(named) if named and named not in NO_REFUND else None
 
 
 # Zahlungsdienste stehen bei vielen verschiedenen Händlern als Empfänger. Von ihnen
@@ -591,6 +765,36 @@ def learn(db: Database, tx: dict, category_id: int) -> str | None:
     return keys[0]
 
 
+def same_payee(db: Database, rows_of, tx: dict) -> list[dict]:
+    """Alle Buchungen derselben Gegenstelle in derselben Richtung (Einnahme oder Ausgabe), mit ``tx`` selbst.
+
+    ``rows_of`` ist die Sicht, aus der gelesen wird. Zur Gegenstelle zählen ähnliche Schreibweisen des Namens
+    und dieselbe Gläubiger-ID oder IBAN, sofern darunter nicht verschiedene Händler buchen. Überträge zwischen
+    eigenen Konten und aufgeteilte Buchungen bleiben draußen. Leer, wenn sich die Gegenstelle nicht erkennen
+    lässt (nur „Kartenzahlung“ oder „PayPal“)."""
+    keys = learn_keys(tx)
+    if not keys:
+        return []
+    grouping = _groups(db)
+    shared = shared_ids(db)
+
+    def marks(row: dict) -> set[str]:
+        return {k if ":" in k else f"name:{grouping.canon(k)}" for k in learn_keys(row) if k not in shared}
+
+    wanted = marks(tx)
+    out = []
+    for row in rows_of.query(
+            "SELECT t.*, (SELECT COUNT(*) FROM splits s WHERE s.tx_id = t.id) AS parts FROM transactions t "
+            "JOIN accounts a ON a.id = t.account_id WHERE a.archived = 0 AND t.amount_cents "
+            + ("> 0" if tx["amount_cents"] > 0 else "< 0")):
+        if row["id"] != tx["id"]:
+            moved = row["is_transfer"] and (row["rule_ref"] or "") not in ("manual", "learned", "finanzguru")
+            if moved or row["parts"] or not marks(row) & wanted:
+                continue
+        out.append(row)
+    return out
+
+
 def forget(db: Database, learned_id: int) -> None:
     db.execute("DELETE FROM learned_categories WHERE id = ? OR parent_id = ?", (learned_id, learned_id))
 
@@ -626,7 +830,7 @@ def telling_words(db: Database, min_payees: int = SUGGEST_MIN_PAYEES,
     seen: dict[tuple[str, str], dict[int, set[str]]] = {}
     for row in db.query("SELECT counterparty, amount_cents, category_id FROM transactions "
                         "WHERE is_transfer = 0 AND category_id IS NOT NULL AND counterparty IS NOT NULL "
-                        "AND COALESCE(rule_ref, '') <> 'hint'"):
+                        "AND COALESCE(rule_ref, '') NOT IN ('hint', 'similar')"):
         if row["category_id"] in fallback:
             continue
         key = payee_key(row)
@@ -672,7 +876,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 11
+RULES_VERSION = 12
 RULES_VERSION_KEY = "rules_version"
 
 

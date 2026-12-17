@@ -443,7 +443,16 @@ ohne Import anlegen" ein Konto der Art „Taschengeld" an: Betrag, Rhythmus (jed
 Änderst du bei einer Buchung die Kategorie, merkt sich Kassensturz den Empfänger. Alle anderen Buchungen dieses Empfängers,
 alte wie künftige, bekommen dieselbe Kategorie; von Hand gesetzte bleiben. Das Gelernte steht unter *Einstellungen →
 Gelernt* und lässt sich dort einzeln vergessen. Eigene Regeln haben Vorrang vor Gelerntem, Gelerntes vor der eingebauten
-Erkennung. Gelernt wird nur aus deinen eigenen Daten auf deinem Gerät.
+Erkennung. Gelernt wird nur aus deinen eigenen Daten auf deinem Gerät. Taucht derselbe Empfänger später in anderer
+Schreibweise auf („Beispielmarkt Krefeld“ statt „Beispielmarkt“), übernimmt er die gelernte Kategorie, solange kein
+eingebauter Begriff passt.
+
+**Für alle Buchungen auf einmal:** Drücke die Kategorie lange, unter *Zuordnen* oder beim Ändern einer Buchung. Sie gilt
+dann für alle Buchungen dieses Empfängers oder Absenders samt ähnlichen Schreibweisen, auch für künftige. Einnahmen und
+Ausgaben bleiben getrennt: Eine Erstattung ändert die Einkäufe beim selben Händler nicht. Sind Buchungen darunter, die
+schon fest eine andere Kategorie haben (von dir gewählt oder aus Finanzguru), fragt Kassensturz einmal, ob auch sie sich
+ändern sollen. Aufgeteilte Buchungen und Überträge zwischen eigenen Konten bleiben, wie sie sind. Steht als Empfänger nur
+„Kartenzahlung“ oder „PayPal“ ohne Händler, gilt die Wahl nur für diese eine Buchung.
 
 ## Kann ich mir das leisten?
 
@@ -809,7 +818,7 @@ anderer Buchungen. In der *Auswertung* öffnet ein Tipp auf eine Kategorie direk
 
 ## Kategorien und Regeln
 
-Gut 500 Suchbegriffe für deutsche Händler, Versicherer, Energie- und Telefonanbieter sind eingebaut. Wenn du bei einer Buchung
+Über 1.500 Suchbegriffe für deutsche Händler, Versicherer, Energie- und Telefonanbieter sind eingebaut. Wenn du bei einer Buchung
 die Kategorie änderst, schlägt Kassensturz eine Regel vor („Auch künftig so zuordnen, wenn … vorkommt“) und zeigt, wie viele
 Buchungen sie betrifft. Eigene Regeln gehen den eingebauten vor und stehen unter *Einstellungen*. Buchungen lassen sich auf
 mehrere Kategorien aufteilen, in der Weboberfläche und in der App: In der App öffnest du die Buchung und tippst unter der

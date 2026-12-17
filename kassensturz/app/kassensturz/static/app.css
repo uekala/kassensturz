@@ -348,6 +348,8 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 .cat-list { max-height: 46vh; overflow: auto; border: 1px solid var(--rule); border-radius: 10px; margin-top: 8px; }
 .cat-list button { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: none; cursor: pointer; border-bottom: 1px solid var(--rule); }
 .cat-list button.child { padding-left: 28px; }
+/* Langes Drücken wählt für alle Buchungen; es soll keinen Text markieren und kein Menü öffnen. */
+.cat-list.holdable button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .cat-list button.parent { font-weight: 600; }
 .cat-list button[aria-pressed="true"] { background: var(--accent-soft); }
 .cat-list button:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
