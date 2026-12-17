@@ -233,6 +233,7 @@ export async function triageSheet() {
           <div class="actions">${t.suggestion ? html`<button class="btn primary" id="tr-hint">${t.suggestion.name}</button>` : ""}<button class="btn" id="tr-skip">Überspringen</button></div>
           ${t.suggestion ? html`<p class="small muted">Vorschlag aus ähnlichen Buchungen. Oder wähle selbst:</p>` : ""}
           ${hinted.length > 1 ? html`<div class="actions"><button class="btn" id="tr-all">Alle ${hinted.length} Vorschläge übernehmen</button></div>` : ""}
+          ${holdHint(t)}
           ${categoryPicker(null, t.amount_cents)}`.s;
     if (!sh) sh = openSheet(html`${sheetHead("Zuordnen")}<div id="tr-body"></div>`.s, { onClose: finish });
     const box = document.createElement("div");
@@ -259,7 +260,12 @@ export async function triageSheet() {
       show();
     };
     $("#tr-skip", box).onclick = () => { skipped.add(t.id); show(); };
-    bindCategoryPicker(box, pick);
+    bindCategoryPicker(box, pick, async (id) => {
+      const changed = await assignPayee(t, id);
+      if (changed === null) return;
+      done += 1;
+      show();
+    });
   };
   await show();
 }
@@ -272,6 +278,36 @@ export function txRow(t) {
     <span class="amount ${t.amount_cents > 0 && !t.is_transfer ? "pos" : ""} ${t.is_transfer ? "muted" : ""}">${money(t.amount_cents, { plus: true })}</span></button></li>`;
 }
 
+const HOLD_MS = 500;
+const holdHint = (t) => html`<p class="small muted">Lange drücken ordnet alle ${t.amount_cents > 0 ? "Einnahmen von diesem Absender" : "Ausgaben bei diesem Empfänger"} so zu, auch künftige.</p>`;
+
+// Eine Kategorie für alle Buchungen einer Gegenstelle. Ist ein Teil davon schon fest anders zugeordnet, fragt
+// Kassensturz einmal nach. Gibt die Zahl der geänderten Buchungen zurück, bei einem Fehler null.
+async function assignPayee(t, id) {
+  const put = (overwrite) => api(`transactions/${t.id}/payee-category`, { method: "PUT", body: { category_id: id, overwrite } });
+  let r, changed;
+  try {
+    r = await put(false);
+    changed = r.changed;
+    if (r.kept && await askOverwrite(r)) { r = await put(true); changed += r.changed; }
+  } catch (e) { toast(e.message, { error: true }); if (changed === undefined) return null; return changed; }
+  toast(!r.payee ? `${r.category}, nur für diese Buchung: Der Empfänger ist nicht eindeutig`
+    : r.count === 1 ? `${r.category} gemerkt für ${r.payee}` : `${r.category} für ${r.count} Buchungen: ${r.payee}${r.rule ? `. Künftige folgen weiter deiner Regel „${r.rule}“` : ""}`);
+  return changed;
+}
+function askOverwrite(r) {
+  return new Promise((resolve) => {
+    let yes = false;
+    const one = r.kept === 1;
+    const sh = openSheet(html`${sheetHead("Auch diese ändern?")}
+      <p>${one ? "Eine weitere Buchung" : `${r.kept} weitere Buchungen`} von „${r.payee}“ ${one ? "hat" : "haben"} schon fest eine andere Kategorie, von dir gewählt oder aus Finanzguru übernommen.</p>
+      <div class="actions"><button class="btn primary" id="over-yes">Auch auf ${r.category} ändern</button><button class="btn" id="over-no">So lassen</button></div>`.s,
+    { onClose: () => resolve(yes) });
+    $("#over-yes", sh.el).onclick = () => { yes = true; sh.close(); };
+    $("#over-no", sh.el).onclick = () => sh.close();
+  });
+}
+
 export function categoryPicker(selectedId, amount) {
   const prefer = amount > 0 ? "income" : "expense";
   const tops = topCats().slice().sort((a, b) => (a.kind === prefer ? -1 : 0) - (b.kind === prefer ? -1 : 0));
@@ -280,11 +316,33 @@ export function categoryPicker(selectedId, amount) {
       <button class="parent" data-cat="${c.id}" aria-pressed="${c.id === selectedId}">${c.name}</button>
       ${childCats(c.id).map((ch) => html`<button class="child" data-cat="${ch.id}" aria-pressed="${ch.id === selectedId}">${ch.name}</button>`)}`)}</div>`;
 }
-export function bindCategoryPicker(root, onPick) {
+// onHold(id): lange drücken statt antippen. Wer dabei scrollt, hat nicht gedrückt.
+export function bindCategoryPicker(root, onPick, onHold) {
+  const mark = (el) => $$("#cat-list [data-cat]", root).forEach((b) => b.setAttribute("aria-pressed", b === el));
+  let held = false;
   on(root, "#cat-list [data-cat]", "click", (_e, el) => {
-    $$("#cat-list [data-cat]", root).forEach((b) => b.setAttribute("aria-pressed", b === el));
+    if (held) { held = false; return; } // das Loslassen nach dem langen Drücken
+    mark(el);
     onPick(Number(el.dataset.cat));
   });
+  if (onHold) {
+    let timer = null, from = null;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    const list = $("#cat-list", root);
+    list.classList.add("holdable");
+    on(list, "[data-cat]", "pointerdown", (e, el) => {
+      held = false;
+      stop();
+      if (e.button) return;
+      from = [e.clientX, e.clientY];
+      timer = setTimeout(() => { timer = null; held = true; navigator.vibrate?.(20); mark(el); onHold(Number(el.dataset.cat)); }, HOLD_MS);
+    });
+    list.addEventListener("pointermove", (e) => {
+      if (timer && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) stop();
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => list.addEventListener(ev, stop));
+    list.addEventListener("contextmenu", (e) => { if (timer || held) e.preventDefault(); });
+  }
   $("#cat-filter", root).addEventListener("input", (e) => {
     const q = e.target.value.toLowerCase();
     $$("#cat-list [data-cat]", root).forEach((b) => { b.hidden = q && !b.textContent.toLowerCase().includes(q); });
@@ -325,7 +383,7 @@ export async function txSheet(t) {
   const projects = (await api("projects")).items.filter((p) => !p.archived || p.id === t.project_id);
   const rule = t.rule_ref || "";
   const how = rule === "finanzguru" ? "aus Finanzguru übernommen" : t.category_locked ? "von dir gesetzt" : rule.startsWith("user:") ? "durch deine Regel" : rule === "learned" ? "aus deiner Korrektur gelernt" : rule.startsWith("builtin") ? "automatisch erkannt"
-    : rule === "refund" ? "Rückzahlung eines Händlers, mindert seine Kategorie" : rule === "hint" ? "wie ähnliche Empfänger, die du so zugeordnet hast"
+    : rule === "refund" ? "Rückzahlung eines Händlers, mindert seine Kategorie" : rule === "hint" ? "wie ähnliche Empfänger, die du so zugeordnet hast" : rule === "similar" ? "wie eine andere Schreibweise desselben Empfängers"
     : rule === "own-iban" ? "Überweisung zwischen eigenen Konten" : rule.startsWith("settlement") ? "Ausgleich eines anderen Kontos"
     : rule === "paypal-funding" ? "Aufladung des PayPal-Kontos" : rule === "card-payment" ? "Ausgleich der Kartenabrechnung" : "keine Regel gefunden";
   const sh = openSheet(html`
@@ -344,6 +402,7 @@ export async function txSheet(t) {
     <h3>Kategorie</h3>
     <p class="small muted">${t.splits.length ? "Aufgeteilt in " + t.splits.map((s) => `${catName(s.category_id)} ${money(s.amount_cents)}`).join(", ") : `${t.is_transfer ? "Umbuchung" : catName(t.category_id)}, ${how}.`}</p>
     <details id="tx-cat-details"><summary class="link-btn">Kategorie ändern</summary>
+    ${holdHint(t)}
     ${categoryPicker(t.category_id, t.amount_cents)}
     <div id="rule-box"></div></details>
     <label class="field"><span>Notiz</span><input class="input" id="tx-note" value="${t.note || ""}" maxlength="200"></label>
@@ -383,11 +442,21 @@ export async function txSheet(t) {
     $("#rule-box", sh.el).innerHTML = html`<label class="check"><input type="checkbox" id="rule-on" checked>
       <span>Auch künftig so zuordnen, wenn „<input class="input" id="rule-pattern" value="${s.pattern}" style="min-height:30px;padding:2px 6px;width:12em">“ vorkommt
       <span class="muted small">(passt aktuell auf ${s.matches} Buchungen)</span></span></label>`.s;
+  }, async (id) => {
+    // Was sonst im Blatt geändert wurde, wird mit gespeichert; die Kategorie geht an alle Buchungen.
+    try { await api(`transactions/${t.id}`, { method: "PATCH", body: otherFields() }); } catch (e) { toast(e.message, { error: true }); return; }
+    if (await assignPayee(t, id) === null) return;
+    sh.close();
+    rerender();
   });
-  $("#tx-save", sh.el).onclick = async () => {
+  const otherFields = () => {
     const body = { note: $("#tx-note", sh.el).value, tax_kind: $("#tx-tax", sh.el).value || null };
     if ($("#tx-warranty", sh.el)) body.warranty_until = $("#tx-warranty", sh.el).value || null;
     if ($("#tx-project", sh.el) && Number($("#tx-project", sh.el).value || 0) !== (t.project_id || 0)) body.project_id = Number($("#tx-project", sh.el).value) || null;
+    return body;
+  };
+  $("#tx-save", sh.el).onclick = async () => {
+    const body = otherFields();
     if (picked) {
       body.category_id = picked;
       if ($("#rule-on", sh.el)?.checked && $("#rule-pattern", sh.el).value.trim()) {

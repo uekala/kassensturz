@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.3.184
+
+- Kategorie lange drücken: Sie gilt dann für alle Buchungen dieses Empfängers oder Absenders, alte wie künftige, unter
+  *Zuordnen* und in jeder Buchung. Ähnliche Schreibweisen („Beispielmarkt Krefeld“, „VISA Beispielmarkt“) zählen mit,
+  Einnahmen und Ausgaben bleiben getrennt. Ist ein Teil schon fest anders zugeordnet, von dir oder aus Finanzguru, fragt
+  Kassensturz einmal nach. Überträge zwischen eigenen Konten und aufgeteilte Buchungen bleiben, wie sie sind.
+- Mehr wird von selbst erkannt: rund 500 weitere Suchbegriffe für Händler, Versicherer, Krankenkassen und Anbieter, dazu alles, was auf
+  „…versicherung“ endet. Uber Eats zählt jetzt zu Restaurants und nicht mehr zu Bahn & ÖPNV, die ADAC Versicherung zu
+  Versicherungen. Der Bestand wird beim Start einmal neu zugeordnet; von Hand Gesetztes bleibt.
+- Neue Schreibweisen eines Empfängers übernehmen die Kategorie, die du für ihn schon gewählt hast.
+- App-Schnittstelle: `PUT /api/v1/transactions/{id}/payee-category`. Neue Fähigkeit `payee.category`.
+
 ## 0.3.183
 
 - Neue Option `sensor_assets`: Ist `sensors` aus, schickt Kassensturz auf Wunsch nur noch die Sachwerte an Home Assistant.

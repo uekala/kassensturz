@@ -227,6 +227,19 @@ def update_transaction(tx_id: int, body: dict = Body(...)):
     return {"ok": True, "recategorized": changed, "learned": bool(learned)}
 
 
+@router.put("/api/transactions/{tx_id}/payee-category")
+def set_payee_category(tx_id: int, body: dict = Body(...)):
+    """Eine Kategorie für alle Buchungen dieser Gegenstelle setzen, auch künftige."""
+    db = get_db()
+    try:
+        result = mobile_write.assign_payee(db, db, tx_id, body)
+    except mobile_write.MobileWriteError as error:
+        _err(error.status, error.message)
+    _note_tx(db, tx_id, mobile_write.payee_note(result))
+    _changed()
+    return result
+
+
 @router.get("/api/transactions/{tx_id}/receipts")
 def receipts(tx_id: int):
     return {"items": papers.list_receipts(get_db(), tx_id), "max": papers.MAX_RECEIPTS_PER_TX}

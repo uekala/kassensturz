@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.122
+
+- Kategorie lange drücken: Sie gilt dann für alle Buchungen dieses Empfängers oder Absenders, auch für künftige. Das geht
+  unter „Zuordnen“ und in jeder Buchung unter „Kategorie“. Sind Buchungen schon fest anders zugeordnet, fragt die App
+  einmal nach. Gehört zu Kassensturz 0.3.184.
+
 ## 0.3.121
 
 - Übersicht: Die Karte „Bankabruf“ hat zwei Spalten, links die Banken, rechts die Kurse, jeweils mit Zeitpunkt und dem

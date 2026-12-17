@@ -18,6 +18,7 @@ from . import (
     charging,
     household,
     mobile_read,
+    mobile_write,
     planned,
     projects,
     services,
@@ -157,6 +158,29 @@ def reset_category(tx_id: str, request: Request):
     row = db.one("SELECT t.category_id, c.name FROM transactions t LEFT JOIN categories c ON c.id = t.category_id "
                  "WHERE t.id = ?", (parsed,))
     return {"ok": True, "category_id": row["category_id"], "category": row["name"]}
+
+
+@router.put("/api/v1/transactions/{tx_id}/payee-category")
+async def set_payee_category(tx_id: str, request: Request):
+    """Eine Kategorie für alle sichtbaren Buchungen dieser Gegenstelle setzen, auch künftige."""
+    device = _adult(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    parsed = _visible_tx(device, tx_id)
+    if parsed is None:
+        return _not_found("Buchung")
+    db = get_db()
+    try:
+        result = mobile_write.assign_payee(db, _view(device), parsed, payload)
+    except mobile_write.MobileWriteError as error:
+        return _error(error.status, error.code, error.message)
+    tx = db.one("SELECT * FROM transactions WHERE id = ?", (parsed,))
+    audit.note(f"{audit.tx_label(tx)}: {mobile_write.payee_note(result)}", tx["account_id"])
+    services.schedule_refresh()
+    return result
 
 
 @router.get("/api/v1/transactions/{tx_id}/suggest-rule")

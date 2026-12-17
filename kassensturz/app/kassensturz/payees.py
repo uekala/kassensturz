@@ -17,8 +17,9 @@ Was falsch zusammengefasst wurde, lässt sich trennen: Der normierte Name kommt 
 0 = nicht zusammenfassen).
 
 Gilt für die Empfänger-Seite der App, „An wen am meisten“ in der Übersicht, „Woher kommt das Mehr“ in der
-Auswertung und das Erkennen großer Einzelausgaben. Verträge, Einkommen und das Lernen von Kategorien bleiben
-beim genauen Namen, damit dort nichts Bestehendes umspringt.
+Auswertung, das Erkennen großer Einzelausgaben und „Für alle Buchungen“ beim Zuordnen. Hat ein Name selbst
+keine Kategorie, übernimmt er die gelernte seiner Gruppe. Verträge und Einkommen bleiben beim genauen Namen,
+damit dort nichts Bestehendes umspringt.
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ import hashlib
 import threading
 from difflib import SequenceMatcher
 
-from .categorize import GENERIC_PAYEES
+from .categorize import GENERIC_PAYEES, payee_key
 from .util import counterparty_key
 
 SIMILARITY_KEY = "payee_similarity"
@@ -195,10 +196,22 @@ class Groups:
 
 def groups(db) -> Groups:
     """Die Gruppen für alle Empfänger in ``db``; zwischengespeichert, solange sich Namen und Einstellungen nicht ändern."""
+    rows = db.query("SELECT DISTINCT counterparty FROM transactions WHERE counterparty IS NOT NULL AND counterparty != ''")
+    return _cached(db, {counterparty_key(r["counterparty"]) for r in rows})
+
+
+def category_groups(db) -> Groups:
+    """Wie :func:`groups`, aber mit den Namen, unter denen Kategorien gelernt werden: ohne Kartenwörter davor
+    („VISA REWE“) und samt allem, was schon gelernt ist."""
+    rows = db.query("SELECT DISTINCT counterparty FROM transactions WHERE counterparty IS NOT NULL AND counterparty != ''")
+    keys = {payee_key(r) for r in rows}
+    keys |= {r["key"] for r in db.query("SELECT key FROM learned_categories") if ":" not in r["key"]}
+    return _cached(db, keys)
+
+
+def _cached(db, keys: set[str]) -> Groups:
     threshold = similarity(db)
     separate = separate_keys(db)
-    rows = db.query("SELECT DISTINCT counterparty FROM transactions WHERE counterparty IS NOT NULL AND counterparty != ''")
-    keys = {counterparty_key(r["counterparty"]) for r in rows}
     keys.discard("")
     digest = hashlib.sha1(
         f"{threshold}|{'|'.join(sorted(separate))}|{'|'.join(sorted(keys))}".encode()).hexdigest()

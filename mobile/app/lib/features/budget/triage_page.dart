@@ -5,6 +5,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import '../transactions/payee_category.dart';
 
 /// Sortiert Umsätze ohne echte Kategorie nacheinander: eine Karte, ein Tippen auf
 /// eine Kategorie, nächste Karte. Der Server lernt aus jeder Wahl.
@@ -80,6 +81,30 @@ class _TriagePageState extends State<TriagePage> {
     // Ähnliche Einträge sind mitgewandert, deshalb wird die Liste neu gelesen.
     await _load();
     if (mounted) setState(() => _saving = false);
+  }
+
+  /// Langes Drücken: alle Buchungen dieses Empfängers, auch schon zugeordnete.
+  Future<void> _assignPayee(ServerTransaction transaction, int to) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final result = await assignPayeeCategory(
+      context,
+      widget.controller,
+      transactionId: transaction.id,
+      categoryId: to,
+    );
+    if (!mounted) return;
+    _sorted += result.changed;
+    _lastResult = result.error == null ? result.message : null;
+    await _load();
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = result.error ?? _error;
+    });
   }
 
   List<ServerTransaction> get _hinted => [
@@ -240,15 +265,31 @@ class _TriagePageState extends State<TriagePage> {
             proposal == null ? 'Wohin gehört das?' : 'Oder woanders hin?',
             style: textTheme.labelMedium,
           ),
+          if (widget.controller.canAssignPayee) ...[
+            const SizedBox(height: 4),
+            Text(
+              income
+                  ? 'Lange drücken: gilt für alle Einnahmen von diesem Absender.'
+                  : 'Lange drücken: gilt für alle Ausgaben bei diesem Empfänger.',
+              style: textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               for (final category in choices)
-                ActionChip(
-                  label: Text(category.name),
-                  onPressed: _saving ? null : () => _assign(current, category),
+                GestureDetector(
+                  onLongPress: _saving || !widget.controller.canAssignPayee
+                      ? null
+                      : () => _assignPayee(current, category.id),
+                  child: ActionChip(
+                    label: Text(category.name),
+                    onPressed: _saving
+                        ? null
+                        : () => _assign(current, category),
+                  ),
                 ),
             ],
           ),

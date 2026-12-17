@@ -347,6 +347,72 @@ def update_transaction(db: Database, tx_id: int, payload: dict, *, today: date |
     return result
 
 
+def assign_payee(db: Database, view, tx_id: int, payload: dict) -> dict:
+    """Eine Kategorie für alle Buchungen der Gegenstelle setzen, auch künftige (lange auf die Kategorie drücken).
+
+    ``payload`` nennt ``category_id`` und auf Wunsch ``overwrite``. Geändert wird nur, was die ``view`` zeigt, und
+    nur in derselben Richtung: Wer eine Erstattung zuordnet, lässt die Einkäufe beim selben Händler in Ruhe.
+    Was schon fest eine andere Kategorie hat (selbst gewählt oder aus Finanzguru), bleibt ohne ``overwrite``
+    stehen und wird als ``kept`` gezählt, damit die Oberfläche einmal nachfragen kann.
+
+    Gibt {"count": Buchungen mit dieser Kategorie, "changed": davon geändert, "kept", "payee", "category",
+    "rule": eigene Regel, die künftige Buchungen weiter anders zuordnet} zurück. ``payee`` ist None, wenn sich die Gegenstelle nicht erkennen lässt; dann gilt die Wahl nur für
+    diese eine Buchung."""
+    if not {"category_id"} <= set(payload) <= {"category_id", "overwrite"}:
+        raise _invalid("Erwartet werden category_id und auf Wunsch overwrite.")
+    overwrite = payload.get("overwrite", False)
+    if not isinstance(overwrite, bool):
+        raise _invalid("overwrite muss true oder false sein.")
+    category = _category(db, payload["category_id"])
+    target = category["id"]
+    _require_transaction(db, tx_id)
+    manual = {"category_id": target, "category_locked": 1, "rule_ref": "manual",
+              "is_transfer": 1 if category["kind"] == "transfer" else 0}
+    with db.tx(immediate=True):
+        anchor = db.one("SELECT * FROM transactions WHERE id = ?", (tx_id,))
+        found = [r for r in categorize.same_payee(db, view, anchor) if r["id"] != tx_id]
+        fixed = [r for r in found if r["category_locked"] and r["category_id"] != target]
+        kept = [] if overwrite else fixed
+        skip = {r["id"] for r in kept}
+        rows = [r for r in found if r["id"] not in skip]
+        db.update("transactions", "id", tx_id, manual)
+        # Jede Schreibweise wird gemerkt, damit auch künftige Buchungen folgen; die gewählte zuletzt.
+        variants = {categorize.learn_key(r): r for r in rows}
+        for row in [*variants.values(), anchor]:
+            categorize.learn(db, row, target)
+        # Fest Gesetztes wird wieder frei, damit es späteren Änderungen folgt wie der Rest.
+        db.executemany("UPDATE transactions SET category_locked = 0 WHERE id = ?",
+                       [(r["id"],) for r in rows if r["category_locked"] and r["category_id"] != target])
+    categorize.recategorize(db)
+    # Wo eine eigene Regel vorgeht, gilt die Wahl trotzdem. Künftige Buchungen ordnet aber weiter die Regel zu;
+    # das sagt die Oberfläche dazu.
+    now = {r["id"]: r for r in db.query("SELECT id, category_id, rule_ref FROM transactions")}
+    rule = None
+    with db.tx(immediate=True):
+        for row in rows:
+            if now[row["id"]]["category_id"] != target:
+                ref = now[row["id"]]["rule_ref"] or ""
+                if ref.startswith("user:"):
+                    rule = db.scalar("SELECT pattern FROM rules WHERE id = ?", (int(ref[5:]),)) or rule
+                db.update("transactions", "id", row["id"], manual)
+    return {
+        "count": len(rows) + 1,
+        "changed": sum(1 for r in [anchor, *rows] if r["category_id"] != target),
+        "kept": len(kept),
+        "payee": " ".join((anchor["counterparty"] or "").split())[:80] or None if categorize.learn_key(anchor) else None,
+        "category": db.scalar("SELECT name FROM categories WHERE id = ?", (target,)),
+        "rule": rule,
+    }
+
+
+def payee_note(result: dict) -> str:
+    """Was „Für alle Buchungen“ geändert hat, als ein Satz fürs Protokoll."""
+    what = f"Kategorie „{result['category']}“"
+    if not result["payee"]:
+        return what
+    return f"{what} für alle Buchungen dieser Gegenstelle ({result['count']})"
+
+
 MAX_ACCEPT_IDS = 100
 
 

@@ -297,3 +297,41 @@ def test_own_category_is_moved_and_deleted(page, server):
     page.locator("#kb-del").click()
     sync_api.expect(page.locator(f'[data-cat-edit="{own}"]')).to_have_count(0)
     assert own not in [c["id"] for c in _call(server, "api/categories")]
+
+
+def _hold(page, locator) -> None:
+    locator.scroll_into_view_if_needed()
+    box = locator.bounding_box()
+    page.mouse.move(box["x"] + 20, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.wait_for_timeout(700)
+    page.mouse.up()
+
+
+def test_holding_a_category_applies_it_to_the_whole_payee(page, server):
+    account = _call(server, "api/accounts", "POST", {"name": "Erfundene Kasse", "kind": "bargeld"})["id"]
+    ids = [_call(server, "api/transactions", "POST", {
+        "account_id": account, "booking_date": date.today().isoformat(), "amount_cents": -1000 - n,
+        "counterparty": name})["id"] for n, name in enumerate(["Quexladen", "Quexladen Ost", "Quexladen West"])]
+    cats = {c["builtin_key"]: c["id"] for c in _call(server, "api/categories")}
+    _call(server, f"api/transactions/{ids[2]}", "PATCH", {"category_id": cats["hobby"], "learn": False})
+
+    def keys():
+        found = {t["id"]: t["category_id"] for t in _call(server, "api/transactions?q=Quexladen")["items"]}
+        return [found[i] for i in ids]
+
+    page.goto(page.base + "#/umsaetze?q=Quexladen")
+    page.locator(f'#tx-list [data-tx="{ids[0]}"]').click()
+    page.locator("#tx-cat-details summary").click()
+    page.fill("#tx-note", "bleibt erhalten")
+    page.fill("#cat-filter", "Supermarkt")
+    _hold(page, page.locator(f'#cat-list [data-cat="{cats["supermarkt"]}"]'))
+    # Eine Buchung war schon von Hand anders zugeordnet: einmal nachfragen.
+    sync_api.expect(page.locator("#over-yes")).to_be_visible()
+    assert keys() == [cats["supermarkt"], cats["supermarkt"], cats["hobby"]]
+    page.locator("#over-yes").click()
+    sync_api.expect(page.locator("#toast")).to_contain_text("Supermarkt für 3 Buchungen")
+    sync_api.expect(page.locator(".sheet")).to_have_count(0)
+    assert keys() == [cats["supermarkt"]] * 3
+    notes = {t["id"]: t["note"] for t in _call(server, "api/transactions?q=Quexladen")["items"]}
+    assert notes[ids[0]] == "bleibt erhalten"

@@ -196,6 +196,8 @@ CAPABILITIES = (
     "rewards",
     # Mitteilungen selbst abholen statt über Home Assistant (PUT /api/v1/notices, GET …/new)
     "notices",
+    # Kategorie für alle Buchungen einer Gegenstelle setzen (PUT /api/v1/transactions/{id}/payee-category)
+    "payee.category",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",

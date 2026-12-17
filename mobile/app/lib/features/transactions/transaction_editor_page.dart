@@ -10,6 +10,7 @@ import '../more/rules_section.dart';
 import '../payee/payee_page.dart';
 import '../projects/project_section.dart';
 import 'contract_section.dart';
+import 'payee_category.dart';
 import 'receipts_section.dart';
 import 'share_section.dart';
 import 'split_section.dart';
@@ -166,14 +167,68 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
   }
 
   Future<void> _pickCategory() async {
+    final existing = widget.existing;
+    final forAll = existing != null && widget.controller.canAssignPayee;
+    int? held;
     final picked = await _pick<int>(
       title: 'Kategorie wählen',
+      hint: !forAll
+          ? null
+          : existing.amountCents > 0
+          ? 'Lange drücken: gilt für alle Einnahmen von diesem Absender.'
+          : 'Lange drücken: gilt für alle Ausgaben bei diesem Empfänger.',
       options: {
         for (final category in widget.controller.categories)
           category.id: category.name,
       },
+      onHold: forAll ? (id) => held = id : null,
     );
-    if (picked != null && mounted) setState(() => _categoryId = picked);
+    if (!mounted) return;
+    final all = held;
+    if (all != null && existing != null) {
+      await _saveForPayee(existing, all);
+    } else if (picked != null) {
+      setState(() => _categoryId = picked);
+    }
+  }
+
+  /// Setzt die Kategorie für alle Buchungen des Empfängers und schließt die Seite.
+  /// Was sonst im Formular geändert wurde, wird vorher gespeichert.
+  Future<void> _saveForPayee(ServerTransaction existing, int categoryId) async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final navigator = Navigator.of(context);
+    final changes = _buildChanges(existing)..remove('category_id');
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    String? failure;
+    if (changes.isNotEmpty) {
+      failure = await widget.controller.updateTransaction(existing.id, changes);
+      if (!mounted) return;
+    }
+    var message = '';
+    if (failure == null) {
+      final result = await assignPayeeCategory(
+        context,
+        widget.controller,
+        transactionId: existing.id,
+        categoryId: categoryId,
+      );
+      if (!mounted) return;
+      failure = result.error;
+      message = result.message;
+    }
+    if (failure != null) {
+      setState(() {
+        _saving = false;
+        _error = failure;
+      });
+      return;
+    }
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+    navigator.pop(true);
   }
 
   Future<void> _pickWarranty() async {
@@ -228,16 +283,34 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
   Future<T?> _pick<T>({
     required String title,
     required Map<T, String> options,
+    String? hint,
+    ValueChanged<T>? onHold,
   }) {
     return showDialog<T>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
         title: Text(title),
         children: [
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                hint,
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+            ),
           for (final entry in options.entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(dialogContext).pop(entry.key),
-              child: Text(entry.value),
+            GestureDetector(
+              onLongPress: onHold == null
+                  ? null
+                  : () {
+                      onHold(entry.key);
+                      Navigator.of(dialogContext).pop(entry.key);
+                    },
+              child: SimpleDialogOption(
+                onPressed: () => Navigator.of(dialogContext).pop(entry.key),
+                child: Text(entry.value),
+              ),
             ),
         ],
       ),
