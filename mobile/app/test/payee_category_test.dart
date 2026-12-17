@@ -134,7 +134,10 @@ void main() {
       final server = _Server(kept: 3);
       await _open(tester, server, (c) => TriagePage(controller: c));
       await tester.longPress(find.widgetWithText(ActionChip, 'Wohnen'));
-      await tester.pumpAndSettle();
+      // Hinter der Frage dreht sich der Ladekreis weiter, darum kein pumpAndSettle.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.textContaining('3 weitere Buchungen'), findsOneWidget);
       await tester.tap(find.text(answer));
       await tester.pumpAndSettle();
@@ -168,6 +171,7 @@ void main() {
       ),
     );
     await tester.ensureVisible(find.text('Kategorie'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kategorie'));
     await tester.pumpAndSettle();
     await tester.longPress(find.text('Wohnen'));
