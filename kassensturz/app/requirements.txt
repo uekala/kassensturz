@@ -1,15 +1,15 @@
-fastapi==0.167.0
-uvicorn==0.56.0
-python-multipart==0.0.34
+fastapi==0.168.3
+uvicorn==0.58.0
+python-multipart==0.0.36
 fints==5.0.1
 requests==2.34.2
 mt-940==5.1.3
 PyJWT==2.15.1
 cryptography==51.0.1
-qrcode==8.2
-pypdf==7.3.1
+qrcode==8.3.1
+pypdf==7.4.1
 # FastAPI 0.165 bricht mit opentelemetry-api 1.46 (get_logger-Signatur); bis zu einem passenden FastAPI festhalten.
-opentelemetry-api==1.46.1
+opentelemetry-api==1.46.2
 
 # Unterabhängigkeiten, ebenfalls fest: Home Assistant baut das Add-on aus dem Dockerfile und holte sonst bei jedem
 # Bau die neuesten Versionen (so kam am 04.12.2026 opentelemetry-api 1.46 herein). Dependabot hebt sie gemeinsam an,
@@ -36,6 +36,6 @@ starlette==1.10.0
 text-unidecode==1.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
-urllib3==2.8.0
+urllib3==2.8.1
 webencodings==0.6.1
 xmlschema==4.3.2
