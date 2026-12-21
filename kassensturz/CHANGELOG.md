@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.185
+
+- Freigabe erneuern: Kassensturz löscht die alte Sitzung bei Enable Banking nicht mehr. Das Löschen widerruft auch die
+  Einwilligung bei der Bank und kann bei Banken mit nur einer Einwilligung je Person die gerade erneuerte gleich wieder
+  beenden. Das kann erklären, warum PayPal täglich eine neue Freigabe verlangt.
+- Beendet die Bank eine Freigabe vor ihrem Ablaufdatum, stehen Fehlercode und eigentliches Ablaufdatum jetzt unter Konten
+  und im Protokoll.
+
 ## 0.3.184
 
 - Kategorie lange drücken: Sie gilt dann für alle Buchungen dieses Empfängers oder Absenders, alte wie künftige, unter

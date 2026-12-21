@@ -206,7 +206,7 @@ def test_renewing_an_expiring_consent_from_the_phone(db, bank, monkeypatch):
         assert done.json()["name"] == "Erfundene Bank" and done.json()["accounts"] == 1
         assert "geheim" not in done.text and "geheim" not in started.text
         assert db.scalar("SELECT session_id FROM eb_sessions WHERE id = 1") == "geheim-neu-erfunden"
-        assert ("DELETE", "/sessions/geheim-erfunden") in calls
+        assert not [c for c in calls if c[0] == "DELETE"]  # sonst endet bei manchen Banken auch die neue Einwilligung
         assert client.get("/api/v1/sync", headers=headers).json()["sources"][0]["renew"] is None
         # Das Erneuern ruft keine Umsätze ab.
         assert bank == []
