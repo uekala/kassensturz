@@ -44,7 +44,7 @@ export async function renderAccounts(view, _params, seq) {
     const last = s.last_sync ? `, zuletzt ${dShort(s.last_sync.slice(0, 10))} ${s.last_sync.slice(11, 16)}` : "";
     return html`<li class="row static" style="grid-template-columns:1fr auto">
       <span class="title">${s.aspsp_name}${chip}</span>
-      <span class="sub">${s.accounts.map((a) => a.name).join(", ") || "keine Konten"}. Freigabe bis ${s.valid_until ? dFull(s.valid_until.slice(0, 10)) : "–"}${last}${s.last_status && s.last_status !== "ok" && !expired ? html`<br><span style="color:var(--crit)">${s.last_status}</span>` : ""}</span>
+      <span class="sub">${s.accounts.map((a) => a.name).join(", ") || "keine Konten"}. Freigabe bis ${s.valid_until ? dFull(s.valid_until.slice(0, 10)) : "–"}${last}${s.last_status && s.last_status !== "ok" ? html`<br><span style="color:var(--crit)">${s.last_status}</span>` : ""}</span>
       <span style="grid-row:1/span 2;grid-column:2;display:flex;gap:6px">
         ${expired || soon ? html`<button class="btn small primary" data-eb-renew="${s.id}">Erneuern</button>` : html`<button class="btn small primary" data-eb-sync="${s.id}">${raw(ICON.sync)}Abrufen</button>`}
         <button class="btn small" data-eb-edit="${s.id}" aria-label="Verbindung ${s.aspsp_name} bearbeiten">Mehr</button></span></li>`;

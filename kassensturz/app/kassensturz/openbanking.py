@@ -289,17 +289,14 @@ def complete_auth(db: Database, text: str, psu: dict | None = None) -> dict:
     with db.tx():
         if pend.get("renew"):
             eb_id = pend["renew"]
-            old = db.one("SELECT session_id FROM eb_sessions WHERE id = ?", (eb_id,))
             db.update("eb_sessions", "id", eb_id, {"session_id": session_id, "valid_until": valid_until, "status": "active",
                                                    "last_status": None})
         else:
-            old = None
             eb_id = db.insert("eb_sessions", {"session_id": session_id, "aspsp_name": aspsp, "aspsp_country": pend["country"],
                                               "valid_until": valid_until, "status": "active", "created": now_iso()})
         linked = link_accounts(db, eb_id, aspsp, accounts)
-    if old and old.get("session_id") and old["session_id"] != session_id:
-        with contextlib.suppress(EBError):
-            call("DELETE", f"/sessions/{old['session_id']}", db=db)
+    # Die alte Sitzung beim Erneuern nicht löschen: Enable Banking widerruft dabei auch die Einwilligung bei der Bank.
+    # Führt die Bank je Person nur eine Einwilligung (vermutlich PayPal), träfe das die gerade erteilte neue.
     return {"id": eb_id, "aspsp": aspsp, "valid_until": valid_until, "accounts": linked}
 
 
@@ -513,6 +510,14 @@ def _refresh_credit_limit(db: Database, acc: dict, psu: dict | None) -> None:
     dispo.from_bank(db, acc["id"], credit_limit_cents(details))
 
 
+def _ended_early(exc: EBError, valid_until: str | None) -> str:
+    """Meldung, wenn die Bank eine Freigabe vor ihrem Ablaufdatum beendet; mit Code, damit die Ursache erkennbar bleibt."""
+    until = ""
+    with contextlib.suppress(ValueError):
+        until = f", obwohl die Freigabe bis {date.fromisoformat((valid_until or '')[:10]):%d.%m.%Y} gelten sollte"
+    return f"{exc} (Code {exc.code}{until}.)"
+
+
 def _sync(job: Job, eb_id: int, psu: dict | None) -> dict:
     db = get_db()
     sess = db.one("SELECT * FROM eb_sessions WHERE id = ?", (eb_id,))
@@ -570,6 +575,9 @@ def _sync(job: Job, eb_id: int, psu: dict | None) -> dict:
     except EBError as exc:
         if exc.session_gone:
             db.update("eb_sessions", "id", eb_id, {"status": "expired"})
+            log.warning("Freigabe %s vorzeitig beendet: Code %s, HTTP %s, gültig bis %s", sess["aspsp_name"], exc.code,
+                        exc.status, vu)
+            raise EBError(_ended_early(exc, vu), exc.status, exc.code) from exc
         raise
     return summary
 
