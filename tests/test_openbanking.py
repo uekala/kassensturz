@@ -81,15 +81,17 @@ def test_full_flow_connect_sync_renew_expire(client, db, bank, monkeypatch):
     bank.expired = True
     job3 = _wait(__import__("kassensturz.openbanking", fromlist=["start_sync"]).start_sync(r["id"]))
     assert job3.state == "error" and "abgelaufen" in job3.error
+    assert "Code EXPIRED_SESSION, obwohl die Freigabe bis" in job3.error
     sess = client.get("/api/eb").json()["sessions"][0]
     assert sess["status"] == "expired"
     assert any(a["title"].startswith("Freigabe für N26 abgelaufen") for a in client.get("/api/overview").json()["alerts"])
 
-    # Erneuern: gleiche Verbindung, neue Sitzung, Konten bleiben verknüpft, alte Sitzung wird gelöscht
+    # Erneuern: gleiche Verbindung, neue Sitzung, Konten bleiben verknüpft. Die alte Sitzung wird nicht gelöscht,
+    # weil das bei manchen Banken auch die neue Einwilligung beendet.
     auth = client.post("/api/eb/auth", json={"aspsp": "N26", "country": "DE", "renew_id": r["id"]}).json()
     r2 = client.post("/api/eb/complete", json={"text": f"code=good-2&state={auth['state']}"}).json()
     assert r2["id"] == r["id"] and r2["accounts"][0]["id"] == existing["id"]
-    assert ("DELETE", "/sessions/sess-1") in [(q[0], q[1]) for q in bank.requests]
+    assert not [q for q in bank.requests if q[0] == "DELETE"]
     _wait(__import__("kassensturz.fints_sync", fromlist=["JOBS"]).JOBS[r2["job"]["id"]])
     assert client.get("/api/eb").json()["sessions"][0]["status"] == "active"
     assert db.scalar("SELECT COUNT(*) FROM transactions") == 10
