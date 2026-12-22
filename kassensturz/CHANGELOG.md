@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.186
+
+- Beendet die Bank eine Freigabe vorzeitig, sagt die Meldung das jetzt auch. Bisher riet sie dann, App-ID und Schlüssel zu
+  prüfen, obwohl beide stimmen.
+
 ## 0.3.185
 
 - Freigabe erneuern: Kassensturz löscht die alte Sitzung bei Enable Banking nicht mehr. Das Löschen widerruft auch die
