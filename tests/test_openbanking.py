@@ -178,6 +178,7 @@ def test_consent_without_accounts_is_not_saved(db, monkeypatch, renew):
     (429, {}, "nur wenige Abrufe pro Tag"),
     # Unverändert: abgelaufene Freigabe, falsche Anmeldung und alles Unbekannte
     (422, {"code": 422, "error": "EXPIRED_SESSION", "message": "Session is expired"}, "abgelaufen oder wurde widerrufen"),
+    (401, {"code": 401, "error": "EXPIRED_SESSION", "message": "Session is expired"}, "abgelaufen oder wurde widerrufen"),
     (401, {"code": 401, "message": "Invalid JWT"}, "Prüfe App-ID und Schlüssel"),
     (422, {"code": 422, "error": "WRONG_REQUEST_PARAMETERS", "message": "Erfundene Meldung"},
      "Enable Banking meldet einen Fehler (422): Erfundene Meldung"),

@@ -92,9 +92,10 @@ def _explain(status: int, data: dict | None, text: str) -> EBError:
     data = data or {}
     code = str(data.get("error") or data.get("code") or "")
     msg = str(data.get("message") or data.get("detail") or text or "")[:300]
-    if status == 401:
-        return EBError("Enable Banking lehnt die Anmeldung ab. Prüfe App-ID und Schlüssel.", status, code)
     err = EBError(f"Enable Banking meldet einen Fehler ({status}): {msg}", status, code)
+    # EXPIRED_SESSION kommt auch mit 401; der Code geht vor, sonst klingt es nach falschen Zugangsdaten.
+    if status == 401 and not err.session_gone:
+        return EBError("Enable Banking lehnt die Anmeldung ab. Prüfe App-ID und Schlüssel.", status, code)
     if err.rate_limited:
         return EBError(RATE_LIMIT_TEXT, status, code)
     if err.session_gone:
