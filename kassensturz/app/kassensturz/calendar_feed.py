@@ -23,7 +23,7 @@ import socket
 from datetime import UTC, date, datetime, timedelta
 
 from . import contracts as contracts_mod
-from . import paypal_credit
+from . import paypal_credit, vorab
 from .db import Database
 from .util import euro
 
@@ -113,6 +113,9 @@ def events(db: Database, today: date | None = None) -> list[dict]:
     for u in paypal_credit.upcoming(db, ids, today, end, today):
         if not u["overdue"]:
             add(u["key"], _day(u["date"]), f"{u['name']}: {euro(u['amount_cents'])}", "Erwartete Abbuchung von PayPal.")
+    for u in vorab.upcoming(db, ids, today, end, today):
+        if not u["overdue"]:
+            add(u["key"], _day(u["date"]), f"{u['name']}: {euro(u['amount_cents'])}", "Vorabpauschale, geschätzt aus den Kursen des Jahres.")
     for c in cons:
         if c["status"] in ("cancelled", "ignored") or not c.get("deadline"):
             continue

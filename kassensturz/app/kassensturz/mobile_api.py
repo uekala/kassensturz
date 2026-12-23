@@ -202,6 +202,8 @@ CAPABILITIES = (
     "tax.suggestions",
     # Freistellungsaufträge je Bank und was davon verbraucht ist (/api/v1/exemption)
     "exemption",
+    # Vorabpauschale: Steuer auf Fonds, die die Bank im Januar einzieht (/api/v1/vorabpauschale)
+    "vorabpauschale",
     # Käufe mit PayPal „Später bezahlen“, ihre Raten und was offen ist (/api/v1/paypal-credit)
     "paypal.credit",
 )

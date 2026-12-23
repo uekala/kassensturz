@@ -148,6 +148,8 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/exemption/orders"): "Freistellungsauftrag eingetragen",
     ("PUT", "/api/exemption/orders/{order_id}"): "Freistellungsauftrag geändert",
     ("DELETE", "/api/exemption/orders/{order_id}"): "Freistellungsauftrag entfernt",
+    ("PUT", "/api/vorabpauschale/position"): "Angaben zur Vorabpauschale geändert",
+    ("PUT", "/api/vorabpauschale/church"): "Kirchensteuer für die Vorabpauschale geändert",
     ("POST", "/api/paypal-credit"): "PayPal-Kauf eingetragen",
     ("PATCH", "/api/paypal-credit/{credit_id}"): "PayPal-Kauf geändert",
     ("DELETE", "/api/paypal-credit/{credit_id}"): "PayPal-Kauf entfernt",
@@ -161,6 +163,8 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/exemption/orders"): "Freistellungsauftrag eingetragen",
     ("PUT", "/api/v1/exemption/orders/{order_id}"): "Freistellungsauftrag geändert",
     ("DELETE", "/api/v1/exemption/orders/{order_id}"): "Freistellungsauftrag entfernt",
+    ("PUT", "/api/v1/vorabpauschale/position"): "Angaben zur Vorabpauschale geändert",
+    ("PUT", "/api/v1/vorabpauschale/church"): "Kirchensteuer für die Vorabpauschale geändert",
     ("POST", "/api/v1/sync"): "Bankabruf gestartet",
     ("POST", "/api/v1/sync/answer"): "Rückfrage der Bank beim Abruf beantwortet",
     ("POST", "/api/v1/banks/renew/complete"): "Bankfreigabe erneuert",
@@ -270,6 +274,7 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     ("POST", "/api/receipts/scan"),
     # Kurse holen ändert nur Werte, die ohnehin von selbst neu kommen.
     ("POST", "/api/holdings/prices"), ("POST", "/api/v1/holdings/prices"),
+    ("POST", "/api/vorabpauschale/refresh"), ("POST", "/api/v1/vorabpauschale/refresh"),
 })
 
 _REQUEST: ContextVar[dict | None] = ContextVar("kassensturz_audit", default=None)
