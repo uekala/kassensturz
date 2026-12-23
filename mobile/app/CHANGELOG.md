@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.127
+
+- Neu: „Zwölf Monate voraus“ zeigt den Kontostand der nächsten zwölf Monate. Unter „Was wäre, wenn“ probierst du aus, was
+  eine Anschaffung, ein neuer Vertrag oder ein anderes Gehalt ausmacht. Gehört zu Kassensturz 0.3.193.
+
 ## 0.3.126
 
 - Steuer und Garantien: „Vorabpauschale“ zeigt, wie viel Steuer die Bank Anfang Januar voraussichtlich auf deine Fonds
