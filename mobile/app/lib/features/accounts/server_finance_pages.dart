@@ -20,6 +20,7 @@ import 'account_value_sheet.dart';
 import 'holdings_page.dart';
 import 'loan_sheet.dart';
 import 'loans_page.dart';
+import 'paypal_credit_page.dart';
 import 'net_worth_trend.dart';
 import 'overdraft_sheet.dart';
 import 'statement_import.dart';
@@ -413,6 +414,19 @@ class ServerAccountsPage extends StatelessWidget {
                           : '${group.accounts.length} Konten',
                       warn: (group.totalCents ?? 0) < 0,
                       onTap: () => openGroup(group),
+                    ),
+                  if (controller.canShowPaypalCredit &&
+                      accounts.any((account) => account['type'] == 'paypal'))
+                    KlarTile(
+                      icon: Icons.schedule_rounded,
+                      title: 'PayPal später bezahlen',
+                      subtitle: 'Offene Käufe und Raten',
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              PaypalCreditPage(controller: controller),
+                        ),
+                      ),
                     ),
                   // Ohne Kredit-Gruppe der Weg, einen Kredit anzulegen; sonst steht
                   // der Tilgungsplan in der Gruppe „Kredite“.

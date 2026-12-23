@@ -572,19 +572,35 @@ export async function drawHealth(box) {
   let h;
   try { h = await api("health"); } catch { return; }
   const b = h.backups;
-  const age = b.newest == null ? "noch keine" : b.age_days === 0 ? "von heute" : b.age_days === 1 ? "von gestern" : `${b.age_days} Tage alt`;
+  const x = h.external;
+  const ago = (days) => days === 0 ? "von heute" : days === 1 ? "von gestern" : `${days} Tage alt`;
+  const age = b.newest == null ? "noch keine" : ago(b.age_days);
   const line = (title, sub, value, warn) => html`<li class="row static">
     <span class="title">${title}</span><span class="sub">${sub}</span>
     <span class="amount ${warn ? "neg" : ""}">${value}</span></li>`;
   box.innerHTML = html`<ul class="list">
     ${line("Datenbank", `${NF0.format(h.transactions)} Buchungen auf ${h.accounts} ${h.accounts === 1 ? "Konto" : "Konten"}, ${fileSize(h.database_bytes)}`, h.integrity_ok ? "in Ordnung" : "beschädigt", !h.integrity_ok)}
     ${line("Sicherungskopien", `${b.count} auf diesem Gerät, die jüngste ${age}`, b.stale ? "veraltet" : "aktuell", b.stale)}
+    ${line("Zweite Sicherung", x.configured ? (x.newest ? `${x.count} verschlüsselt an einem anderen Ort, die jüngste ${ago(x.age_days)}` : "noch keine geschrieben") : x.folder_set ? "Es fehlt das Passwort" : "Datenbank und Belege verschlüsselt an einem anderen Ort, noch nicht eingerichtet", !x.configured ? "aus" : x.stale ? "veraltet" : "aktuell", x.configured && x.stale)}
     ${h.receipts.count ? line("Belege", `${h.receipts.count} ${h.receipts.count === 1 ? "Datei" : "Dateien"}, ${fileSize(h.receipts.bytes)}`, h.receipts.missing ? `${h.receipts.missing} fehlen` : "vollständig", h.receipts.missing > 0) : ""}
     ${h.newer_schema ? line("Version der Daten", "stammen von einer neueren Version von Kassensturz", "App aktualisieren", true) : ""}
   </ul>
   <div class="actions"><button class="btn small" id="health-check">Jüngste Sicherung prüfen</button>
-    <button class="btn small" id="health-rehearse">Wiederherstellung proben</button></div>
+    <button class="btn small" id="health-rehearse">Wiederherstellung proben</button>
+    ${x.configured ? html`<button class="btn small" id="health-external">Zweite Sicherung jetzt schreiben</button>` : ""}</div>
+  ${x.error ? html`<p class="small neg">${x.error}</p>` : ""}
   <p class="small muted" id="health-result">Die Prüfung öffnet die jüngste Kopie und kontrolliert sie vollständig, ohne etwas zu ändern.</p>`.s;
+  if (x.configured) $("#health-external", box).onclick = async (e) => {
+    e.target.disabled = true;
+    $("#health-result", box).textContent = "Die Sicherung wird geschrieben und geprüft …";
+    let text;
+    try {
+      const r = await api("health/external-backup", { method: "POST" });
+      text = r.ok ? `${r.name} ist geschrieben und geprüft.` : r.message;
+    } catch (err) { text = err.message; }
+    await drawHealth(box);
+    $("#health-result", box).textContent = text;
+  };
   $("#health-rehearse", box).onclick = async () => {
     const out = $("#health-result", box);
     out.textContent = "Die Kopie wird in einem getrennten Ordner geöffnet und durchgerechnet …";
@@ -621,38 +637,6 @@ export async function drawWarranties(box) {
       <ul class="list">${w.expired.map((i) => row(i, `${money(-i.amount_cents)}, abgelaufen`))}</ul>` : ""}
     <p class="small muted">30 Tage vor dem Ende erinnert Kassensturz in der Übersicht und per Mitteilung.</p>`.s
     : html`<p class="small muted">Noch keine Garantie eingetragen. Öffne den Kauf unter Umsätze und setze „Garantie bis“. Kassensturz erinnert 30 Tage vor dem Ende.</p>`.s;
-}
-
-export async function drawTax(box, year) {
-  let t;
-  try { t = await api("tax" + (year ? `?year=${year}` : "")); } catch { return; }
-  const years = t.years.includes(t.year) ? t.years : [t.year, ...t.years];
-  box.innerHTML = html`
-    ${t.count ? html`
-      <div class="actions" style="margin-top:0">
-        <select class="input" id="tax-year" aria-label="Jahr" style="width:auto">${years.map((y) => html`<option value="${y}" ${y === t.year ? raw("selected") : ""}>${y}</option>`)}</select>
-        <a class="btn small" href="api/tax.csv?year=${t.year}" download>Als CSV</a>
-      </div>
-      <ul class="list">${t.groups.map((g) => html`<li class="row" data-tax-kind="${g.kind}" tabindex="0" role="button">
-        <span class="title">${g.label}</span>
-        <span class="sub">${g.count} ${g.count === 1 ? "Buchung" : "Buchungen"}${g.missing_receipts ? `, ${g.missing_receipts} ohne Beleg` : ""}</span>
-        <span class="amount">${money(g.total_cents)}</span></li>`)}</ul>
-      <p class="small muted">Zusammen ${money(t.total_cents)} in ${t.year}. Die Liste ist eine Sammlung für die Steuererklärung, keine Steuerberatung.</p>`
-      : html`<p class="small muted">Noch nichts markiert. Öffne eine Buchung und wähle unter „Für die Steuererklärung“ eine Art, zum Beispiel Handwerkerleistung oder Spende. Hier sammelt Kassensturz sie dann je Jahr.</p>`}`.s;
-  if ($("#tax-year", box)) $("#tax-year", box).onchange = (e) => drawTax(box, e.target.value);
-  $$("[data-tax-kind]", box).forEach((row) => {
-    const open = () => {
-      const g = t.groups.find((x) => x.kind === row.dataset.taxKind);
-      openSheet(html`${sheetHead(`${g.label} ${t.year}`)}
-        <ul class="list">${g.items.map((i) => html`<li class="row static">
-          <span class="title">${i.counterparty || i.purpose || "Buchung"}</span>
-          <span class="sub">${dFull(i.booking_date)}, ${i.receipt_count ? (i.receipt_count === 1 ? "1 Beleg" : `${i.receipt_count} Belege`) : "ohne Beleg"}</span>
-          <span class="amount">${money(-i.amount_cents)}</span></li>`)}</ul>
-        <p class="small muted">Summe ${money(g.total_cents)}. Belege hängst du in der Buchung an, unter Umsätze.</p>`.s);
-    };
-    row.onclick = open;
-    row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
-  });
 }
 
 export function splitSheet(t) {

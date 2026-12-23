@@ -1,9 +1,37 @@
 # Änderungen
 
-## 0.3.188
+## 0.3.190
 
 - Freigabe erneuern: Gibt die Bank dabei keine Konten frei, löscht Kassensturz die neue, leere Sitzung bei Enable Banking
   nicht mehr. Das Löschen konnte bei Banken mit nur einer Einwilligung je Person auch die bestehende Freigabe beenden.
+
+## 0.3.189
+
+- PayPal „Später bezahlen“: Unter *Konten* stehen offene Käufe, restliche Raten und die nächsten Abbuchungen. Die Käufe
+  kommen aus dem Aktivitätsbericht von PayPal, die Zahlungen ordnet Kassensturz nach Betrag und Tag selbst zu.
+- Prognose und Zahlungskalender kennen diese Abbuchungen jetzt. Bisher fehlten sie, weil Raten als Umbuchung gelten.
+- Wer den Aktivitätsbericht schon importiert hat, importiert ihn noch einmal: Buchungen kommen nicht doppelt, die Käufe
+  mit „Später bezahlen“ merkt sich Kassensturz erst ab dieser Version.
+- App-Schnittstelle: `/api/v1/paypal-credit`, neue Fähigkeit `paypal.credit`. Neue Tabelle `paypal_credits`.
+
+## 0.3.188
+
+- Steuer: Kassensturz schlägt Ausgaben vor, die für die Steuererklärung zählen könnten, etwa Handwerker, Spenden,
+  Versicherungen oder Kinderbetreuung. Übernommen wird nur, was du ankreuzt; was nie passt, schlägt es nicht mehr vor.
+  Unter *Einstellungen → Steuer* und in der App unter *Steuer und Garantien*.
+- Freistellungsaufträge: je Bank eintragen und sehen, wie viel von den 1.000 € (zusammen veranlagt 2.000 €) verteilt und
+  durch gebuchte Zinsen und Dividenden verbraucht ist. Konten mit Erträgen ohne Auftrag stehen dabei.
+- App-Schnittstelle: `/api/v1/tax/suggestions` und `/api/v1/exemption`. Neue Fähigkeiten `tax.suggestions`, `exemption`.
+
+## 0.3.187
+
+- Zweite Sicherung: Einmal am Tag schreibt Kassensturz Datenbank und Belege verschlüsselt in einen Ordner an einem anderen
+  Ort. Einrichten über `backup_folder` und `backup_password`, in Docker und Unraid über den Ordner `/sicherung` und
+  `KASSENSTURZ_BACKUP_PASSWORD`. Stand und „jetzt schreiben“ unter *Einstellungen → Zustand* und in der App unter *Daten*;
+  klappt es länger nicht, erscheint ein Hinweis. Eine leere Installation übernimmt die Datei aus dem Eingangsordner.
+- Bankabruf über Open Banking bis zu dreimal am Tag, ab der eingestellten Uhrzeit alle sechs Stunden (`syncs_per_day`). Neue
+  Buchungen kommen so oft noch am selben Tag. FinTS bleibt bei einem Abruf am Tag.
+- App-Schnittstelle: `external` in `GET /api/v1/health/details`, neu `POST /api/v1/health/external-backup`.
 
 ## 0.3.186
 

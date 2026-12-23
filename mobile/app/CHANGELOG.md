@@ -1,5 +1,22 @@
 # Änderungen der Mobile-App
 
+## 0.3.125
+
+- Konten: „PayPal später bezahlen“ zeigt offene Käufe, die restlichen Raten und wann sie abgebucht werden. Einen Kauf
+  kannst du dort auch von Hand eintragen, einen Ratenplan ergänzen oder ihn abhaken. Gehört zu Kassensturz 0.3.189.
+
+## 0.3.124
+
+- Steuer und Garantien: „Vorschläge“ zeigt Ausgaben, die für die Steuererklärung zählen könnten. Du kreuzt an, was
+  stimmt, änderst bei Bedarf die Art und übernimmst alles zusammen.
+- Neu dort: Freistellungsaufträge je Bank, wie viel vom Sparer-Pauschbetrag verteilt und wie viel davon durch gebuchte
+  Zinsen und Dividenden verbraucht ist. Gehört zu Kassensturz 0.3.188.
+
+## 0.3.123
+
+- Daten: Der Stand der zweiten, verschlüsselten Sicherung steht unter „Zustand“, und ein Knopf schreibt sie sofort. Gehört
+  zu Kassensturz 0.3.187.
+
 ## 0.3.122
 
 - Kategorie lange drücken: Sie gilt dann für alle Buchungen dieses Empfängers oder Absenders, auch für künftige. Das geht

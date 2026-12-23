@@ -30,7 +30,9 @@ from . import (
     routes_import,
     routes_lock,
     routes_overview,
+    routes_paypal,
     routes_settings,
+    routes_steuer,
     routes_transactions,
     services,
     web_lock,
@@ -499,6 +501,8 @@ def index():
 app.include_router(routes_lock.router)
 app.include_router(routes_overview.router)
 app.include_router(routes_transactions.router)
+app.include_router(routes_steuer.router)
+app.include_router(routes_paypal.router)
 app.include_router(routes_categories.router)
 app.include_router(routes_accounts.router)
 app.include_router(routes_holdings.router)

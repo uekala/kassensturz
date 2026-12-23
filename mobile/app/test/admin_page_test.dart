@@ -143,6 +143,20 @@ ScriptedTransport _server({List<String> capabilities = _caps}) =>
             'age_days': 0,
             'stale': false,
           },
+          'external': {
+            'configured': true,
+            'count': 2,
+            'newest': 'kassensturz-sicherung-2026-12-22.ksb',
+            'age_days': 1,
+            'stale': false,
+            'error': null,
+          },
+        });
+      }
+      if (path == '/api/v1/health/external-backup') {
+        return jsonResponse(200, {
+          'ok': true,
+          'name': 'kassensturz-sicherung-2026-12-23.ksb',
         });
       }
       if (path == '/api/v1/health/backup-check') {
@@ -193,6 +207,20 @@ void main() {
     expect(body['month_basis'], 'calendar');
     expect((body['profile'] as Map)['name'], 'Erika Muster');
     expect(find.text('Gespeichert'), findsOneWidget);
+  });
+
+  testWidgets('Zweite Sicherung: Stand und Knopf', (tester) async {
+    final controller = await _controller(_server());
+    await _pump(tester, DataPage(controller: controller));
+    expect(find.textContaining('die jüngste von gestern'), findsOneWidget);
+    await tester.tap(find.text('Zweite Sicherung schreiben'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'kassensturz-sicherung-2026-12-23.ksb ist geschrieben und geprüft.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Personen werden gezeigt und angelegt', (tester) async {

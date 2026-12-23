@@ -93,6 +93,9 @@ class MobileConnectionController extends ChangeNotifier {
   static const devicesCapability = 'devices';
   static const exportCapability = 'export';
   static const healthCheckCapability = 'health.check';
+  static const taxSuggestionsCapability = 'tax.suggestions';
+  static const exemptionCapability = 'exemption';
+  static const paypalCreditCapability = 'paypal.credit';
   static const contractsManageCapability = 'contracts.manage';
   static const contractsAssignCapability = 'contracts.assign';
   static const accountsDeleteCapability = 'accounts.delete';
@@ -237,6 +240,18 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// True, wenn der Server die Steuerübersicht und Garantien zeigt.
   bool get canShowPapers => _capabilities.contains(papersCapability);
+
+  /// Buchungen für die Steuererklärung vorschlagen und gesammelt übernehmen.
+  bool get canSuggestTax =>
+      _capabilities.contains(taxSuggestionsCapability) && !isReadOnly;
+
+  /// Käufe mit PayPal „Später bezahlen“ und ihre Raten.
+  bool get canShowPaypalCredit =>
+      _capabilities.contains(paypalCreditCapability) && !isReadOnly;
+
+  /// Freistellungsaufträge ansehen und pflegen.
+  bool get canShowExemption =>
+      _capabilities.contains(exemptionCapability) && !isReadOnly;
 
   /// Was eingetroffen ist, seit dieses Gerät es zuletzt als gelesen markiert hat; null, wenn
   /// nichts kam oder der Server älter ist.

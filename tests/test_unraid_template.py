@@ -31,7 +31,8 @@ def test_hardened_container():
 def test_secrets_are_masked_and_not_prefilled():
     root = _template()
     for config in root.findall("Config"):
-        if config.get("Target") in ("KASSENSTURZ_WEB_PASSWORD", "KASSENSTURZ_MASTER_KEY", "KASSENSTURZ_HA_TOKEN"):
+        if config.get("Target") in ("KASSENSTURZ_WEB_PASSWORD", "KASSENSTURZ_MASTER_KEY", "KASSENSTURZ_HA_TOKEN",
+                                    "KASSENSTURZ_BACKUP_PASSWORD"):
             assert config.get("Mask") == "true"
             assert not (config.text or config.get("Default"))
 
@@ -39,7 +40,7 @@ def test_secrets_are_masked_and_not_prefilled():
 def test_paths_match_the_app():
     root = _template()
     targets = {c.get("Target") for c in root.findall("Config") if c.get("Type") == "Path"}
-    assert targets == {"/data", "/share/kassensturz"}
+    assert targets == {"/data", "/share/kassensturz", "/sicherung"}
     assert _variables(root)["KASSENSTURZ_DATA"] == "/data"
 
 

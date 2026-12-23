@@ -109,7 +109,8 @@ auswählen, bei der Bank freigeben. Du landest anschließend auf der Seite von E
 Adresszeile kopierst du zurück in Kassensturz. Die Konten werden angelegt oder, wenn schon ein Konto mit derselben IBAN
 existiert (etwa aus einem Datei-Import), mit diesem verknüpft.
 
-**Abruf:** täglich zur eingestellten Uhrzeit und jederzeit von Hand. Beim ersten Abruf holt Kassensturz bis zu ein Jahr
+**Abruf:** bis zu dreimal am Tag (ab der eingestellten Uhrzeit alle sechs Stunden, Option `syncs_per_day`) und jederzeit von
+Hand. Lehnt eine Bank die zusätzlichen Abrufe ab, bleibt es bei dem, was sie erlaubt; das gilt nicht als Fehler. Beim ersten Abruf holt Kassensturz bis zu ein Jahr
 Umsätze, sofern die Bank das erlaubt, sonst die letzten 89 Tage. Ohne dein Zutun erlauben Banken nur wenige Abrufe pro Tag.
 
 **Freigabe erneuern:** Je nach Bank gilt die Freigabe bis zu 180 Tage. Eine Woche vor Ablauf erscheint ein Hinweis (auch als
@@ -797,6 +798,22 @@ andere Karten gehört dort hinein, was die Bank bei der Abbuchung in den Text sc
 „Kreditkartenabrechnung“. Bleibt das Feld leer, zählt die Zahlung an die Karte als Ausgabe und die Einkäufe mit der Karte
 zählen noch einmal.
 
+### PayPal später bezahlen
+
+Unter *Konten → PayPal später bezahlen* (im Web unter *Konten*) stehen Käufe mit „Bezahlung nach 30 Tagen“ und Ratenzahlung:
+was offen ist, wie viele Raten noch kommen und wann PayPal abbucht. Diese Beträge zählen auch in der Prognose und im
+Zahlungskalender, denn der Kauf ist zwar gebucht, das Geld geht aber erst später vom Bankkonto.
+
+Welche Käufe das sind, steht nur im Aktivitätsbericht von PayPal (CSV); der Bankabruf liefert sie nicht. Importier ihn ab und
+zu in dein PayPal-Konto. Überschneidungen schaden nicht. Dazwischen kannst du einen Kauf von Hand eintragen, der nächste
+Bericht ersetzt den Eintrag.
+
+Die Zahlungen an PayPal nennen den Kauf nicht. Kassensturz ordnet sie nach Betrag und Tag zu: eine Zahlung über den ganzen
+Betrag (auch mit kleiner Gebühr) oder 3, 6, 12 oder 24 gleiche Raten um den Tag des Kaufs. Die Zuordnung ist also geschätzt.
+Ohne erkannte Raten gilt ein neuer Kauf als nach 30 Tagen ganz fällig. Fehlt danach eine passende Zahlung, steht er unter
+„Unklar“ und zählt nicht in der Prognose: Trag dann Rate und Anzahl ein oder tippe auf „Ist bezahlt“. Gleiche
+Monatsraten ohne bekannten Kauf laufen in der Prognose weiter, bis eine ausbleibt.
+
 **Regelmäßige Umbuchungen in der Prognose:** Überweist du jeden Monat von einem eigenen Konto auf ein anderes, erkennt
 Kassensturz das aus den Buchungen und rechnet es in der Prognose je Konto mit. Unter Konten → „Umbuchungen“ (App:
 Prognose eines Girokontos → „Regelmäßige Umbuchungen“) siehst du alle erkannten Reihen und kannst sie bestätigen,
@@ -877,6 +894,17 @@ Arbeitsmittel und Werbungskosten, Spende, Versicherung und Vorsorge, Krankheitsk
 Unter *Einstellungen → Steuer* sammelt Kassensturz die markierten Buchungen je Jahr, zeigt die Summe je Art und wie
 viele davon noch keinen Beleg haben. „Als CSV“ lädt die Liste für die Steuererklärung oder den Steuerberater herunter.
 Kassensturz markiert nichts von selbst und rechnet keine Steuer aus; die Liste ist eine Sammlung, keine Steuerberatung.
+
+**Vorschläge** zeigen Ausgaben des Jahres, die noch nicht markiert sind und zählen könnten: weil du denselben Empfänger
+schon einmal markiert hast, weil Name oder Verwendungszweck passt oder wegen der Kategorie (Gesundheit, Versicherungen).
+Anfangs ist nichts angekreuzt. Die Art lässt sich vor dem Übernehmen ändern, danach in der Buchung. „Nicht mehr
+vorschlagen“ gilt für den Empfänger und für alle Jahre. Barzahlungen fehlen bei Handwerkern und Haushaltshilfen, weil das
+Finanzamt sie dort nicht anerkennt.
+
+**Freistellungsaufträge** trägst du je Bank mit Betrag und zugehörigen Konten ein; die Banken melden sie nicht, und
+Kassensturz schickt nichts an sie. Verbraucht ist, was auf diesen Konten im Jahr an Zinsen, Dividenden und Ausschüttungen
+gebucht wurde. Verkaufsgewinne und die Vorabpauschale stehen in keiner Buchung und fehlen, und hat die Bank schon Steuer
+abgezogen, zählt nur der ausgezahlte Rest. Genau ist deshalb immer die Angabe der Bank.
 
 **Belege** hängst du als Foto (JPEG, PNG, WebP) oder PDF an, bis 10 MB je Datei und zehn je Buchung. Am Handy
 bietet die Dateiauswahl je nach Browser auch die Kamera an. Die Dateien liegen im Datenordner der App unter `belege/` und sind damit
@@ -1077,7 +1105,9 @@ actions:
 | Option | Bedeutung |
 |---|---|
 | `fints_product_id` | Produkt-ID für den Bankabruf |
-| `sync_time` | Uhrzeit des täglichen Abrufs (HH:MM) |
+| `sync_time` | Uhrzeit des ersten Abrufs am Tag (HH:MM) |
+| `syncs_per_day` | Abrufe am Tag über Open Banking, 1 bis 3, im Abstand von sechs Stunden und nur bis Mitternacht (Standard: 3). FinTS bleibt bei einem Abruf am Tag, weil jeder eine TAN verlangen kann |
+| `backup_folder`, `backup_password` | Zweite, verschlüsselte Sicherung an einem anderen Ort, siehe *Wiederherstellung* |
 | `sensors` | Sensoren in Home Assistant anlegen |
 | `sensor_assets` | Nur `sensor.kassensturz_sachwerte` anlegen, wenn `sensors` aus ist (Standard: aus) |
 | `notify_service` | z. B. `notify.mobile_app_pixel`, leer für persistente Benachrichtigungen |
@@ -1148,6 +1178,27 @@ Drei Wege zurück, vom einfachsten zum aufwendigsten:
 
 Lade die vollständige Sicherung ab und zu herunter und heb sie außerhalb des Geräts auf. Sie enthält alle Buchungen
 und Belege unverschlüsselt.
+
+### Zweite Sicherung
+
+Die Tageskopien liegen neben der Datenbank und enthalten keine Belege. Geht die Platte kaputt, sind sie mit weg. Deshalb
+kann Kassensturz einmal am Tag Datenbank und Belege in eine verschlüsselte Datei an einem anderen Ort schreiben, etwa auf
+eine andere Platte oder in einen Ordner, der in die Cloud wandert.
+
+- **Einrichten in Home Assistant:** Optionen `backup_folder` (etwa `/share/kassensturz-sicherung`, der Ordner muss
+  existieren) und `backup_password`.
+- **Einrichten in Docker oder Unraid:** den Ordner als `/sicherung` einbinden und `KASSENSTURZ_BACKUP_PASSWORD` setzen.
+- **Passwort:** mindestens 10 Zeichen. Bewahre es außerhalb des Servers auf; ohne das Passwort ist die Sicherung wertlos.
+  Ältere Dateien behalten das Passwort, mit dem sie geschrieben wurden.
+- **Was bleibt:** die letzten 14 Sicherungen und die jeweils letzte der letzten sechs Monate. Andere Dateien im Ordner fasst
+  Kassensturz nicht an. Jede Datei wird nach dem Schreiben probeweise entschlüsselt.
+- **Zustand:** *Einstellungen → Zustand* zeigt, wie alt die jüngste ist, und schreibt sie auf Knopfdruck. Klappt es länger
+  als zwei Tage nicht, erscheint ein Hinweis in der Übersicht.
+- **Zurückholen:** die Datei `kassensturz-sicherung-JJJJ-MM-TT.ksb` unverändert in den Eingangsordner unter `umzug/` einer
+  leeren Installation legen, dort dasselbe Passwort einstellen und starten. Von Hand entschlüsseln geht im Container mit
+  `python -m kassensturz.sicherung DATEI.ksb ZIEL.zip`.
+
+PINs und der Enable-Banking-Schlüssel sind wie bei der vollständigen Sicherung nicht enthalten.
 
 ## Umzug in eine andere Installation
 

@@ -4,7 +4,8 @@ import { $, $$, api, confirmButton, dFull, dShort, fieldError, html, money, on, 
 import { go, renderSeq, rerender } from "./router.js";
 import { drawLockSettings, refreshLock } from "./schutz.js";
 import { ACCENTS, MODES, applyTheme, theme } from "./theme.js";
-import { bindCategoryPicker, categoryPicker, drawHealth, drawTax, drawWarranties } from "./umsaetze.js";
+import { drawExemption, drawTax } from "./steuer.js";
+import { bindCategoryPicker, categoryPicker, drawHealth, drawWarranties } from "./umsaetze.js";
 
 /* ------------------------------------------------------------------ Einstellungen */
 // Änderungsprotokoll: jüngste zuerst, mit Uhrzeit und wer es war.
@@ -161,7 +162,7 @@ export async function renderSettings(view, _params, seq) {
         <div class="section-head"><h2>Home Assistant</h2></div>
         <p class="small">${s.ha ? "Verbunden. Kassensturz stellt diese Sensoren bereit:" : "Keine Verbindung zu Home Assistant – Sensoren und Benachrichtigungen sind aus."}</p>
         ${s.ha ? html`<p class="small muted">sensor.kassensturz_kontostand, _frei_verfuegbar, _prognose_monatsende, _tiefster_stand, _fixkosten_monat, _ausgaben_monat, _naechste_zahlung sowie je Konto und Budget einen Sensor.</p>` : ""}
-        <p class="small muted">Warnschwelle ${s.options.warn_threshold} €, täglicher Abruf um ${s.options.sync_time} Uhr, Benachrichtigung über ${s.options.notify_service || "persistente Meldungen"}. Ändern lässt sich das in der Konfiguration der App.</p>
+        <p class="small muted">Warnschwelle ${s.options.warn_threshold} €, automatischer Abruf um ${s.options.sync_slots.join(", ")} Uhr, Benachrichtigung über ${s.options.notify_service || "persistente Meldungen"}. Ändern lässt sich das in der Konfiguration der App.</p>
         <div class="section-head" style="margin-top:22px"><h2>Zahlungskalender</h2></div>
         <div id="cal-box">${raw(calendarBox(cal))}</div>
       </section>
@@ -224,6 +225,10 @@ export async function renderSettings(view, _params, seq) {
         <div id="tax-box"></div>
       </section>
       <section class="section">
+        <div class="section-head"><h2>Freistellungsaufträge</h2></div>
+        <div id="exemption-box"></div>
+      </section>
+      <section class="section">
         <div class="section-head"><h2>Garantien</h2></div>
         <div id="warranty-box"></div>
       </section>
@@ -269,6 +274,7 @@ export async function renderSettings(view, _params, seq) {
   drawLockSettings($("#lock-box"));
   refreshLock().then(() => { if ($("#lock-box")) drawLockSettings($("#lock-box")); });
   drawTax($("#tax-box"));
+  drawExemption($("#exemption-box"));
   drawWarranties($("#warranty-box"));
   drawHealth($("#health-box"));
   $("#mobile-pair").onclick = async () => {
