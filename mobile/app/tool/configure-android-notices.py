@@ -29,6 +29,8 @@ SERVICE = (
     '            android:exported="false"\n'
     '            android:permission="android.permission.BIND_JOB_SERVICE"/>\n'
 )
+# Nimmt den Tipp auf eine Kategorie in der Mitteilung entgegen; nur die App selbst darf ihn auslösen.
+RECEIVER = '        <receiver android:name=".MitteilungenWahl" android:exported="false"/>\n'
 BODY = """
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -112,9 +114,10 @@ def manifest_with_job(manifest: str) -> str:
     missing = [p for p in PERMISSIONS if f'android:name="{p}"' not in manifest]
     lines = "".join(f'\n    <uses-permission android:name="{p}"/>' for p in missing)
     manifest = manifest[: opening.end()] + lines + manifest[opening.end() :]
-    if ".MitteilungenJob" not in manifest:
-        end = manifest.rfind("\n", 0, manifest.index("</application>")) + 1
-        manifest = manifest[:end] + SERVICE + manifest[end:]
+    for name, entry in ((".MitteilungenJob", SERVICE), (".MitteilungenWahl", RECEIVER)):
+        if name not in manifest:
+            end = manifest.rfind("\n", 0, manifest.index("</application>")) + 1
+            manifest = manifest[:end] + entry + manifest[end:]
     return manifest
 
 
