@@ -5,6 +5,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'quick_entry_sheet.dart';
+import 'receipt_items_page.dart';
 import 'receipts_section.dart';
 
 int? _int(dynamic value) => value is int ? value : null;
@@ -42,6 +43,7 @@ class _ReceiptScanPageState extends State<ReceiptScanPage> {
   Map<String, dynamic>? _result;
   String? _error;
   bool _busy = false;
+  bool _splitItems = false;
 
   @override
   void initState() {
@@ -95,10 +97,20 @@ class _ReceiptScanPageState extends State<ReceiptScanPage> {
       });
       return;
     }
-    Navigator.of(context).pop();
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(const SnackBar(content: Text('Beleg angehängt.')));
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (_splitItems) {
+      Navigator.of(context).pushReplacement<bool, void>(
+        MaterialPageRoute(
+          builder: (_) => ReceiptItemsPage(
+            controller: widget.controller,
+            transactionId: id,
+          ),
+        ),
+      );
+    } else {
+      Navigator.of(context).pop();
+    }
+    messenger?.showSnackBar(const SnackBar(content: Text('Beleg angehängt.')));
   }
 
   Future<void> _book() async {
@@ -165,6 +177,15 @@ class _ReceiptScanPageState extends State<ReceiptScanPage> {
                 'Antippen hängt das Foto als Beleg an.',
                 style: textTheme.bodySmall,
               ),
+              if (widget.controller.canSplitReceipt)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Danach nach Artikeln aufteilen'),
+                  value: _splitItems,
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() => _splitItems = value),
+                ),
               const SizedBox(height: 6),
               for (final item in matches)
                 EntryRow(

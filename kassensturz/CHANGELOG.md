@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.196
+
+- Kassenbon nach Artikeln aufteilen: Kassensturz liest vom Beleg einer Ausgabe die Artikel mit Preis, schlägt je Artikel
+  eine Kategorie vor und teilt die Buchung danach auf. Die Wahl merkt es sich für den nächsten Bon. Alles läuft lokal.
+- App-Schnittstelle: `/api/v1/transactions/{id}/receipt-items`, neue Fähigkeit `receipts.items`. DB-Version 34.
+
 ## 0.3.195
 
 - Mitteilungen der App: Neue Buchungen ohne Kategorie kommen einzeln mit bis zu drei Kategorien zum Antippen, höchstens

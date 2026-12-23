@@ -38,11 +38,15 @@ class ReceiptsSection extends StatefulWidget {
     required this.controller,
     required this.transactionId,
     this.picker = pickReceiptPhoto,
+    this.onSplitItems,
     super.key,
   });
 
   final MobileConnectionController controller;
   final int transactionId;
+
+  /// Teilt die Buchung nach den Artikeln des Belegs auf; ohne fehlt der Knopf.
+  final VoidCallback? onSplitItems;
   final ReceiptPicker picker;
 
   @override
@@ -208,6 +212,12 @@ class _ReceiptsSectionState extends State<ReceiptsSection> {
                   ),
                 ),
               ),
+            ),
+          if (_items.isNotEmpty && widget.onSplitItems != null)
+            TextButton.icon(
+              onPressed: _busy ? null : widget.onSplitItems,
+              icon: const Icon(Icons.call_split_rounded, size: 18),
+              label: const Text('Nach Artikeln aufteilen'),
             ),
           if (_error != null) ...[
             const SizedBox(height: 6),

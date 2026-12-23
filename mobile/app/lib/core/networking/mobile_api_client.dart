@@ -863,12 +863,28 @@ class MobileApiClient {
     if (bytes.length > maximumReceiptBytes) {
       throw const FormatException('Die Datei ist größer als 10 MB.');
     }
-    final answer = await _authenticatedBinary(
-      method: 'POST',
-      path: '/api/v1/receipts/scan',
-      body: bytes,
-      maximumResponseBytes: 256 * 1024,
+    return _decodeObject(
+      await _authenticatedBinary(
+        method: 'POST',
+        path: '/api/v1/receipts/scan',
+        body: bytes,
+        maximumResponseBytes: 256 * 1024,
+      ),
     );
+  }
+
+  /// Artikel vom Beleg einer Buchung. Die Texterkennung braucht länger als
+  /// andere Anfragen, deshalb gilt die Wartezeit für Dateien.
+  Future<Map<String, dynamic>> receiptItems(int transactionId) async =>
+      _decodeObject(
+        await _authenticatedBinary(
+          method: 'GET',
+          path: '/api/v1/transactions/$transactionId/receipt-items',
+          maximumResponseBytes: 256 * 1024,
+        ),
+      );
+
+  Map<String, dynamic> _decodeObject(Uint8List answer) {
     final decoded = _decodeJson(answer);
     if (decoded is! Map) {
       throw const FormatException(

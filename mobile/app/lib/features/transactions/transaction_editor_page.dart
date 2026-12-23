@@ -11,6 +11,7 @@ import '../payee/payee_page.dart';
 import '../projects/project_section.dart';
 import 'contract_section.dart';
 import 'payee_category.dart';
+import 'receipt_items_page.dart';
 import 'receipts_section.dart';
 import 'share_section.dart';
 import 'split_section.dart';
@@ -349,6 +350,19 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
         ),
       ),
     );
+  }
+
+  /// Zählt hoch, wenn sich die Aufteilung geändert hat, damit sie neu lädt.
+  int _splitVersion = 0;
+
+  Future<void> _splitItems(int id) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ReceiptItemsPage(controller: widget.controller, transactionId: id),
+      ),
+    );
+    if (saved == true && mounted) setState(() => _splitVersion++);
   }
 
   /// Eine Regel aus dieser Buchung: Suchbegriff vom Server, Kategorie wählt die Person.
@@ -721,7 +735,11 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
                 ],
               ),
             if (existing != null && controller.canSplit)
-              SplitSection(controller: controller, transactionId: existing.id),
+              SplitSection(
+                key: ValueKey('split-$_splitVersion'),
+                controller: controller,
+                transactionId: existing.id,
+              ),
             if (isExpense &&
                 controller.canLinkLoans &&
                 (existing.counterparty ?? '').trim().isNotEmpty)
@@ -789,6 +807,9 @@ class _TransactionEditorPageState extends State<TransactionEditorPage> {
                   controller: widget.controller,
                   transactionId: existing.id,
                   picker: widget.receiptPicker,
+                  onSplitItems: isExpense && controller.canSplitReceipt
+                      ? () => _splitItems(existing.id)
+                      : null,
                 ),
               ],
               if (existing != null && canShare) ...[
