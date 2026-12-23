@@ -413,6 +413,23 @@ CREATE TABLE IF NOT EXISTS card_bills(
   UNIQUE(account_id, statement_date)
 );
 
+-- Käufe mit PayPal „Später bezahlen“, aus dem Aktivitätsbericht oder von Hand (code leer), siehe paypal_credit.
+-- refunds: JSON, Transaktionscode einer Rückgabe → Cent. months und rate_cents nur, wenn von Hand eingetragen.
+CREATE TABLE IF NOT EXISTS paypal_credits(
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL,
+  code TEXT,
+  bought_on TEXT NOT NULL,
+  payee TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  refunds TEXT,
+  months INTEGER,
+  rate_cents INTEGER,
+  closed_on TEXT,
+  created TEXT,
+  UNIQUE(account_id, code)
+);
+
 -- Geld, das zurückkommen soll: Retouren, Erstattungen, Auslagen. Offen, bis der Eingang da ist.
 CREATE TABLE IF NOT EXISTS expected_incomes(
   id INTEGER PRIMARY KEY,
@@ -652,7 +669,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 31
+SCHEMA_VERSION = 32
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {
@@ -676,6 +693,7 @@ _SCOPED_VIEWS = {
     "balance_checks": "SELECT * FROM main.balance_checks WHERE account_id IN ({accounts})",
     "expected_incomes": "SELECT * FROM main.expected_incomes WHERE account_id IN ({accounts})",
     "planned_expenses": "SELECT * FROM main.planned_expenses WHERE account_id IN ({accounts})",
+    "paypal_credits": "SELECT * FROM main.paypal_credits WHERE account_id IN ({accounts})",
     "audit_log": "SELECT * FROM main.audit_log WHERE account_id IS NULL OR account_id IN ({accounts})",
     # Ladevorgänge ohne Buchung gehören dem Haushalt; mit Buchung nur, wenn die sichtbar ist
     "charging_sessions": "SELECT * FROM main.charging_sessions WHERE tx_id IS NULL OR tx_id IN "

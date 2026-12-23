@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.125
+
+- Konten: „PayPal später bezahlen“ zeigt offene Käufe, die restlichen Raten und wann sie abgebucht werden. Einen Kauf
+  kannst du dort auch von Hand eintragen, einen Ratenplan ergänzen oder ihn abhaken. Gehört zu Kassensturz 0.3.189.
+
 ## 0.3.124
 
 - Steuer und Garantien: „Vorschläge“ zeigt Ausgaben, die für die Steuererklärung zählen könnten. Du kreuzt an, was

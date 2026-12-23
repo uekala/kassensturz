@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from . import contracts as contracts_mod
-from . import ledger, periods, planned, salary_rules, savings, sharing
+from . import ledger, paypal_credit, periods, planned, salary_rules, savings, sharing
 from . import payees as payee_groups
 from .db import Database
 from .util import add_months, counterparty_key, euro, month_end, month_start
@@ -518,8 +518,10 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     upcoming = [u for u in contracts_mod.upcoming(db, window, end, cons)
                 if u["account_id"] in ids or u["account_id"] is None]
     # Überträge auf eigene Konten außerhalb der Prognose stehen fest wie eine Abbuchung.
-    upcoming = sorted(upcoming + standing_transfers(db, ids, window, end, today),
-                      key=lambda x: (x["date"], x["amount_cents"]))
+    standing = standing_transfers(db, ids, window, end, today)
+    # Käufe mit PayPal „Später bezahlen“: Der Kauf ist gebucht, das Geld geht erst mit den Raten vom Bankkonto.
+    credits = paypal_credit.upcoming(db, ids, window, end, today, standing)
+    upcoming = sorted(upcoming + standing + credits, key=lambda x: (x["date"], x["amount_cents"]))
     # Geplante Einmalausgaben: stehen fest wie eine Abbuchung, gehören aber zu keinem Vertrag.
     plans = planned.upcoming(db, ids, window, end)
     parts = daily_parts(db, ids) if ids else {"total": 0, "everyday": 0, "saving": 0}

@@ -180,12 +180,15 @@ def projections(db: Database, accounts: list[dict], forecast: dict, today: date 
         if u.get("account_id") in items:
             items[u["account_id"]].append({"date": u["date"], "name": u.get("name"), "kind": u.get("kind"),
                                            "amount_cents": int(u["amount_cents"])})
+    # PayPal-Raten stehen schon oben; die Erkennung der Überträge sieht dieselbe Abbuchung noch einmal.
+    rates = {(u.get("target_id"), u["date"][:7], int(u["amount_cents"])) for u in forecast.get("upcoming") or []
+             if str(u.get("key") or "").startswith("paypal-credit:")}
     # Überträge zwischen Konten der Prognose: In der Summe heben sie sich auf, je Konto nicht.
     end = date.fromisoformat(forecast["future"][-1][0])
     for source in ids:
         for t in analytics.standing_transfers(db, [source], today + timedelta(days=1), end, today):
             target = t.get("target_id")
-            if target not in ids:
+            if target not in ids or (target, t["date"][:7], int(t["amount_cents"])) in rates:
                 continue
             if source in items:
                 items[source].append({"date": t["date"], "name": t.get("name"), "kind": "transfer",

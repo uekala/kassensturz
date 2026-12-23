@@ -412,5 +412,6 @@ def delete_account(db: Database, account_id: int) -> None:
         db.execute("DELETE FROM holdings WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM balance_checks WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM account_images WHERE account_id = ?", (account_id,))
+        db.execute("DELETE FROM paypal_credits WHERE account_id = ?", (account_id,))
         db.execute("UPDATE goals SET account_id = NULL WHERE account_id = ?", (account_id,))
         db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
