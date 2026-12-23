@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.126
+
+- Steuer und Garantien: „Vorabpauschale“ zeigt, wie viel Steuer die Bank Anfang Januar voraussichtlich auf deine Fonds
+  einzieht. Fondsart und Stückzahl vom Jahresanfang lassen sich eintragen. Gehört zu Kassensturz 0.3.192.
+
 ## 0.3.125
 
 - Konten: „PayPal später bezahlen“ zeigt offene Käufe, die restlichen Raten und wann sie abgebucht werden. Einen Kauf

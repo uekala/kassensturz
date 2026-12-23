@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.192
+
+- Vorabpauschale: Kassensturz schätzt, wie viel Steuer die Bank Anfang Januar auf deine Fonds und ETFs einzieht, und nimmt
+  den Betrag in Prognose und Zahlungskalender auf. Freistellungsaufträge, Ausschüttungen und Käufe im Jahr zählen mit.
+  Unter *Einstellungen → Vorabpauschale* und in der App unter *Steuer und Garantien*.
+- Dafür fragt Kassensturz einmal in der Woche beim Kursdienst die Kurse des Jahres ab. Hinaus gehen nur Kürzel oder ISIN.
+- App-Schnittstelle: `/api/v1/vorabpauschale`, neue Fähigkeit `vorabpauschale`.
+
 ## 0.3.191
 
 - Neues Basis-Image mit Python 3.14.11 und aktuellen Debian-Paketen: schließt bekannte Lücken in OpenSSL, glibc und
