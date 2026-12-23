@@ -148,7 +148,13 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/exemption/orders"): "Freistellungsauftrag eingetragen",
     ("PUT", "/api/exemption/orders/{order_id}"): "Freistellungsauftrag geändert",
     ("DELETE", "/api/exemption/orders/{order_id}"): "Freistellungsauftrag entfernt",
+    ("POST", "/api/paypal-credit"): "PayPal-Kauf eingetragen",
+    ("PATCH", "/api/paypal-credit/{credit_id}"): "PayPal-Kauf geändert",
+    ("DELETE", "/api/paypal-credit/{credit_id}"): "PayPal-Kauf entfernt",
     # Vom Handy
+    ("POST", "/api/v1/paypal-credit"): "PayPal-Kauf eingetragen",
+    ("PATCH", "/api/v1/paypal-credit/{credit_id}"): "PayPal-Kauf geändert",
+    ("DELETE", "/api/v1/paypal-credit/{credit_id}"): "PayPal-Kauf entfernt",
     ("POST", "/api/v1/tax/suggestions/accept"): "Steuer-Vorschläge übernommen",
     ("POST", "/api/v1/tax/suggestions/dismiss"): "Steuer-Vorschlag aus- oder eingeblendet",
     ("PUT", "/api/v1/exemption/joint"): "Sparer-Pauschbetrag geändert",

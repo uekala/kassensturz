@@ -798,6 +798,22 @@ andere Karten gehört dort hinein, was die Bank bei der Abbuchung in den Text sc
 „Kreditkartenabrechnung“. Bleibt das Feld leer, zählt die Zahlung an die Karte als Ausgabe und die Einkäufe mit der Karte
 zählen noch einmal.
 
+### PayPal später bezahlen
+
+Unter *Konten → PayPal später bezahlen* (im Web unter *Konten*) stehen Käufe mit „Bezahlung nach 30 Tagen“ und Ratenzahlung:
+was offen ist, wie viele Raten noch kommen und wann PayPal abbucht. Diese Beträge zählen auch in der Prognose und im
+Zahlungskalender, denn der Kauf ist zwar gebucht, das Geld geht aber erst später vom Bankkonto.
+
+Welche Käufe das sind, steht nur im Aktivitätsbericht von PayPal (CSV); der Bankabruf liefert sie nicht. Importier ihn ab und
+zu in dein PayPal-Konto. Überschneidungen schaden nicht. Dazwischen kannst du einen Kauf von Hand eintragen, der nächste
+Bericht ersetzt den Eintrag.
+
+Die Zahlungen an PayPal nennen den Kauf nicht. Kassensturz ordnet sie nach Betrag und Tag zu: eine Zahlung über den ganzen
+Betrag (auch mit kleiner Gebühr) oder 3, 6, 12 oder 24 gleiche Raten um den Tag des Kaufs. Die Zuordnung ist also geschätzt.
+Ohne erkannte Raten gilt ein neuer Kauf als nach 30 Tagen ganz fällig. Fehlt danach eine passende Zahlung, steht er unter
+„Unklar“ und zählt nicht in der Prognose: Trag dann Rate und Anzahl ein oder tippe auf „Ist bezahlt“. Gleiche
+Monatsraten ohne bekannten Kauf laufen in der Prognose weiter, bis eine ausbleibt.
+
 **Regelmäßige Umbuchungen in der Prognose:** Überweist du jeden Monat von einem eigenen Konto auf ein anderes, erkennt
 Kassensturz das aus den Buchungen und rechnet es in der Prognose je Konto mit. Unter Konten → „Umbuchungen“ (App:
 Prognose eines Girokontos → „Regelmäßige Umbuchungen“) siehst du alle erkannten Reihen und kannst sie bestätigen,

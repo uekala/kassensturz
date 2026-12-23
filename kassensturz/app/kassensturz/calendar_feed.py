@@ -23,6 +23,7 @@ import socket
 from datetime import UTC, date, datetime, timedelta
 
 from . import contracts as contracts_mod
+from . import paypal_credit
 from .db import Database
 from .util import euro
 
@@ -108,6 +109,10 @@ def events(db: Database, today: date | None = None) -> list[dict]:
         income = u["amount_cents"] > 0
         add(f"contract-{u['key']}", _day(u["date"]), f"{u['name']}: {'+' if income else ''}{euro(u['amount_cents'])}",
             "Erwarteter Eingang aus einem Vertrag." if income else "Erwartete Abbuchung aus einem Vertrag.")
+    ids = [a["id"] for a in db.query("SELECT id FROM accounts WHERE archived = 0")]
+    for u in paypal_credit.upcoming(db, ids, today, end, today):
+        if not u["overdue"]:
+            add(u["key"], _day(u["date"]), f"{u['name']}: {euro(u['amount_cents'])}", "Erwartete Abbuchung von PayPal.")
     for c in cons:
         if c["status"] in ("cancelled", "ignored") or not c.get("deadline"):
             continue

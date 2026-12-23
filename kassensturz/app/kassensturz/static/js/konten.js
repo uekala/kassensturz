@@ -3,6 +3,7 @@
 import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, MATURING_KINDS, PCT, SAVINGS_KINDS, SAVING_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fieldError, fmtMonth, html, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
 import { connectionSheet, syncSheet } from "./fints.js";
 import { finanzguruSheet, importSheet, pickImportFile } from "./import.js";
+import { drawPaypal } from "./paypal.js";
 import { renderSeq, rerender } from "./router.js";
 import { ACCOUNT_ICONS, accountAvatar, accountLayout, groupAccounts, openAccountCategorySheet, readAccountImage, setAccountLayout } from "./account-appearance.js";
 
@@ -11,6 +12,7 @@ export async function renderAccounts(view, _params, seq) {
   const hasLoans = store.accounts.some((a) => a.kind === "kredit" && !a.archived);
   const [conns, settings, eb, box, networth, loanList, prices] = await Promise.all([api("connections"), api("settings"), api("eb"), api("inbox"), api("networth"),
     hasLoans ? api("loans") : Promise.resolve(null), api("holdings/prices")]);
+  const hasPaypal = store.accounts.some((a) => a.kind === "paypal" && !a.archived);
   if (seq !== renderSeq) return;
   const accounts = store.accounts;
   const source = (a) => {
@@ -96,6 +98,7 @@ export async function renderAccounts(view, _params, seq) {
         <div class="actions"><button class="btn small" id="a-new">Konto ohne Import anlegen</button></div>
       </section>
       ${loanList && loanList.items.length ? raw(loansHtml(loanList)) : ""}
+      ${hasPaypal ? html`<div id="pp-box"></div>` : ""}
       <section class="section">
         <div class="section-head"><h2>Eingangsordner</h2>${box.path ? html`<button class="link-btn" id="ib-scan">Jetzt prüfen</button>` : ""}</div>
         ${!box.path ? html`<p class="small muted">Ausgeschaltet. In der Konfiguration der App lässt sich unter „Eingangsordner“ ein Pfad eintragen.</p>`
@@ -161,6 +164,7 @@ export async function renderAccounts(view, _params, seq) {
     rerender();
   };
   on(view, "[data-acc]", "click", (_e, el) => accountSheet(accounts.find((a) => a.id === Number(el.dataset.acc))));
+  if ($("#pp-box")) drawPaypal($("#pp-box"));
   on(view, "[data-loan]", "click", (_e, el) => loanSheet(accounts.find((a) => a.id === Number(el.dataset.loan))));
   on(view, "[data-conn]", "click", (_e, el) => connectionSheet(conns.find((c) => c.id === Number(el.dataset.conn))));
   on(view, "[data-sync]", "click", (_e, el) => syncSheet(conns.find((c) => c.id === Number(el.dataset.sync))));
