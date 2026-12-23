@@ -4,6 +4,7 @@ import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, MATURING_KINDS, PCT, SAVINGS_K
 import { connectionSheet, syncSheet } from "./fints.js";
 import { finanzguruSheet, importSheet, pickImportFile } from "./import.js";
 import { drawPaypal } from "./paypal.js";
+import { debtPlanSheet } from "./schuldenplan.js";
 import { renderSeq, rerender } from "./router.js";
 import { ACCOUNT_ICONS, accountAvatar, accountLayout, groupAccounts, openAccountCategorySheet, readAccountImage, setAccountLayout } from "./account-appearance.js";
 
@@ -165,6 +166,7 @@ export async function renderAccounts(view, _params, seq) {
   };
   on(view, "[data-acc]", "click", (_e, el) => accountSheet(accounts.find((a) => a.id === Number(el.dataset.acc))));
   if ($("#pp-box")) drawPaypal($("#pp-box"));
+  if ($("#a-debts", view)) $("#a-debts", view).onclick = debtPlanSheet;
   on(view, "[data-loan]", "click", (_e, el) => loanSheet(accounts.find((a) => a.id === Number(el.dataset.loan))));
   on(view, "[data-conn]", "click", (_e, el) => connectionSheet(conns.find((c) => c.id === Number(el.dataset.conn))));
   on(view, "[data-sync]", "click", (_e, el) => syncSheet(conns.find((c) => c.id === Number(el.dataset.sync))));
@@ -759,8 +761,8 @@ export function loansHtml(l) {
       <span class="amount">${i.rest_cents !== null ? money(-Math.abs(i.rest_cents)) : "–"}<small>${pct !== null ? `${pct} % getilgt` : ""}</small></span></button></li>`;
   };
   return html`<section class="section">
-    <div class="section-head"><h2>Kredite</h2><span class="small muted">${l.debt_free_on ? `schuldenfrei ${fmtMonth.format(D(l.debt_free_on))}` : ""}</span></div>
-    <p class="small muted">Restschuld ${money(-Math.abs(l.rest_cents))}${l.payment_cents ? `, zusammen ${money(l.payment_cents)} Raten im Monat` : ""}${l.interest_cents ? `, noch ${money(l.interest_cents)} Zinsen` : ""}.</p>
+    <div class="section-head"><h2>Kredite</h2><button class="link-btn" id="a-debts">Schuldenplan</button></div>
+    <p class="small muted">Restschuld ${money(-Math.abs(l.rest_cents))}${l.payment_cents ? `, zusammen ${money(l.payment_cents)} Raten im Monat` : ""}${l.interest_cents ? `, noch ${money(l.interest_cents)} Zinsen` : ""}${l.debt_free_on ? `, schuldenfrei ${fmtMonth.format(D(l.debt_free_on))}` : ""}.</p>
     <ul class="list">${l.items.map(row)}</ul></section>`.s;
 }
 

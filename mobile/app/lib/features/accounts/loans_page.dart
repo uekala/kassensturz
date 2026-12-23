@@ -5,6 +5,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'account_value_sheet.dart';
+import 'debt_plan_page.dart';
 import 'loan_create_sheet.dart';
 import 'loan_sheet.dart';
 
@@ -146,6 +147,19 @@ class _LoansPageState extends State<LoansPage> {
             ] else ...[
               ..._headline(context, data, items),
               const SizedBox(height: 20),
+              if (controller.canPlanDebts) ...[
+                LinkTile(
+                  icon: Icons.flag_outlined,
+                  title: 'Schuldenplan',
+                  subtitle: 'Was zuerst abbezahlen, und was spart das?',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => DebtPlanPage(controller: controller),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               for (final item in items)
                 _LoanCard(item: item, onTap: () => _open(item)),
               ...overdraftSection(context, data['overdrafts']),

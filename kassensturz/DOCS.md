@@ -672,6 +672,24 @@ ein. Kassensturz rechnet die Monatsraten bis zum Laufzeitende und zeigt, was dan
 vom Vertrag ab, steht beides da. Eine Sondertilgung senkt die Schlussrate. Ein endfälliger Kredit (Rate deckt nur die
 Zinsen) ist ein Ballonkredit, dessen Schlussrate die ganze Schuld ist.
 
+## Schulden gemeinsam planen
+
+*Planung → Schuldenplan* (auch bei den Krediten unter *Konten* und in der App als Kachel) rechnet alles zusammen, was du
+abbezahlst: Kredite mit Sollzins und Rate, einen genutzten Dispo, Kreditkarten und offene Käufe mit PayPal „Später
+bezahlen“. Trag ein, was du zusätzlich im Monat oder einmalig übrig hast. Kassensturz zeigt dann, wann welche Schuld weg
+ist, wann du schuldenfrei bist und wie viel Zinsen das gegenüber den festen Raten allein spart.
+
+- **Höchster Zins zuerst** spart am meisten. **Kleinste Schuld zuerst** bringt schneller den ersten Erfolg.
+- Ist eine Schuld weg, fließt ihre Rate in die nächste.
+- **Kreditkarte:** Ohne Zinssatz gilt sie als jeden Monat ganz bezahlt und zählt nicht mit. Zahlst du in Raten, trag Zins
+  und Betrag im Schuldenplan ein.
+- **Dispo:** Den Zins trägst du am Girokonto ein. Er hat keine Rate; gib an, wie viel du im Monat zurückführst.
+- **PayPal-Raten** laufen fest mit. Ihre Zinsen stecken schon in der Rate. Raten ohne bekannten Kauf fehlen im Plan.
+- Darf ein Kredit keine Sondertilgung bekommen, schalte das bei ihm aus. Eine Vorfälligkeitsentschädigung rechnet
+  Kassensturz nicht ein.
+
+Der Plan ist eine Schätzung und bezahlt nichts. Jede Person hat ihren eigenen.
+
 ## Projekte
 
 Was hat der Urlaub, das Auto oder die Renovierung insgesamt gekostet? Ein Projekt sammelt Buchungen aus allen

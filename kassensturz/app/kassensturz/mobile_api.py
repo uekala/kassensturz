@@ -206,6 +206,8 @@ CAPABILITIES = (
     "vorabpauschale",
     # Jahresvorschau mit „Was wäre, wenn“ (/api/v1/outlook)
     "outlook",
+    # Kredite, Dispo, Kreditkarten und PayPal-Raten in einem Tilgungsplan (/api/v1/debt-plan)
+    "debt.plan",
     # Käufe mit PayPal „Später bezahlen“, ihre Raten und was offen ist (/api/v1/paypal-credit)
     "paypal.credit",
 )

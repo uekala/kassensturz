@@ -32,6 +32,7 @@ from . import (
     routes_outlook,
     routes_overview,
     routes_paypal,
+    routes_schuldenplan,
     routes_settings,
     routes_steuer,
     routes_transactions,
@@ -506,6 +507,7 @@ app.include_router(routes_transactions.router)
 app.include_router(routes_steuer.router)
 app.include_router(routes_vorab.router)
 app.include_router(routes_outlook.router)
+app.include_router(routes_schuldenplan.router)
 app.include_router(routes_paypal.router)
 app.include_router(routes_categories.router)
 app.include_router(routes_accounts.router)
