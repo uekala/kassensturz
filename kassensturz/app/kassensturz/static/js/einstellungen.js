@@ -4,7 +4,8 @@ import { $, $$, api, confirmButton, dFull, dShort, fieldError, html, money, on, 
 import { go, renderSeq, rerender } from "./router.js";
 import { drawLockSettings, refreshLock } from "./schutz.js";
 import { ACCENTS, MODES, applyTheme, theme } from "./theme.js";
-import { bindCategoryPicker, categoryPicker, drawHealth, drawTax, drawWarranties } from "./umsaetze.js";
+import { drawExemption, drawTax } from "./steuer.js";
+import { bindCategoryPicker, categoryPicker, drawHealth, drawWarranties } from "./umsaetze.js";
 
 /* ------------------------------------------------------------------ Einstellungen */
 // Änderungsprotokoll: jüngste zuerst, mit Uhrzeit und wer es war.
@@ -224,6 +225,10 @@ export async function renderSettings(view, _params, seq) {
         <div id="tax-box"></div>
       </section>
       <section class="section">
+        <div class="section-head"><h2>Freistellungsaufträge</h2></div>
+        <div id="exemption-box"></div>
+      </section>
+      <section class="section">
         <div class="section-head"><h2>Garantien</h2></div>
         <div id="warranty-box"></div>
       </section>
@@ -269,6 +274,7 @@ export async function renderSettings(view, _params, seq) {
   drawLockSettings($("#lock-box"));
   refreshLock().then(() => { if ($("#lock-box")) drawLockSettings($("#lock-box")); });
   drawTax($("#tax-box"));
+  drawExemption($("#exemption-box"));
   drawWarranties($("#warranty-box"));
   drawHealth($("#health-box"));
   $("#mobile-pair").onclick = async () => {

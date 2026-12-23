@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.188
+
+- Steuer: Kassensturz schlägt Ausgaben vor, die für die Steuererklärung zählen könnten, etwa Handwerker, Spenden,
+  Versicherungen oder Kinderbetreuung. Übernommen wird nur, was du ankreuzt; was nie passt, schlägt es nicht mehr vor.
+  Unter *Einstellungen → Steuer* und in der App unter *Steuer und Garantien*.
+- Freistellungsaufträge: je Bank eintragen und sehen, wie viel von den 1.000 € (zusammen veranlagt 2.000 €) verteilt und
+  durch gebuchte Zinsen und Dividenden verbraucht ist. Konten mit Erträgen ohne Auftrag stehen dabei.
+- App-Schnittstelle: `/api/v1/tax/suggestions` und `/api/v1/exemption`. Neue Fähigkeiten `tax.suggestions`, `exemption`.
+
 ## 0.3.187
 
 - Zweite Sicherung: Einmal am Tag schreibt Kassensturz Datenbank und Belege verschlüsselt in einen Ordner an einem anderen
