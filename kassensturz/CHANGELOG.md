@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.3.187
+## 0.3.188
 
 - Freigabe erneuern: Gibt die Bank dabei keine Konten frei, löscht Kassensturz die neue, leere Sitzung bei Enable Banking
   nicht mehr. Das Löschen konnte bei Banken mit nur einer Einwilligung je Person auch die bestehende Freigabe beenden.
