@@ -17,6 +17,7 @@ from . import (
     importers,
     inbox,
     ledger,
+    paypal_credit,
     services,
     traderepublic,
 )
@@ -170,6 +171,7 @@ def import_commit(body: dict = Body(...)):
                    "ON CONFLICT(signature) DO UPDATE SET mapping = excluded.mapping, account_id = excluded.account_id, updated = excluded.updated",
                    (res["signature"], json.dumps(res["mapping"]), int(account_id), now_iso()))
     card_bills.record(db, int(account_id), res.get("card_bill"))
+    paypal_credit.record(db, int(account_id), res.get("paypal_credits"))
     depot = traderepublic.record(db, int(account_id), res.get("tr_trades"))
     _imports.pop(body["token"], None)
     if item.get("inbox_file"):

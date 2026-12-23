@@ -572,7 +572,9 @@ def analyze(data: bytes, filename: str, mapping_override: dict | None = None) ->
         for k, v in mapping_override.items():
             if k in FIELDS or k in ("invert", "fee_subtract"):
                 mapping[k] = v
+    credits = None
     if preset and preset["id"] == "paypal":
+        credits = paypal_credits(headers, body, mapping)
         body = paypal_foreign_in_euro(headers, body, mapping)
     rows, skipped = convert_rows(body, mapping)
     meta = _preamble_meta(table[:hidx])
@@ -595,6 +597,9 @@ def analyze(data: bytes, filename: str, mapping_override: dict | None = None) ->
         "sample_raw": body[:5],
         "delimiter": delim,
     })
+    if credits:
+        # Käufe mit „Später bezahlen“; beim Import merkt sie sich paypal_credit.record.
+        res["paypal_credits"] = credits
     positives = sum(1 for r in rows if r["amount_cents"] > 0)
     res["invert_suggested"] = len(rows) >= 5 and positives / len(rows) > 0.75 and not mapping.get("invert")
     return res
@@ -638,6 +643,31 @@ def paypal_foreign_in_euro(headers: list[str], body: list[list[str]], mapping: d
                 row[gross] = value
         out.append(row)
     return out
+
+
+def paypal_credits(headers: list[str], body: list[list[str]], mapping: dict) -> dict | None:
+    """Käufe mit „Später bezahlen“ und ihre Rückgaben. Die Zeile „Zahlung per PayPal-Käuferkredit“ nennt den Betrag in
+    Euro und über den zugehörigen Transaktionscode den Kauf; eine Rückgabe steht dort mit negativem Betrag."""
+    normed = [header_norm(h) for h in headers]
+    names = ("transaktionscode", "zugehoeriger transaktionscode", "waehrung", "name")
+    amount, day = mapping.get("amount"), mapping.get("date")
+    if any(n not in normed for n in names) or amount is None or day is None:
+        return None
+    code, rel, cur, who = (normed.index(n) for n in names)
+    sellers = {_cell(row, code): _cell(row, who) for row in body}
+    purchases, refunds = [], []
+    for row in body:
+        target, own = _cell(row, rel), _cell(row, code)
+        cents, on = parse_amount(_cell(row, amount)), parse_date(_cell(row, day))
+        if (not target or not own or not cents or not on or _cell(row, who) or _cell(row, cur).upper() != "EUR"
+                or "kaeuferkredit" not in norm(" ".join(row))):
+            continue
+        if cents > 0:
+            purchases.append({"code": target, "bought_on": on.isoformat(), "amount_cents": cents,
+                              "payee": (sellers.get(target) or "Kauf mit PayPal")[:80]})
+        else:
+            refunds.append({"purchase": target, "code": own, "cents": -cents})
+    return {"purchases": purchases, "refunds": refunds} if purchases or refunds else None
 
 
 def mark_paypal_legs(rows: list[dict]) -> int:
