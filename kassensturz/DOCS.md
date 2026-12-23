@@ -109,7 +109,8 @@ auswählen, bei der Bank freigeben. Du landest anschließend auf der Seite von E
 Adresszeile kopierst du zurück in Kassensturz. Die Konten werden angelegt oder, wenn schon ein Konto mit derselben IBAN
 existiert (etwa aus einem Datei-Import), mit diesem verknüpft.
 
-**Abruf:** täglich zur eingestellten Uhrzeit und jederzeit von Hand. Beim ersten Abruf holt Kassensturz bis zu ein Jahr
+**Abruf:** bis zu dreimal am Tag (ab der eingestellten Uhrzeit alle sechs Stunden, Option `syncs_per_day`) und jederzeit von
+Hand. Lehnt eine Bank die zusätzlichen Abrufe ab, bleibt es bei dem, was sie erlaubt; das gilt nicht als Fehler. Beim ersten Abruf holt Kassensturz bis zu ein Jahr
 Umsätze, sofern die Bank das erlaubt, sonst die letzten 89 Tage. Ohne dein Zutun erlauben Banken nur wenige Abrufe pro Tag.
 
 **Freigabe erneuern:** Je nach Bank gilt die Freigabe bis zu 180 Tage. Eine Woche vor Ablauf erscheint ein Hinweis (auch als
@@ -1077,7 +1078,9 @@ actions:
 | Option | Bedeutung |
 |---|---|
 | `fints_product_id` | Produkt-ID für den Bankabruf |
-| `sync_time` | Uhrzeit des täglichen Abrufs (HH:MM) |
+| `sync_time` | Uhrzeit des ersten Abrufs am Tag (HH:MM) |
+| `syncs_per_day` | Abrufe am Tag über Open Banking, 1 bis 3, im Abstand von sechs Stunden und nur bis Mitternacht (Standard: 3). FinTS bleibt bei einem Abruf am Tag, weil jeder eine TAN verlangen kann |
+| `backup_folder`, `backup_password` | Zweite, verschlüsselte Sicherung an einem anderen Ort, siehe *Wiederherstellung* |
 | `sensors` | Sensoren in Home Assistant anlegen |
 | `sensor_assets` | Nur `sensor.kassensturz_sachwerte` anlegen, wenn `sensors` aus ist (Standard: aus) |
 | `notify_service` | z. B. `notify.mobile_app_pixel`, leer für persistente Benachrichtigungen |
@@ -1148,6 +1151,27 @@ Drei Wege zurück, vom einfachsten zum aufwendigsten:
 
 Lade die vollständige Sicherung ab und zu herunter und heb sie außerhalb des Geräts auf. Sie enthält alle Buchungen
 und Belege unverschlüsselt.
+
+### Zweite Sicherung
+
+Die Tageskopien liegen neben der Datenbank und enthalten keine Belege. Geht die Platte kaputt, sind sie mit weg. Deshalb
+kann Kassensturz einmal am Tag Datenbank und Belege in eine verschlüsselte Datei an einem anderen Ort schreiben, etwa auf
+eine andere Platte oder in einen Ordner, der in die Cloud wandert.
+
+- **Einrichten in Home Assistant:** Optionen `backup_folder` (etwa `/share/kassensturz-sicherung`, der Ordner muss
+  existieren) und `backup_password`.
+- **Einrichten in Docker oder Unraid:** den Ordner als `/sicherung` einbinden und `KASSENSTURZ_BACKUP_PASSWORD` setzen.
+- **Passwort:** mindestens 10 Zeichen. Bewahre es außerhalb des Servers auf; ohne das Passwort ist die Sicherung wertlos.
+  Ältere Dateien behalten das Passwort, mit dem sie geschrieben wurden.
+- **Was bleibt:** die letzten 14 Sicherungen und die jeweils letzte der letzten sechs Monate. Andere Dateien im Ordner fasst
+  Kassensturz nicht an. Jede Datei wird nach dem Schreiben probeweise entschlüsselt.
+- **Zustand:** *Einstellungen → Zustand* zeigt, wie alt die jüngste ist, und schreibt sie auf Knopfdruck. Klappt es länger
+  als zwei Tage nicht, erscheint ein Hinweis in der Übersicht.
+- **Zurückholen:** die Datei `kassensturz-sicherung-JJJJ-MM-TT.ksb` unverändert in den Eingangsordner unter `umzug/` einer
+  leeren Installation legen, dort dasselbe Passwort einstellen und starten. Von Hand entschlüsseln geht im Container mit
+  `python -m kassensturz.sicherung DATEI.ksb ZIEL.zip`.
+
+PINs und der Enable-Banking-Schlüssel sind wie bei der vollständigen Sicherung nicht enthalten.
 
 ## Umzug in eine andere Installation
 

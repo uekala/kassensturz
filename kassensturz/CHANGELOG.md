@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.187
+
+- Zweite Sicherung: Einmal am Tag schreibt Kassensturz Datenbank und Belege verschlüsselt in einen Ordner an einem anderen
+  Ort. Einrichten über `backup_folder` und `backup_password`, in Docker und Unraid über den Ordner `/sicherung` und
+  `KASSENSTURZ_BACKUP_PASSWORD`. Stand und „jetzt schreiben“ unter *Einstellungen → Zustand* und in der App unter *Daten*;
+  klappt es länger nicht, erscheint ein Hinweis. Eine leere Installation übernimmt die Datei aus dem Eingangsordner.
+- Bankabruf über Open Banking bis zu dreimal am Tag, ab der eingestellten Uhrzeit alle sechs Stunden (`syncs_per_day`). Neue
+  Buchungen kommen so oft noch am selben Tag. FinTS bleibt bei einem Abruf am Tag.
+- App-Schnittstelle: `external` in `GET /api/v1/health/details`, neu `POST /api/v1/health/external-backup`.
+
 ## 0.3.186
 
 - Beendet die Bank eine Freigabe vorzeitig, sagt die Meldung das jetzt auch. Bisher riet sie dann, App-ID und Schlüssel zu

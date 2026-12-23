@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.123
+
+- Daten: Der Stand der zweiten, verschlüsselten Sicherung steht unter „Zustand“, und ein Knopf schreibt sie sofort. Gehört
+  zu Kassensturz 0.3.187.
+
 ## 0.3.122
 
 - Kategorie lange drücken: Sie gilt dann für alle Buchungen dieses Empfängers oder Absenders, auch für künftige. Das geht

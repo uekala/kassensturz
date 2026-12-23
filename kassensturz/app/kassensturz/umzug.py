@@ -30,6 +30,8 @@ REQUIRED_TABLES = {"accounts", "transactions", "settings"}
 
 # Vollständige Sicherung: Datenbank und Belege in einer Datei.
 ARCHIVE = "kassensturz-sicherung.zip"
+# Verschlüsselte Gesamtsicherung vom zweiten Ort (sicherung.py), die jüngste gewinnt.
+ENCRYPTED_NAME = r"kassensturz-sicherung-(\d{4}-\d{2}-\d{2})\.ksb"
 ARCHIVE_DB = "kassensturz.sqlite"
 ARCHIVE_MANIFEST = "manifest.json"
 ARCHIVE_FORMAT = 1
@@ -44,7 +46,11 @@ def incoming(inbox: Path | None) -> Path | None:
     """Pfad der abgelegten Umzugsdatei oder None. Die vollständige Sicherung hat Vorrang."""
     if not inbox:
         return None
-    for name in (ARCHIVE, FILENAME):
+    names = [ARCHIVE]
+    with contextlib.suppress(OSError):
+        names += sorted((p.name for p in (inbox / SUBFOLDER).iterdir() if re.fullmatch(ENCRYPTED_NAME, p.name)),
+                        reverse=True)
+    for name in [*names, FILENAME]:
         path = inbox / SUBFOLDER / name
         try:
             if not path.is_symlink() and path.is_file():
@@ -225,6 +231,19 @@ def _adopt_archive(source_path: Path, path: Path) -> int:
             work.rmdir()
 
 
+def _adopt_encrypted(source_path: Path, path: Path) -> int:
+    from . import options, sicherung
+
+    password = str(options.load().get("backup_password") or "")
+    if not password:
+        raise ValueError("Die Sicherung ist verschlüsselt, aber es ist kein Passwort eingestellt (backup_password).")
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="umzug-", dir=path.parent) as work:
+        archive = Path(work) / ARCHIVE
+        sicherung.decrypt(source_path, archive, password)
+        return _adopt_archive(archive, path)
+
+
 def adopt_if_fresh(path: Path, inbox: Path | None) -> bool:
     """Übernimmt eine abgelegte Umzugsdatei, wenn hier noch keine Daten liegen.
 
@@ -244,6 +263,8 @@ def adopt_if_fresh(path: Path, inbox: Path | None) -> bool:
         receipts = None
         if source_path.name == ARCHIVE:
             receipts = _adopt_archive(source_path, path)
+        elif re.fullmatch(ENCRYPTED_NAME, source_path.name):
+            receipts = _adopt_encrypted(source_path, path)
         else:
             source = sqlite3.connect(f"file:{source_path}?mode=ro", uri=True)
             try:

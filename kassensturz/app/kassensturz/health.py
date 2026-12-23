@@ -4,7 +4,7 @@ from __future__ import annotations
 import contextlib
 from datetime import date, datetime
 
-from . import backup, papers
+from . import backup, papers, sicherung
 from . import db as dbmod
 from .db import Database
 
@@ -48,6 +48,7 @@ def status(db: Database, today: date | None = None) -> dict:
         "receipts": receipts_state(db),
         "backups": {"count": copies, "newest": latest.name if latest else None, "age_days": age,
                     "stale": latest is None or (age is not None and age > BACKUP_MAX_AGE_DAYS)},
+        "external": sicherung.status(db, today),
     }
 
 
@@ -81,7 +82,15 @@ def alerts(db: Database) -> list[dict]:
                     "title": "Belegdateien fehlen",
                     "text": f"Zu {missing} {'Beleg' if missing == 1 else 'Belegen'} fehlt die Datei. Das passiert nach einem "
                             "Umzug nur mit der Datenbank; nimm für den Umzug die vollständige Sicherung."})
-    return out
+    return out + sicherung.alerts(db)
+
+
+def back_up_now(db: Database) -> dict:
+    """Die zweite Sicherung auf Knopfdruck."""
+    try:
+        return {"ok": True, "name": sicherung.create(db).name}
+    except sicherung.BackupError as error:
+        return {"ok": False, "message": str(error)}
 
 
 def rehearse_restore(db: Database, latest=None) -> dict:

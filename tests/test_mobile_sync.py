@@ -43,7 +43,7 @@ def test_status_names_banks_and_times_but_no_identifiers(db, bank, monkeypatch):
     assert data["sources"] == [{"name": "Erfundene Bank", "label": "Erfundene Bank", "last_sync": "2026-11-14T06:30:05", "state": "ok",
                                 "days_left": 99, "accounts": 1, "renew": None}]
     assert data["last_sync"] == data["newest_sync"] == "2026-11-14T06:30:05"
-    assert data["next_sync"][11:16] == "06:30"
+    assert data["next_sync"][11:16] in ("06:30", "12:30", "18:30")
     assert data["run"] == {"state": "idle", "added": 0, "errors": []}
     assert data["can_start"] is True and data["wait_minutes"] == 0
     assert "geheim" not in str(data)
