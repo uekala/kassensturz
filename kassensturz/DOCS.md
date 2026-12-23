@@ -516,6 +516,17 @@ Verträge, also der Alltag), verglichen mit dem Schnitt der acht Wochen davor, d
 die bei 80 % oder mehr stehen. Sie geht an `notify_service` und kommt einmal je Woche. Abschalten mit
 `notify_week_review: false`.
 
+## Zwölf Monate voraus
+
+Unter *Planung → Zwölf Monate voraus* und in der App über die gleichnamige Kachel steht der voraussichtliche Kontostand
+für jeden Tag der nächsten zwölf Monate: Verträge und Einkommen an ihren Terminen, Kreditraten bis zur letzten Rate und
+der Betrag, den auch die Prognose für den Alltag rechnet. Unter jedem Monat siehst du, was hereinkommt und hinausgeht.
+
+**Was wäre, wenn** rechnet Änderungen hinzu, ohne deine Daten anzufassen: eine einmalige Zahlung, eine monatliche Zahlung
+mit oder ohne Ende, einen neuen Betrag für einen Vertrag oder ein Einkommen (0 heißt, er endet) oder andere Ausgaben im
+Alltag. Der Verlauf mit Änderungen steht neben dem ohne. Jede Änderung lässt sich abschalten und bleibt gespeichert, je
+Person getrennt. Je weiter der Tag weg ist, desto ungenauer ist die Schätzung.
+
 ## Jahresrückblick
 
 „Jahresrückblick“ oben auf der Budgetseite zeigt ein ganzes Jahr: Einnahmen, Ausgaben, Überschuss und Sparquote, den
