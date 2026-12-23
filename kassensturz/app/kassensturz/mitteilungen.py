@@ -1,6 +1,7 @@
 """Mitteilungen, die die Handy-App selbst abholt und anzeigt, ohne Home Assistant und ohne fremden Dienst.
 
-Jedes Handy mit eingeschaltetem Schalter hat einen eigenen Schlüssel, der nur diese Mitteilungen lesen darf.
+Jedes Handy mit eingeschaltetem Schalter hat einen eigenen Schlüssel. Er darf nur diese Mitteilungen lesen und eine
+Frage nach der Kategorie mit einer der angebotenen Kategorien beantworten, sonst nichts.
 Die Anmeldung der App bleibt davon getrennt: Ihr Refresh-Token wechselt bei jedem Erneuern, und der Abruf im
 Hintergrund käme ihr sonst in die Quere.
 
@@ -9,11 +10,12 @@ nicht an. ``person_id`` 0 steht für ein Handy ohne Person.
 """
 from __future__ import annotations
 
+import json
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from . import household, options
+from . import categorize, household, options
 from .db import Database
 from .mobile_auth import REFRESH_TTL, _typed_hash
 
@@ -23,6 +25,10 @@ SHOW_DAYS = 3
 # Danach bleibt nur der Schlüssel, damit derselbe Hinweis nicht noch einmal kommt.
 TEXT_DAYS = 14
 BATCH = 20
+# Buchungen ohne richtige Kategorie: so viele fragt ein Abruf einzeln, mit so vielen Kategorien (Android zeigt drei).
+ASK_MAX = 3
+ASK_CHOICES = 3
+ASK_HISTORY_DAYS = 180
 # Arten, die sich in der App einzeln ausschalten lassen; das Handy wählt selbst aus, was es zeigt.
 BOOKINGS, HINTS, REVIEWS = "bookings", "hints", "reviews"
 # Seite, die ein Tippen öffnet. Die Übersicht zeigt jeden Hinweis mit seinen Knöpfen, deshalb ist sie die Regel.
@@ -46,7 +52,7 @@ def _now(now: datetime | None = None) -> datetime:
 def _active(db: Database, now: datetime | None = None) -> list[dict]:
     """Handys, die Mitteilungen selbst abholen. Wie die Anmeldung endet das nach 30 Tagen ohne die App."""
     return db.query(
-        "SELECT t.device_id, t.token_hash, d.person_id FROM phone_notice_tokens AS t "
+        "SELECT t.device_id, t.token_hash, d.name, d.person_id FROM phone_notice_tokens AS t "
         "JOIN mobile_devices AS d ON d.id = t.device_id "
         "LEFT JOIN persons AS p ON p.id = d.person_id "
         "WHERE d.revoked_at IS NULL AND COALESCE(p.is_child, 0) = 0 "
@@ -79,9 +85,92 @@ def device_for(db: Database, token: str, now: datetime | None = None) -> dict | 
 def pull(db: Database, person_id: int | None, after: int, now: datetime | None = None) -> dict:
     """Neues seit ``after``, ältestes zuerst; ``after`` in der Antwort ist der nächste Stand."""
     rows = db.query(
-        "SELECT id, title, message, kind, target FROM phone_notices WHERE person_id = ? AND id > ? AND created >= ? AND title != '' "
+        "SELECT id, title, message, kind, target, tx_id, choices FROM phone_notices WHERE person_id = ? AND id > ? AND created >= ? AND title != '' "
         "ORDER BY id LIMIT ?", (_who(person_id), after, _stamp(_now(now) - timedelta(days=SHOW_DAYS)), BATCH))
+    for row in rows:
+        tx_id, ids = row.pop("tx_id"), row.pop("choices")
+        row["choices"] = _choices(household.view(db, person_id or None), tx_id, json.loads(ids)) if tx_id and ids else []
     return {"items": rows, "after": rows[-1]["id"] if rows else after}
+
+
+# --- Kategorie in der Mitteilung wählen ---------------------------------------------
+
+class NoticeError(ValueError):
+    def __init__(self, message: str, status: int):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _open_bookings(view, ids: list[int]) -> list[dict]:
+    """Welche dieser Buchungen die Person sieht und noch keine richtige Kategorie haben, die größte zuerst."""
+    from . import mobile_read
+
+    return mobile_read.list_transactions(view, ids=ids, limit=len(ids), triage=True)["items"] if ids else []
+
+
+def _choices(view, tx_id: int, ids: list[int]) -> list[dict]:
+    if not _open_bookings(view, [tx_id]):
+        return []
+    names = {r["id"]: r["name"] for r in view.query("SELECT id, name FROM categories")}
+    return [{"id": i, "name": names[i]} for i in ids if i in names]
+
+
+def _offers(db: Database, view, items: list[dict]) -> dict[int, list[int]]:
+    """Je Buchung bis zu drei Kategorien: zuerst der Hinweis aus dem eigenen Bestand, dann die zuletzt häufigsten."""
+    hints = categorize.suggestions(db, items)
+    since = (_now() - timedelta(days=ASK_HISTORY_DAYS)).date().isoformat()
+    often = {kind: [r["category_id"] for r in view.query(
+        "SELECT t.category_id, COUNT(*) AS n FROM transactions t JOIN categories c ON c.id = t.category_id "
+        "WHERE t.is_transfer = 0 AND c.kind = ? AND COALESCE(c.builtin_key, '') NOT IN ('sonstiges', 'sonstige_einnahmen') "
+        "AND t.booking_date >= ? GROUP BY t.category_id ORDER BY n DESC, t.category_id LIMIT ?", (kind, since, ASK_CHOICES + 1))]
+        for kind in ("expense", "income")}
+    out = {}
+    for item in items:
+        usual = often["income" if item["amount_cents"] > 0 else "expense"]
+        wanted = [hints[item["id"]], *usual] if item["id"] in hints else usual
+        out[item["id"]] = list(dict.fromkeys(wanted))[:ASK_CHOICES]
+    return out
+
+
+def _ask(db: Database, view, person_id: int | None, rows: list[dict]) -> set[int]:
+    """Fragt bei neuen Buchungen ohne richtige Kategorie nach. Gibt zurück, welche damit schon gemeldet sind."""
+    from . import services
+
+    by_id = {r["id"]: r for r in rows}
+    items = _open_bookings(view, list(by_id))[:ASK_MAX]
+    asked = set()
+    for tx_id, ids in _offers(db, view, items).items():
+        if not ids:
+            continue
+        notice = services.transactions_notice([by_id[tx_id]])
+        _add(db, person_id, f"category:{tx_id}", "Welche Kategorie passt?", notice["message"], BOOKINGS, "triage",
+             tx_id=tx_id, choices=json.dumps(ids))
+        asked.add(tx_id)
+    return asked
+
+
+def choose(db: Database, person_id: int | None, notice_id, category_id, now: datetime | None = None) -> dict:
+    """Beantwortet eine Frage nach der Kategorie. Es gilt nur eine angebotene Kategorie, und nur für diese Buchung."""
+    from . import mobile_write
+
+    if type(notice_id) is not int or type(category_id) is not int:
+        raise NoticeError("Ungültige Anfrage.", 400)
+    row = db.one("SELECT tx_id, choices FROM phone_notices WHERE id = ? AND person_id = ? AND created >= ? AND tx_id IS NOT NULL",
+                 (notice_id, _who(person_id), _stamp(_now(now) - timedelta(days=SHOW_DAYS))))
+    if row is None or category_id not in json.loads(row["choices"] or "[]"):
+        raise NoticeError("Diese Auswahl gibt es nicht mehr.", 404)
+    view = household.view(db, person_id)
+    tx = view.one("SELECT * FROM transactions WHERE id = ?", (row["tx_id"],))
+    name = db.scalar("SELECT name FROM categories WHERE id = ?", (category_id,))
+    if tx is None or name is None:
+        raise NoticeError("Diese Auswahl gibt es nicht mehr.", 404)
+    if tx["category_id"] == category_id and tx["category_locked"]:
+        return {"category": name, "also_changed": 0, "tx": tx, "changed": False}  # noch einmal geschickt
+    if not _open_bookings(view, [tx["id"]]):
+        raise NoticeError("Die Buchung ist schon zugeordnet.", 409)
+    result = mobile_write.update_transaction(db, tx["id"], {"category_id": category_id})
+    return {"category": name, "also_changed": result["also_changed"], "tx": tx, "changed": True}
 
 
 # --- Home Assistant -------------------------------------------------------------
@@ -110,14 +199,15 @@ def _target(alert: dict) -> str:
 
 
 def _add(db: Database, person_id: int | None, key: str, title: str, message: str, kind: str = HINTS,
-         target: str = "overview") -> None:
+         target: str = "overview", *, tx_id: int | None = None, choices: str | None = None) -> None:
     # Der Name der App steht schon über jeder Mitteilung.
     title = title.removeprefix("Kassensturz: ")
     title = title[:1].upper() + title[1:]
     if db.one("SELECT 1 FROM phone_notices WHERE person_id = ? AND key = ?", (_who(person_id), key)):
         return
-    db.execute("INSERT OR IGNORE INTO phone_notices(person_id, key, title, message, kind, target, created) "
-               "VALUES(?, ?, ?, ?, ?, ?, ?)", (_who(person_id), key, title, message, kind, target, _stamp(_now())))
+    db.execute("INSERT OR IGNORE INTO phone_notices(person_id, key, title, message, kind, target, created, tx_id, choices) "
+               "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               (_who(person_id), key, title, message, kind, target, _stamp(_now()), tx_id, choices))
 
 
 def _collect_for(db: Database, person_id: int | None, rows: list[dict], summary: dict | None = None) -> None:
@@ -141,7 +231,9 @@ def _collect_for(db: Database, person_id: int | None, rows: list[dict], summary:
         _add(db, person_id, week["key"], week["title"], week["message"], REVIEWS, "analysis")
     if rows and opts.get("notify_new_transactions", True):
         seen = {r["id"] for r in view.query("SELECT id FROM transactions WHERE id >= ?", (min(r["id"] for r in rows),))}
-        notice = services.transactions_notice([r for r in rows if r["id"] in seen])
+        rows = [r for r in rows if r["id"] in seen]
+        asked = _ask(db, view, person_id, rows)
+        notice = services.transactions_notice([r for r in rows if r["id"] not in asked])
         if notice:
             _add(db, person_id, notice["key"], notice["title"], notice["message"], BOOKINGS, "transactions")
 
