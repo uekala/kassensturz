@@ -906,6 +906,18 @@ Kassensturz schickt nichts an sie. Verbraucht ist, was auf diesen Konten im Jahr
 gebucht wurde. Verkaufsgewinne und die Vorabpauschale stehen in keiner Buchung und fehlen, und hat die Bank schon Steuer
 abgezogen, zählt nur der ausgezahlte Rest. Genau ist deshalb immer die Angabe der Bank.
 
+**Vorabpauschale** ist die Steuer auf Fonds und ETFs, die Erträge ansammeln. Die Bank zieht sie Anfang Januar für das
+Vorjahr vom Konto ein, wenn der Freistellungsauftrag nicht reicht. Kassensturz schätzt sie für jeden Fonds in deinen
+Positionen: Wert am Jahresanfang mal Basiszins (2026: 3,20 %) mal 70 %, höchstens der Zuwachs des Jahres, abzüglich der
+Ausschüttungen. Davon ist bei Aktienfonds 30 % steuerfrei; für andere Fonds wählst du die Art selbst. Der Betrag steht in
+der Prognose, bis ihn die Bank bucht, spätestens bis Ende Januar.
+
+Zwei Angaben machen die Schätzung besser: der Freistellungsauftrag mit seinen Konten, und bei Fonds, die du im Jahr
+dazugekauft hast, die Stückzahl vom 1. Januar. Ohne sie zählen alle Anteile für das ganze Jahr, und die Schätzung ist zu
+hoch. Bei Trade Republic kommen die Käufe aus dem Transaktionsexport. Einzelne Aktien und Krypto sind nicht betroffen.
+Eingeplant wird die Steuer nur, wenn Kassensturz das Konto der Bank findet: aus dem Freistellungsauftrag oder weil Konto
+und Depot dieselbe Bank haben.
+
 **Belege** hängst du als Foto (JPEG, PNG, WebP) oder PDF an, bis 10 MB je Datei und zehn je Buchung. Am Handy
 bietet die Dateiauswahl je nach Browser auch die Kamera an. Die Dateien liegen im Datenordner der App unter `belege/` und sind damit
 in der Sicherung von Home Assistant enthalten. Wird eine Buchung oder ihr Konto gelöscht, verschwinden auch ihre

@@ -38,6 +38,7 @@ from . import (
     secrets_store,
     sicherung,
     sparrate,
+    vorab,
     wertverlust,
 )
 from .db import Database, get_db
@@ -627,6 +628,12 @@ def _scheduler_loop() -> None:
                     schedule_refresh()
                 except Exception:
                     log.exception("Kurse nicht geholt")
+            if vorab.due(get_db()):
+                try:
+                    vorab.refresh(get_db())
+                    schedule_refresh()
+                except Exception:
+                    log.exception("Jahreskurse für die Vorabpauschale nicht geholt")
             if inbox.folder():
                 res = inbox.scan(get_db())
                 if res["imported"]:

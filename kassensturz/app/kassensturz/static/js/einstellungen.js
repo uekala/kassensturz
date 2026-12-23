@@ -5,6 +5,7 @@ import { go, renderSeq, rerender } from "./router.js";
 import { drawLockSettings, refreshLock } from "./schutz.js";
 import { ACCENTS, MODES, applyTheme, theme } from "./theme.js";
 import { drawExemption, drawTax } from "./steuer.js";
+import { drawVorab } from "./vorab.js";
 import { bindCategoryPicker, categoryPicker, drawHealth, drawWarranties } from "./umsaetze.js";
 
 /* ------------------------------------------------------------------ Einstellungen */
@@ -229,6 +230,10 @@ export async function renderSettings(view, _params, seq) {
         <div id="exemption-box"></div>
       </section>
       <section class="section">
+        <div class="section-head"><h2>Vorabpauschale</h2></div>
+        <div id="vorab-box"></div>
+      </section>
+      <section class="section">
         <div class="section-head"><h2>Garantien</h2></div>
         <div id="warranty-box"></div>
       </section>
@@ -275,6 +280,7 @@ export async function renderSettings(view, _params, seq) {
   refreshLock().then(() => { if ($("#lock-box")) drawLockSettings($("#lock-box")); });
   drawTax($("#tax-box"));
   drawExemption($("#exemption-box"));
+  drawVorab($("#vorab-box"));
   drawWarranties($("#warranty-box"));
   drawHealth($("#health-box"));
   $("#mobile-pair").onclick = async () => {
