@@ -198,6 +198,10 @@ CAPABILITIES = (
     "notices",
     # Kategorie für alle Buchungen einer Gegenstelle setzen (PUT /api/v1/transactions/{id}/payee-category)
     "payee.category",
+    # Buchungen für die Steuererklärung vorschlagen und gesammelt übernehmen (/api/v1/tax/suggestions)
+    "tax.suggestions",
+    # Freistellungsaufträge je Bank und was davon verbraucht ist (/api/v1/exemption)
+    "exemption",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",

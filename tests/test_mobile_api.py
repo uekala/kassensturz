@@ -146,6 +146,8 @@ def test_pairing_returns_secret_once_and_me_endpoint_authenticates_device(
             "rewards",
             "notices",
             "payee.category",
+            "tax.suggestions",
+            "exemption",
         ]
 
         replay = client.post(
