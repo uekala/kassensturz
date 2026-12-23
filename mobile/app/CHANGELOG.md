@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.129
+
+- Benachrichtigungen: Findet Kassensturz für eine neue Buchung keine Kategorie, fragt die Mitteilung danach. Du tippst
+  eine der bis zu drei Kategorien an, ohne die App zu öffnen. Vom Sperrbildschirm aus geht das ab Android 12 erst nach
+  dem Entsperren. Ein Tipp auf die Mitteilung selbst öffnet „Zuordnen“. Gehört zu Kassensturz 0.3.195.
+
 ## 0.3.128
 
 - Neu: „Schuldenplan“ rechnet Kredite, Dispo, Kreditkarten und PayPal-Raten zusammen. Du siehst, was du zuerst

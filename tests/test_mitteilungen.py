@@ -179,3 +179,88 @@ def test_each_notice_names_its_kind_and_the_page_to_open(db, home, sent, monkeyp
     assert out == {"Preis": ("hints", "contract:abc"), "Budget": ("hints", "planning"), "Garantie": ("hints", "papers"),
                    "Knapp": ("hints", "overview"), "Monat": ("reviews", "analysis:2026-11"),
                    "Woche": ("reviews", "analysis"), "Neue Buchung": ("bookings", "transactions")}
+
+
+def _category(db, name, kind="expense"):
+    return db.insert("categories", {"name": name, "kind": kind})
+
+
+def _spent(db, account, category, who, count):
+    for n in range(count):
+        db.insert("transactions", {"account_id": account, "booking_date": datetime.now().date().isoformat(), "amount_cents": -100 - n,
+                                   "counterparty": who, "category_id": category, "category_locked": 1})
+
+
+@pytest.fixture
+def question(db, home, sent):
+    """Annas Handy fragt nach einer Buchung; zur Wahl stehen ihre häufigsten Kategorien."""
+    shared = home["accounts"]["gemeinsam"]
+    often, rare, hidden = _category(db, "KS-Oft"), _category(db, "KS-Selten"), _category(db, "KS-Ben")
+    _spent(db, shared, often, "Alphaladen", 3)
+    _spent(db, shared, rare, "Betaladen", 1)
+    _spent(db, home["accounts"]["ben"], hidden, "Gammaladen", 5)
+    services.new_auto_transactions(db)
+    start = _phone(db, "a", home["anna"])
+    tx = _fetched(db, shared, "Zzyx Neuling", cents=-4_200)
+    services.refresh(db)
+    items = mitteilungen.pull(db, home["anna"], start["after"])["items"]
+    (item,) = [i for i in items if i["choices"]]
+    return {"start": start, "items": items, "item": item, "tx": tx, "often": often, "rare": rare, "hidden": hidden}
+
+
+def test_a_new_booking_without_a_category_is_asked_about(question):
+    item = question["item"]
+    assert (item["title"], item["kind"], item["target"]) == ("Welche Kategorie passt?", "bookings", "triage")
+    assert "Zzyx Neuling" in item["message"]
+    # Die häufigste zuerst, und nichts aus Bens eigenem Konto.
+    assert [c["name"] for c in item["choices"]] == ["KS-Oft", "KS-Selten"]
+    assert not [i for i in question["items"] if i["title"] == "Neue Buchung"]
+
+
+def test_choosing_sets_the_category_once(db, home, question):
+    notice, tx = question["item"]["id"], question["tx"]
+    for bad in ((notice, question["hidden"]), (notice + 99, question["often"]), (notice, None), (True, question["often"])):
+        with pytest.raises(mitteilungen.NoticeError):
+            mitteilungen.choose(db, home["anna"], *bad)
+    with pytest.raises(mitteilungen.NoticeError):  # Bens Handy beantwortet Annas Frage nicht
+        mitteilungen.choose(db, home["ben"], notice, question["often"])
+    with pytest.raises(mitteilungen.NoticeError):
+        mitteilungen.choose(db, home["anna"], notice, question["often"], now=datetime.now(UTC) + timedelta(days=4))
+    assert db.scalar("SELECT category_locked FROM transactions WHERE id = ?", (tx,)) == 0
+    assert mitteilungen.choose(db, home["anna"], notice, question["rare"])["changed"] is True
+    assert db.one("SELECT category_id, category_locked FROM transactions WHERE id = ?", (tx,)) == \
+        {"category_id": question["rare"], "category_locked": 1}
+    # Noch einmal geschickt ändert nichts; eine andere Wahl kommt zu spät.
+    assert mitteilungen.choose(db, home["anna"], notice, question["rare"])["changed"] is False
+    with pytest.raises(mitteilungen.NoticeError) as late:
+        mitteilungen.choose(db, home["anna"], notice, question["often"])
+    assert late.value.status == 409
+    again = mitteilungen.pull(db, home["anna"], question["start"]["after"])["items"]
+    assert not any(i["choices"] for i in again)
+
+
+def test_at_most_three_questions_per_fetch(db, home, question):
+    start = question["items"][-1]["id"]
+    for n in range(5):
+        _fetched(db, home["accounts"]["gemeinsam"], f"Neuling Qw{n}x", cents=-10_000 * (n + 1))
+    services.refresh(db)
+    items = mitteilungen.pull(db, home["anna"], start)["items"]
+    assert [("Qw" + m["message"].split("Qw")[1][0]) for m in items if m["choices"]] == ["Qw4", "Qw3", "Qw2"]
+    assert [m["title"] for m in items if not m["choices"]] == ["2 neue Buchungen"]
+
+
+def test_the_notice_key_answers_over_the_api(db, home, question, monkeypatch):
+    reset_mobile_guards(monkeypatch)
+    body = {"notice": question["item"]["id"], "category": question["often"]}
+    with https_client() as client:
+        def send(token, data=body):
+            return client.post("/api/v1/notices/category", json=data, headers={"Authorization": f"Bearer {token}"})
+
+        token = question["start"]["token"]
+        assert send("falsch").status_code == 401
+        assert client.post("/api/v1/notices/category", json=body, headers=paired_headers(client)).status_code == 401
+        assert send(token, {"notice": 1}).status_code == 400
+        assert send(token, {**body, "category": question["hidden"]}).status_code == 404
+        assert send(token).json()["category"] == "KS-Oft"
+        entry = db.one("SELECT actor, text FROM audit_log ORDER BY id DESC LIMIT 1")
+    assert entry["actor"] == "Anna" and "KS-Oft" in entry["text"] and "Zzyx Neuling" in entry["text"]

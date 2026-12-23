@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.195
+
+- Mitteilungen der App: Neue Buchungen ohne Kategorie kommen einzeln mit bis zu drei Kategorien zum Antippen, höchstens
+  drei je Abruf. Die Wahl wird gemerkt wie jede andere und steht im Änderungsprotokoll.
+- Der Schlüssel für die Mitteilungen darf dafür eine Frage mit einer der angebotenen Kategorien beantworten, sonst nichts.
+- App-Schnittstelle: `choices` in `/api/v1/notices/new`, neu `POST /api/v1/notices/category`. DB-Version 33.
+
 ## 0.3.194
 
 - Schuldenplan: Kredite, Dispo, Kreditkarten und PayPal-Raten gemeinsam planen. Kassensturz rechnet, welche Schuld zuerst

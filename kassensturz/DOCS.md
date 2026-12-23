@@ -1014,6 +1014,10 @@ Assistant:
 - Jede Person bekommt nur Meldungen zu ihren eigenen und den gemeinsamen Konten, auch Warnungen und Rückblicke.
 - Öffnest du die App 30 Tage nicht, endet wie die Anmeldung auch das, und Home Assistant übernimmt wieder.
 - Auf derselben Seite lassen sich neue Buchungen, Warnungen und Rückblicke einzeln ausschalten, für jedes Handy getrennt.
+- **Kategorie gleich wählen** (App 0.3.129, Kassensturz 0.3.195): Findet Kassensturz für eine neue Buchung keine
+  Kategorie, fragt eine eigene Mitteilung danach und bietet bis zu drei an: zuerst den Hinweis aus deinen Buchungen, dann
+  die in den letzten 180 Tagen häufigsten. Ein Tipp genügt, die App bleibt zu. Ist der Server gerade nicht erreichbar,
+  versucht es das Handy später noch einmal. Je Abruf kommen höchstens drei solche Fragen, für die größten Beträge.
 - Ein Tippen öffnet, worum es geht: die Umsätze, den Vertrag, die Budgets, die Auswertung oder die Übersicht.
 - Die Schalter `notify_new_transactions`, `notify_month_review` und `notify_week_review` gelten auch hier.
 

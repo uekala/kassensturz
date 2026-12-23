@@ -33,6 +33,8 @@ def test_connects_the_activity_and_registers_the_job_once(tmp_path):
     (service,) = manifest.findall("application/service")
     assert service.get(ANDROID + "name") == ".MitteilungenJob" and service.get(ANDROID + "exported") == "false"
     assert service.get(ANDROID + "permission") == "android.permission.BIND_JOB_SERVICE"
+    (receiver,) = manifest.findall("application/receiver")
+    assert receiver.get(ANDROID + "name") == ".MitteilungenWahl" and receiver.get(ANDROID + "exported") == "false"
     ET.parse(main / "res" / "drawable" / "ic_mitteilung.xml")
 
 
