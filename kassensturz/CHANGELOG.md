@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.191
+
+- Neues Basis-Image mit Python 3.14.11 und aktuellen Debian-Paketen: schließt bekannte Lücken in OpenSSL, glibc und
+  weiteren Systembibliotheken. An den Funktionen ändert sich nichts.
+
 ## 0.3.190
 
 - Freigabe erneuern: Gibt die Bank dabei keine Konten frei, löscht Kassensturz die neue, leere Sitzung bei Enable Banking
