@@ -7,6 +7,7 @@ import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
 import 'exemption_page.dart';
 import 'tax_suggestions_page.dart';
+import 'vorab_page.dart';
 
 /// Steuerübersicht je Jahr und die Garantien, nur zum Lesen. Einen Umsatz markieren
 /// und Belege hinzufügen geschieht im Umsatz selbst.
@@ -181,6 +182,20 @@ class _PapersPageState extends State<PapersPage> {
                           MaterialPageRoute<void>(
                             builder: (_) =>
                                 ExemptionPage(controller: widget.controller),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (widget.controller.canShowVorab) ...[
+                      const SizedBox(height: 10),
+                      LinkTile(
+                        icon: Icons.event_note_outlined,
+                        title: 'Vorabpauschale',
+                        subtitle: 'Steuer auf Fonds im Januar, geschätzt',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                VorabPage(controller: widget.controller),
                           ),
                         ),
                       ),
