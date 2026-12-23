@@ -639,38 +639,6 @@ export async function drawWarranties(box) {
     : html`<p class="small muted">Noch keine Garantie eingetragen. Öffne den Kauf unter Umsätze und setze „Garantie bis“. Kassensturz erinnert 30 Tage vor dem Ende.</p>`.s;
 }
 
-export async function drawTax(box, year) {
-  let t;
-  try { t = await api("tax" + (year ? `?year=${year}` : "")); } catch { return; }
-  const years = t.years.includes(t.year) ? t.years : [t.year, ...t.years];
-  box.innerHTML = html`
-    ${t.count ? html`
-      <div class="actions" style="margin-top:0">
-        <select class="input" id="tax-year" aria-label="Jahr" style="width:auto">${years.map((y) => html`<option value="${y}" ${y === t.year ? raw("selected") : ""}>${y}</option>`)}</select>
-        <a class="btn small" href="api/tax.csv?year=${t.year}" download>Als CSV</a>
-      </div>
-      <ul class="list">${t.groups.map((g) => html`<li class="row" data-tax-kind="${g.kind}" tabindex="0" role="button">
-        <span class="title">${g.label}</span>
-        <span class="sub">${g.count} ${g.count === 1 ? "Buchung" : "Buchungen"}${g.missing_receipts ? `, ${g.missing_receipts} ohne Beleg` : ""}</span>
-        <span class="amount">${money(g.total_cents)}</span></li>`)}</ul>
-      <p class="small muted">Zusammen ${money(t.total_cents)} in ${t.year}. Die Liste ist eine Sammlung für die Steuererklärung, keine Steuerberatung.</p>`
-      : html`<p class="small muted">Noch nichts markiert. Öffne eine Buchung und wähle unter „Für die Steuererklärung“ eine Art, zum Beispiel Handwerkerleistung oder Spende. Hier sammelt Kassensturz sie dann je Jahr.</p>`}`.s;
-  if ($("#tax-year", box)) $("#tax-year", box).onchange = (e) => drawTax(box, e.target.value);
-  $$("[data-tax-kind]", box).forEach((row) => {
-    const open = () => {
-      const g = t.groups.find((x) => x.kind === row.dataset.taxKind);
-      openSheet(html`${sheetHead(`${g.label} ${t.year}`)}
-        <ul class="list">${g.items.map((i) => html`<li class="row static">
-          <span class="title">${i.counterparty || i.purpose || "Buchung"}</span>
-          <span class="sub">${dFull(i.booking_date)}, ${i.receipt_count ? (i.receipt_count === 1 ? "1 Beleg" : `${i.receipt_count} Belege`) : "ohne Beleg"}</span>
-          <span class="amount">${money(-i.amount_cents)}</span></li>`)}</ul>
-        <p class="small muted">Summe ${money(g.total_cents)}. Belege hängst du in der Buchung an, unter Umsätze.</p>`.s);
-    };
-    row.onclick = open;
-    row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
-  });
-}
-
 export function splitSheet(t) {
   const sign = t.amount_cents < 0 ? -1 : 1;
   let parts = t.splits.length ? t.splits.map((s) => ({ amount: Math.abs(s.amount_cents), cat: s.category_id })) : [{ amount: Math.abs(t.amount_cents), cat: t.category_id }, { amount: 0, cat: null }];

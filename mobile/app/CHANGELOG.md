@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.124
+
+- Steuer und Garantien: „Vorschläge“ zeigt Ausgaben, die für die Steuererklärung zählen könnten. Du kreuzt an, was
+  stimmt, änderst bei Bedarf die Art und übernimmst alles zusammen.
+- Neu dort: Freistellungsaufträge je Bank, wie viel vom Sparer-Pauschbetrag verteilt und wie viel davon durch gebuchte
+  Zinsen und Dividenden verbraucht ist. Gehört zu Kassensturz 0.3.188.
+
 ## 0.3.123
 
 - Daten: Der Stand der zweiten, verschlüsselten Sicherung steht unter „Zustand“, und ein Knopf schreibt sie sofort. Gehört

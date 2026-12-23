@@ -879,6 +879,17 @@ Unter *Einstellungen → Steuer* sammelt Kassensturz die markierten Buchungen je
 viele davon noch keinen Beleg haben. „Als CSV“ lädt die Liste für die Steuererklärung oder den Steuerberater herunter.
 Kassensturz markiert nichts von selbst und rechnet keine Steuer aus; die Liste ist eine Sammlung, keine Steuerberatung.
 
+**Vorschläge** zeigen Ausgaben des Jahres, die noch nicht markiert sind und zählen könnten: weil du denselben Empfänger
+schon einmal markiert hast, weil Name oder Verwendungszweck passt oder wegen der Kategorie (Gesundheit, Versicherungen).
+Anfangs ist nichts angekreuzt. Die Art lässt sich vor dem Übernehmen ändern, danach in der Buchung. „Nicht mehr
+vorschlagen“ gilt für den Empfänger und für alle Jahre. Barzahlungen fehlen bei Handwerkern und Haushaltshilfen, weil das
+Finanzamt sie dort nicht anerkennt.
+
+**Freistellungsaufträge** trägst du je Bank mit Betrag und zugehörigen Konten ein; die Banken melden sie nicht, und
+Kassensturz schickt nichts an sie. Verbraucht ist, was auf diesen Konten im Jahr an Zinsen, Dividenden und Ausschüttungen
+gebucht wurde. Verkaufsgewinne und die Vorabpauschale stehen in keiner Buchung und fehlen, und hat die Bank schon Steuer
+abgezogen, zählt nur der ausgezahlte Rest. Genau ist deshalb immer die Angabe der Bank.
+
 **Belege** hängst du als Foto (JPEG, PNG, WebP) oder PDF an, bis 10 MB je Datei und zehn je Buchung. Am Handy
 bietet die Dateiauswahl je nach Browser auch die Kamera an. Die Dateien liegen im Datenordner der App unter `belege/` und sind damit
 in der Sicherung von Home Assistant enthalten. Wird eine Buchung oder ihr Konto gelöscht, verschwinden auch ihre
