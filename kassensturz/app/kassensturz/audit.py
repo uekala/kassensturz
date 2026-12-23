@@ -56,6 +56,8 @@ LABELS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/receipts/{receipt_id}"): "Beleg gelöscht",
     ("POST", "/api/transactions/{tx_id}/reset"): "Buchung wieder automatisch zugeordnet",
     ("PUT", "/api/transactions/{tx_id}/splits"): "Aufteilung einer Buchung geändert",
+    ("PUT", "/api/transactions/{tx_id}/receipt-items"): "Buchung nach Artikeln aufgeteilt",
+    ("PUT", "/api/v1/transactions/{tx_id}/receipt-items"): "Buchung nach Artikeln aufgeteilt",
     ("PUT", "/api/transactions/{tx_id}/contract"): "Vertrag einer Buchung geändert",
     ("PUT", "/api/transactions/{tx_id}/payee-category"): "Kategorie für alle Buchungen einer Gegenstelle gesetzt",
     ("POST", "/api/transactions/bulk"): "Mehrere Buchungen geändert",

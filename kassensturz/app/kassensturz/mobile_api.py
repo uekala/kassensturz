@@ -208,6 +208,8 @@ CAPABILITIES = (
     "outlook",
     # Kredite, Dispo, Kreditkarten und PayPal-Raten in einem Tilgungsplan (/api/v1/debt-plan)
     "debt.plan",
+    # Kassenbon nach Artikeln aufteilen (/api/v1/transactions/{id}/receipt-items)
+    "receipts.items",
     # Käufe mit PayPal „Später bezahlen“, ihre Raten und was offen ist (/api/v1/paypal-credit)
     "paypal.credit",
 )

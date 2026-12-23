@@ -24,6 +24,7 @@ from . import (
     periods,
     routes_accounts,
     routes_banks,
+    routes_bon,
     routes_categories,
     routes_contracts,
     routes_holdings,
@@ -507,6 +508,7 @@ app.include_router(routes_overview.router)
 app.include_router(routes_transactions.router)
 app.include_router(routes_steuer.router)
 app.include_router(routes_vorab.router)
+app.include_router(routes_bon.router)
 app.include_router(routes_outlook.router)
 app.include_router(routes_schuldenplan.router)
 app.include_router(routes_paypal.router)
