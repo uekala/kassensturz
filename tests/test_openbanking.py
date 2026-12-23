@@ -163,7 +163,8 @@ def test_consent_without_accounts_is_not_saved(db, monkeypatch, renew):
 
     with pytest.raises(openbanking.EBError, match="keine Konten freigegeben"):
         openbanking.complete_auth(db, f"https://enablebanking.com/?code=ks-test-code&state={state}")
-    assert ("DELETE", "/sessions/ks-test-neu") in calls
+    # Beim Erneuern nicht löschen: Das könnte bei der Bank auch die bestehende Freigabe beenden.
+    assert (("DELETE", "/sessions/ks-test-neu") in calls) is not renew
     rows = db.query("SELECT session_id FROM eb_sessions")
     assert rows == ([{"session_id": "ks-test-alt"}] if renew else [])
 

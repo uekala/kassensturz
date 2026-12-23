@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.190
+
+- Freigabe erneuern: Gibt die Bank dabei keine Konten frei, löscht Kassensturz die neue, leere Sitzung bei Enable Banking
+  nicht mehr. Das Löschen konnte bei Banken mit nur einer Einwilligung je Person auch die bestehende Freigabe beenden.
+
 ## 0.3.189
 
 - PayPal „Später bezahlen“: Unter *Konten* stehen offene Käufe, restliche Raten und die nächsten Abbuchungen. Die Käufe
