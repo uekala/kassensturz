@@ -97,6 +97,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const exemptionCapability = 'exemption';
   static const vorabCapability = 'vorabpauschale';
   static const outlookCapability = 'outlook';
+  static const debtPlanCapability = 'debt.plan';
   static const paypalCreditCapability = 'paypal.credit';
   static const contractsManageCapability = 'contracts.manage';
   static const contractsAssignCapability = 'contracts.assign';
@@ -254,6 +255,10 @@ class MobileConnectionController extends ChangeNotifier {
   /// Zwölf Monate vorausschauen, mit „Was wäre, wenn“.
   bool get canShowOutlook =>
       _capabilities.contains(outlookCapability) && !isReadOnly;
+
+  /// Kredite, Dispo, Karten und PayPal-Raten gemeinsam planen.
+  bool get canPlanDebts =>
+      _capabilities.contains(debtPlanCapability) && !isReadOnly;
 
   /// Geschätzte Steuer auf Fonds, die die Bank im Januar einzieht.
   bool get canShowVorab =>

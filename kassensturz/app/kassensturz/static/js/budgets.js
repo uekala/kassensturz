@@ -4,6 +4,7 @@ import { $, $$, D, api, childCats, confirmButton, dFull, dShort, esc, fmtMonth, 
 import { projectEditSheet, projectSheet } from "./projekte.js";
 import { go, renderSeq, rerender } from "./router.js";
 import { bindBudgetRows, budgetRow, niceStep } from "./uebersicht.js";
+import { debtPlanSheet } from "./schuldenplan.js";
 import { outlookSheet } from "./vorschau.js";
 
 /* ------------------------------------------------------------------ Budgets & Auswertung */
@@ -67,7 +68,7 @@ export async function renderBudgets(view, params, seq) {
     <div class="page-head"><h1>${fmtMonth.format(new Date(y, m - 1, 1))}${st.basis === "salary" ? html` <span class="small muted" style="font-weight:400">Gehaltsmonat ${dShort(st.start)} bis ${dShort(st.end)}</span>` : ""}</h1>
       <div class="segmented"><button id="b-prev"><span aria-hidden="true">‹ </span>${fmtMonth.format(prev).split(" ")[0]}<span class="sr-only"> (Vormonat)</span></button>
       ${!isCurrent ? html`<button id="b-next">${fmtMonth.format(next).split(" ")[0]}<span class="sr-only"> (Folgemonat)</span><span aria-hidden="true"> ›</span></button>` : ""}</div>
-      <span><button class="link-btn" id="b-outlook" style="margin-right:12px">Zwölf Monate voraus</button><button class="link-btn" id="b-year">Jahresrückblick ${y}</button>
+      <span><button class="link-btn" id="b-outlook" style="margin-right:12px">Zwölf Monate voraus</button><button class="link-btn" id="b-debts" style="margin-right:12px">Schuldenplan</button><button class="link-btn" id="b-year">Jahresrückblick ${y}</button>
       <a class="link-btn" href="api/report/month.pdf?month=${month}" download style="margin-left:12px">Monatsbericht als PDF</a></span></div>
     <ul class="tally-lines" style="max-width:420px;font-size:1rem">
       <li><span class="op"></span><span>Einnahmen</span><span class="amount pos">${money(st.income_cents, { plus: true })}</span></li>
@@ -127,6 +128,7 @@ export async function renderBudgets(view, params, seq) {
   $("#b-prev").onclick = () => go("budgets", here({ month: key(prev) }));
   on(view, "[data-bperson]", "click", (_e, el) => go("budgets", el.dataset.bperson ? { month, person: el.dataset.bperson } : { month }));
   $("#b-outlook").onclick = outlookSheet;
+  $("#b-debts").onclick = debtPlanSheet;
   $("#b-year").onclick = () => yearSheet(y);
   $("#g-add").onclick = () => goalSheet(null);
   $("#pr-add").onclick = () => projectEditSheet(null);
