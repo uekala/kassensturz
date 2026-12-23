@@ -36,6 +36,7 @@ from . import (
     projects,
     savings,
     secrets_store,
+    sicherung,
     sparrate,
     wertverlust,
 )
@@ -599,7 +600,7 @@ def scheduler_age_seconds() -> float:
 
 def _scheduler_loop() -> None:
     global _last_tick
-    last_sync_day = None
+    last_slot = None
     last_push = 0.0
     last_probe = 0.0
     backup_retry_at = 0.0
@@ -614,10 +615,12 @@ def _scheduler_loop() -> None:
                 log.exception("Sicherungskopie fehlgeschlagen, nächster Versuch in einer Stunde")
         try:
             opts = options.load()
+            sicherung.run_if_due(get_db(), opts=opts)
             now = datetime.now()
-            if now.strftime("%H:%M") >= (opts.get("sync_time") or "06:30") and last_sync_day != now.date():
-                last_sync_day = now.date()
-                run_daily_sync()
+            slot = due_slot(now, options.sync_slots(opts))
+            if slot and slot != last_slot:
+                last_slot = slot
+                run_daily_sync(slot)
             if holdings.prices_due(get_db()):
                 try:
                     holdings.update_prices(get_db())
@@ -643,9 +646,42 @@ def _scheduler_loop() -> None:
         time.sleep(30)
 
 
-def run_daily_sync() -> None:
+def due_slot(now: datetime, slots: list[str]) -> datetime | None:
+    """Der jüngste Abruftermin von heute, der schon vorbei ist."""
+    past = [s for s in slots if s <= now.strftime("%H:%M")]
+    if not past:
+        return None
+    hour, minute = (int(part) for part in past[-1].split(":"))
+    return now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+
+
+def _fresh(last_sync: str | None, slot: datetime | None) -> bool:
+    """Ob ein Zugang für diesen Termin schon frisch genug ist, etwa nach einem Abruf von Hand kurz davor."""
+    if not last_sync:
+        return False
+    if slot is None or slot.strftime("%H:%M") == options.sync_slots()[0]:
+        return last_sync[:10] == date.today().isoformat()
+    try:
+        last = datetime.fromisoformat(last_sync)
+    except ValueError:
+        return False
+    if last.tzinfo:
+        last = last.astimezone().replace(tzinfo=None)
+    return last >= slot - timedelta(hours=options.SYNC_HOURS / 2)
+
+
+# Tag des letzten automatischen FinTS-Abrufs
+_fints_day: date | None = None
+
+
+def run_daily_sync(slot: datetime | None = None) -> None:
+    """Der automatische Abruf. Ab dem zweiten Termin des Tages nur Open Banking: Bei FinTS kann jeder Abruf eine
+    TAN verlangen, dort bleibt es bei einem Versuch am Tag."""
+    global _fints_day
     db = get_db()
-    for conn in db.query("SELECT * FROM connections"):
+    first = slot is None or slot.strftime("%H:%M") == options.sync_slots()[0]
+    fints_done, _fints_day = not first and _fints_day == date.today(), date.today()
+    for conn in [] if fints_done else db.query("SELECT * FROM connections"):
         if not secrets_store.has_pin(conn["id"]) or fints_sync.login_rejected(db, conn["id"]):
             continue
         last = conn["last_sync"]
@@ -655,16 +691,16 @@ def run_daily_sync() -> None:
         threading.Thread(target=_watch_background_job, args=(job,), daemon=True).start()
     if openbanking.is_configured(db):
         for s in openbanking.list_sessions(db):
-            if s["status"] != "active" or (s["last_sync"] or "")[:10] == date.today().isoformat():
+            if s["status"] != "active" or _fresh(s["last_sync"], slot):
                 continue
-            job = openbanking.start_sync(s["id"], background=True, on_done=schedule_refresh)
+            job = openbanking.start_sync(s["id"], background=True, on_done=schedule_refresh, extra=not first)
             threading.Thread(target=_watch_background_job, args=(job,), daemon=True).start()
 
 
 def _watch_background_job(job) -> None:
     while job.state in ("running", "waiting"):
         time.sleep(5)
-    if job.state == "error":
+    if job.state == "error" and not job.limited:
         db = get_db()
         key, title, text = f"sync:{job.connection_id}:{date.today()}", "Kassensturz: Abruf braucht dich", f"{job.name}: {job.error}"
         service = options.load().get("notify_service")

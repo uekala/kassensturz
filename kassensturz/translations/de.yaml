@@ -4,7 +4,16 @@ configuration:
     description: Registrierungsnummer von der Deutschen Kreditwirtschaft (fints.org). Ohne sie funktioniert nur der Datei-Import.
   sync_time:
     name: Uhrzeit für den automatischen Abruf
-    description: Täglicher Abruf für Bankzugänge mit gespeicherter PIN (HH:MM).
+    description: Erster Abruf des Tages (HH:MM), für Bankzugänge mit gespeicherter PIN der einzige.
+  syncs_per_day:
+    name: Abrufe am Tag
+    description: Open Banking ruft Kassensturz bis zu dreimal am Tag ab, im Abstand von sechs Stunden. FinTS bleibt bei einem Abruf.
+  backup_folder:
+    name: Ordner für die zweite Sicherung
+    description: "Zum Beispiel /share/kassensturz-sicherung. Einmal am Tag landen dort Datenbank und Belege in einer verschlüsselten Datei. Leer: aus."
+  backup_password:
+    name: Passwort der zweiten Sicherung
+    description: Mindestens 10 Zeichen. Ohne dieses Passwort lässt sich die Sicherung nicht öffnen; bewahre es außerhalb dieses Geräts auf.
   sensors:
     name: Sensoren in Home Assistant anlegen
     description: Kontostand, Prognose, Fixkosten, Budgets, Vermögen und Sparziele als sensor.kassensturz_* bereitstellen.

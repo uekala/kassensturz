@@ -171,7 +171,8 @@ def get_settings():
             "month_basis": periods.basis(db), "month_basis_choice": periods.choice(db),
             # Ab wie viel Prozent Ähnlichkeit Empfänger zusammengefasst werden (0 = gar nicht)
             "payee_similarity": payees.similarity(db),
-            "options": {k: opts.get(k) for k in ("sync_time", "sensors", "notify_service", "warn_threshold", "mobile_server_url")},
+            "options": {**{k: opts.get(k) for k in ("sync_time", "sensors", "notify_service", "warn_threshold", "mobile_server_url")},
+                        "sync_slots": options.sync_slots(opts)},
             "product_id": bool((opts.get("fints_product_id") or "").strip()), "ha": ha.available()}
 
 
@@ -304,6 +305,12 @@ def health_restore_rehearsal():
 @router.post("/api/health/backup-check")
 def health_backup_check():
     return health.check_newest_backup(get_db())
+
+
+@router.post("/api/health/external-backup")
+def health_external_backup():
+    """Schreibt die verschlüsselte Sicherung an den zweiten Ort sofort."""
+    return health.back_up_now(get_db())
 
 
 @router.get("/api/export.csv")

@@ -86,6 +86,8 @@ class Job:
         self.question: dict | None = None
         self.result: dict | None = None
         self.error: str | None = None
+        # Die Bank erlaubt heute keinen weiteren Abruf; das meldet Kassensturz nicht als Fehler.
+        self.limited = False
         self.created = time.time()
         self._event = threading.Event()
         self._answer = None
