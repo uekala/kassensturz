@@ -11,6 +11,7 @@ import '../features/accounts/server_finance_pages.dart';
 import '../features/accounts/statement_import.dart';
 import '../features/analysis/analysis_page.dart';
 import '../features/budget/planning_page.dart';
+import '../features/budget/triage_page.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -260,6 +261,7 @@ class _KassensturzShellState extends State<KassensturzShell>
         contractKey: detail,
         name: 'Vertrag',
       ),
+      'triage' when controller.canTriage => TriagePage(controller: controller),
       'papers' when controller.canShowPapers => PapersPage(
         controller: controller,
       ),
