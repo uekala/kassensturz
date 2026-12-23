@@ -181,6 +181,13 @@ CREATE TABLE IF NOT EXISTS learned_categories(
 );
 CREATE UNIQUE INDEX IF NOT EXISTS learned_categories_key ON learned_categories(key, sign);
 
+-- Kategorie je Artikel auf Kassenbons; category_id 0: bleibt bei der Kategorie der Buchung
+CREATE TABLE IF NOT EXISTS receipt_items(
+  key TEXT PRIMARY KEY,
+  category_id INTEGER NOT NULL,
+  updated TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS contracts(
   key TEXT PRIMARY KEY,
   name TEXT,
@@ -671,7 +678,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 33
+SCHEMA_VERSION = 34
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

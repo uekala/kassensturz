@@ -44,12 +44,12 @@ def _pdf_text(data: bytes) -> str:
     return "\n".join((page.extract_text() or "") for page in reader.pages[:3])
 
 
-def _image_text(data: bytes) -> str:
+def _image_text(data: bytes, layout: str = "4") -> str:
     if not available():
         raise ScanError("Die Texterkennung fehlt auf dem Server. Bitte den Kassensturz-Server aktualisieren.", 503)
     try:
         done = subprocess.run(
-            ["tesseract", "stdin", "stdout", "-l", "deu", "--psm", "4"],
+            ["tesseract", "stdin", "stdout", "-l", "deu", "--psm", layout],
             input=data, capture_output=True, timeout=OCR_TIMEOUT, check=False,
         )
     except subprocess.TimeoutExpired:
@@ -60,7 +60,8 @@ def _image_text(data: bytes) -> str:
     return done.stdout.decode("utf-8", "replace")
 
 
-def extract_text(data: bytes) -> str:
+def extract_text(data: bytes, layout: str = "4") -> str:
+    """``layout`` ist die Seitenaufteilung für Tesseract: 4 liest Spalten für sich, 6 jede Zeile über die ganze Breite."""
     kind = papers._sniff(data)
     if not kind:
         raise ScanError("Lesen lassen sich Fotos (JPEG, PNG, WebP) und PDF.")
@@ -69,7 +70,7 @@ def extract_text(data: bytes) -> str:
             return _pdf_text(data)
         except Exception:
             raise ScanError("Das PDF ließ sich nicht lesen.") from None
-    return _image_text(data)
+    return _image_text(data, layout)
 
 
 _AMOUNT = re.compile(r"(?<![\d,.])(\d{1,3}(?:[.\s]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?!\d)")
@@ -171,12 +172,12 @@ def matches(db: Database, amount_cents: int | None, day: str | None, today: date
     return [int(r["id"]) for r in rows[:MATCH_LIMIT]]
 
 
-def read_text(data: bytes) -> str:
+def read_text(data: bytes, layout: str = "4") -> str:
     if not data:
         raise ScanError("Die Datei ist leer.")
     if len(data) > papers.MAX_RECEIPT_BYTES:
         raise ScanError("Die Datei ist größer als 10 MB.", 413)
-    return extract_text(data)
+    return extract_text(data, layout)
 
 
 def result(db: Database, text: str, today: date | None = None) -> dict:

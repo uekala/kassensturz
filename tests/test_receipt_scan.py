@@ -111,7 +111,7 @@ def test_web_reads_a_bon_and_books_it_as_cash_with_the_photo(client, db, monkeyp
     ledger.import_rows(db, giro, [{"booking_date": "2026-12-03", "amount_cents": -1567,
                                    "counterparty": "Erfundener Markt", "purpose": "b"}], "datei")
     monkeypatch.setattr(receipt_scan, "date", type("D", (date,), {"today": staticmethod(lambda: TODAY)}))
-    monkeypatch.setattr(receipt_scan, "extract_text", lambda data: BON if data == b"bon" else "")
+    monkeypatch.setattr(receipt_scan, "extract_text", lambda data, layout="4": BON if data == b"bon" else "")
     bad = client.post("/api/receipts/scan", files={"file": ("leer.png", b"", "image/png")})
     assert bad.status_code == 400
     r = client.post("/api/receipts/scan", files={"file": ("bon.png", b"bon", "image/png")})

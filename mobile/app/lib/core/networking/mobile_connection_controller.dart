@@ -98,6 +98,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const vorabCapability = 'vorabpauschale';
   static const outlookCapability = 'outlook';
   static const debtPlanCapability = 'debt.plan';
+  static const receiptItemsCapability = 'receipts.items';
   static const paypalCreditCapability = 'paypal.credit';
   static const contractsManageCapability = 'contracts.manage';
   static const contractsAssignCapability = 'contracts.assign';
@@ -259,6 +260,10 @@ class MobileConnectionController extends ChangeNotifier {
   /// Kredite, Dispo, Karten und PayPal-Raten gemeinsam planen.
   bool get canPlanDebts =>
       _capabilities.contains(debtPlanCapability) && !isReadOnly;
+
+  /// Kassenbon nach Artikeln aufteilen.
+  bool get canSplitReceipt =>
+      _capabilities.contains(receiptItemsCapability) && !isReadOnly;
 
   /// Geschätzte Steuer auf Fonds, die die Bank im Januar einzieht.
   bool get canShowVorab =>

@@ -134,6 +134,7 @@ export async function scanBon(file) {
     <h3>Passende Buchung</h3>
     ${r.matches.length ? html`<ul class="list">${r.matches.map((m) => html`<li><button class="row" data-bon-tx="${m.id}"><span class="title">${m.counterparty || m.purpose || "Buchung"}</span>
         <span class="sub">${dFull(m.booking_date)}, ${m.account_name}</span><span class="amount">${money(m.amount_cents)}</span></button></li>`)}</ul>
+      <label class="check"><input type="checkbox" id="bon-split"><span>Danach nach Artikeln aufteilen</span></label>
       <p class="small muted">Antippen hängt den Bon als Beleg an diese Buchung.</p>`
       : html`<p class="small muted">Keine Buchung mit diesem Betrag in den Tagen um den Bon.</p>`}
     <h3>Als Barzahlung buchen</h3>
@@ -144,9 +145,11 @@ export async function scanBon(file) {
       <div class="actions"><button class="btn primary" id="bon-book">Buchen und Bon anhängen</button></div>`
       : html`<p class="small muted">Dafür braucht es ein Konto ohne Bankabruf, etwa „Bargeld“. Leg es unter Konten an.</p>`}`.s);
   on(sh.el, "[data-bon-tx]", "click", async (_e, el) => {
+    const split = $("#bon-split", sh.el).checked;
     try { await attachBon(Number(el.dataset.bonTx), file); } catch (e) { toast(e.message, { error: true }); return; }
     sh.close();
     toast("Bon an die Buchung gehängt");
+    if (split) bonItemsSheet(Number(el.dataset.bonTx));
     rerender();
   });
   const book = $("#bon-book", sh.el);
@@ -477,7 +480,7 @@ export async function txSheet(t) {
     const last = new Date(Date.UTC(y + years, m, 0)).getUTCDate();
     $("#tx-warranty", sh.el).value = years ? `${y + years}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}` : "";
   });
-  bindReceipts($("#tx-receipts", sh.el), t.id);
+  bindReceipts($("#tx-receipts", sh.el), t.id, t.amount_cents < 0 && !t.is_transfer ? () => bonItemsSheet(t.id, () => sh.close()) : null);
   $("#tx-split", sh.el).onclick = () => { sh.close(); splitSheet(t); };
   if ($("#tx-expect", sh.el)) $("#tx-expect", sh.el).onclick = () => { sh.close(); expectedNewSheet(t); };
   if ($("#tx-reset", sh.el)) $("#tx-reset", sh.el).onclick = async () => { await api(`transactions/${t.id}/reset`, { method: "POST" }); sh.close(); toast("Wieder automatisch zugeordnet"); rerender(); };
@@ -536,8 +539,46 @@ export function fileSize(bytes) {
   return bytes >= 1048576 ? NF.format(bytes / 1048576).replace(/\d$/, "") + " MB" : NF0.format(Math.max(1, bytes / 1024)) + " KB";
 }
 
+// Kassenbon nach Artikeln aufteilen: je Artikel eine Kategorie, gespeichert als gewöhnliche Aufteilung.
+export async function bonItemsSheet(txId, opened = () => {}) {
+  toast("Artikel werden gelesen …");
+  let r;
+  try { r = await api(`transactions/${txId}/receipt-items`); } catch (e) { toast(e.message, { error: true }); return; }
+  opened();
+  const own = r.category ? r.category.name : "Kategorie der Buchung";
+  const items = r.items.map((i) => ({ ...i, category_id: r.category && i.category_id === r.category.id ? null : i.category_id }));
+  const total = -r.amount_cents;
+  const select = (item, n) => html`<select data-bi-cat="${n}" aria-label="Kategorie für ${item.name}"><option value="">Bleibt bei ${own}</option>
+    ${topCats().filter((c) => c.kind === "expense").map((c) => html`<option value="${c.id}" ${c.id === item.category_id ? raw("selected") : ""}>${c.name}</option>${childCats(c.id).map((ch) => html`<option value="${ch.id}" ${ch.id === item.category_id ? raw("selected") : ""}>\u00a0\u00a0${ch.name}</option>`)}`)}</select>`;
+  const sh = openSheet(html`${sheetHead("Nach Artikeln aufteilen")}
+    <p>${r.sum_cents === total ? `Alle Artikel gelesen, zusammen ${money(total)}.` : `Gelesen sind Artikel für ${money(r.sum_cents)}, gebucht sind ${money(total)}. Prüf die Beträge; was fehlt, bleibt bei ${own}.`}</p>
+    ${r.has_splits ? html`<p class="small muted">Speichern ersetzt die jetzige Aufteilung.</p>` : ""}
+    <table class="map-table">${items.map((item, n) => html`<tr><td>${item.name || "Artikel"}</td>
+      <td style="width:22%"><input class="input" data-bi-amt="${n}" inputmode="decimal" value="${toInput(item.cents)}" aria-label="Betrag für ${item.name}" style="width:100%"></td><td style="width:38%">${select(item, n)}</td></tr>`)}</table>
+    <div id="bi-sum"></div>
+    <div class="actions"><button class="btn primary" id="bi-save">Aufteilen</button></div>
+    <p class="small muted">Kassensturz merkt sich die Kategorie je Artikel für den nächsten Bon.</p>`.s, { wide: true });
+  const sums = () => {
+    const by = new Map();
+    for (const i of items) if (i.category_id) by.set(i.category_id, (by.get(i.category_id) || 0) + i.cents);
+    const used = [...by.values()].reduce((a, b) => a + b, 0);
+    $("#bi-sum", sh.el).innerHTML = html`<ul class="list">${[...by].map(([id, cents]) => html`<li class="row static"><span class="title">${catName(id)}</span><span class="amount">${money(cents)}</span></li>`)}
+      <li class="row static"><span class="title">${own}</span><span class="amount">${money(total - used)}</span></li></ul>`.s;
+  };
+  sums();
+  on(sh.el, "[data-bi-cat]", "change", (_e, el) => { items[Number(el.dataset.biCat)].category_id = Number(el.value) || null; sums(); });
+  on(sh.el, "[data-bi-amt]", "change", (_e, el) => { items[Number(el.dataset.biAmt)].cents = parseMoney(el.value) || 0; sums(); });
+  $("#bi-save", sh.el).onclick = async () => {
+    const body = { items: items.filter((i) => i.cents).map((i) => ({ name: i.name, cents: i.cents, category_id: i.category_id })) };
+    try { await api(`transactions/${txId}/receipt-items`, { method: "PUT", body }); } catch (e) { toast(e.message, { error: true }); return; }
+    sh.close();
+    toast("Buchung aufgeteilt");
+    rerender();
+  };
+}
+
 // Belege einer Buchung: anzeigen, hochladen, entfernen. Wirkt sofort, ohne „Speichern“.
-export async function bindReceipts(box, txId) {
+export async function bindReceipts(box, txId, onItems = null) {
   const draw = async () => {
     let res;
     try { res = await api(`transactions/${txId}/receipts`); } catch { return; }
@@ -549,7 +590,9 @@ export async function bindReceipts(box, txId) {
         <span class="amount"><button class="btn small" data-rcpt-del="${r.id}">Entfernen</button></span></li>`)}</ul>` : ""}
       ${res.items.length < res.max ? html`<label class="btn small receipt-add">Beleg hinzufügen
         <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden></label>
-        <span class="small muted" id="rcpt-status">${res.items.length ? "" : "Foto oder PDF, bis 10 MB."}</span>` : ""}`.s;
+        <span class="small muted" id="rcpt-status">${res.items.length ? "" : "Foto oder PDF, bis 10 MB."}</span>` : ""}
+      ${res.items.length && onItems ? html`<button class="btn small" type="button" id="rcpt-items">Nach Artikeln aufteilen</button>` : ""}`.s;
+    if ($("#rcpt-items", box)) $("#rcpt-items", box).onclick = onItems;
     $$("[data-rcpt-del]", box).forEach((b) => confirmButton(b, "Wirklich entfernen?", async () => {
       try { await api(`receipts/${b.dataset.rcptDel}`, { method: "DELETE" }); toast("Beleg entfernt"); } finally { draw(); }
     }));
