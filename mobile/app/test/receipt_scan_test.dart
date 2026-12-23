@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kassensturz_mobile/app/kassensturz_app.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_connection_controller.dart';
+import 'package:kassensturz_mobile/features/transactions/receipt_items_page.dart';
 import 'package:kassensturz_mobile/features/transactions/receipt_scan_page.dart';
 import 'package:kassensturz_mobile/features/transactions/receipts_section.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,7 +40,12 @@ Future<ScriptedTransport> _pump(
   final transport = ScriptedTransport(
     (request) => serverAnswer(
       request,
-      capabilities: [...fullCapabilities, 'receipts', 'receipts.scan'],
+      capabilities: [
+        ...fullCapabilities,
+        'receipts',
+        'receipts.scan',
+        'receipts.items',
+      ],
     ),
     binaryHandler: (request) {
       if (request.uri.path == '/api/v1/receipts/scan') {
@@ -49,6 +55,34 @@ Future<ScriptedTransport> _pump(
           'merchant': 'Erfundener Markt',
           'text_found': true,
           'matches': withMatch ? [_match] : <Object>[],
+        });
+      }
+      if (request.uri.path.endsWith('/receipt-items')) {
+        return binaryJson(200, {
+          'amount_cents': -1567,
+          'category': {'id': 1, 'name': 'Testmarkt'},
+          'sum_cents': 1567,
+          'has_splits': false,
+          'items': [
+            {
+              'name': 'Bananen',
+              'cents': 1367,
+              'category_id': 1,
+              'learned': false,
+            },
+            {
+              'name': 'Leergut',
+              'cents': -100,
+              'category_id': null,
+              'learned': false,
+            },
+            {
+              'name': 'Lampe',
+              'cents': 300,
+              'category_id': null,
+              'learned': false,
+            },
+          ],
         });
       }
       return binaryJson(201, {
@@ -115,6 +149,38 @@ void main() {
     expect(upload.body, _photo);
     expect(find.text('Beleg angehängt.'), findsOneWidget);
     expect(find.byType(ReceiptScanPage), findsNothing);
+  });
+
+  testWidgets('a scanned bon can be split by its articles', (tester) async {
+    final transport = await _pump(tester, withMatch: true);
+    await tester.tap(find.text('Danach nach Artikeln aufteilen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Erfundener Markt').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReceiptItemsPage), findsOneWidget);
+    expect(find.textContaining('Alle Artikel gelesen'), findsOneWidget);
+    expect(find.text('Bleibt bei Testmarkt'), findsNWidgets(3));
+
+    await tester.tap(find.text('Lampe'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<int?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Wohnen').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '2,50');
+    await tester.tap(find.text('Übernehmen'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Aufteilen'));
+    await tester.tap(find.text('Aufteilen'));
+    await tester.pumpAndSettle();
+    final put = transport.requests.lastWhere((r) => r.method == 'PUT');
+    expect(put.uri.path, '/api/v1/transactions/4/receipt-items');
+    final items = (jsonDecode(put.body!) as Map)['items'] as List;
+    expect(items[0], {'name': 'Bananen', 'cents': 1367, 'category_id': null});
+    expect((items[1] as Map)['cents'], -100);
+    expect((items[2] as Map)['cents'], 250);
+    expect((items[2] as Map)['category_id'], isA<int>());
+    expect(find.byType(ReceiptItemsPage), findsNothing);
   });
 
   testWidgets('without a match the bon becomes a cash expense with receipt', (

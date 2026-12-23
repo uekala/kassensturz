@@ -918,6 +918,13 @@ dem Foto als Beleg. Die Texterkennung (Tesseract, deutsch) läuft auf deinem Ser
 es anhängst. Gelesen wird die Endsumme (*Summe*, *Zu zahlen*, *Gesamt* …); bei einem unscharfen oder schiefen Foto
 lieber neu fotografieren.
 
+**Nach Artikeln aufteilen** steht unter den Belegen einer Ausgabe und beim Lesen eines Bons zur Auswahl. Kassensturz liest
+die Artikel mit Preis und schlägt Kategorien vor: zuerst, was du für denselben Artikel schon einmal gewählt hast, sonst aus
+einer kurzen Wortliste, etwa Shampoo zu Drogerie. Rabatt und Pfand stecken im Artikel davor. Du kannst Kategorie und Betrag
+je Artikel ändern; was keine eigene Kategorie bekommt oder nicht gelesen wurde, bleibt bei der Kategorie der Buchung.
+Gespeichert wird eine normale Aufteilung mit den Artikeln als Notiz, höchstens zehn Kategorien. Ergeben die gelesenen
+Artikel nicht den gebuchten Betrag, steht das dabei. Je gerader und schärfer das Foto, desto besser.
+
 **Für die Steuererklärung** markiert die Buchung mit einer Art: Handwerkerleistung, haushaltsnahe Dienstleistung,
 Arbeitsmittel und Werbungskosten, Spende, Versicherung und Vorsorge, Krankheitskosten, Kinderbetreuung oder Sonstiges.
 Unter *Einstellungen → Steuer* sammelt Kassensturz die markierten Buchungen je Jahr, zeigt die Summe je Art und wie

@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.130
+
+- Kassenbon nach Artikeln aufteilen: Hängt ein Bon an einer Ausgabe, liest Kassensturz die Artikel mit Preis und schlägt
+  Kategorien vor. Du passt an, was nicht stimmt, und die Buchung wird aufgeteilt. Beim nächsten Bon weiß Kassensturz, was
+  du gewählt hast. Geht auch direkt beim Fotografieren eines Bons. Gehört zu Kassensturz 0.3.196.
+
 ## 0.3.129
 
 - Benachrichtigungen: Findet Kassensturz für eine neue Buchung keine Kategorie, fragt die Mitteilung danach. Du tippst
