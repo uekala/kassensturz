@@ -22,12 +22,16 @@ services:
       # Anmeldung an der Weboberfläche hinter einem HTTPS-Proxy auf demselben Server (siehe README).
       KASSENSTURZ_WEB_USER: ${KASSENSTURZ_WEB_USER:-}
       KASSENSTURZ_WEB_PASSWORD: ${KASSENSTURZ_WEB_PASSWORD:-}
+      # Passwort der zweiten Sicherung (siehe volumes).
+      KASSENSTURZ_BACKUP_PASSWORD: ${KASSENSTURZ_BACKUP_PASSWORD:-}
       # Optional: Sensoren, Benachrichtigungen und Events an Home Assistant.
       KASSENSTURZ_HA_API: ${KASSENSTURZ_HA_API:-}
       KASSENSTURZ_HA_TOKEN: ${KASSENSTURZ_HA_TOKEN:-}
     volumes:
       - ./data:/data
       - ./imports:/share/kassensturz
+      # Zweite, verschlüsselte Sicherung: Ordner auf einer anderen Platte, dazu KASSENSTURZ_BACKUP_PASSWORD in .env.
+      # - /pfad/zur/anderen/platte:/sicherung
     restart: unless-stopped
     read_only: true
     tmpfs:

@@ -83,7 +83,11 @@ Tailscale Serve dann je Haushalt auf einem eigenen HTTPS-Port, z. B.
 
 ## Sicherung und Aktualisierung
 
-- Sichern: Container stoppen, `/mnt/user/appdata/kassensturz` sichern (z. B. mit *Appdata Backup*).
+- Zweite Sicherung (empfohlen): In der Vorlage bei *Zweite Sicherung* einen Ordner auf einer anderen Platte oder in einer
+  Freigabe wählen, die du ohnehin sicherst, und darunter ein Passwort setzen. Der Ordner gehört `99:100`. Fehlen die
+  Felder in einer älteren Installation: *Add another Path* mit Container-Pfad `/sicherung` und *Add another Variable*
+  mit `KASSENSTURZ_BACKUP_PASSWORD`. Mehr dazu in der [Anleitung](../../kassensturz/DOCS.md#zweite-sicherung).
+- Alles von Hand sichern: Container stoppen, `/mnt/user/appdata/kassensturz` sichern (z. B. mit *Appdata Backup*).
   `data/secrets.key` zusätzlich getrennt aufbewahren, siehe [Daten und Importe](../standalone/README.md#daten-und-importe).
 - Aktualisieren: Unraid zeigt neue Versionen von `latest` unter *Docker* an. Wer gezielt aktualisieren will,
   trägt statt `latest` eine Version wie `0.3.115` ein.
