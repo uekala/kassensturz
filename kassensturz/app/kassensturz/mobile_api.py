@@ -202,6 +202,8 @@ CAPABILITIES = (
     "tax.suggestions",
     # Freistellungsaufträge je Bank und was davon verbraucht ist (/api/v1/exemption)
     "exemption",
+    # Käufe mit PayPal „Später bezahlen“, ihre Raten und was offen ist (/api/v1/paypal-credit)
+    "paypal.credit",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",

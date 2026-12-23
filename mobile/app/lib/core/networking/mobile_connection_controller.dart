@@ -95,6 +95,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const healthCheckCapability = 'health.check';
   static const taxSuggestionsCapability = 'tax.suggestions';
   static const exemptionCapability = 'exemption';
+  static const paypalCreditCapability = 'paypal.credit';
   static const contractsManageCapability = 'contracts.manage';
   static const contractsAssignCapability = 'contracts.assign';
   static const accountsDeleteCapability = 'accounts.delete';
@@ -243,6 +244,10 @@ class MobileConnectionController extends ChangeNotifier {
   /// Buchungen für die Steuererklärung vorschlagen und gesammelt übernehmen.
   bool get canSuggestTax =>
       _capabilities.contains(taxSuggestionsCapability) && !isReadOnly;
+
+  /// Käufe mit PayPal „Später bezahlen“ und ihre Raten.
+  bool get canShowPaypalCredit =>
+      _capabilities.contains(paypalCreditCapability) && !isReadOnly;
 
   /// Freistellungsaufträge ansehen und pflegen.
   bool get canShowExemption =>

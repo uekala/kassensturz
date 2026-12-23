@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.189
+
+- PayPal „Später bezahlen“: Unter *Konten* stehen offene Käufe, restliche Raten und die nächsten Abbuchungen. Die Käufe
+  kommen aus dem Aktivitätsbericht von PayPal, die Zahlungen ordnet Kassensturz nach Betrag und Tag selbst zu.
+- Prognose und Zahlungskalender kennen diese Abbuchungen jetzt. Bisher fehlten sie, weil Raten als Umbuchung gelten.
+- Wer den Aktivitätsbericht schon importiert hat, importiert ihn noch einmal: Buchungen kommen nicht doppelt, die Käufe
+  mit „Später bezahlen“ merkt sich Kassensturz erst ab dieser Version.
+- App-Schnittstelle: `/api/v1/paypal-credit`, neue Fähigkeit `paypal.credit`. Neue Tabelle `paypal_credits`.
+
 ## 0.3.188
 
 - Steuer: Kassensturz schlägt Ausgaben vor, die für die Steuererklärung zählen könnten, etwa Handwerker, Spenden,
