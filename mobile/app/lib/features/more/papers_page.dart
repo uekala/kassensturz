@@ -5,6 +5,8 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'exemption_page.dart';
+import 'tax_suggestions_page.dart';
 
 /// Steuerübersicht je Jahr und die Garantien, nur zum Lesen. Einen Umsatz markieren
 /// und Belege hinzufügen geschieht im Umsatz selbst.
@@ -39,6 +41,16 @@ class _PapersPageState extends State<PapersPage> {
     });
   }
 
+  Future<void> _openSuggestions(int year) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TaxSuggestionsPage(controller: widget.controller, year: year),
+      ),
+    );
+    if (mounted) await _load(year: year);
+  }
+
   static String _date(String iso) {
     final day = DateTime.tryParse(iso);
     if (day == null) return iso;
@@ -60,9 +72,11 @@ class _PapersPageState extends State<PapersPage> {
     final data = _data;
     final years = data == null
         ? const <int>[]
-        : (data.years.contains(data.year)
-              ? data.years
-              : [data.year, ...data.years]);
+        : ({
+            data.year,
+            ...data.years,
+            if (widget.controller.canSuggestTax) DateTime.now().year,
+          }.toList()..sort((a, b) => b.compareTo(a)));
 
     Widget row(String title, String detail, String value, {bool warn = false}) {
       return Padding(
@@ -146,6 +160,29 @@ class _PapersPageState extends State<PapersPage> {
                         '${data.year}. Die Liste als Datei gibt es in '
                         'der Kassensturz-Weboberfläche.',
                         style: textTheme.bodySmall,
+                      ),
+                    ],
+                    if (widget.controller.canSuggestTax) ...[
+                      const SizedBox(height: 12),
+                      LinkTile(
+                        icon: Icons.lightbulb_outline_rounded,
+                        title: 'Vorschläge für ${data.year}',
+                        subtitle: 'Ausgaben, die zählen könnten',
+                        onTap: () => _openSuggestions(data.year),
+                      ),
+                    ],
+                    if (widget.controller.canShowExemption) ...[
+                      const SizedBox(height: 10),
+                      LinkTile(
+                        icon: Icons.savings_outlined,
+                        title: 'Freistellungsaufträge',
+                        subtitle: 'Verteilt und verbraucht je Bank',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ExemptionPage(controller: widget.controller),
+                          ),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 26),
