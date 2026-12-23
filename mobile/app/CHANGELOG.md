@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.128
+
+- Neu: „Schuldenplan“ rechnet Kredite, Dispo, Kreditkarten und PayPal-Raten zusammen. Du siehst, was du zuerst
+  abbezahlen solltest, wann du schuldenfrei bist und was ein zusätzlicher Betrag an Zinsen spart. Gehört zu Kassensturz
+  0.3.194.
+
 ## 0.3.127
 
 - Neu: „Zwölf Monate voraus“ zeigt den Kontostand der nächsten zwölf Monate. Unter „Was wäre, wenn“ probierst du aus, was

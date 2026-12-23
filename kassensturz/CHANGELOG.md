@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.194
+
+- Schuldenplan: Kredite, Dispo, Kreditkarten und PayPal-Raten gemeinsam planen. Kassensturz rechnet, welche Schuld zuerst
+  weg sollte, wann du schuldenfrei bist und wie viel Zinsen ein zusätzlicher Betrag spart. Unter *Planung* und bei den
+  Krediten unter *Konten*, in der App als Kachel.
+- App-Schnittstelle: `/api/v1/debt-plan`, neue Fähigkeit `debt.plan`.
+
 ## 0.3.193
 
 - Zwölf Monate voraus: Unter *Planung* und in der App zeigt Kassensturz den Kontostand der nächsten zwölf Monate mit

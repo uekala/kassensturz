@@ -275,6 +275,7 @@ SKIP: frozenset[tuple[str, str]] = frozenset({
     # Kurse holen ändert nur Werte, die ohnehin von selbst neu kommen.
     ("POST", "/api/holdings/prices"), ("POST", "/api/v1/holdings/prices"),
     # Ein Gedankenspiel ändert keine Daten.
+    ("PUT", "/api/debt-plan"), ("PUT", "/api/v1/debt-plan"),
     ("PUT", "/api/outlook/changes"), ("PUT", "/api/v1/outlook/changes"),
     ("POST", "/api/vorabpauschale/refresh"), ("POST", "/api/v1/vorabpauschale/refresh"),
 })
