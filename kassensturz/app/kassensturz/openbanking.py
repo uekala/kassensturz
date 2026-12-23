@@ -587,7 +587,8 @@ _running: dict[int, str] = {}
 _lock = threading.Lock()
 
 
-def start_sync(eb_id: int, psu: dict | None = None, on_done=None, background: bool = False) -> Job:
+def start_sync(eb_id: int, psu: dict | None = None, on_done=None, background: bool = False, extra: bool = False) -> Job:
+    """``extra`` steht für die zusätzlichen Abrufe des Tages: Lehnt die Bank sie als zu viel ab, ist das kein Fehler."""
     db = get_db()
     sess = db.one("SELECT * FROM eb_sessions WHERE id = ?", (eb_id,))
     if not sess:
@@ -612,6 +613,10 @@ def start_sync(eb_id: int, psu: dict | None = None, on_done=None, background: bo
         except Exception as exc:
             job.state = "error"
             job.error = str(exc) if isinstance(exc, UserFacingError) else f"Abruf fehlgeschlagen: {exc}"
+            if extra and isinstance(exc, EBError) and exc.rate_limited:
+                job.limited = True
+                log.info("Zusätzlicher Abruf %s: Tageslimit der Bank erreicht", sess["aspsp_name"])
+                return
             log.warning("Open-Banking-Abruf fehlgeschlagen: %s", exc, exc_info=not isinstance(exc, UserFacingError))
             db.update("eb_sessions", "id", eb_id, {"last_status": job.error[:200]})
 

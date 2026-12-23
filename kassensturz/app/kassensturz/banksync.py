@@ -23,15 +23,9 @@ _jobs: list = []
 _lock = threading.Lock()
 
 
-def _next_daily(now: datetime, sync_time: str) -> str:
-    try:
-        hour, minute = (int(p) for p in sync_time.split(":"))
-    except ValueError:
-        hour, minute = 6, 30
-    planned = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if planned <= now:
-        planned += timedelta(days=1)
-    return planned.isoformat()
+def _next_daily(now: datetime, slots: list[str]) -> str:
+    times = [now.replace(hour=int(s[:2]), minute=int(s[3:]), second=0, microsecond=0) for s in slots]
+    return next((t for t in times if t > now), times[0] + timedelta(days=1)).isoformat()
 
 
 def sources(db: Database) -> list[dict]:
@@ -146,7 +140,7 @@ def status(db: Database, now: datetime | None = None) -> dict:
         # Der älteste Stand zählt: Erst wenn alle Banken abgerufen sind, ist alles aktuell.
         "last_sync": synced[0] if synced and len(synced) == len(counted) else None,
         "newest_sync": synced[-1] if synced else None,
-        "next_sync": _next_daily(now, options.load().get("sync_time") or "06:30") if automatic else None,
+        "next_sync": _next_daily(now, options.sync_slots()) if automatic else None,
         "run": run,
         "can_start": bool(automatic) and run["state"] != "running" and wait == 0,
         "wait_minutes": wait,

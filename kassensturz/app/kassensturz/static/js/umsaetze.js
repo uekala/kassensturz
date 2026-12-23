@@ -572,19 +572,35 @@ export async function drawHealth(box) {
   let h;
   try { h = await api("health"); } catch { return; }
   const b = h.backups;
-  const age = b.newest == null ? "noch keine" : b.age_days === 0 ? "von heute" : b.age_days === 1 ? "von gestern" : `${b.age_days} Tage alt`;
+  const x = h.external;
+  const ago = (days) => days === 0 ? "von heute" : days === 1 ? "von gestern" : `${days} Tage alt`;
+  const age = b.newest == null ? "noch keine" : ago(b.age_days);
   const line = (title, sub, value, warn) => html`<li class="row static">
     <span class="title">${title}</span><span class="sub">${sub}</span>
     <span class="amount ${warn ? "neg" : ""}">${value}</span></li>`;
   box.innerHTML = html`<ul class="list">
     ${line("Datenbank", `${NF0.format(h.transactions)} Buchungen auf ${h.accounts} ${h.accounts === 1 ? "Konto" : "Konten"}, ${fileSize(h.database_bytes)}`, h.integrity_ok ? "in Ordnung" : "beschädigt", !h.integrity_ok)}
     ${line("Sicherungskopien", `${b.count} auf diesem Gerät, die jüngste ${age}`, b.stale ? "veraltet" : "aktuell", b.stale)}
+    ${line("Zweite Sicherung", x.configured ? (x.newest ? `${x.count} verschlüsselt an einem anderen Ort, die jüngste ${ago(x.age_days)}` : "noch keine geschrieben") : x.folder_set ? "Es fehlt das Passwort" : "Datenbank und Belege verschlüsselt an einem anderen Ort, noch nicht eingerichtet", !x.configured ? "aus" : x.stale ? "veraltet" : "aktuell", x.configured && x.stale)}
     ${h.receipts.count ? line("Belege", `${h.receipts.count} ${h.receipts.count === 1 ? "Datei" : "Dateien"}, ${fileSize(h.receipts.bytes)}`, h.receipts.missing ? `${h.receipts.missing} fehlen` : "vollständig", h.receipts.missing > 0) : ""}
     ${h.newer_schema ? line("Version der Daten", "stammen von einer neueren Version von Kassensturz", "App aktualisieren", true) : ""}
   </ul>
   <div class="actions"><button class="btn small" id="health-check">Jüngste Sicherung prüfen</button>
-    <button class="btn small" id="health-rehearse">Wiederherstellung proben</button></div>
+    <button class="btn small" id="health-rehearse">Wiederherstellung proben</button>
+    ${x.configured ? html`<button class="btn small" id="health-external">Zweite Sicherung jetzt schreiben</button>` : ""}</div>
+  ${x.error ? html`<p class="small neg">${x.error}</p>` : ""}
   <p class="small muted" id="health-result">Die Prüfung öffnet die jüngste Kopie und kontrolliert sie vollständig, ohne etwas zu ändern.</p>`.s;
+  if (x.configured) $("#health-external", box).onclick = async (e) => {
+    e.target.disabled = true;
+    $("#health-result", box).textContent = "Die Sicherung wird geschrieben und geprüft …";
+    let text;
+    try {
+      const r = await api("health/external-backup", { method: "POST" });
+      text = r.ok ? `${r.name} ist geschrieben und geprüft.` : r.message;
+    } catch (err) { text = err.message; }
+    await drawHealth(box);
+    $("#health-result", box).textContent = text;
+  };
   $("#health-rehearse", box).onclick = async () => {
     const out = $("#health-result", box);
     out.textContent = "Die Kopie wird in einem getrennten Ordner geöffnet und durchgerechnet …";

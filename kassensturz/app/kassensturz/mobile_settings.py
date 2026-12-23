@@ -321,6 +321,15 @@ def backup_check(request: Request):
     return health.check_newest_backup(get_db())
 
 
+@router.post("/api/v1/health/external-backup")
+def external_backup(request: Request):
+    """Schreibt die verschlüsselte Sicherung an den zweiten Ort sofort."""
+    device = _adult(request)
+    if isinstance(device, Response):
+        return device
+    return health.back_up_now(get_db())
+
+
 @router.post("/api/v1/health/restore-rehearsal")
 def restore_rehearsal(request: Request):
     """Probt die Wiederherstellung in einem getrennten Ordner; der Bestand bleibt unberührt."""

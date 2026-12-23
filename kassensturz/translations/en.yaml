@@ -4,7 +4,16 @@ configuration:
     description: Registration number from Deutsche Kreditwirtschaft (fints.org). Without it only file import works.
   sync_time:
     name: Time of the automatic sync
-    description: Daily sync for bank logins with a saved PIN (HH:MM).
+    description: First sync of the day (HH:MM), the only one for bank logins with a saved PIN.
+  syncs_per_day:
+    name: Syncs per day
+    description: Open Banking syncs up to three times a day, six hours apart. FinTS stays at one sync.
+  backup_folder:
+    name: Folder for the second backup
+    description: "For example /share/kassensturz-sicherung. Database and receipts are written there once a day as an encrypted file. Empty: off."
+  backup_password:
+    name: Password of the second backup
+    description: At least 10 characters. Without this password the backup cannot be opened; keep it outside this device.
   sensors:
     name: Create sensors in Home Assistant
     description: Provide balance, forecast, fixed costs and budgets as sensor.kassensturz_*.

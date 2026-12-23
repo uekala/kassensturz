@@ -1136,6 +1136,29 @@ class _DataPageState extends State<DataPage> {
     }
   }
 
+  Future<void> _externalBackup() async {
+    setState(() {
+      _busy = true;
+      _steps = const [];
+      _result = 'Die Sicherung wird geschrieben und geprüft …';
+    });
+    final result = await widget.controller.request(
+      'POST',
+      '/api/v1/health/external-backup',
+    );
+    if (!mounted) return;
+    final r = result.data;
+    setState(() {
+      _busy = false;
+      _result = r == null
+          ? result.error
+          : r['ok'] == true
+          ? '${_text(r['name'])} ist geschrieben und geprüft.'
+          : _text(r['message']);
+    });
+    await _loadHealth();
+  }
+
   Future<void> _check(bool rehearse) async {
     setState(() {
       _busy = true;
@@ -1182,13 +1205,18 @@ class _DataPageState extends State<DataPage> {
     final backups = h?['backups'] is Map
         ? Map<String, dynamic>.from(h!['backups'] as Map)
         : const <String, dynamic>{};
-    final age = backups['newest'] == null
+    final external = h?['external'] is Map
+        ? Map<String, dynamic>.from(h!['external'] as Map)
+        : null;
+    final externalOn = external?['configured'] == true;
+    String ageOf(Map<String, dynamic> copies) => copies['newest'] == null
         ? 'noch keine'
-        : _int(backups['age_days']) == 0
-        ? 'von heute'
-        : _int(backups['age_days']) == 1
-        ? 'von gestern'
-        : '${_int(backups['age_days'])} Tage alt';
+        : switch (_int(copies['age_days'])) {
+            0 => 'von heute',
+            1 => 'von gestern',
+            final days => '$days Tage alt',
+          };
+    final age = ageOf(backups);
     return Scaffold(
       appBar: AppBar(title: const Text('Daten')),
       body: ListView(
@@ -1225,6 +1253,23 @@ class _DataPageState extends State<DataPage> {
                 detail: '${_int(backups['count'])} vorhanden, die jüngste $age',
                 amount: backups['stale'] == true ? 'veraltet' : 'aktuell',
               ),
+              if (external != null)
+                EntryRow(
+                  title: 'Zweite Sicherung',
+                  detail: !externalOn
+                      ? 'Verschlüsselt an einem anderen Ort, noch nicht '
+                            'eingerichtet'
+                      : external['newest'] == null
+                      ? 'Noch keine geschrieben'
+                      : '${_int(external['count'])} verschlüsselt an einem '
+                            'anderen Ort, die jüngste ${ageOf(external)}',
+                  amount: !externalOn
+                      ? 'aus'
+                      : external['stale'] == true
+                      ? 'veraltet'
+                      : 'aktuell',
+                ),
+              if (external?['error'] != null) Text(_text(external!['error'])),
             ],
             const SizedBox(height: 8),
             Wrap(
@@ -1239,6 +1284,11 @@ class _DataPageState extends State<DataPage> {
                   onPressed: _busy ? null : () => _check(true),
                   child: const Text('Wiederherstellung proben'),
                 ),
+                if (externalOn)
+                  OutlinedButton(
+                    onPressed: _busy ? null : _externalBackup,
+                    child: const Text('Zweite Sicherung schreiben'),
+                  ),
               ],
             ),
             const SizedBox(height: 10),

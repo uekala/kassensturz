@@ -10,6 +10,7 @@ from .db import DATA_DIR
 DEFAULTS = {
     "fints_product_id": "",
     "sync_time": "06:30",
+    "syncs_per_day": 3,
     "sensors": True,
     "sensor_assets": False,
     "notify_service": "",
@@ -26,9 +27,15 @@ DEFAULTS = {
     "mobile_server_url": "",
     "mobile_server_url_intern": "",
     "web_pin_reset": False,
+    "backup_folder": "",
+    "backup_password": "",
 }
 
-VERSION = "0.3.186"
+VERSION = "0.3.187"
+
+# Viele Banken erlauben vier Abrufe am Tag, ohne dass jemand davorsitzt; einer bleibt als Reserve.
+MAX_SYNCS = 3
+SYNC_HOURS = 6
 
 
 def load() -> dict:
@@ -37,7 +44,21 @@ def load() -> dict:
         opts.update(json.loads((DATA_DIR / "options.json").read_text("utf-8")))
     if os.environ.get("KASSENSTURZ_FINTS_PRODUCT_ID"):
         opts["fints_product_id"] = os.environ["KASSENSTURZ_FINTS_PRODUCT_ID"]
+    for name, env in (("backup_folder", "KASSENSTURZ_BACKUP_DIR"), ("backup_password", "KASSENSTURZ_BACKUP_PASSWORD")):
+        if os.environ.get(env):
+            opts[name] = os.environ[env]
     return opts
+
+
+def sync_slots(opts: dict | None = None) -> list[str]:
+    """Uhrzeiten des automatischen Abrufs: die eingestellte und alle sechs Stunden eine weitere bis Mitternacht."""
+    opts = opts or load()
+    try:
+        hour, minute = (int(part) for part in str(opts.get("sync_time") or "06:30").split(":"))
+        count = min(MAX_SYNCS, max(1, int(opts.get("syncs_per_day") or 1)))
+    except (TypeError, ValueError):
+        hour, minute, count = 6, 30, 1
+    return [f"{h:02d}:{minute:02d}" for h in range(hour, 24, SYNC_HOURS)][:count]
 
 
 def network_security_settings() -> dict[str, str]:
