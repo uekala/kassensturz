@@ -10,6 +10,7 @@ import '../../core/widgets/klar_widgets.dart';
 import 'afford_sheet.dart';
 import 'everyday_page.dart';
 import '../accounts/account_forecast_page.dart';
+import '../accounts/debt_plan_page.dart';
 import '../analysis/year_review_page.dart';
 import '../budget/outlook_page.dart';
 import '../budget/triage_page.dart';
@@ -168,6 +169,14 @@ class LiveDashboardPage extends StatelessWidget {
               title: 'Zwölf Monate voraus',
               subtitle: 'Prognose mit „Was wäre, wenn“',
               open: () => _push(context, OutlookPage(controller: controller)),
+            ),
+          if (!ownOnly && controller.canPlanDebts)
+            'schulden': tile(
+              'schulden',
+              icon: Icons.flag_outlined,
+              title: 'Schuldenplan',
+              subtitle: 'Was zuerst abbezahlen?',
+              open: () => _push(context, DebtPlanPage(controller: controller)),
             ),
           if (!ownOnly && controller.canShowYear)
             'jahr': tile(
