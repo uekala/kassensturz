@@ -279,10 +279,12 @@ def complete_auth(db: Database, text: str, psu: dict | None = None) -> dict:
     if accounts and isinstance(accounts[0], str):
         accounts = [dict(call("GET", f"/accounts/{uid}/details", db=db) or {}, uid=uid) for uid in accounts]
     if not accounts:
-        # Eine Freigabe ohne Konten bringt nichts; nicht speichern und bei Enable Banking gleich wieder schließen.
-        # Eine bestehende Freigabe, die erneuert werden sollte, bleibt dabei, wie sie war.
-        with contextlib.suppress(EBError):
-            call("DELETE", f"/sessions/{session_id}", db=db)
+        # Eine Freigabe ohne Konten bringt nichts und wird nicht gespeichert. Bei einer neuen Bank gleich wieder schließen.
+        # Beim Erneuern nicht: Das Löschen widerruft auch die Einwilligung bei der Bank (siehe unten) und könnte die
+        # bestehende Freigabe mit beenden. Sie bleibt, wie sie war; die leere Sitzung läuft von selbst ab.
+        if not pend.get("renew"):
+            with contextlib.suppress(EBError):
+                call("DELETE", f"/sessions/{session_id}", db=db)
         raise EBError(NO_ACCOUNTS)
     valid_until = ((data.get("access") or {}).get("valid_until")
                    or (datetime.now(UTC) + timedelta(days=pend["days"])).isoformat())
