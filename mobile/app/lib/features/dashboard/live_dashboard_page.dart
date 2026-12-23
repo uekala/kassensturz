@@ -11,6 +11,7 @@ import 'afford_sheet.dart';
 import 'everyday_page.dart';
 import '../accounts/account_forecast_page.dart';
 import '../analysis/year_review_page.dart';
+import '../budget/outlook_page.dart';
 import '../budget/triage_page.dart';
 import '../more/categories_page.dart';
 import '../more/contracts_page.dart';
@@ -159,6 +160,14 @@ class LiveDashboardPage extends StatelessWidget {
               title: 'Steuer',
               subtitle: 'Steuer und Garantien',
               open: () => _push(context, PapersPage(controller: controller)),
+            ),
+          if (!ownOnly && controller.canShowOutlook)
+            'voraus': tile(
+              'voraus',
+              icon: Icons.trending_up_rounded,
+              title: 'Zwölf Monate voraus',
+              subtitle: 'Prognose mit „Was wäre, wenn“',
+              open: () => _push(context, OutlookPage(controller: controller)),
             ),
           if (!ownOnly && controller.canShowYear)
             'jahr': tile(

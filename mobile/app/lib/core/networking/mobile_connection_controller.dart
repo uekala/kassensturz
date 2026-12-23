@@ -96,6 +96,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const taxSuggestionsCapability = 'tax.suggestions';
   static const exemptionCapability = 'exemption';
   static const vorabCapability = 'vorabpauschale';
+  static const outlookCapability = 'outlook';
   static const paypalCreditCapability = 'paypal.credit';
   static const contractsManageCapability = 'contracts.manage';
   static const contractsAssignCapability = 'contracts.assign';
@@ -249,6 +250,10 @@ class MobileConnectionController extends ChangeNotifier {
   /// Käufe mit PayPal „Später bezahlen“ und ihre Raten.
   bool get canShowPaypalCredit =>
       _capabilities.contains(paypalCreditCapability) && !isReadOnly;
+
+  /// Zwölf Monate vorausschauen, mit „Was wäre, wenn“.
+  bool get canShowOutlook =>
+      _capabilities.contains(outlookCapability) && !isReadOnly;
 
   /// Geschätzte Steuer auf Fonds, die die Bank im Januar einzieht.
   bool get canShowVorab =>

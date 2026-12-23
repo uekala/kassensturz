@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.193
+
+- Zwölf Monate voraus: Unter *Planung* und in der App zeigt Kassensturz den Kontostand der nächsten zwölf Monate mit
+  Verträgen, Einkommen, Raten und Alltag. Endet ein Kredit in dieser Zeit, fällt die Rate danach weg.
+- „Was wäre, wenn“: eine Anschaffung, eine neue monatliche Zahlung, einen geänderten oder beendeten Vertrag oder andere
+  Ausgaben im Alltag ausprobieren und mit dem jetzigen Verlauf vergleichen. An deinen Daten ändert das nichts.
+- App-Schnittstelle: `/api/v1/outlook`, neue Fähigkeit `outlook`.
+
 ## 0.3.192
 
 - Vorabpauschale: Kassensturz schätzt, wie viel Steuer die Bank Anfang Januar auf deine Fonds und ETFs einzieht, und nimmt

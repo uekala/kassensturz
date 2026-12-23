@@ -204,6 +204,8 @@ CAPABILITIES = (
     "exemption",
     # Vorabpauschale: Steuer auf Fonds, die die Bank im Januar einzieht (/api/v1/vorabpauschale)
     "vorabpauschale",
+    # Jahresvorschau mit „Was wäre, wenn“ (/api/v1/outlook)
+    "outlook",
     # Käufe mit PayPal „Später bezahlen“, ihre Raten und was offen ist (/api/v1/paypal-credit)
     "paypal.credit",
 )
