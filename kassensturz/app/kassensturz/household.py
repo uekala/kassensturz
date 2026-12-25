@@ -153,6 +153,7 @@ def delete_person(db: Database, person_id: int) -> dict:
         db.execute("DELETE FROM achievements WHERE person_id = ?", (person_id,))
         db.execute("DELETE FROM phone_notices WHERE person_id = ?", (person_id,))
         db.execute("DELETE FROM challenges WHERE person_id = ?", (person_id,))
+        db.execute("DELETE FROM wishes WHERE owner_person_id = ?", (person_id,))
         db.execute("UPDATE mobile_devices SET person_id = NULL WHERE person_id = ?", (person_id,))
         db.execute("UPDATE mobile_pairings SET person_id = NULL WHERE person_id = ?", (person_id,))
         db.execute("DELETE FROM persons WHERE id = ?", (person_id,))

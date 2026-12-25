@@ -15,6 +15,7 @@ Future<void> showBudgetEditor(
   String? categoryName,
   int? limitCents,
   int? shareBp,
+  bool? brake,
   bool own = false,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -28,6 +29,7 @@ Future<void> showBudgetEditor(
       categoryName: categoryName,
       limitCents: limitCents,
       shareBp: shareBp,
+      brake: brake,
       own: own,
     ),
   ),
@@ -40,6 +42,7 @@ class BudgetEditorSheet extends StatefulWidget {
     this.categoryName,
     this.limitCents,
     this.shareBp,
+    this.brake,
     this.own = false,
     super.key,
   });
@@ -51,6 +54,9 @@ class BudgetEditorSheet extends StatefulWidget {
 
   /// Anteil am Einkommen in Hundertstel Prozent, wenn das Budget ein Anteil ist.
   final int? shareBp;
+
+  /// Ob nach jedem Kauf eine Mitteilung kommt; null, wenn der Server das nicht kennt.
+  final bool? brake;
 
   /// True für ein Budget dieser Person, das nur eigene Konten zählt.
   final bool own;
@@ -65,10 +71,14 @@ class _BudgetEditorSheetState extends State<BudgetEditorSheet> {
   late final TextEditingController _percent;
   late bool _share;
   int? _categoryId;
+  late bool _brake = widget.brake ?? false;
   bool _saving = false;
   String? _error;
 
   bool get _isNew => widget.categoryId == null;
+
+  bool get _showBrake =>
+      !_isNew && widget.brake != null && widget.controller.canSetBudgetBrake;
 
   @override
   void initState() {
@@ -124,7 +134,15 @@ class _BudgetEditorSheetState extends State<BudgetEditorSheet> {
       _saving = true;
       _error = null;
     });
-    final error = await call(categoryId);
+    var error = await call(categoryId);
+    if (error == null && !removed && _showBrake && _brake != widget.brake) {
+      error = (await widget.controller.request(
+        'PUT',
+        '/api/v1/budgets/$categoryId/brake',
+        body: {'on': _brake},
+        reload: true,
+      )).error;
+    }
     if (!mounted) return;
     if (error != null) {
       setState(() {
@@ -247,6 +265,16 @@ class _BudgetEditorSheetState extends State<BudgetEditorSheet> {
                       ? 'Bitte einen Betrag größer als 0 eingeben.'
                       : null,
                   onFieldSubmitted: (_) => _submit(),
+                ),
+              if (_showBrake)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Nach jedem Kauf melden'),
+                  subtitle: const Text('Was noch übrig ist, und für wie lange'),
+                  value: _brake,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _brake = value),
                 ),
               if (_error != null) ...[
                 const SizedBox(height: 10),

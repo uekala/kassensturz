@@ -187,6 +187,8 @@ def budget_items(budgets: list[dict]) -> list[dict]:
             "income_cents": int(item.get("income_cents") or 0),
             "estimated": bool(item.get("budget_fallback", False)),
             "hint": _text(item.get("budget_hint"), 80) if item.get("budget_hint") else None,
+            # Nach jedem Kauf melden, was übrig ist
+            "brake": bool(item.get("brake")),
         }
         for item in budgets
     ]
@@ -302,6 +304,9 @@ def alert_actions(item: dict) -> list[str]:
         return ["paid", "drop"]
     if item.get("drift"):
         return ["reset_drift"]
+    if item.get("wish"):
+        # Öffnet die Wunschliste (GET /api/v1/wishes).
+        return ["wish"]
     if item.get("card_debt"):
         # Kreditkarte in Raten: aus Kontostand und Prognose nehmen oder so lassen.
         return ["card_out", "keep"]
@@ -340,16 +345,17 @@ def plans(db: Database) -> dict:
     }
 
 
-def get_overview(db: Database, *, as_of: datetime | None = None, view=None) -> dict:
+def get_overview(db: Database, *, as_of: datetime | None = None, view=None, extra_alerts: list[dict] = ()) -> dict:
     """Eine frische Übersicht für die Handy-App aus den bestehenden lokalen Fachdiensten bauen.
 
     Verträge werden auf der ganzen Datenbank erkannt; alles Angezeigte wird über ``view``
-    gelesen, den Teil davon, den die Person des Geräts sehen darf.
+    gelesen, den Teil davon, den die Person des Geräts sehen darf. ``extra_alerts`` sind Hinweise,
+    die nicht am Konto, sondern an der Person hängen, etwa zu ihrer Wunschliste.
     """
     contracts.detect(db)
     db = view or db
     summary = services.build_summary(db)
-    alert_items = services.alerts(db, summary)
+    alert_items = [*services.alerts(db, summary), *extra_alerts]
     overview = serialize_overview(summary, alert_items, as_of=as_of, viewer=getattr(db, "person_id", None))
     overview["goals"] = [
         {

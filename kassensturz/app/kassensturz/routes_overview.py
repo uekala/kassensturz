@@ -16,6 +16,7 @@ from . import (
     planned,
     projects,
     services,
+    wuensche,
 )
 from .db import get_db
 from .routes_transactions import _tx_filter
@@ -61,7 +62,7 @@ def overview():
         "fixed_monthly_cents": s["fixed_monthly_cents"],
         "contract_count": s["contract_count"],
         "upcoming": soon,
-        "alerts": services.alerts(db, s),
+        "alerts": [*services.alerts(db, s), *wuensche.alerts(db, wuensche.EVERYONE)],
         "expected": expected.overview(db),
         "planned": planned.overview(db),
         "price_changes": sum(1 for c in cons if c.get("price_change_cents") and c["kind"] == "expense" and c["price_change_cents"] < 0

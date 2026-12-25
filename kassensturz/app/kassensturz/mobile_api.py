@@ -50,6 +50,7 @@ from . import (
     savings,
     services,
     sharing,
+    wuensche,
 )
 from .db import get_db, now_iso
 from .mobile_auth import (
@@ -212,6 +213,10 @@ CAPABILITIES = (
     "receipts.items",
     # Käufe mit PayPal „Später bezahlen“, ihre Raten und was offen ist (/api/v1/paypal-credit)
     "paypal.credit",
+    # Wunschliste mit Bedenkzeit (/api/v1/wishes)
+    "wishes",
+    # Nach einem Kauf den Rest des Budgets melden (PUT /api/v1/budgets/{id}/brake)
+    "budgets.brake",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -603,8 +608,10 @@ def overview(request: Request):
     device = _authenticated_device(request)
     if isinstance(device, Response):
         return device
-    result = mobile_read.get_overview(get_db(), view=_view(device))
-    result["household"] = household.profile(get_db(), device.person_id)
+    profile = household.profile(get_db(), device.person_id)
+    wishes = [] if profile["read_only"] else wuensche.alerts(get_db(), device.person_id)
+    result = mobile_read.get_overview(get_db(), view=_view(device), extra_alerts=wishes)
+    result["household"] = profile
     result["household"]["balances"] = sharing.for_person(get_db(), device.person_id)
     # Budgets, die nur die eigenen Konten dieser Person zählen; "budgets" sind die des Haushalts.
     result["own_budgets"] = mobile_read.budget_items(household.own_budgets(get_db(), device.person_id))
@@ -2448,6 +2455,24 @@ async def set_budget(category_id: str, request: Request):
         audit.note(f"Budget „{budget['name']}“: {euro(new)}" + (f" statt {euro(old)}" if old else ""))
     services.schedule_refresh()
     return {"budget": budget}
+
+
+@router.put("/api/v1/budgets/{category_id}/brake")
+async def set_budget_brake(category_id: str, request: Request):
+    """Ob das Handy nach einem Kauf meldet, was vom Budget dieser Kategorie übrig ist."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed_id = _transaction_id(category_id)
+    payload = await _json_object(request)
+    if payload is None or set(payload) != {"on"} or not isinstance(payload["on"], bool):
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    name = get_db().scalar("SELECT name FROM categories WHERE id = ? AND kind = 'expense'", (parsed_id,)) if parsed_id else None
+    if name is None:
+        return _error(404, "not_found", "Kategorie nicht gefunden.")
+    get_db().update("categories", "id", parsed_id, {"brake": int(payload["on"])})
+    audit.note(f"Rest nach jedem Kauf melden, „{name}“: {'an' if payload['on'] else 'aus'}")
+    return {"on": payload["on"]}
 
 
 @router.put("/api/v1/budgets/own/{category_id}")

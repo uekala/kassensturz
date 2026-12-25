@@ -545,6 +545,19 @@ CREATE TABLE IF NOT EXISTS planned_expenses(
 );
 CREATE INDEX IF NOT EXISTS planned_expenses_status ON planned_expenses(status, due_date);
 
+-- Wunschliste mit Bedenkzeit, siehe wuensche.py. Leerer Besitzer heißt: alle Erwachsenen.
+CREATE TABLE IF NOT EXISTS wishes(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  cents INTEGER NOT NULL,
+  category_id INTEGER,
+  owner_person_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'open',
+  remind_on TEXT NOT NULL,
+  decided_on TEXT,
+  created TEXT
+);
+
 -- Auffälligkeiten, die jemand als geprüft ausgeblendet hat (Schlüssel wie anomaly:double:123).
 CREATE TABLE IF NOT EXISTS anomaly_acks(
   key TEXT PRIMARY KEY,
@@ -669,7 +682,9 @@ MIGRATIONS = {
     # Prozent vom Einkommen der Periode, in Basispunkten (0-10000). Leer: Festbetrag.
     "categories": [("budget_bp", "INTEGER"),
                    # Gruppe für die Budget-Strategie (bedarf, wuensche, sparen); leer: Vorgabe
-                   ("budget_group", "TEXT")],
+                   ("budget_group", "TEXT"),
+                   # Nach einem Kauf melden, was vom Budget übrig ist (0, 1); leer: nur bei Shopping, siehe bremse.py
+                   ("brake", "INTEGER")],
 }
 
 
@@ -678,7 +693,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 34
+SCHEMA_VERSION = 35
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

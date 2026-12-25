@@ -6,6 +6,7 @@ import { go, renderSeq, rerender } from "./router.js";
 import { bindBudgetRows, budgetRow, niceStep } from "./uebersicht.js";
 import { debtPlanSheet } from "./schuldenplan.js";
 import { outlookSheet } from "./vorschau.js";
+import { bindWishes, wishesHtml } from "./wunschliste.js";
 
 /* ------------------------------------------------------------------ Budgets & Auswertung */
 export function affordHtml(r, canPlan) {
@@ -44,7 +45,7 @@ export async function renderBudgets(view, params, seq) {
   // Haushalt (gemeinsame Konten) oder die eigenen Budgets einer Person auf ihren eigenen Konten
   const person = store.persons.find((p) => String(p.id) === params.person) || null;
   const split = store.accounts.some((a) => a.owner_person_id);
-  const [data, stats, plan, projects, strategy] = await Promise.all([api("budgets?month=" + asked + (person ? "&person=" + person.id : "")), api("stats?month=" + asked), api("goals"), api("projects"), person ? null : api("budget-strategy?month=" + asked).catch(() => null)]);
+  const [data, stats, plan, projects, wishes, strategy] = await Promise.all([api("budgets?month=" + asked + (person ? "&person=" + person.id : "")), api("stats?month=" + asked), api("goals"), api("projects"), api("wishes"), person ? null : api("budget-strategy?month=" + asked).catch(() => null)]);
   if (seq !== renderSeq) return;
   const month = data.stats.month;
   const here = (extra) => ({ month, ...(person ? { person: String(person.id) } : {}), ...extra });
@@ -98,6 +99,7 @@ export async function renderBudgets(view, params, seq) {
             : g.monthly_cents ? `${money(g.monthly_cents)} im Monat bis ${dFull(g.due_date)}` : `Es fehlen ${money(g.rest_cents)}`}${g.account_name ? ` · ${g.account_name}` : ""}</span></button>`)}</div>`
           : html`<p class="small muted">Noch keine Ziele. Lege fest, wofür du sparst, etwa einen Notgroschen oder einen Urlaub, und bis wann.</p>`}
       </section>
+      ${wishesHtml(wishes)}
       <section class="section" id="sec-projekte" tabindex="-1"><div class="section-head"><h2>Projekte</h2><button class="link-btn" id="pr-add">Projekt anlegen</button></div>
         ${projects.items.length ? html`<ul class="list">${projects.items.map((p) => html`<li><button class="row" data-project="${p.id}">
           <span class="title">${p.name}${p.archived ? html` <span class="chip neutral">abgeschlossen</span>` : ""}</span>
@@ -136,6 +138,7 @@ export async function renderBudgets(view, params, seq) {
   on(view, "[data-goal]", "click", (_e, el) => goalSheet(plan.goals.find((g) => String(g.id) === el.dataset.goal)));
   if ($("#b-next")) $("#b-next").onclick = () => go("budgets", here({ month: key(next) }));
   bindBudgetRows(view, person, data.limits);
+  bindWishes(view, wishes);
   on(view, "#b-strategy, [data-strategy]", "click", () => strategySheet());
   if ($("#b-emergency")) $("#b-emergency").onclick = async () => {
     try { await api("budget-strategy/notgroschen", { method: "POST" }); toast("Notgroschen angelegt"); rerender(); }
@@ -273,6 +276,8 @@ export function budgetSheet(catId, person, limits) {
   // Prozent vom Einkommen nur für Budgets des Haushalts; Personen-Budgets bleiben Festbeträge.
   const share = !person && c.budget_bp !== null && c.budget_bp !== undefined;
   const pctText = share ? (c.budget_bp / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 }) : "";
+  // Ohne eigene Wahl meldet nur Shopping samt Unterkategorien, wie auf dem Server (analytics.brake_on).
+  const brake = c.brake === null || c.brake === undefined ? (store.catById.get(c.parent_id) || c).builtin_key === "shopping" : !!c.brake;
   const sh = openSheet(html`${sheetHead((person ? `Budget von ${person.name}: ` : "Budget ") + c.name)}
     <p class="small muted">Monatliche Obergrenze für ${c.name}${childCats(c.id).length ? " inklusive aller Unterkategorien" : ""}${person ? `. Zählt nur Ausgaben von den eigenen Konten von ${person.name}` : ""}.</p>
     ${person ? "" : html`<div class="seg" role="radiogroup" style="margin-bottom:10px">
@@ -281,6 +286,7 @@ export function budgetSheet(catId, person, limits) {
     <label class="field" id="bu-amt-field"><span>Betrag pro Monat</span><input class="input" id="bu-amt" inputmode="decimal" value="${toInput(current)}" placeholder="z. B. 400" autofocus></label>
     ${person ? "" : html`<label class="field" id="bu-pct-field"><span>Anteil in Prozent</span><input class="input" id="bu-pct" inputmode="decimal" value="${pctText}" placeholder="z. B. 30"></label>
       <p class="small muted" id="bu-pct-note">Bezieht sich auf alle Einkommen der Periode laut Einkommensregeln (Einstellungen → Einkommen).</p>`}
+    <label class="check" style="margin:12px 0"><input type="checkbox" id="bu-brake" ${brake ? raw("checked") : ""}><span>Nach jedem Kauf aufs Handy melden, was übrig ist</span></label>
     <div class="actions"><button class="btn primary" id="bu-save">Speichern</button>${current || share ? html`<button class="btn" id="bu-del">Budget entfernen</button>` : ""}
       <a class="btn" href="#/umsaetze?category=${c.id}&month=${todayIso().slice(0, 7)}" data-close>Buchungen ansehen</a></div>`.s);
   const kind = () => (($('[name="bu-kind"]:checked', sh.el) || {}).value || "fest");
@@ -297,6 +303,8 @@ export function budgetSheet(catId, person, limits) {
     try {
       if (person) await api(`persons/${person.id}/budgets/${c.id}`, { method: "PUT", body });
       else await api(`categories/${c.id}`, { method: "PATCH", body });
+      const wanted = $("#bu-brake", sh.el).checked;
+      if (!removed && wanted !== brake) await api(`categories/${c.id}`, { method: "PATCH", body: { brake: wanted } });
     } catch (e) { toast(e.message, { error: true }); return; }
     sh.close(); toast(removed ? "Budget entfernt" : "Budget gespeichert"); rerender(); };
   $("#bu-save", sh.el).onclick = () => {

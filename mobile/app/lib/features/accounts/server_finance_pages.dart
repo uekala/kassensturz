@@ -863,6 +863,7 @@ class ServerBudgetPage extends StatelessWidget {
                               categoryId: _integer(budget['category_id']),
                               categoryName: _string(budget['name'], ''),
                               limitCents: _integer(budget['limit_cents']),
+                              brake: budget['brake'] as bool?,
                               shareBp: budget['share_bp'] as int?,
                             )
                           : null,
@@ -914,6 +915,7 @@ class ServerBudgetPage extends StatelessWidget {
                         categoryId: _integer(budget['category_id']),
                         categoryName: _string(budget['name'], ''),
                         limitCents: _integer(budget['limit_cents']),
+                        brake: budget['brake'] as bool?,
                         own: true,
                       ),
                     ),

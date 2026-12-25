@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.197
+
+- Shopping-Bremse: Nach einem Kauf meldet die App, was vom Budget übrig ist und für wie viele Tage. An ist das für
+  *Shopping* mit Unterkategorien, sobald dort ein Budget steht. Jedes andere Budget lässt sich dazuschalten.
+- Wunschliste auf der Budgetseite und in der App: einen Kauf aufschreiben statt ihn gleich zu machen. Nach der Bedenkzeit
+  (7 Tage, wählbar) fragt Kassensturz nach. Was du nicht kaufst, zählt als „nicht ausgegeben“.
+- App-Schnittstelle: `/api/v1/wishes`, `PUT /api/v1/budgets/{id}/brake`, neue Fähigkeiten `wishes` und
+  `budgets.brake`. DB-Version 35.
+
 ## 0.3.196
 
 - Kassenbon nach Artikeln aufteilen: Kassensturz liest vom Beleg einer Ausgabe die Artikel mit Preis, schlägt je Artikel

@@ -14,6 +14,7 @@ import '../accounts/debt_plan_page.dart';
 import '../analysis/year_review_page.dart';
 import '../budget/outlook_page.dart';
 import '../budget/triage_page.dart';
+import '../budget/wishes_page.dart';
 import '../more/categories_page.dart';
 import '../more/contracts_page.dart';
 import '../more/household_page.dart';
@@ -113,6 +114,14 @@ class LiveDashboardPage extends StatelessWidget {
               title: 'Leisten?',
               subtitle: 'Kann ich mir das leisten?',
               open: () => showAffordSheet(context, controller: controller),
+            ),
+          if (!ownOnly && controller.canShowWishes)
+            'wuensche': tile(
+              'wuensche',
+              icon: Icons.hourglass_empty_rounded,
+              title: 'Wunschliste',
+              subtitle: 'Erst ein paar Tage warten',
+              open: () => _push(context, WishesPage(controller: controller)),
             ),
           if (!ownOnly && controller.canShowEveryday)
             'alltag': tile(
@@ -309,7 +318,13 @@ class LiveDashboardPage extends StatelessWidget {
                                 dispoAccountOfAlert(alert) != null)
                         ? (action) async {
                             final account = dispoAccountOfAlert(alert);
-                            if (action == 'forecast' && account != null) {
+                            if (action == 'wish') {
+                              _push(
+                                context,
+                                WishesPage(controller: controller),
+                              );
+                            } else if (action == 'forecast' &&
+                                account != null) {
                               await showAccountForecastPage(
                                 context,
                                 controller: controller,
