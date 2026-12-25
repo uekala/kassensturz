@@ -15,7 +15,7 @@ import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from . import categorize, household, options
+from . import bremse, categorize, household, options, wuensche
 from .db import Database
 from .mobile_auth import REFRESH_TTL, _typed_hash
 
@@ -32,7 +32,8 @@ ASK_HISTORY_DAYS = 180
 # Arten, die sich in der App einzeln ausschalten lassen; das Handy wählt selbst aus, was es zeigt.
 BOOKINGS, HINTS, REVIEWS = "bookings", "hints", "reviews"
 # Seite, die ein Tippen öffnet. Die Übersicht zeigt jeden Hinweis mit seinen Knöpfen, deshalb ist sie die Regel.
-_PAGES = {"budget": "planning", "own-budget": "planning", "budget-plan": "planning", "warranty": "papers"}
+_PAGES = {"budget": "planning", "own-budget": "planning", "budget-plan": "planning", "warranty": "papers",
+          "wish-due": "wishes"}
 
 
 def _who(person_id: int | None) -> int:
@@ -170,6 +171,7 @@ def choose(db: Database, person_id: int | None, notice_id, category_id, now: dat
     if not _open_bookings(view, [tx["id"]]):
         raise NoticeError("Die Buchung ist schon zugeordnet.", 409)
     result = mobile_write.update_transaction(db, tx["id"], {"category_id": category_id})
+    _brake(db, [tx["id"]])  # erst jetzt steht fest, in welches Budget der Kauf fällt
     return {"category": name, "also_changed": result["also_changed"], "tx": tx, "changed": True}
 
 
@@ -210,6 +212,22 @@ def _add(db: Database, person_id: int | None, key: str, title: str, message: str
                (_who(person_id), key, title, message, kind, target, _stamp(_now()), tx_id, choices))
 
 
+def _brake_for(db: Database, person_id: int | None, ids: list[int]) -> None:
+    for notice in bremse.notices(db, person_id, ids):
+        _add(db, person_id, notice["key"], notice["title"], notice["message"], HINTS, "planning")
+        if notice["covers"]:
+            _add(db, person_id, notice["covers"], "", "")  # ohne Text: gilt als gemeldet, erscheint aber nicht
+
+
+def _brake(db: Database, ids: list[int]) -> None:
+    """Restbudget nach einem Kauf, für alle Personen, deren Handy Mitteilungen selbst zeigt."""
+    for who in {d["person_id"] for d in _active(db)}:
+        try:
+            _brake_for(db, who, ids)
+        except Exception:
+            log.exception("Restbudget nach dem Kauf nicht gemeldet")
+
+
 def _collect_for(db: Database, person_id: int | None, rows: list[dict], summary: dict | None = None) -> None:
     from . import expected, services
 
@@ -217,7 +235,9 @@ def _collect_for(db: Database, person_id: int | None, rows: list[dict], summary:
     view = household.view(db, person_id)
     if summary is None or view is not db:
         summary = services.build_summary(view)
-    for alert in services.alerts(view, summary):
+    # Vor den Hinweisen: Meldet die Bremse schon, dass das Budget überschritten ist, kommt das nicht noch einmal.
+    _brake_for(db, person_id, [r["id"] for r in rows])
+    for alert in [*services.alerts(view, summary), *wuensche.alerts(db, person_id)]:
         if alert["level"] in ("critical", "warning"):
             _add(db, person_id, alert["key"], alert["title"], alert["text"], HINTS, _target(alert))
     for arrival in expected.arrivals(view):

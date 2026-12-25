@@ -98,6 +98,12 @@ class MobileConnectionController extends ChangeNotifier {
   static const vorabCapability = 'vorabpauschale';
   static const outlookCapability = 'outlook';
   static const debtPlanCapability = 'debt.plan';
+
+  /// Fähigkeit eines Servers mit Wunschliste und Bedenkzeit.
+  static const wishesCapability = 'wishes';
+
+  /// Fähigkeit eines Servers, der nach jedem Kauf den Rest eines Budgets meldet.
+  static const budgetBrakeCapability = 'budgets.brake';
   static const receiptItemsCapability = 'receipts.items';
   static const paypalCreditCapability = 'paypal.credit';
   static const contractsManageCapability = 'contracts.manage';
@@ -260,6 +266,16 @@ class MobileConnectionController extends ChangeNotifier {
   /// Kredite, Dispo, Karten und PayPal-Raten gemeinsam planen.
   bool get canPlanDebts =>
       _capabilities.contains(debtPlanCapability) && !isReadOnly;
+
+  /// Wünsche aufschreiben und nach der Bedenkzeit entscheiden.
+  bool get canShowWishes =>
+      _capabilities.contains(wishesCapability) && !isReadOnly;
+
+  /// Je Budget wählen, ob nach jedem Kauf eine Mitteilung kommt.
+  bool get canSetBudgetBrake =>
+      _capabilities.contains(budgetBrakeCapability) &&
+      canEditBudgets &&
+      !isReadOnly;
 
   /// Kassenbon nach Artikeln aufteilen.
   bool get canSplitReceipt =>

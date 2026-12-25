@@ -752,6 +752,12 @@ def _budget_income_db(db: Database) -> Database:
     return getattr(db, "parent", db)
 
 
+def brake_on(category: dict, top: dict | None) -> bool:
+    """Ob das Handy nach einem Kauf den Rest dieses Budgets meldet. Ohne eigene Wahl nur bei Shopping."""
+    chosen = category.get("brake")
+    return bool(chosen) if chosen is not None else (top or category).get("builtin_key") == "shopping"
+
+
 def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None = None) -> list[dict]:
     """Budgets des Monats mit Verbrauch. ``limits`` ersetzt die Budgets der Kategorien,
     etwa durch die eigenen einer Person; gezählt wird, was ``db`` an Buchungen zeigt.
@@ -793,7 +799,7 @@ def budgets(db: Database, on: date | None = None, limits: dict[int, int] | None 
         state = "over" if over else ("warn" if b and ratio > max(0.8, pace + 0.1) else "ok")
         item = {"category_id": cid, "name": c["name"], "budget_cents": b, "spent_cents": s,
                 "left_cents": b - s, "ratio": round(ratio, 3), "pace": round(pace, 3),
-                "state": state, "parent_id": c["parent_id"]}
+                "state": state, "parent_id": c["parent_id"], "brake": brake_on(c, cats.get(top.get(cid)))}
         if limits is None:
             item.update(budget_bp=bp, budget_basis=basis, income_cents=income,
                         budget_fallback=fell_back)

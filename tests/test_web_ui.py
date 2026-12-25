@@ -335,3 +335,29 @@ def test_holding_a_category_applies_it_to_the_whole_payee(page, server):
     assert keys() == [cats["supermarkt"]] * 3
     notes = {t["id"]: t["note"] for t in _call(server, "api/transactions?q=Quexladen")["items"]}
     assert notes[ids[0]] == "bleibt erhalten"
+
+
+def test_a_wish_waits_and_is_then_dropped(page):
+    _open(page, "budgets")
+    page.click("#wi-add")
+    page.fill("#wi-name", "Testkopfhörer")
+    page.fill("#wi-amt", "120")
+    page.click("#wi-save")
+    row = page.locator("#sec-wuensche [data-wish]", has_text="Testkopfhörer")
+    sync_api.expect(row).to_contain_text("noch 7 Tage Bedenkzeit")
+    row.click()
+    page.click('[data-wish-act="drop"]')
+    sync_api.expect(page.locator("#sec-wuensche")).to_contain_text("120,00 € nicht ausgegeben")
+
+
+def test_the_budget_sheet_switches_the_notice_per_purchase(page, server):
+    shopping = next(c for c in _call(server, "api/categories") if c["builtin_key"] == "shopping")
+    _call(server, f"api/categories/{shopping['id']}", "PATCH", {"budget_cents": 30000})
+    _open(page, "budgets")
+    page.click(f'[data-budget="{shopping["id"]}"]')
+    sync_api.expect(page.locator("#bu-brake")).to_be_checked()
+    page.uncheck("#bu-brake")
+    page.click("#bu-save")
+    sync_api.expect(page.locator("#bu-brake")).to_have_count(0)
+    again = next(c for c in _call(server, "api/categories") if c["id"] == shopping["id"])
+    assert again["brake"] in (0, False) and again["budget_cents"] == 30000

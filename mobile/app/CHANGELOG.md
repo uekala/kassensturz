@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.131
+
+- Shopping-Bremse: Nach einem Kauf steht in der Mitteilung, was vom Budget übrig ist und für wie viele Tage. Für jedes
+  Budget einzeln einstellbar, bei *Shopping* von Anfang an eingeschaltet.
+- Neue Kachel „Wunschliste“: aufschreiben, was du haben willst, und erst nach der Bedenkzeit entscheiden. Kassensturz
+  erinnert dich per Mitteilung und zählt, was du nicht ausgegeben hast. Gehört zu Kassensturz 0.3.197.
+
 ## 0.3.130
 
 - Kassenbon nach Artikeln aufteilen: Hängt ein Bon an einer Ausgabe, liest Kassensturz die Artikel mit Preis und schlägt

@@ -38,6 +38,7 @@ from . import (
     routes_steuer,
     routes_transactions,
     routes_vorab,
+    routes_wuensche,
     services,
     web_lock,
 )
@@ -405,7 +406,7 @@ async def only_ingress(request: Request, call_next):
         if policy is None and request.method.upper() in ("PATCH", "POST", "PUT") and request.url.path.startswith("/api/v1/contracts/"):
             policy = ("contract-write", 30, 60)
         if policy is None and request.method.upper() != "GET" and request.url.path.startswith(
-                ("/api/v1/projects", "/api/v1/goals", "/api/v1/categories", "/api/v1/learned")):
+                ("/api/v1/projects", "/api/v1/goals", "/api/v1/categories", "/api/v1/learned", "/api/v1/wishes")):
             policy = ("manage-write", 30, 60)
         if policy is not None:
             scope, limit, window_seconds = policy
@@ -510,6 +511,7 @@ app.include_router(routes_steuer.router)
 app.include_router(routes_vorab.router)
 app.include_router(routes_bon.router)
 app.include_router(routes_outlook.router)
+app.include_router(routes_wuensche.router)
 app.include_router(routes_schuldenplan.router)
 app.include_router(routes_paypal.router)
 app.include_router(routes_categories.router)

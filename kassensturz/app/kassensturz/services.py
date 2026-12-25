@@ -40,6 +40,7 @@ from . import (
     sparrate,
     vorab,
     wertverlust,
+    wuensche,
 )
 from .db import Database, get_db
 from .util import euro
@@ -521,7 +522,7 @@ def refresh(db: Database | None = None, notify: bool = True) -> dict:
         def tell(key: str, title: str, text: str, service: str | None = default) -> None:
             ha.notify(db, key, title, text, service, muted=mitteilungen.replaces(db, service, default))
 
-        for a in alerts(db, summary):
+        for a in [*alerts(db, summary), *wuensche.alerts(db, wuensche.EVERYONE)]:
             if a["level"] in ("critical", "warning"):
                 tell(a["key"], f"Kassensturz: {a['title']}", a["text"], _alert_service(db, a, default))
         for arrival in expected.arrivals(db):

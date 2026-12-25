@@ -28,6 +28,7 @@ const knownPlanActions = {
   'paid',
   'received',
   'drop',
+  'wish',
 };
 
 /// Beschriftung einer Aktion, die der Server an einem Hinweis oder Plan anbietet.
@@ -38,6 +39,7 @@ String planActionLabel(String action, {required bool expense}) =>
       'forecast' => 'Aufschlüsselung',
       'card_out' => 'Aus der Prognose nehmen',
       'keep' => 'So lassen',
+      'wish' => 'Entscheiden',
       'paid' => 'Bezahlt',
       'received' => 'Ist angekommen',
       'drop' => expense ? 'Entfällt' : 'Kommt nicht mehr',

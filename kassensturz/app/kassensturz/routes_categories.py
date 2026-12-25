@@ -67,6 +67,10 @@ def update_category(cid: int, body: dict = Body(...)):
             problem = budget_strategy.share_error(get_db(), cid, data["budget_bp"])
             if problem:
                 _err(400, problem)
+    if "brake" in body:
+        if not isinstance(body["brake"], bool):
+            _err(400, "Ungültige Angabe.")
+        data["brake"] = int(body["brake"])
     if "budget_group" in body:
         group = body["budget_group"]
         if group is not None and group not in budget_strategy.GROUPS:
@@ -77,7 +81,7 @@ def update_category(cid: int, body: dict = Body(...)):
             data["parent_id"] = kategorien.check_parent(db, cid, body["parent_id"])
         except kategorien.CategoryError as error:
             _err(400, str(error))
-    before = db.one("SELECT name, parent_id, budget_cents, budget_bp FROM categories WHERE id = ?", (cid,))
+    before = db.one("SELECT name, parent_id, budget_cents, budget_bp, brake FROM categories WHERE id = ?", (cid,))
     db.update("categories", "id", cid, data)
     if before:
         _note_category(before, data)
@@ -106,6 +110,8 @@ def _note_category(before: dict, data: dict) -> None:
         else:
             whole, frac = divmod(int(data["budget_bp"]), 100)
             parts.append(f"Prozent-Budget „{name}“: {whole},{frac:02d} %")
+    if "brake" in data and data["brake"] != before["brake"]:
+        parts.append(f"Rest nach jedem Kauf melden, „{data.get('name') or before['name']}“: {'an' if data['brake'] else 'aus'}")
     for text in parts:
         audit.note(text)
     if not parts:

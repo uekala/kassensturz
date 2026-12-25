@@ -565,6 +565,20 @@ In der App unter *Erfolge*, für jede Person getrennt und dort auch abschaltbar:
 
 Nicht geschafftes meldet Kassensturz nicht. Kinderhandys zeigen keine Erfolge.
 
+## Weniger ausgeben: Shopping-Bremse und Wunschliste
+
+**Shopping-Bremse:** Taucht ein neuer Kauf in einer Kategorie mit Budget auf, meldet die App, was übrig ist und für wie
+viele Tage, zum Beispiel „Shopping: noch 210,00 € für 12 Tage“. Von Anfang an gilt das für *Shopping* und seine
+Unterkategorien, sobald dort ein Budget steht. Beim Bearbeiten eines Budgets schaltest du es für jede Kategorie ein oder aus.
+Nötig sind die Benachrichtigungen direkt von der App. Die Meldung kommt nach dem nächsten Bankabruf und nicht schon an
+der Kasse, weil Kassensturz den Kauf erst dann kennt.
+
+**Wunschliste:** Auf der Budgetseite oder in der App schreibst du auf, was du haben willst, mit Preis und Bedenkzeit
+(1 bis 30 Tage, vorgeschlagen sind 7). Danach fragt Kassensturz nach: *Doch nicht*, *Gekauft* oder *Noch warten*. Mit
+Kategorie steht dabei, was im Budget noch übrig ist. Was du nicht kaufst, zählt als „nicht ausgegeben“. Prognose und
+Budgets ändert die Liste nicht. In der App siehst du deine und die gemeinsamen Wünsche, im Web stehen alle. Kinderhandys
+zeigen keine Wunschliste.
+
 ## Sparziele und Jahreskosten
 
 **Sparziele** legst du auf der Budgetseite an: wofür, wie viel, optional bis wann und auf welchem Konto das Geld liegt. Mit

@@ -7,6 +7,7 @@ import { accountForecastSheet, accountSheet, balanceSheet, bankChooser, ebConnec
 import { pickImportFile } from "./import.js";
 import { go, renderSeq, rerender } from "./router.js";
 import { contractSheet } from "./vertraege.js";
+import { wishSheet } from "./wunschliste.js";
 
 /* ------------------------------------------------------------------ Übersicht */
 const KWH1 = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -186,6 +187,10 @@ export async function renderOverview(view, _params, seq) {
       if (d.k.startsWith("sync:no-key")) ebSetupSheet(); else go("konten");
     }
     else if (due) plannedSheet(due);
+    else if (found && found.wish) {
+      const wish = (await api("wishes")).open.find((x) => x.id === found.wish);
+      if (wish) wishSheet(wish);
+    }
     else if (waiting) expectedSheet(waiting);
     else if (d.c) { const list = await api("contracts"); const c = list.items.find((x) => x.key === d.c); if (c) contractSheet(c); }
     else if (d.a) { const acc = store.accounts.find((x) => x.id === d.a); if (acc) balanceSheet(acc); }
