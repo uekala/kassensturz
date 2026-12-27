@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.132
+
+- PayPal später bezahlen: Einen selbst eingetragenen Kauf kannst du jetzt ändern, auch Kaufdatum und Kaufpreis. Läuft schon
+  eine gleich hohe Rate, die nicht zum Datum passt, fragt die App nach, damit nichts doppelt zählt. Beim Kauf steht
+  außerdem, wie viel Zinsen in den Raten stecken. Gehört zu Kassensturz 0.3.198.
+
 ## 0.3.131
 
 - Shopping-Bremse: Nach einem Kauf steht in der Mitteilung, was vom Budget übrig ist und für wie viele Tage. Für jedes

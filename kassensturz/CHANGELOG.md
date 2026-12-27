@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.198
+
+- PayPal später bezahlen: Bei einem von Hand eingetragenen Kauf lassen sich Händler, Kaufdatum und Kaufpreis jetzt ändern.
+- Läuft schon eine gleich hohe Monatsrate, die nicht zum Kaufdatum passt, fragt Kassensturz vor dem Speichern nach.
+  Bisher zählte sie dann doppelt in der Prognose.
+- Beim Kauf steht, wie viel Zinsen und Gebühren in den Raten stecken.
+- App-Schnittstelle: `PATCH /api/v1/paypal-credit/{id}` nimmt auch `payee`, `bought_on` und `amount_cents`; die Übersicht
+  liefert je Kauf `editable` und `extra_cents`.
+
 ## 0.3.197
 
 - Shopping-Bremse: Nach einem Kauf meldet die App, was vom Budget übrig ist und für wie viele Tage. An ist das für
