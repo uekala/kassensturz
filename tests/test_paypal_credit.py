@@ -164,7 +164,7 @@ def test_plan_and_done_can_be_set_by_hand(client, db):
     assert client.patch(url, json={"months": None, "rate_cents": None}).json()["open"][0]["open_cents"] == 60000
     assert client.patch(url, json={"closed": True}).json()["open"] == []
     assert len(client.patch(url, json={"closed": False}).json()["open"]) == 1
-    for bad in ({}, {"months": 3}, {"months": 0, "rate_cents": 5}, {"months": 3, "rate_cents": None}, {"closed": 1}, {"payee": "x"}):
+    for bad in ({}, {"months": 3}, {"months": 0, "rate_cents": 5}, {"months": 3, "rate_cents": None}, {"closed": 1}, {"payee": ""}):
         assert client.patch(url, json=bad).status_code == 400, bad
     for change in ({"account_id": 999}, {"payee": ""}, {"bought_on": "2999-01-01"}, {"amount_cents": 0}, {"amount_cents": True}):
         assert client.post("/api/paypal-credit", json={**body, **change}).status_code in (400, 404), change
@@ -172,6 +172,49 @@ def test_plan_and_done_can_be_set_by_hand(client, db):
     _buy(db, acc, "Aus dem Bericht", today.isoformat(), 5000)
     known = client.get("/api/paypal-credit").json()["open"][0]["id"]
     assert client.delete(f"/api/paypal-credit/{known}").status_code == 409
+
+
+def test_a_purchase_entered_by_hand_can_be_corrected(client, db):
+    """Mit falschem Kaufdatum stehen die gezahlten Raten daneben und zählen doppelt; mit dem richtigen gehören sie dazu."""
+    acc = _paypal(db)
+    today = date.today()
+    bought = add_months(today, -4) - timedelta(days=5)
+    _pay(db, acc, *((add_months(bought, k).isoformat(), 5000) for k in range(1, 5)))
+    data = client.post("/api/paypal-credit", json={"account_id": acc, "payee": "Shop", "bought_on": today.isoformat(),
+                                                   "amount_cents": 30000, "months": 12, "rate_cents": 5000}).json()
+    assert (data["monthly_cents"], len(data["loose"]), data["open"][0]["editable"]) == (10000, 1, True)
+    url = f"/api/paypal-credit/{data['open'][0]['id']}"
+    data = client.patch(url, json={"bought_on": bought.isoformat(), "amount_cents": 57000, "payee": " Neuer  Shop "}).json()
+    [item] = data["open"]
+    assert (item["payee"], item["paid_count"], item["open_cents"], item["extra_cents"]) == ("Neuer Shop", 4, 40000, 3000)
+    assert (data["monthly_cents"], data["loose"]) == (5000, [])
+    for bad in ({"bought_on": "2999-01-01"}, {"bought_on": None}, {"amount_cents": 0}, {"payee": " "}, {"account_id": 1}):
+        assert client.patch(url, json=bad).status_code == 400, bad
+    _buy(db, acc, "Aus dem Bericht", today.isoformat(), 7000)
+    data = client.get("/api/paypal-credit").json()
+    [known] = [i for i in data["open"] if not i["editable"]]
+    for change in ({"payee": "X"}, {"bought_on": today.isoformat()}, {"amount_cents": 5}):
+        assert client.patch(f"/api/paypal-credit/{known['id']}", json=change).status_code == 409
+
+
+def test_interest_is_shown_only_while_it_is_certain(db):
+    acc = _paypal(db)
+    plan = {"account_id": acc, "bought_on": "2026-12-01", "months": 6, "rate_cents": 10200}
+    paypal_credit.create(db, db, {**plan, "payee": "Mit Zinsen", "amount_cents": 60000}, TODAY)
+    paypal_credit.create(db, db, {**plan, "payee": "Summe eingetragen", "amount_cents": 61500}, TODAY)
+    _buy(db, acc, "Teilweise zurück", "2026-12-02", 50000, refunded=10000)
+    db.execute("UPDATE paypal_credits SET months = 6, rate_cents = 9000 WHERE payee = 'Teilweise zurück'")
+    _buy(db, acc, "Ganz zurück", "2026-12-02", 50000, refunded=50000)
+    db.execute("UPDATE paypal_credits SET months = 6, rate_cents = 9000 WHERE payee = 'Ganz zurück'")
+    _buy(db, acc, "Ohne Raten", "2026-12-03", 5000)
+    paypal_credit.create(db, db, {**plan, "payee": "Abgehakt", "amount_cents": 60000}, TODAY)
+    db.execute("UPDATE paypal_credits SET closed_on = '2026-12-20' WHERE payee = 'Abgehakt'")
+    paypal_credit.create(db, db, {**plan, "payee": "Zu Ende gezahlt", "bought_on": "2026-08-15", "amount_cents": 9000,
+                                  "months": 3, "rate_cents": 3100}, TODAY)
+    _pay(db, acc, ("2026-09-15", 3100), ("2026-10-15", 3100), ("2026-11-15", 3100))
+    assert _find(db, "Zu Ende gezahlt")["status"] == "done"
+    assert [_find(db, p)["extra_cents"] for p in ("Mit Zinsen", "Zu Ende gezahlt", "Teilweise zurück", "Summe eingetragen",
+                                                      "Ganz zurück", "Abgehakt", "Ohne Raten")] == [1200, 300, 4000, 0, 0, 0, 0]
 
 
 def test_the_report_takes_over_a_purchase_entered_by_hand(db):

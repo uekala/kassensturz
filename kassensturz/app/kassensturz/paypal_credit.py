@@ -34,6 +34,8 @@ SINGLE_FEE, LATE_FEE = 0.0215, 0.06
 INTEREST_PER_MONTH = 0.006
 RETURNED_DAYS = 14
 LOOSE_MIN = 3
+# Diese Angaben kommen bei einem Kauf aus dem Bericht von PayPal und sind nur ohne Bericht änderbar.
+BY_HAND = frozenset({"payee", "bought_on", "amount_cents"})
 
 
 class CreditError(ValueError):
@@ -164,10 +166,19 @@ def _payoff(m: _Matcher, credit: dict, rate: int, months: int, found: list, gap:
     return hit if hit and hit not in found[:gap - 1] else None
 
 
+def _extra(credit: dict) -> int:
+    """Zinsen und Gebühren im ganzen Ratenplan. 0 ohne Plan, bei voller Rückgabe und wenn vor der letzten Rate Schluss war."""
+    months, hits = credit.get("plan_months"), credit["hits"]
+    if not months or credit["net"] <= 0 or len(hits) < months or (credit["closed_on"] and None in hits):
+        return 0
+    return max(0, credit["plan_rate"] * months - credit["amount_cents"])
+
+
 def _state(credit: dict, today: date) -> dict:
     """Was zu einem Kauf bezahlt, offen und als Nächstes fällig ist."""
     base = {"id": credit["id"], "account_id": credit["account_id"], "payee": credit["payee"], "bought_on": credit["bought_on"],
             "amount_cents": credit["amount_cents"], "refunded_cents": credit["refunded"], "manual": not credit["code"],
+            "editable": not credit["code"], "extra_cents": _extra(credit),
             "months": credit.get("plan_months"), "rate_cents": credit.get("plan_rate"), "planned": bool(credit["months"]),
             "paid_cents": sum(p["cents"] for p in credit["hits"] if p), "paid_count": sum(1 for p in credit["hits"] if p),
             "closed": bool(credit["closed_on"]),
@@ -199,6 +210,8 @@ def _state(credit: dict, today: date) -> dict:
         base["due"] = [{"date": due.isoformat(), "cents": credit["net"]}]
         if due < today - timedelta(days=LATE_DAYS):
             base["status"] = "unclear"
+    if credit["refunded"] and not base["due"]:
+        base["extra_cents"] = 0  # Die Rückgabe hat die letzten Raten aufgezehrt.
     base["open_cents"] = sum(d["cents"] for d in base["due"])
     base["open_count"] = len(base["due"])
     if base["due"] and base["status"] != "unclear":
@@ -392,9 +405,13 @@ def _visible(view, credit_id: int) -> dict:
 
 
 def update(db: Database, view, credit_id: int, payload, today: date | None = None) -> dict:
-    """Ratenplan eintragen oder entfernen, als erledigt abhaken oder wieder öffnen."""
+    """Ratenplan eintragen oder entfernen, als erledigt abhaken oder wieder öffnen. Händler, Kaufdatum und Betrag
+    nur bei von Hand Eingetragenem; sonst nennt sie der Bericht."""
     row = _visible(view, credit_id)
-    db.update("paypal_credits", "id", credit_id, _clean(payload, {"months", "rate_cents", "closed"}, today or date.today()))
+    if row["code"] and isinstance(payload, dict) and BY_HAND & set(payload):
+        raise CreditError("Bei Käufen aus dem PayPal-Bericht lässt sich nur der Ratenplan ändern.", 409)
+    db.update("paypal_credits", "id", credit_id,
+              _clean(payload, {"months", "rate_cents", "closed"} | BY_HAND, today or date.today()))
     return row
 
 

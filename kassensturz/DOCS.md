@@ -849,7 +849,8 @@ Zahlungskalender, denn der Kauf ist zwar gebucht, das Geld geht aber erst späte
 
 Welche Käufe das sind, steht nur im Aktivitätsbericht von PayPal (CSV); der Bankabruf liefert sie nicht. Importier ihn ab und
 zu in dein PayPal-Konto. Überschneidungen schaden nicht. Dazwischen kannst du einen Kauf von Hand eintragen, der nächste
-Bericht ersetzt den Eintrag.
+Bericht ersetzt den Eintrag. Trag das echte Kaufdatum und den Kaufpreis ohne Zinsen ein, dann erkennt Kassensturz auch schon
+gezahlte Raten und zeigt, wie viel Zinsen darin stecken. Beides lässt sich später ändern.
 
 Die Zahlungen an PayPal nennen den Kauf nicht. Kassensturz ordnet sie nach Betrag und Tag zu: eine Zahlung über den ganzen
 Betrag (auch mit kleiner Gebühr) oder 3, 6, 12 oder 24 gleiche Raten um den Tag des Kaufs. Die Zuordnung ist also geschätzt.

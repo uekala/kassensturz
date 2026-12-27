@@ -17,11 +17,50 @@ int _int(Object? value) => value is int ? value : 0;
 
 String _euro(Object? cents) => formatEuro(_int(cents) / 100);
 
+String _input(Object? cents) =>
+    (_int(cents) / 100).toStringAsFixed(2).replaceAll('.', ',');
+
 String _day(Object? iso) => formatShortDate('${iso ?? ''}');
 
 String _isoDay(DateTime day) => day.toIso8601String().substring(0, 10);
 
 String _rates(int count) => count == 1 ? '1 Rate' : '$count Raten';
+
+/// Derselbe Tag [count] Monate später, höchstens der Monatsletzte (wie add_months auf dem Server).
+DateTime _monthsLater(DateTime day, int count) {
+  final last = DateTime.utc(day.year, day.month + count + 1, 0).day;
+  return DateTime.utc(
+    day.year,
+    day.month + count,
+    day.day > last ? last : day.day,
+  );
+}
+
+/// Gleich hohe Monatsrate, die schon läuft, aber mit diesem Kaufdatum zu
+/// keinem Termin passt: Sie zählte doppelt.
+Map<String, dynamic>? _strayRate(
+  List<Map<String, dynamic>> loose,
+  int account,
+  DateTime bought,
+  Map<String, dynamic> plan,
+) {
+  final months = plan['months'];
+  if (months is! int) return null;
+  for (final series in loose) {
+    if (series['account_id'] != account ||
+        series['rate_cents'] != plan['rate_cents']) {
+      continue;
+    }
+    final since = DateTime.tryParse('${series['since']}T00:00:00Z');
+    if (since == null) continue;
+    final fits = [
+      for (var k = 1; k <= months; k++)
+        since.difference(_monthsLater(bought, k)).inDays,
+    ].any((days) => days >= -4 && days <= 10);
+    if (!fits) return series;
+  }
+  return null;
+}
 
 /// Käufe mit PayPal „Später bezahlen“: was offen ist und wann abgebucht wird.
 class PaypalCreditPage extends StatefulWidget {
@@ -67,8 +106,13 @@ class _PaypalCreditPageState extends State<PaypalCreditPage> {
     if (changed != null && mounted) setState(() => _data = changed);
   }
 
-  void _open(Map<String, dynamic> item) =>
-      _sheet(_CreditSheet(controller: widget.controller, item: item));
+  void _open(Map<String, dynamic> item) => _sheet(
+    _CreditSheet(
+      controller: widget.controller,
+      item: item,
+      loose: _maps(_data?['loose']),
+    ),
+  );
 
   static String _facts(Map<String, dynamic> item) {
     final bought = 'Gekauft am ${_day(item['bought_on'])}';
@@ -219,6 +263,7 @@ class _PaypalCreditPageState extends State<PaypalCreditPage> {
                           _NewCreditSheet(
                             controller: widget.controller,
                             accounts: accounts,
+                            loose: loose,
                           ),
                         ),
                         child: const Text('Kauf eintragen'),
@@ -242,23 +287,78 @@ class _PaypalCreditPageState extends State<PaypalCreditPage> {
   }
 }
 
-/// Gemeinsames der beiden Fenster: Ratenplan lesen und senden.
+/// Gemeinsames der beiden Fenster: Kauf und Ratenplan lesen und senden.
 abstract class _PlanState<T extends StatefulWidget> extends State<T> {
   final rate = TextEditingController();
   final months = TextEditingController();
+  final payee = TextEditingController();
+  final amount = TextEditingController();
+  DateTime bought = DateTime.now();
+  String? _asked;
   bool busy = false;
   String? error;
 
   MobileConnectionController get controller;
 
+  List<Map<String, dynamic>> get loose;
+
   @override
   void dispose() {
+    payee.dispose();
+    amount.dispose();
     rate.dispose();
     months.dispose();
     super.dispose();
   }
 
   void fail(String message) => setState(() => error = message);
+
+  /// Händler, Kaufdatum und Betrag. Null bei einer falschen Angabe.
+  Map<String, dynamic>? readBuy() {
+    final cents = parseAmountToCents(amount.text.trim());
+    if (payee.text.trim().isEmpty) {
+      fail('Bitte gib an, wo du gekauft hast.');
+      return null;
+    }
+    if (cents == null || cents <= 0) {
+      fail('Bitte gib einen Betrag ein.');
+      return null;
+    }
+    return {
+      'payee': payee.text.trim(),
+      'bought_on': _isoDay(bought),
+      'amount_cents': cents,
+    };
+  }
+
+  /// Fragt einmal nach, wenn eine laufende Rate nicht zum Kaufdatum passt.
+  /// Ein zweites Speichern mit denselben Angaben gilt.
+  bool sure(int account, Map<String, dynamic> plan) {
+    final stray = _strayRate(loose, account, bought, plan);
+    final key =
+        '$account ${_isoDay(bought)} ${plan['rate_cents']} ${plan['months']}';
+    if (stray == null || _asked == key) return true;
+    _asked = key;
+    fail(
+      'Seit ${_day(stray['since'])} läuft schon eine Rate von '
+      '${_euro(stray['rate_cents'])}, die nicht zu diesem Kaufdatum passt. '
+      'Gehört sie zu diesem Kauf, ändere das Datum. Sonst speichere noch '
+      'einmal.',
+    );
+    return false;
+  }
+
+  Future<void> _pickDay() async {
+    final now = DateTime.now();
+    final first = DateTime(now.year - 4);
+    final day = await showDatePicker(
+      context: context,
+      initialDate: bought,
+      firstDate: bought.isBefore(first) ? bought : first,
+      lastDate: now,
+    );
+    if (day != null && mounted) setState(() => bought = day);
+  }
 
   /// Rate und Anzahl; leer heißt ohne Plan. Null bei einer falschen Angabe.
   Map<String, dynamic>? readPlan() {
@@ -303,6 +403,31 @@ abstract class _PlanState<T extends StatefulWidget> extends State<T> {
       error = result.error;
     });
   }
+
+  List<Widget> buyFields() => [
+    TextField(
+      controller: payee,
+      enabled: !busy,
+      maxLength: 80,
+      decoration: const InputDecoration(labelText: 'Gekauft bei'),
+    ),
+    TextField(
+      controller: amount,
+      enabled: !busy,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(
+        labelText: 'Kaufpreis ohne Zinsen',
+        suffixText: '€',
+      ),
+    ),
+    const SizedBox(height: 10),
+    OutlinedButton.icon(
+      onPressed: busy ? null : _pickDay,
+      icon: const Icon(Icons.calendar_today_outlined),
+      label: Text('Gekauft am ${formatDate(bought)}'),
+    ),
+    const SizedBox(height: 14),
+  ];
 
   List<Widget> planFields() => [
     TextField(
@@ -349,10 +474,15 @@ abstract class _PlanState<T extends StatefulWidget> extends State<T> {
 }
 
 class _CreditSheet extends StatefulWidget {
-  const _CreditSheet({required this.controller, required this.item});
+  const _CreditSheet({
+    required this.controller,
+    required this.item,
+    required this.loose,
+  });
 
   final MobileConnectionController controller;
   final Map<String, dynamic> item;
+  final List<Map<String, dynamic>> loose;
 
   @override
   State<_CreditSheet> createState() => _CreditSheetState();
@@ -364,22 +494,37 @@ class _CreditSheetState extends _PlanState<_CreditSheet> {
   @override
   MobileConnectionController get controller => widget.controller;
 
+  @override
+  List<Map<String, dynamic>> get loose => widget.loose;
+
+  /// Von Hand eingetragen, und der Server kann es ändern (ab 0.3.198).
+  bool get _editable => widget.item['editable'] == true;
+
   String get _itemPath => '$_path/${widget.item['id']}';
 
   @override
   void initState() {
     super.initState();
+    payee.text = '${widget.item['payee']}';
+    amount.text = _input(widget.item['amount_cents']);
+    bought = DateTime.tryParse('${widget.item['bought_on']}') ?? bought;
     if (widget.item['months'] case final int count) {
       months.text = '$count';
-      rate.text = (_int(widget.item['rate_cents']) / 100)
-          .toStringAsFixed(2)
-          .replaceAll('.', ',');
+      rate.text = _input(widget.item['rate_cents']);
     }
   }
 
   void _savePlan() {
+    final buy = _editable ? readBuy() : const <String, dynamic>{};
+    if (buy == null) return;
     final plan = readPlan();
-    if (plan != null) send('PATCH', _itemPath, plan);
+    if (plan == null) return;
+    if (_editable && !sure(_int(widget.item['account_id']), plan)) return;
+    send('PATCH', _itemPath, {
+      for (final entry in buy.entries)
+        if (entry.value != widget.item[entry.key]) entry.key: entry.value,
+      ...plan,
+    });
   }
 
   @override
@@ -399,6 +544,9 @@ class _CreditSheetState extends _PlanState<_CreditSheet> {
           'Bezahlt: ${_euro(item['paid_cents'])}'
               '${months is int ? ' in ${item['paid_count']} von ${_rates(months)}' : ''}.',
           if (!done) 'Offen: ${_euro(item['open_cents'])}.',
+          if (_int(item['extra_cents']) > 0)
+            'In den Raten stecken etwa ${_euro(item['extra_cents'])} Zinsen '
+                'und Gebühren.',
         ].join('\n'),
         style: textTheme.bodyMedium,
       ),
@@ -428,10 +576,11 @@ class _CreditSheetState extends _PlanState<_CreditSheet> {
           style: textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
+        if (_editable) ...buyFields(),
         ...planFields(),
         FilledButton(
           onPressed: busy ? null : _savePlan,
-          child: const Text('Ratenplan speichern'),
+          child: Text(_editable ? 'Speichern' : 'Ratenplan speichern'),
         ),
         const SizedBox(height: 6),
         OutlinedButton(
@@ -464,57 +613,35 @@ class _CreditSheetState extends _PlanState<_CreditSheet> {
 }
 
 class _NewCreditSheet extends StatefulWidget {
-  const _NewCreditSheet({required this.controller, required this.accounts});
+  const _NewCreditSheet({
+    required this.controller,
+    required this.accounts,
+    required this.loose,
+  });
 
   final MobileConnectionController controller;
   final List<Map<String, dynamic>> accounts;
+  final List<Map<String, dynamic>> loose;
 
   @override
   State<_NewCreditSheet> createState() => _NewCreditSheetState();
 }
 
 class _NewCreditSheetState extends _PlanState<_NewCreditSheet> {
-  final _payee = TextEditingController();
-  final _amount = TextEditingController();
   late int _account = _int(widget.accounts.first['id']);
-  DateTime _bought = DateTime.now();
 
   @override
   MobileConnectionController get controller => widget.controller;
 
   @override
-  void dispose() {
-    _payee.dispose();
-    _amount.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDay() async {
-    final now = DateTime.now();
-    final day = await showDatePicker(
-      context: context,
-      initialDate: _bought,
-      firstDate: DateTime(now.year - 4),
-      lastDate: now,
-    );
-    if (day != null && mounted) setState(() => _bought = day);
-  }
+  List<Map<String, dynamic>> get loose => widget.loose;
 
   void _save() {
-    final cents = parseAmountToCents(_amount.text.trim());
-    if (_payee.text.trim().isEmpty) {
-      return fail('Bitte gib an, wo du gekauft hast.');
-    }
-    if (cents == null || cents <= 0) return fail('Bitte gib einen Betrag ein.');
+    final buy = readBuy();
+    if (buy == null) return;
     final plan = readPlan();
-    if (plan == null) return;
-    send('POST', _path, {
-      'account_id': _account,
-      'payee': _payee.text.trim(),
-      'bought_on': _isoDay(_bought),
-      'amount_cents': cents,
-      ...plan,
-    });
+    if (plan == null || !sure(_account, plan)) return;
+    send('POST', _path, {'account_id': _account, ...buy, ...plan});
   }
 
   @override
@@ -542,25 +669,7 @@ class _NewCreditSheetState extends _PlanState<_NewCreditSheet> {
           ],
         ),
       const SizedBox(height: 12),
-      TextField(
-        controller: _payee,
-        enabled: !busy,
-        maxLength: 80,
-        decoration: const InputDecoration(labelText: 'Gekauft bei'),
-      ),
-      TextField(
-        controller: _amount,
-        enabled: !busy,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(labelText: 'Betrag', suffixText: '€'),
-      ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: busy ? null : _pickDay,
-        icon: const Icon(Icons.calendar_today_outlined),
-        label: Text('Gekauft am ${formatDate(_bought)}'),
-      ),
-      const SizedBox(height: 14),
+      ...buyFields(),
       ...planFields(),
       Text(
         'Ohne Raten gilt der ganze Betrag als 30 Tage nach dem Kauf fällig.',

@@ -361,3 +361,32 @@ def test_the_budget_sheet_switches_the_notice_per_purchase(page, server):
     sync_api.expect(page.locator("#bu-brake")).to_have_count(0)
     again = next(c for c in _call(server, "api/categories") if c["id"] == shopping["id"])
     assert again["brake"] in (0, False) and again["budget_cents"] == 30000
+
+
+def test_a_paypal_purchase_with_a_wrong_day_asks_and_can_be_corrected(page, server):
+    """Eine laufende Rate, die nicht zum Kaufdatum passt, zählte doppelt: erst nachfragen, danach ist das Datum änderbar."""
+    from kassensturz.util import add_months
+    today = date.today()
+    account = _call(server, "api/accounts", "POST", {"name": "Erfundenes PayPal", "kind": "paypal"})["id"]
+    bought = add_months(today, -5)
+    for k in range(1, 5):
+        _call(server, "api/transactions", "POST", {"account_id": account, "booking_date": add_months(bought, k).isoformat(),
+                                                   "amount_cents": -4321, "counterparty": "PayPal (Europe) S.à r.l. et Cie"})
+    page.goto(server + "#/konten")
+    page.set_default_timeout(8000)
+    page.click("#pp-new")
+    page.select_option("#pp-acc", str(account))
+    page.fill("#pp-payee", "Erfundener Drucker")
+    page.fill("#pp-amount", "500")
+    page.fill("#pp-rate", "43,21")
+    page.fill("#pp-months", "12")
+    page.click("#pp-save")
+    page.wait_for_selector("text=läuft schon eine Rate")
+    assert _call(server, "api/paypal-credit")["open"] == []
+    page.click("#pp-save")
+    page.click("text=Erfundener Drucker")
+    page.fill("#pp-date", bought.isoformat())
+    page.click("#pp-save")
+    page.wait_for_selector("text=Raten ohne bekannten Kauf", state="detached")
+    [item] = _call(server, "api/paypal-credit")["open"]
+    assert (item["paid_count"], item["extra_cents"], item["amount_cents"]) == (4, 1852, 50000)

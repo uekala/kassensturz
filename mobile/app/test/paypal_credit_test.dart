@@ -14,6 +14,7 @@ Map<String, dynamic> _item(
   String payee,
   String status, {
   int? months,
+  bool manual = false,
   List<Map<String, dynamic>> due = const [],
 }) => {
   'id': id,
@@ -22,7 +23,9 @@ Map<String, dynamic> _item(
   'bought_on': '2026-06-18',
   'amount_cents': 84000,
   'refunded_cents': 0,
-  'manual': false,
+  'manual': manual,
+  'editable': manual,
+  'extra_cents': manual ? 5040 : 0,
   'months': months,
   'rate_cents': months == null ? null : 7420,
   'planned': false,
@@ -36,6 +39,86 @@ Map<String, dynamic> _item(
 };
 
 void main() {
+  testWidgets('a purchase entered by hand can be corrected', (tester) async {
+    final sent = <Object?>[];
+    final transport = ScriptedTransport((request) {
+      if (request.uri.path.startsWith('/api/v1/paypal-credit')) {
+        if (request.method != 'GET') sent.add(jsonDecode(request.body ?? ''));
+        return jsonResponse(200, {
+          'accounts': [
+            {'id': 1, 'name': 'PayPal'},
+          ],
+          'open_cents': 89040,
+          'open': [
+            _item(
+              1,
+              'Erfundener Drucker',
+              'open',
+              months: 12,
+              manual: true,
+              due: [
+                {'date': '2099-12-23', 'cents': 7420},
+              ],
+            ),
+          ],
+          // Zum Kauf am 18.06.2026 passt die Reihe vom 3. des Monats nicht.
+          'loose': [
+            {
+              'account_id': 1,
+              'rate_cents': 7420,
+              'count': 3,
+              'since': '2026-10-03',
+              'next_on': '2099-12-03',
+            },
+          ],
+          'unclear': [],
+          'done': [],
+        });
+      }
+      return serverAnswer(
+        request,
+        capabilities: [...fullCapabilities, 'paypal.credit'],
+      );
+    });
+    final controller = (await tester.runAsync(() async {
+      final controller = MobileConnectionController(
+        apiClient: MobileApiClient(
+          sessionStore: await pairedStore(),
+          transport: transport,
+          refreshRetryDelay: Duration.zero,
+        ),
+        readRetryDelay: Duration.zero,
+      );
+      await controller.restore();
+      return controller;
+    }))!;
+    addTearDown(controller.dispose);
+    tester.view.physicalSize = const Size(1200, 3600);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: PaypalCreditPage(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Erfundener Drucker'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('etwa 50,40 € Zinsen'), findsOneWidget);
+    expect(find.text('Gekauft am 18.06.2026'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(1), '799');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('läuft schon eine Rate'), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(sent, [
+      {'amount_cents': 79900, 'rate_cents': 7420, 'months': 12},
+    ]);
+  });
+
   testWidgets('open purchases show their instalments and can be changed', (
     tester,
   ) async {
