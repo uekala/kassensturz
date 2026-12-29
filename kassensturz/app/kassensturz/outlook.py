@@ -96,29 +96,46 @@ def save(db: Database, view, payload, today: date | None = None) -> None:
 
 # --- Grundlage ---------------------------------------------------------------------------
 
-def _loan_ends(db: Database, view, contracts: list[dict], today: date) -> tuple[dict[str, str], list[dict]]:
-    """Letzter Tag je Vertrag, der die Rate eines Kredits ist, und die Kredite, die enden."""
-    ends, done = {}, []
+# So viele Tage nach dem Tag der Schlussrate darf die letzte Rate noch abgehen (Wochenende, Feiertag).
+BALLOON_SLACK_DAYS = 5
+
+
+def _loan_rates(db: Database, view, contracts: list[dict], upcoming: list[dict], today: date) -> tuple[list[dict], list[dict]]:
+    """Die kommenden Zahlungen ohne die Raten, die nach dem Ende eines Kredits kämen, und die Kredite, die enden.
+
+    Der Tilgungsplan rechnet ab dem Tag der eingetragenen Restschuld, die Rate geht oft an einem anderen Tag im Monat ab.
+    Darum zählen hier die offenen Raten und nicht ihr Datum. Beim Ballonkredit laufen die Raten bis zur Schlussrate."""
+    allowed: dict[str, set[str]] = {}
+    done = []
     for loan in loans.summary(db, view, today)["items"]:
         if not loan["end_date"] or not loan["payee"] or not loan["payment_cents"]:
             continue
         payee = loans._payee_key(loan["payee"])
         for c in contracts:
             cents = -(c["amount_cents"] or 0)
-            if loans._payee_key(c["counterparty"]) == payee and abs(cents - loan["payment_cents"]) <= loan["payment_cents"] // 10:
-                # Die letzte Rate darf ein paar Tage nach dem errechneten Ende kommen.
-                ends[c["key"]] = (date.fromisoformat(loan["end_date"]) + timedelta(days=10)).isoformat()
-                done.append({"date": loan["end_date"], "name": loan["name"], "cents": cents, "account_id": c["account_id"],
-                             "balloon_cents": (loan["balloon_cents"] or 0) if loan["balloon"] else 0})
-    return ends, done
+            if loans._payee_key(c["counterparty"]) != payee or abs(cents - loan["payment_cents"]) > loan["payment_cents"] // 10:
+                continue
+            dates = sorted(u["date"] for u in upcoming if u["key"] == c["key"])
+            if loan["balloon"]:
+                end = loan["balloon_on"] or loan["end_date"]
+                until = (date.fromisoformat(end) + timedelta(days=BALLOON_SLACK_DAYS)).isoformat()
+                dates = [d for d in dates if d <= until]
+            else:
+                dates = dates[:loan["months"]]
+                # Liegt die letzte Rate im Zeitraum, ist ihr Tag das Ende, sonst der des Tilgungsplans.
+                end = dates[-1] if dates and len(dates) == loan["months"] else loan["end_date"]
+            allowed.setdefault(c["key"], set()).update(dates)
+            done.append({"date": end, "name": loan["name"], "cents": cents, "account_id": c["account_id"],
+                         "balloon_cents": (loan["balloon_cents"] or 0) if loan["balloon"] else 0})
+    return [u for u in upcoming if u["key"] not in allowed or u["date"] in allowed[u["key"]]], done
 
 
 def _base(db: Database, view, today: date) -> dict:
     last = month_end(add_months(today, MONTHS))
     fc = analytics.forecast(view, (last - today).days)
     contracts = contracts_mod.list_contracts(view)
-    ends, ending = _loan_ends(db, view, contracts, today)
-    items = [u for u in fc["upcoming"] if u["date"] <= last.isoformat() and u["date"] <= ends.get(u["key"], "9999")]
+    rates, ending = _loan_rates(db, view, contracts, fc["upcoming"], today)
+    items = [u for u in rates if u["date"] <= last.isoformat()]
     ids = [a["id"] for a in fc["accounts"]]
     for loan in ending:
         if loan["balloon_cents"] and today.isoformat() < loan["date"] <= last.isoformat():

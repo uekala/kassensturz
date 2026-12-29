@@ -87,6 +87,44 @@ def test_a_linked_loan_stops_after_its_last_rate(db, giro):
     assert fixed - rents * 100_000 == 60_000
 
 
+def _loan(db, stand, rest, **extra):
+    loan = db.insert("accounts", {"name": "Testkredit", "kind": "kredit", "loan_rate_milli": 0, "loan_payment_cents": 20_000,
+                                  "loan_payee": "Rate", **extra})
+    db.insert("valuations", {"account_id": loan, "on_date": stand.isoformat(), "value_cents": -rest})
+
+
+def _rates(db, day):
+    base = outlook._base(db, db, day)
+    return [i["date"] for i in base["items"] if i["key"] == "rate"], base
+
+
+@pytest.mark.parametrize("stand, due", [
+    (date(2026, 12, 15), date(2027, 1, 28)),   # Rate lange nach dem Tag der Restschuld
+    (date(2026, 12, 28), date(2027, 1, 28)),   # am selben Tag
+    (date(2026, 11, 30), date(2027, 1, 2)),    # Rate kurz nach dem Monatswechsel
+])
+def test_every_open_rate_counts_whatever_day_the_balance_was_entered(db, freeze, stand, due):
+    day = date(2026, 12, 29)
+    freeze(day)
+    acc = db.insert("accounts", {"name": "Testgiro", "kind": "giro", "balance_cents": 100_000, "balance_date": day.isoformat()})
+    _loan(db, stand, 60_000)
+    _contract(db, acc, "rate", -20_000, due)
+    dates, base = _rates(db, day)
+    assert dates == [add_months(due, n).isoformat() for n in range(3)]
+    assert [e["date"] for e in base["loans"]] == [dates[-1]]
+
+
+def test_balloon_loan_pays_its_rates_until_the_final_one(db, freeze):
+    day = date(2026, 12, 29)
+    freeze(day)
+    acc = db.insert("accounts", {"name": "Testgiro", "kind": "giro", "balance_cents": 100_000, "balance_date": day.isoformat()})
+    _loan(db, date(2026, 12, 15), 500_000, loan_balloon_cents=440_000, matures_on="2027-04-01")
+    _contract(db, acc, "rate", -20_000, date(2027, 1, 28))
+    dates, base = _rates(db, day)
+    assert dates == ["2027-01-28", "2027-02-28", "2027-03-28"]
+    assert [(i["date"], i["amount_cents"]) for i in base["items"] if i["name"].startswith("Schlussrate")] == [("2027-04-01", -440_000)]
+
+
 def test_yearly_costs_are_named(db, giro):
     _contract(db, giro, "versicherung", -45_000, TODAY + timedelta(days=90), interval="jährlich")
     events = [e for m in _run(db)[1]["months"] for e in m["events"]]
