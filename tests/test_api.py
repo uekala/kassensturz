@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from conftest import fixture_bytes
+from kassensturz.util import add_months
 
 
 def test_import_flow_creates_account_and_dedups(client):
@@ -293,17 +294,19 @@ def test_confirmed_provider_contact_does_not_overwrite_manual_email(client):
 
 def test_cancellation_deadline_alerts_are_staged(client):
     client.post("/api/demo")
+    # Vom Fristende aus gerechnet, weil ein Monat 28 bis 31 Tage hat: 40 und 18 Tage liegen immer sicher in ihrer Stufe.
+    first_end, second_end = (add_months(date.today() + timedelta(days=days), 1) for days in (40, 18))
     contract = next(
         item for item in client.get("/api/contracts").json()["items"]
         if item["name"] == "Telekom Deutschland GmbH"
     )
     key = contract["key"]
 
-    # Vertragsende 70 Tage entfernt, Kündigungsfrist ein Monat:
+    # Fristende 40 Tage entfernt, Kündigungsfrist ein Monat:
     # Die erste Erinnerung soll in der 45-Tage-Stufe erscheinen.
     client.patch(
         f"/api/contracts/{key}",
-        json={"contract_end": (date.today() + timedelta(days=70)).isoformat(), "notice_months": 1},
+        json={"contract_end": first_end.isoformat(), "notice_months": 1},
     )
     overview = client.get("/api/overview").json()
     reminder = next(
@@ -316,7 +319,7 @@ def test_cancellation_deadline_alerts_are_staged(client):
     # Bei näher rückender Frist wird eine neue, getrennte Erinnerungsstufe fällig.
     client.patch(
         f"/api/contracts/{key}",
-        json={"contract_end": (date.today() + timedelta(days=50)).isoformat(), "notice_months": 1},
+        json={"contract_end": second_end.isoformat(), "notice_months": 1},
     )
     overview = client.get("/api/overview").json()
     reminder = next(
