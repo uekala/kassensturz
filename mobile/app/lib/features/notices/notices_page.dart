@@ -175,9 +175,8 @@ class _NoticesOfferState extends State<NoticesOffer> {
           margin: const EdgeInsets.only(top: 18),
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
           decoration: BoxDecoration(
-            color: klar.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: klar.border, width: 1.5),
+            color: klar.card,
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

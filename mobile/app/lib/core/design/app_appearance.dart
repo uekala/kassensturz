@@ -1,23 +1,13 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum AppAccent {
-  blue('Kobaltblau'),
-  teal('Petrol'),
-  violet('Violett');
-
-  const AppAccent(this.label);
-  final String label;
-}
-
-typedef Appearance = ({ThemeMode mode, AppAccent accent, bool accountList});
+typedef Appearance = ({ThemeMode mode, bool accountList});
 
 abstract final class AppAppearance {
   static const _storage = FlutterSecureStorage();
   static const _key = 'app_appearance';
   static final preferences = ValueNotifier<Appearance>((
     mode: ThemeMode.system,
-    accent: AppAccent.blue,
     accountList: false,
   ));
   static Future<void> _pending = Future<void>.value();
@@ -35,11 +25,6 @@ abstract final class AppAppearance {
                 .where((mode) => mode.name == fields[0])
                 .firstOrNull ??
             ThemeMode.system,
-        accent:
-            AppAccent.values
-                .where((accent) => accent.name == fields[1])
-                .firstOrNull ??
-            AppAccent.blue,
         accountList: fields[2] == 'list',
       );
     } on Object {
@@ -47,11 +32,10 @@ abstract final class AppAppearance {
     }
   }
 
-  static void set({ThemeMode? mode, AppAccent? accent, bool? accountList}) {
+  static void set({ThemeMode? mode, bool? accountList}) {
     final old = preferences.value;
     final next = (
       mode: mode ?? old.mode,
-      accent: accent ?? old.accent,
       accountList: accountList ?? old.accountList,
     );
     preferences.value = next;
@@ -59,8 +43,10 @@ abstract final class AppAppearance {
       try {
         await _storage.write(
           key: _key,
+          // Das mittlere Feld war die Akzentfarbe. Es bleibt, damit gespeicherte
+          // Zeilen in alten und neuen App-Versionen lesbar sind.
           value:
-              '${next.mode.name}:${next.accent.name}:${next.accountList ? 'list' : 'tiles'}',
+              '${next.mode.name}:blue:${next.accountList ? 'list' : 'tiles'}',
         );
       } on Object {
         // Die Auswahl gilt bis zum nächsten App-Start.

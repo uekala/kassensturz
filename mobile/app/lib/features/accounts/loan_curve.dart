@@ -71,7 +71,7 @@ class LoanCurve extends StatelessWidget {
             child: CustomPaint(
               painter: _CurvePainter(
                 points: points,
-                line: klar.brand,
+                line: klar.accent,
                 planned: klar.mutedInk,
                 guide: klar.border,
               ),

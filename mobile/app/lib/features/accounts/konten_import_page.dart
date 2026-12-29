@@ -294,7 +294,7 @@ class _KontenImportPageState extends State<KontenImportPage> {
               if (_inbox?['available'] == true && files.isEmpty)
                 const QuietMessage('Keine Dateien, die auf dich warten.'),
               for (final f in files)
-                OutlinedPanel(
+                SoftPanel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

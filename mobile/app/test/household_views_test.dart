@@ -141,7 +141,7 @@ Future<void> _pump(WidgetTester tester, Widget Function() page) async {
 
 void main() {
   testWidgets(
-    'a custom account group appears in tiles and the list, outside net worth',
+    'a custom account group appears as a row and in the list, outside net worth',
     (tester) async {
       final controller = (await tester.runAsync(
         () => _controller(_server(customized: true)),
@@ -154,7 +154,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('16.200,00 €'), findsNothing);
-      await tester.tap(find.text('Liste'));
+      await tester.tap(find.text('Alle Konten einzeln zeigen'));
       await tester.pumpAndSettle();
       expect(find.text('Langfristig'), findsOneWidget);
       expect(find.textContaining('Außerhalb des Vermögens'), findsOneWidget);
@@ -317,7 +317,7 @@ void main() {
       ),
     );
 
-    // Die Kacheln stehen statt der Konten auf der Seite.
+    // Die Gruppen stehen statt der Konten auf der Seite.
     expect(find.byKey(const ValueKey('kontengruppe-alltag')), findsOneWidget);
     expect(find.byKey(const ValueKey('kontengruppe-depots')), findsOneWidget);
     expect(find.text('Rücklagen'), findsNothing);

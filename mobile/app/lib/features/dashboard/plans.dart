@@ -131,11 +131,15 @@ class PlansSection extends StatelessWidget {
       children: [
         const SizedBox(height: 22),
         const SectionTitle('Geplant und erwartet'),
-        const SizedBox(height: 4),
-        for (final item in planned)
-          _PlanRow(controller: controller, item: item, expense: true),
-        for (final item in expected)
-          _PlanRow(controller: controller, item: item, expense: false),
+        const SizedBox(height: 10),
+        ListCard(
+          children: [
+            for (final item in planned)
+              _PlanRow(controller: controller, item: item, expense: true),
+            for (final item in expected)
+              _PlanRow(controller: controller, item: item, expense: false),
+          ],
+        ),
       ],
     );
   }
@@ -170,7 +174,10 @@ class _PlanRow extends StatelessWidget {
           ? () => _openActions(context, label)
           : null,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: EdgeInsets.symmetric(
+          vertical: 12,
+          horizontal: ListCard.inset(context),
+        ),
         child: Row(
           children: [
             Expanded(

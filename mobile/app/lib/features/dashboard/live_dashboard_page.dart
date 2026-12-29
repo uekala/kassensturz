@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
-import '../../core/design/category_looks.dart';
-import '../../core/design/klar_tint.dart';
+import '../../core/design/category_icons.dart';
 import '../../core/formatting.dart';
 import '../../core/privacy.dart';
 import '../../core/tile_usage.dart';
@@ -90,17 +89,16 @@ class LiveDashboardPage extends StatelessWidget {
           own += _asInt(account['balance_cents']);
         }
 
-        // Alle Bereiche als große Kacheln statt verstreuter Knöpfe und Links. Jede
-        // Kachel zählt mit, wie oft sie geöffnet wird; die oft genutzten rücken vor.
-        KlarTile tile(
+        // Alle Bereiche in einer Liste. Jede Zeile zählt mit, wie oft sie geöffnet
+        // wird; die oft genutzten rücken vor.
+        KlarRow tile(
           String id, {
           required IconData icon,
           required String title,
           required String subtitle,
           required VoidCallback open,
-        }) => KlarTile(
+        }) => KlarRow(
           key: ValueKey('kachel-$id'),
-          tint: _areaTints[id] ?? KlarTint.slate,
           icon: icon,
           title: title,
           subtitle: subtitle,
@@ -109,7 +107,7 @@ class LiveDashboardPage extends StatelessWidget {
             open();
           },
         );
-        final tiles = <String, KlarTile>{
+        final tiles = <String, KlarRow>{
           if (controller.canShowStats)
             'auswertung': tile(
               'auswertung',
@@ -235,6 +233,17 @@ class LiveDashboardPage extends StatelessWidget {
             ),
         };
 
+        final triage =
+            !ownOnly && controller.canTriage && controller.triageTotal > 0;
+        // Der Bankabruf steht unten, außer er braucht gerade eine Antwort.
+        final sync = controller.syncStatus;
+        final syncShown = sync != null && sync.sources > 0;
+        final syncUrgent =
+            syncShown &&
+            (controller.bankQuestion != null ||
+                sync.problems.isNotEmpty ||
+                sync.renewals.isNotEmpty);
+
         // Was man am häufigsten tut, mit einem Tipp. Ein Kind trägt nichts ein.
         final quick = <Widget>[
           if (!ownOnly) ...[
@@ -243,14 +252,13 @@ class LiveDashboardPage extends StatelessWidget {
               QuickAction(
                 icon: Icons.add_rounded,
                 label: 'Ausgabe',
-                tint: KlarTint.blue,
+                primary: true,
                 onTap: add,
               ),
             if (onScanReceipt case final scan? when controller.canScanReceipts)
               QuickAction(
                 icon: Icons.document_scanner_outlined,
                 label: 'Kassenbon',
-                tint: KlarTint.pink,
                 onTap: scan,
               ),
             if (onImportStatement case final import?
@@ -258,14 +266,12 @@ class LiveDashboardPage extends StatelessWidget {
               QuickAction(
                 icon: Icons.upload_file_rounded,
                 label: 'Auszug',
-                tint: KlarTint.teal,
                 onTap: import,
               ),
             if (controller.canAfford)
               QuickAction(
                 icon: Icons.shopping_bag_outlined,
                 label: 'Leisten?',
-                tint: KlarTint.violet,
                 onTap: () => showAffordSheet(context, controller: controller),
               ),
           ],
@@ -280,25 +286,18 @@ class LiveDashboardPage extends StatelessWidget {
               if (ownOnly)
                 HeroCard(label: 'Dein Geld', amount: formatEuro(own / 100))
               else
-                HeroCard(
-                  label: 'Frei verfügbar',
-                  amount: formatEuro(free / 100),
-                  size: 46,
-                  progress: income <= 0
-                      ? 0.0
-                      : (expense / income).clamp(0.0, 1.0).toDouble(),
-                  over: income > 0 && expense > income,
-                  figures: [
-                    ('Ausgaben', formatEuro(expense / 100)),
-                    ('Einnahmen', formatEuro(income / 100)),
-                  ],
+                _FreeCard(
+                  controller: controller,
+                  free: free,
+                  income: income,
+                  expense: expense,
                   note: monthEnd is int
                       ? 'Kontostand ${formatEuro(balance / 100)} · '
                             'Monatsende ${formatEuro(monthEnd / 100)}'
                       : 'Kontostand ${formatEuro(balance / 100)}',
                 ),
               if (quick.isNotEmpty) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 18),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -306,51 +305,12 @@ class LiveDashboardPage extends StatelessWidget {
                   ],
                 ),
               ],
-              if (notices case final notices?)
-                NoticesOffer(controller: controller, notices: notices),
-              if (controller.news != null) ...[
-                const SizedBox(height: 18),
-                NewsCard(controller: controller),
-              ],
-              if (controller.syncStatus != null &&
-                  controller.syncStatus!.sources > 0) ...[
-                const SizedBox(height: 18),
-                SyncStatusCard(controller: controller),
-              ],
-              // Zu tun: nur was gerade deine Hilfe braucht, je mit einem Knopf.
-              if (!ownOnly &&
-                  controller.canTriage &&
-                  controller.triageTotal > 0) ...[
-                const SizedBox(height: 18),
-                _TodoCard(
-                  title: controller.triageTotal == 1
-                      ? 'Eine Buchung zuordnen'
-                      : '${controller.triageTotal} Buchungen zuordnen',
-                  subtitle: controller.triageExpenseCents > 0
-                      ? '${formatEuro(controller.triageExpenseCents / 100)} '
-                            'Ausgaben ohne richtige Kategorie'
-                      : 'Noch ohne richtige Kategorie',
-                  action: 'Los',
-                  onTap: () =>
-                      _push(context, TriagePage(controller: controller)),
-                ),
-              ],
-              if (challenge != null) ...[
-                const SizedBox(height: 12),
-                InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () =>
-                      _push(context, RewardsPage(controller: controller)),
-                  child: ChallengeCard(challenge: challenge),
-                ),
-              ],
-              if (alerts.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _Alerts(
+              if (alerts.isNotEmpty || triage) ...[
+                const SizedBox(height: 16),
+                _Attention(
                   alerts: alerts,
-                  row: (alert, short) => _AlertRow(
+                  row: (alert) => _AlertRow(
                     alert: alert,
-                    short: short,
                     onAction:
                         controller.canManagePlans ||
                             (controller.canShowAccountForecast &&
@@ -380,17 +340,35 @@ class LiveDashboardPage extends StatelessWidget {
                           }
                         : null,
                   ),
+                  // Nur was gerade deine Hilfe braucht.
+                  todo: triage
+                      ? KlarRow(
+                          icon: Icons.inbox_outlined,
+                          title: controller.triageTotal == 1
+                              ? 'Eine Buchung zuordnen'
+                              : '${controller.triageTotal} Buchungen zuordnen',
+                          subtitle: controller.triageExpenseCents > 0
+                              ? '${formatEuro(controller.triageExpenseCents / 100)} '
+                                    'Ausgaben ohne richtige Kategorie'
+                              : 'Noch ohne richtige Kategorie',
+                          onTap: () => _push(
+                            context,
+                            TriagePage(controller: controller),
+                          ),
+                        )
+                      : null,
                 ),
               ],
-              if (tiles.isNotEmpty) ...[
+              if (syncUrgent) ...[
                 const SizedBox(height: 18),
-                _Areas(tiles: tiles),
+                SyncStatusCard(controller: controller),
               ],
-              if (!ownOnly)
-                PlansSection(
-                  controller: controller,
-                  plans: _asMap(data['plans']),
-                ),
+              if (notices case final notices?)
+                NoticesOffer(controller: controller, notices: notices),
+              if (controller.news != null) ...[
+                const SizedBox(height: 18),
+                NewsCard(controller: controller),
+              ],
               if (accounts.isEmpty)
                 const QuietMessage(
                   'Auf dem Server sind noch keine Konten angelegt.',
@@ -409,6 +387,7 @@ class LiveDashboardPage extends StatelessWidget {
                 action: 'Alle',
                 onAction: onOpenTransactions,
               ),
+              const SizedBox(height: 6),
               if (transactions.isEmpty && controller.financeLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
@@ -417,14 +396,37 @@ class LiveDashboardPage extends StatelessWidget {
               else if (transactions.isEmpty)
                 const QuietMessage('Noch keine Buchungen vorhanden.')
               else
-                for (var index = 0; index < 5; index++)
-                  if (index < transactions.length) ...[
-                    if (index > 0) const Divider(height: 1),
-                    _TransactionRow(
-                      transaction: transactions[index],
-                      look: controller.lookOf(transactions[index]['category']),
-                    ),
+                ListCard(
+                  children: [
+                    for (final transaction in transactions.take(5))
+                      _TransactionRow(
+                        transaction: transaction,
+                        icon: controller.iconOf(transaction['category']),
+                      ),
                   ],
+                ),
+              if (tiles.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                _Areas(tiles: tiles),
+              ],
+              if (!ownOnly)
+                PlansSection(
+                  controller: controller,
+                  plans: _asMap(data['plans']),
+                ),
+              if (challenge != null) ...[
+                const SizedBox(height: 22),
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () =>
+                      _push(context, RewardsPage(controller: controller)),
+                  child: ChallengeCard(challenge: challenge),
+                ),
+              ],
+              if (syncShown && !syncUrgent) ...[
+                const SizedBox(height: 22),
+                SyncStatusCard(controller: controller),
+              ],
               if (controller.financeError != null) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -508,96 +510,76 @@ class _DashboardUnavailable extends StatelessWidget {
 void _push(BuildContext context, Widget page) =>
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
 
-/// Eine Karte für etwas, das gerade deine Hilfe braucht.
-class _TodoCard extends StatelessWidget {
-  const _TodoCard({
-    required this.title,
-    required this.subtitle,
-    required this.action,
-    required this.onTap,
+/// Die Kopfkarte der Übersicht: was frei ist, mit dem Kontostand der letzten Wochen
+/// als Linie. Ohne Verlauf zeigt ein Balken, wie viel der Einnahmen weg ist.
+class _FreeCard extends StatefulWidget {
+  const _FreeCard({
+    required this.controller,
+    required this.free,
+    required this.income,
+    required this.expense,
+    required this.note,
   });
 
-  final String title;
-  final String subtitle;
-  final String action;
-  final VoidCallback onTap;
+  final MobileConnectionController controller;
+  final int free;
+  final int income;
+  final int expense;
+  final String note;
+
+  @override
+  State<_FreeCard> createState() => _FreeCardState();
+}
+
+class _FreeCardState extends State<_FreeCard> {
+  @override
+  void initState() {
+    super.initState();
+    // Nur einmal: Danach frischt der Controller die Auswertung selbst mit auf.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final controller = widget.controller;
+      if (mounted && controller.canShowStats && controller.stats == null) {
+        controller.loadStats();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final klar = KlarColors.of(context);
-    return Material(
-      color: klar.softWarn,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: klar.onSoftWarn,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(color: klar.onSoftWarn, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton(
-                onPressed: onTap,
-                style: FilledButton.styleFrom(
-                  backgroundColor: klar.warn,
-                  foregroundColor: klar.onBrand,
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: Text(action),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final income = widget.income;
+    final expense = widget.expense;
+    final curve = LiveDashboardPage._asMap(
+      widget.controller.stats?['balance_curve'],
+    );
+    return HeroCard(
+      label: 'Frei verfügbar',
+      amount: formatEuro(widget.free / 100),
+      size: 46,
+      curve: [
+        for (final point in LiveDashboardPage._asMaps(curve['points']))
+          if (point['forecast'] != true) _asInt(point['cents']).toDouble(),
+      ],
+      progress: income <= 0
+          ? 0.0
+          : (expense / income).clamp(0.0, 1.0).toDouble(),
+      over: income > 0 && expense > income,
+      figures: [
+        ('Einnahmen', formatEuro(income / 100)),
+        ('Ausgaben', formatEuro(expense / 100)),
+      ],
+      note: widget.note,
     );
   }
 }
-
-/// Die feste Farbe je Bereich.
-const _areaTints = {
-  'auswertung': KlarTint.blue,
-  'leisten': KlarTint.violet,
-  'wuensche': KlarTint.pink,
-  'alltag': KlarTint.teal,
-  'vertraege': KlarTint.violet,
-  'projekte': KlarTint.yellow,
-  'haushalt': KlarTint.sky,
-  'steuer': KlarTint.slate,
-  'voraus': KlarTint.green,
-  'schulden': KlarTint.pink,
-  'jahr': KlarTint.sky,
-  'kategorien': KlarTint.teal,
-  'erfolge': KlarTint.yellow,
-};
 
 /// Die meistgenutzten Bereiche; der Rest kommt auf Knopfdruck dazu.
 class _Areas extends StatefulWidget {
   const _Areas({required this.tiles});
 
-  final Map<String, KlarTile> tiles;
+  final Map<String, KlarRow> tiles;
 
-  /// So viele Kacheln stehen da, bevor man alle aufklappt.
-  static const shown = 6;
+  /// So viele Zeilen stehen da, bevor man alle aufklappt.
+  static const shown = 4;
 
   @override
   State<_Areas> createState() => _AreasState();
@@ -609,7 +591,7 @@ class _AreasState extends State<_Areas> {
   @override
   Widget build(BuildContext context) {
     final tiles = widget.tiles;
-    // Für eine einzelne Kachel lohnt sich kein Knopf.
+    // Für eine einzelne Zeile lohnt sich kein Aufklappen.
     final foldable = tiles.length > _Areas.shown + 1;
     return ValueListenableBuilder<Map<String, int>>(
       valueListenable: TileUsage.counts,
@@ -618,25 +600,23 @@ class _AreasState extends State<_Areas> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SectionTitle('Bereiche'),
-            const SizedBox(height: 10),
-            TileGrid(
+            SectionTitle(
+              'Bereiche',
+              action: !foldable
+                  ? null
+                  : _all
+                  ? 'Weniger'
+                  : 'Alle ${tiles.length}',
+              onAction: () => setState(() => _all = !_all),
+            ),
+            const SizedBox(height: 6),
+            ListCard(
               children: [
                 for (final id
                     in foldable && !_all ? order.take(_Areas.shown) : order)
                   tiles[id]!,
               ],
             ),
-            if (foldable) ...[
-              const SizedBox(height: 10),
-              SoftButton(
-                icon: _all ? Icons.expand_less_rounded : Icons.apps_rounded,
-                label: _all
-                    ? 'Weniger anzeigen'
-                    : 'Alle ${tiles.length} Bereiche',
-                onPressed: () => setState(() => _all = !_all),
-              ),
-            ],
           ],
         );
       },
@@ -644,47 +624,114 @@ class _AreasState extends State<_Areas> {
   }
 }
 
-/// Hinweise, die dringenden zuerst. Zugeklappt stehen nur zwei da, kurz gefasst.
-class _Alerts extends StatefulWidget {
-  const _Alerts({required this.alerts, required this.row});
+/// Was Aufmerksamkeit braucht, in einer Karte: der dringendste Hinweis als eine
+/// Zeile, alle anderen und die Erklärungen erst auf einen Tipp.
+class _Attention extends StatefulWidget {
+  const _Attention({required this.alerts, required this.row, this.todo});
 
   final List<Map<String, dynamic>> alerts;
-  final Widget Function(Map<String, dynamic> alert, bool short) row;
-
-  static const shown = 2;
+  final Widget Function(Map<String, dynamic> alert) row;
+  final Widget? todo;
 
   @override
-  State<_Alerts> createState() => _AlertsState();
+  State<_Attention> createState() => _AttentionState();
 }
 
-class _AlertsState extends State<_Alerts> {
-  bool _all = false;
+class _AttentionState extends State<_Attention> {
+  bool _open = false;
+
+  static int _rank(Map<String, dynamic> alert) => switch (alert['level']) {
+    'critical' => 0,
+    'warning' => 1,
+    _ => 2,
+  };
 
   @override
   Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
     final alerts = [
-      ...widget.alerts.where(_isUrgent),
-      ...widget.alerts.where((alert) => !_isUrgent(alert)),
+      for (var rank = 0; rank < 3; rank++)
+        ...widget.alerts.where((alert) => _rank(alert) == rank),
     ];
-    final foldable = alerts.length > _Alerts.shown;
-    final short = foldable && !_all;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListCard(
       children: [
-        for (final alert in short ? alerts.take(_Alerts.shown) : alerts)
-          widget.row(alert, short),
-        if (foldable)
-          SoftButton(
-            icon: _all
-                ? Icons.expand_less_rounded
-                : Icons.notifications_none_rounded,
-            label: _all ? 'Weniger anzeigen' : 'Alle ${alerts.length} Hinweise',
-            onPressed: () => setState(() => _all = !_all),
+        if (alerts.isNotEmpty)
+          Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              onTap: () => setState(() => _open = !_open),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                  child: Row(
+                    children: [
+                      _AlertDot(alerts.first),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _open ? 'Hinweise' : _alertTitle(alerts.first),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleMedium,
+                        ),
+                      ),
+                      if (!_open && alerts.length > 1) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          '+${alerts.length - 1}',
+                          style: textTheme.bodyMedium,
+                        ),
+                      ],
+                      const SizedBox(width: 4),
+                      Icon(
+                        _open
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        color: klar.mutedInk,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
+        if (_open)
+          for (final alert in alerts) widget.row(alert),
+        ?widget.todo,
       ],
     );
   }
 }
+
+/// Orange heißt dringend, Grau nur zur Kenntnis.
+class _AlertDot extends StatelessWidget {
+  const _AlertDot(this.alert);
+
+  final Map<String, dynamic> alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final urgent = _isUrgent(alert);
+    return Semantics(
+      label: urgent ? 'Dringend' : null,
+      child: Container(
+        width: 9,
+        height: 9,
+        decoration: BoxDecoration(
+          color: urgent ? klar.warn : klar.fieldBorder,
+          shape: BoxShape.circle,
+        ),
+      ),
+    );
+  }
+}
+
+String _alertTitle(Map<String, dynamic> alert) =>
+    PrivacyMode.mask(alert['title']?.toString() ?? 'Hinweis');
 
 bool _isUrgent(Map<String, dynamic> alert) =>
     alert['level'] == 'critical' || alert['level'] == 'warning';
@@ -739,20 +786,14 @@ class _BudgetRow extends StatelessWidget {
 }
 
 class _AlertRow extends StatelessWidget {
-  const _AlertRow({required this.alert, this.onAction, this.short = false});
-
-  /// Nur die ersten Zeilen der Erklärung.
-  final bool short;
+  const _AlertRow({required this.alert, this.onAction});
 
   final Map<String, dynamic> alert;
   final Future<void> Function(String action)? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final klar = KlarColors.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final urgent = _isUrgent(alert);
-    final info = KlarTint.sky.of(context);
     final message = PrivacyMode.mask(alert['message']?.toString() ?? '');
     final actions = alert['actions'] is List
         ? (alert['actions'] as List)
@@ -764,82 +805,51 @@ class _AlertRow extends StatelessWidget {
     final act = onAction;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: urgent ? klar.softWarn : info.soft,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              urgent ? Icons.warning_amber_rounded : Icons.info_outline_rounded,
-              color: urgent ? klar.warn : info.strong,
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    PrivacyMode.mask(alert['title']?.toString() ?? 'Hinweis'),
-                    style: textTheme.titleMedium,
-                  ),
-                  if (message.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      message,
-                      maxLines: short ? 2 : null,
-                      overflow: short ? TextOverflow.ellipsis : null,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: urgent ? klar.onSoftWarn : null,
-                      ),
-                    ),
-                  ],
-                  if (act != null && actions.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final action in actions)
-                            FilledButton(
-                              onPressed: () => act(action),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: klar.surface,
-                                foregroundColor: urgent
-                                    ? klar.warn
-                                    : info.strong,
-                                minimumSize: const Size(48, 40),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                              ),
-                              child: Text(
-                                planActionLabel(action, expense: expense),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: _AlertDot(alert),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_alertTitle(alert), style: textTheme.titleMedium),
+                if (message.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(message, style: textTheme.bodyMedium),
                 ],
-              ),
+                if (act != null && actions.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final action in actions)
+                          SoftButton(
+                            label: planActionLabel(action, expense: expense),
+                            onPressed: () => act(action),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _TransactionRow extends StatelessWidget {
-  const _TransactionRow({required this.transaction, required this.look});
+  const _TransactionRow({required this.transaction, required this.icon});
 
-  final CategoryLook look;
+  final IconData? icon;
 
   final Map<String, dynamic> transaction;
 
@@ -866,7 +876,7 @@ class _TransactionRow extends StatelessWidget {
       detail: detail.isEmpty ? 'Buchung' : detail,
       amount: formatSignedEuro(amount / 100),
       positive: amount > 0,
-      look: look,
+      icon: icon,
     );
   }
 }

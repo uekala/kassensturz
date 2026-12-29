@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
-import '../../core/design/category_looks.dart';
-import '../../core/design/klar_tint.dart';
+import '../../core/design/category_icons.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
@@ -90,7 +89,6 @@ class _ContractsViewState extends State<ContractsView> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
               HeroCard(
-                tint: KlarTint.violet,
                 label: 'Fixkosten pro Monat',
                 amount: formatEuro(monthly.abs() / 100),
                 note: '${contracts.length} laufende Verträge',
@@ -99,22 +97,27 @@ class _ContractsViewState extends State<ContractsView> {
               const SizedBox(height: 18),
               if (_pending.isNotEmpty) ...[
                 SectionTitle('Offene Kündigungen (${_pending.length})'),
-                for (final event in _pending)
-                  EntryRow(
-                    title: '${event['contract_name'] ?? 'Vertrag'}',
-                    detail:
-                        cancellationStates[event['status']] ??
-                        '${event['status']}',
-                    amount: '',
-                    badge: 'offen',
-                    onTap: () => _open(
-                      ContractDetailPage(
-                        controller: controller,
-                        contractKey: '${event['contract_key']}',
-                        name: '${event['contract_name'] ?? 'Vertrag'}',
+                const SizedBox(height: 10),
+                ListCard(
+                  children: [
+                    for (final event in _pending)
+                      EntryRow(
+                        title: '${event['contract_name'] ?? 'Vertrag'}',
+                        detail:
+                            cancellationStates[event['status']] ??
+                            '${event['status']}',
+                        amount: '',
+                        badge: 'offen',
+                        onTap: () => _open(
+                          ContractDetailPage(
+                            controller: controller,
+                            contractKey: '${event['contract_key']}',
+                            name: '${event['contract_name'] ?? 'Vertrag'}',
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
+                ),
                 const SizedBox(height: 18),
               ],
               if (controller.contractsError != null) ...[
@@ -132,28 +135,32 @@ class _ContractsViewState extends State<ContractsView> {
               else if (contracts.isEmpty)
                 const QuietMessage('Der Server kennt noch keine Verträge.')
               else
-                for (var index = 0; index < contracts.length; index++) ...[
-                  if (index > 0) const Divider(height: 1),
-                  _ContractRow(
-                    contract: contracts[index],
-                    look: controller.lookOfCategory(
-                      id: controller.categories
-                          .where((c) => c.name == contracts[index].categoryName)
-                          .firstOrNull
-                          ?.id,
-                      name: contracts[index].categoryName,
-                    ),
-                    nextDue: _date(contracts[index].nextDue),
-                    deadline: _date(contracts[index].cancellationDeadline),
-                    onTap: controller.canEditContracts
-                        ? () => showContractSheet(
-                            context,
-                            controller: controller,
-                            contract: contracts[index],
-                          )
-                        : null,
-                  ),
-                ],
+                ListCard(
+                  children: [
+                    for (var index = 0; index < contracts.length; index++)
+                      _ContractRow(
+                        contract: contracts[index],
+                        icon: controller.iconOfCategory(
+                          id: controller.categories
+                              .where(
+                                (c) => c.name == contracts[index].categoryName,
+                              )
+                              .firstOrNull
+                              ?.id,
+                          name: contracts[index].categoryName,
+                        ),
+                        nextDue: _date(contracts[index].nextDue),
+                        deadline: _date(contracts[index].cancellationDeadline),
+                        onTap: controller.canEditContracts
+                            ? () => showContractSheet(
+                                context,
+                                controller: controller,
+                                contract: contracts[index],
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
               if (controller.canManageContracts) ...[
                 const SizedBox(height: 12),
                 SoftButton(
@@ -174,14 +181,14 @@ class _ContractsViewState extends State<ContractsView> {
 class _ContractRow extends StatelessWidget {
   const _ContractRow({
     required this.contract,
-    required this.look,
+    required this.icon,
     required this.nextDue,
     required this.deadline,
     this.onTap,
   });
 
   final ServerContract contract;
-  final CategoryLook look;
+  final IconData? icon;
   final String nextDue;
   final String deadline;
   final VoidCallback? onTap;
@@ -200,7 +207,7 @@ class _ContractRow extends StatelessWidget {
       detail: details.isEmpty ? 'Vertrag' : details,
       amount: formatSignedEuro(contract.amountCents / 100),
       positive: contract.amountCents > 0,
-      look: look,
+      icon: icon,
       // Nur was Aufmerksamkeit braucht: „neu“ stand sonst an jedem erkannten
       // Vertrag.
       badge: (contract.priceChangeCents ?? 0) < 0 ? 'teurer' : null,

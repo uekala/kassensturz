@@ -242,7 +242,7 @@ class _Row extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: OutlinedPanel(
+      child: SoftPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

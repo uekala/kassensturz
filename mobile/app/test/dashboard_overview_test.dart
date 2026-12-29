@@ -79,16 +79,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Dringendes steht vorn, der Rest hinter dem Knopf.
-    expect(find.text('Wird knapp'), findsOneWidget);
+    // Nur der dringendste Hinweis steht da, der Rest hinter einem Tipp.
     expect(find.text('Konto im Minus'), findsOneWidget);
+    expect(find.text('+2'), findsOneWidget);
+    expect(find.text('Wird knapp'), findsNothing);
     expect(find.text('Nur zur Info'), findsNothing);
-    await tester.tap(find.text('Alle 3 Hinweise'));
+    await tester.tap(find.text('Konto im Minus'));
     await tester.pumpAndSettle();
+    expect(find.text('Wird knapp'), findsOneWidget);
     expect(find.text('Nur zur Info'), findsOneWidget);
 
     expect(find.byKey(const ValueKey('kachel-jahr')), findsNothing);
-    await tester.tap(find.textContaining(RegExp(r'^Alle \d+ Bereiche')));
+    await tester.tap(find.textContaining(RegExp(r'^Alle \d+$')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('kachel-jahr')), findsOneWidget);
 

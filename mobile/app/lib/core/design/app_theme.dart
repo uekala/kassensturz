@@ -1,8 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'app_appearance.dart';
-import 'klar_tint.dart';
-
 /// Die Farben einer Helligkeit. Widgets lesen sie mit
 /// `KlarColors.of(context)`, damit dasselbe Layout hell und dunkel funktioniert.
 @immutable
@@ -19,15 +16,18 @@ class KlarColors extends ThemeExtension<KlarColors> {
     required this.warn,
     required this.softWarn,
     required this.onSoftWarn,
+    required this.card,
+    required this.tile,
     required this.hero,
-    required this.income,
+    required this.heroEnd,
+    required this.accent,
   });
 
-  /// Der eine Akzent: Aktionen und Fortschritt.
+  /// Knöpfe, Symbole und was gerade gewählt ist: Schwarz, im Dunkeln Weiß.
   final Color brand;
   final Color onBrand;
 
-  /// Hintergrund der Seite und von Karten ohne eigene Farbe.
+  /// Hintergrund der Seite, von Blättern und Dialogen.
   final Color surface;
   final Color ink;
   final Color mutedInk;
@@ -38,7 +38,7 @@ class KlarColors extends ThemeExtension<KlarColors> {
   /// Umrisse von Eingaben und Filterknöpfen.
   final Color fieldBorder;
 
-  /// Tönung hinter Inhalten in Markenfarbe und die Spur von Fortschrittsbalken.
+  /// Runde Knöpfe zweiter Reihe und die Spur von Fortschrittsbalken.
   final Color softBrand;
 
   /// What needs attention: over budget, errors, lost connection.
@@ -46,42 +46,58 @@ class KlarColors extends ThemeExtension<KlarColors> {
   final Color softWarn;
   final Color onSoftWarn;
 
-  /// Fläche der Kopfkarte auf der Übersicht; darauf steht immer weiße Schrift.
-  final Color hero;
+  /// Fläche von Listen und Karten auf der Seite.
+  final Color card;
 
-  /// Geld, das hereinkommt. Das Pluszeichen sagt es auch ohne Farbe.
-  final Color income;
+  /// Das Feld hinter einem Symbol, wenn es auf einer [card] liegt.
+  final Color tile;
+
+  /// Verlauf der Kopfkarte, von oben links nach unten rechts. Darauf steht hell wie
+  /// dunkel weiße Schrift.
+  final Color hero;
+  final Color heroEnd;
+
+  /// Die einzige Farbe neben den Warnungen: Grün für Links, Linien, Fortschritt und
+  /// Geld, das hereinkommt.
+  final Color accent;
 
   static const light = KlarColors(
-    brand: Color(0xFF1F4FE0),
+    brand: Color(0xFF0F1216),
     onBrand: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
-    ink: Color(0xFF101418),
-    mutedInk: Color(0xFF4A5560),
-    border: Color(0xFFD5DBE3),
-    fieldBorder: Color(0xFF9AA3AE),
-    softBrand: Color(0xFFE4EAFD),
+    ink: Color(0xFF0F1216),
+    mutedInk: Color(0xFF5F6772),
+    border: Color(0xFFE7E9EC),
+    fieldBorder: Color(0xFFC4CAD1),
+    softBrand: Color(0xFFEBEDF0),
     warn: Color(0xFFB4470A),
     softWarn: Color(0xFFFBEADF),
     onSoftWarn: Color(0xFF6E2A05),
-    hero: Color(0xFF1F4FE0),
-    income: Color(0xFF1B6A33),
+    card: Color(0xFFF6F7F8),
+    tile: Color(0xFFFFFFFF),
+    hero: Color(0xFF23272E),
+    heroEnd: Color(0xFF0E1013),
+    accent: Color(0xFF0B7A5E),
   );
 
+  // Die Kopfkarte ist hier heller als die Seite, sonst ginge sie unter.
   static const dark = KlarColors(
-    brand: Color(0xFF8FB0FF),
-    onBrand: Color(0xFF0B1220),
+    brand: Color(0xFFF2F4F7),
+    onBrand: Color(0xFF0F1216),
     surface: Color(0xFF0F1216),
     ink: Color(0xFFF2F4F7),
     mutedInk: Color(0xFFA9B2BD),
-    border: Color(0xFF2A313A),
-    fieldBorder: Color(0xFF5F6A76),
-    softBrand: Color(0xFF1A274D),
+    border: Color(0xFF2A3038),
+    fieldBorder: Color(0xFF4A535E),
+    softBrand: Color(0xFF262C34),
     warn: Color(0xFFFF9E63),
     softWarn: Color(0xFF3A2212),
     onSoftWarn: Color(0xFFFFD2B5),
-    hero: Color(0xFF1F4FE0),
-    income: Color(0xFF8EDDA1),
+    card: Color(0xFF181C22),
+    tile: Color(0xFF262C34),
+    hero: Color(0xFF333A44),
+    heroEnd: Color(0xFF1F242B),
+    accent: Color(0xFF5ED6AC),
   );
 
   static KlarColors of(BuildContext context) =>
@@ -100,8 +116,11 @@ class KlarColors extends ThemeExtension<KlarColors> {
     Color? warn,
     Color? softWarn,
     Color? onSoftWarn,
+    Color? card,
+    Color? tile,
     Color? hero,
-    Color? income,
+    Color? heroEnd,
+    Color? accent,
   }) {
     return KlarColors(
       brand: brand ?? this.brand,
@@ -115,8 +134,11 @@ class KlarColors extends ThemeExtension<KlarColors> {
       warn: warn ?? this.warn,
       softWarn: softWarn ?? this.softWarn,
       onSoftWarn: onSoftWarn ?? this.onSoftWarn,
+      card: card ?? this.card,
+      tile: tile ?? this.tile,
       hero: hero ?? this.hero,
-      income: income ?? this.income,
+      heroEnd: heroEnd ?? this.heroEnd,
+      accent: accent ?? this.accent,
     );
   }
 
@@ -135,17 +157,19 @@ class KlarColors extends ThemeExtension<KlarColors> {
       warn: Color.lerp(warn, other.warn, t)!,
       softWarn: Color.lerp(softWarn, other.softWarn, t)!,
       onSoftWarn: Color.lerp(onSoftWarn, other.onSoftWarn, t)!,
+      card: Color.lerp(card, other.card, t)!,
+      tile: Color.lerp(tile, other.tile, t)!,
       hero: Color.lerp(hero, other.hero, t)!,
-      income: Color.lerp(income, other.income, t)!,
+      heroEnd: Color.lerp(heroEnd, other.heroEnd, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
     );
   }
 }
 
 /// Die gestalterische Grundlage von Kassensturz.
 ///
-/// Weiße Seiten mit farbigen Karten: Der Akzent trägt die Aktionen, [KlarTint] gibt
-/// Bereichen und Kategorien ihre feste Farbe, Grün heißt Einnahme und Orange markiert,
-/// was Aufmerksamkeit braucht.
+/// Weiße Seiten, hellgraue Listen und je Seite höchstens eine schwarze Kopfkarte.
+/// Grün ist die einzige Farbe; Orange markiert, was Aufmerksamkeit braucht.
 /// Text ist in Inter gesetzt, Überschriften und große Beträge in Space Grotesk.
 abstract final class AppTheme {
   static const textFamily = 'Inter';
@@ -155,47 +179,14 @@ abstract final class AppTheme {
   static const textFallback = ['Inter Ext'];
   static const displayFallback = ['Space Grotesk Ext', 'Inter', 'Inter Ext'];
 
-  static ThemeData light([AppAccent accent = AppAccent.blue]) =>
-      _palette(Brightness.light, accent);
+  static ThemeData light() => _build(Brightness.light, KlarColors.light);
 
-  static ThemeData dark([AppAccent accent = AppAccent.blue]) =>
-      _palette(Brightness.dark, accent);
-
-  static ThemeData _palette(Brightness brightness, AppAccent accent) {
-    final dark = brightness == Brightness.dark;
-    final base = dark ? KlarColors.dark : KlarColors.light;
-    final colors = switch ((accent, dark)) {
-      (AppAccent.blue, _) => base,
-      (AppAccent.teal, false) => base.copyWith(
-        brand: const Color(0xFF176454),
-        softBrand: const Color(0xFFE0F2EC),
-        hero: const Color(0xFF176454),
-      ),
-      (AppAccent.teal, true) => base.copyWith(
-        brand: const Color(0xFF8BDEC6),
-        softBrand: const Color(0xFF28453F),
-        onBrand: const Color(0xFF16322C),
-        hero: const Color(0xFF176454),
-      ),
-      (AppAccent.violet, false) => base.copyWith(
-        brand: const Color(0xFF6443A7),
-        softBrand: const Color(0xFFF0E9FB),
-        hero: const Color(0xFF6443A7),
-      ),
-      (AppAccent.violet, true) => base.copyWith(
-        brand: const Color(0xFFDCC2FF),
-        softBrand: const Color(0xFF443457),
-        onBrand: const Color(0xFF2D203D),
-        hero: const Color(0xFF6443A7),
-      ),
-    };
-    return _build(brightness, colors);
-  }
+  static ThemeData dark() => _build(Brightness.dark, KlarColors.dark);
 
   static ThemeData _build(Brightness brightness, KlarColors c) {
     final colorScheme =
         ColorScheme.fromSeed(
-          seedColor: c.brand,
+          seedColor: c.accent,
           brightness: brightness,
           surface: c.surface,
         ).copyWith(
@@ -223,7 +214,7 @@ abstract final class AppTheme {
           onErrorContainer: c.onSoftWarn,
         );
 
-    const radius = 16.0;
+    const radius = 20.0;
 
     TextStyle display(double size, double spacing, {double height = 1.15}) {
       return TextStyle(
@@ -272,7 +263,7 @@ abstract final class AppTheme {
       textTheme: TextTheme(
         headlineLarge: display(30, -0.9),
         headlineMedium: display(26, -0.65, height: 1.2),
-        headlineSmall: display(28, -0.8),
+        headlineSmall: display(24, -0.6),
         titleLarge: text(c.ink, 18, FontWeight.w700, 1.3),
         titleMedium: text(c.ink, 15, FontWeight.w600, 1.35),
         bodyLarge: text(c.ink, 15, FontWeight.w400, 1.45),
@@ -282,12 +273,11 @@ abstract final class AppTheme {
         labelMedium: text(c.mutedInk, 12, FontWeight.w600, 1.3),
       ),
       cardTheme: CardThemeData(
-        color: c.surface,
+        color: c.card,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(color: c.ink, width: 1.5),
         ),
       ),
       dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
@@ -323,7 +313,7 @@ abstract final class AppTheme {
           foregroundColor: c.ink,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          side: BorderSide(color: c.ink, width: 1.5),
+          side: BorderSide(color: c.fieldBorder),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
@@ -336,11 +326,11 @@ abstract final class AppTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: c.brand),
+        style: TextButton.styleFrom(foregroundColor: c.accent),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: c.surface,
+        fillColor: c.card,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 14,
@@ -348,27 +338,27 @@ abstract final class AppTheme {
         hintStyle: TextStyle(color: c.mutedInk, fontSize: 14),
         labelStyle: TextStyle(color: c.mutedInk, fontSize: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c.fieldBorder, width: 1.5),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c.fieldBorder, width: 1.5),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.border),
         ),
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c.border, width: 1.5),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: c.brand, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: c.warn, width: 1.5),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: c.warn, width: 2),
         ),
       ),
@@ -376,13 +366,13 @@ abstract final class AppTheme {
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) =>
-                states.contains(WidgetState.selected) ? c.brand : c.surface,
+                states.contains(WidgetState.selected) ? c.brand : c.card,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) =>
-                states.contains(WidgetState.selected) ? c.onBrand : c.brand,
+                states.contains(WidgetState.selected) ? c.onBrand : c.mutedInk,
           ),
-          side: WidgetStatePropertyAll(BorderSide(color: c.brand, width: 1.5)),
+          side: WidgetStatePropertyAll(BorderSide(color: c.border)),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -410,10 +400,7 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: c.ink, width: 1.5),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
     );
   }

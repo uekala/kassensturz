@@ -376,7 +376,7 @@ class _FinanzguruPageState extends State<FinanzguruPage> {
     final ref = _text(a['ref']);
     final choice = _accounts[ref]!;
     final label = _text(a['label']);
-    return OutlinedPanel(
+    return SoftPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -540,7 +540,7 @@ class FinanzguruCompareView extends StatelessWidget {
                   ? ', von Hand geführt'
                   : ''}'
         : '';
-    return OutlinedPanel(
+    return SoftPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

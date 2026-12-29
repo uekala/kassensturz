@@ -112,7 +112,7 @@ class _AffordSheetState extends State<AffordSheet> {
             ],
             if (answer != null) ...[
               const SizedBox(height: 18),
-              OutlinedPanel(child: _AffordAnswer(answer: answer)),
+              SoftPanel(child: _AffordAnswer(answer: answer)),
               if (widget.controller.canManagePlans) ...[
                 const SizedBox(height: 8),
                 TextButton(

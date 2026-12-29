@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/app_theme.dart';
-import '../core/design/klar_tint.dart';
 import '../core/networking/mobile_connection_controller.dart';
 import '../core/notifications/phone_notices.dart';
 import '../features/accounts/cash_account_dialog.dart';
@@ -495,12 +494,12 @@ class _KassensturzShellState extends State<KassensturzShell>
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: klar.warn, width: 1.5),
+        color: klar.softWarn,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
         message,
-        style: TextStyle(color: klar.warn, fontSize: 12, height: 1.4),
+        style: TextStyle(color: klar.onSoftWarn, fontSize: 12, height: 1.4),
       ),
     );
   }
@@ -627,19 +626,17 @@ class _ShellHeader extends StatelessWidget {
             const SizedBox(width: 10),
           ],
           const PrivacyButton(),
-          const SizedBox(width: 8),
           Stack(
             clipBehavior: Clip.none,
             children: [
-              IconButton.outlined(
+              IconButton(
                 tooltip: 'Einstellungen',
                 onPressed: onOpenSettings,
                 style: IconButton.styleFrom(
                   foregroundColor: klar.ink,
                   minimumSize: const Size(44, 44),
-                  side: BorderSide(color: klar.ink, width: 1.5),
                 ),
-                icon: const Icon(Icons.settings_outlined, size: 20),
+                icon: const Icon(Icons.settings_outlined, size: 22),
               ),
               // Der Punkt meldet nur ein Problem: keine Verbindung zum Server.
               // Ein dauerhafter Punkt sah aus wie eine ungelesene Nachricht.
@@ -709,7 +706,6 @@ class _ShellNavigation extends StatelessWidget {
                 _NavigationItem(
                   label: 'Umsätze',
                   selectedIcon: Icons.receipt_long_rounded,
-                  tint: KlarTint.pink,
                   icon: Icons.receipt_long_outlined,
                   selected: selectedIndex == 1,
                   onTap: () => onSelected(1),
@@ -732,16 +728,14 @@ class _ShellNavigation extends StatelessWidget {
                 if (showPlanning)
                   _NavigationItem(
                     label: 'Planung',
-                    selectedIcon: Icons.bar_chart_rounded,
-                    tint: KlarTint.violet,
-                    icon: Icons.bar_chart_rounded,
+                    selectedIcon: Icons.pie_chart_rounded,
+                    icon: Icons.pie_chart_outline_rounded,
                     selected: selectedIndex == 2,
                     onTap: () => onSelected(2),
                   ),
                 _NavigationItem(
                   label: 'Konten',
                   selectedIcon: Icons.account_balance_wallet_rounded,
-                  tint: KlarTint.teal,
                   icon: Icons.account_balance_wallet_outlined,
                   selected: selectedIndex == 3,
                   onTap: () => onSelected(3),
@@ -762,23 +756,19 @@ class _NavigationItem extends StatelessWidget {
     required this.selectedIcon,
     required this.selected,
     required this.onTap,
-    this.tint,
   });
 
   final String label;
   final IconData icon;
   final IconData selectedIcon;
 
-  /// Farbe des Bereichs, solange er offen ist; ohne Angabe die Akzentfarbe.
-  final KlarTint? tint;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
-    final colors = tint?.of(context);
-    final color = selected ? colors?.strong ?? klar.brand : klar.mutedInk;
+    final color = selected ? klar.brand : klar.mutedInk;
     return Expanded(
       // Für die Sprachausgabe: ein Knopf, der sagt, ob sein Bereich gerade offen ist.
       child: Semantics(
@@ -789,26 +779,14 @@ class _NavigationItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 54,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: selected ? colors?.soft ?? klar.softBrand : null,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(
-                  selected ? selectedIcon : icon,
-                  size: 22,
-                  color: color,
-                ),
-              ),
+              Icon(selected ? selectedIcon : icon, size: 23, color: color),
               const SizedBox(height: 4),
               Text(
                 label,
                 style: TextStyle(
                   color: color,
                   fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
             ],

@@ -361,7 +361,7 @@ class _MonthBars extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          bar(_int(item['income_cents']), klar.brand),
+                          bar(_int(item['income_cents']), klar.accent),
                           const SizedBox(width: 2),
                           bar(_int(item['expense_cents']), klar.ink),
                         ],
@@ -377,7 +377,7 @@ class _MonthBars extends StatelessWidget {
         const SizedBox(height: 10),
         Row(
           children: [
-            _Legend(label: 'Einnahmen', color: klar.brand),
+            _Legend(label: 'Einnahmen', color: klar.accent),
             const SizedBox(width: 16),
             _Legend(label: 'Ausgaben', color: klar.ink),
           ],

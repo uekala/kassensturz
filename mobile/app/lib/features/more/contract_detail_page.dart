@@ -758,6 +758,6 @@ class _Spaced extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: OutlinedPanel(child: child),
+    child: SoftPanel(child: child),
   );
 }

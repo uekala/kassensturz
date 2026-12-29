@@ -34,7 +34,7 @@ class ChallengeCard extends StatelessWidget {
           'Noch ${formatEuro(left / 100)} für '
           '${challenge.daysLeft} Tage.';
     }
-    return OutlinedPanel(
+    return SoftPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

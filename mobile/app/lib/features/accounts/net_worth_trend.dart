@@ -1,10 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
+import '../../core/widgets/klar_widgets.dart';
 
 /// Vermögen über die letzten Monate als Linie, mit der Veränderung in Worten.
 /// Zeigt nichts, bis der Server mindestens zwei Punkte hat.
@@ -59,15 +58,13 @@ class _NetWorthTrendState extends State<NetWorthTrend> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 84,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _TrendPainter(
-                values: [for (final point in _points) point.cents.toDouble()],
-                line: klar.brand,
-                guide: klar.border,
-              ),
+          const SectionTitle('Verlauf'),
+          const SizedBox(height: 10),
+          SoftPanel(
+            child: Sparkline(
+              values: [for (final point in _points) point.cents.toDouble()],
+              color: klar.accent,
+              height: 90,
             ),
           ),
           const SizedBox(height: 8),
@@ -84,63 +81,4 @@ class _NetWorthTrendState extends State<NetWorthTrend> {
       ),
     );
   }
-}
-
-class _TrendPainter extends CustomPainter {
-  _TrendPainter({
-    required this.values,
-    required this.line,
-    required this.guide,
-  });
-
-  final List<double> values;
-  final Color line;
-  final Color guide;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (values.length < 2) return;
-    var low = values.reduce(math.min);
-    var high = values.reduce(math.max);
-    if (high - low < 1) {
-      high += 1;
-      low -= 1;
-    }
-    const inset = 6.0;
-    final height = size.height - inset * 2;
-    final step = size.width / (values.length - 1);
-    Offset at(int index) => Offset(
-      index * step,
-      inset + height - (values[index] - low) / (high - low) * height,
-    );
-
-    if (low < 0 && high > 0) {
-      final zero = inset + height - (0 - low) / (high - low) * height;
-      canvas.drawLine(
-        Offset(0, zero),
-        Offset(size.width, zero),
-        Paint()
-          ..color = guide
-          ..strokeWidth = 1,
-      );
-    }
-    final path = Path()..moveTo(at(0).dx, at(0).dy);
-    for (var index = 1; index < values.length; index++) {
-      path.lineTo(at(index).dx, at(index).dy);
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = line
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.drawCircle(at(values.length - 1), 4, Paint()..color = line);
-  }
-
-  @override
-  bool shouldRepaint(_TrendPainter old) =>
-      old.values != values || old.line != line || old.guide != guide;
 }

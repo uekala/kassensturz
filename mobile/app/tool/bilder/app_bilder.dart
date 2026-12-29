@@ -170,7 +170,7 @@ class _Phone {
 
   /// Klappt auf der Übersicht alle Bereiche auf.
   Future<void> allAreas() =>
-      open(find.textContaining(RegExp(r'^Alle \d+ Bereiche')), 'Alle Bereiche');
+      open(find.textContaining(RegExp(r'^Alle \d+$')), 'Alle Bereiche');
 
   /// Wechselt zu einem der vier Tabs unten.
   Future<void> tab(String label) async {
@@ -341,12 +341,11 @@ void main() {
     }
     await phone.down();
     await phone.shot('18-konten-unten');
-    await phone.open(find.byTooltip('Weitere Aktionen'), 'Weitere Aktionen');
     if (await phone.open(find.text('Wer hat was geändert?'), 'Änderungen')) {
       await phone.shot('31-aenderungen');
       await phone.back();
     }
-    // Die Konten stehen hinter der Kachel ihrer Gruppe.
+    // Die Konten stehen hinter der Zeile ihrer Gruppe.
     if (await phone.open(
       find.byKey(const ValueKey('kontengruppe-kredite')),
       'Gruppe Kredite',

@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/design/klar_tint.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
@@ -56,7 +55,6 @@ class _IncomeViewState extends State<IncomeView> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
               HeroCard(
-                tint: KlarTint.green,
                 label: 'Einkommen pro Monat',
                 amount: formatEuro(monthly / 100),
                 note: incomes.length == 1
@@ -83,23 +81,27 @@ class _IncomeViewState extends State<IncomeView> {
                   'nach zwei Monaten da, oder du trägst es selbst ein.',
                 )
               else
-                for (var index = 0; index < incomes.length; index++) ...[
-                  if (index > 0) const Divider(height: 1),
-                  EntryRow(
-                    title: incomes[index].name,
-                    detail: _detail(incomes[index]),
-                    amount: formatSignedEuro(incomes[index].amountCents / 100),
-                    positive: true,
-                    badge: incomes[index].mainIncome ? 'Hauptgehalt' : null,
-                    onTap: canEdit
-                        ? () => showIncomeSheet(
-                            context,
-                            controller: controller,
-                            income: incomes[index],
-                          )
-                        : null,
-                  ),
-                ],
+                ListCard(
+                  children: [
+                    for (var index = 0; index < incomes.length; index++)
+                      EntryRow(
+                        title: incomes[index].name,
+                        detail: _detail(incomes[index]),
+                        amount: formatSignedEuro(
+                          incomes[index].amountCents / 100,
+                        ),
+                        positive: true,
+                        badge: incomes[index].mainIncome ? 'Hauptgehalt' : null,
+                        onTap: canEdit
+                            ? () => showIncomeSheet(
+                                context,
+                                controller: controller,
+                                income: incomes[index],
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
               const SizedBox(height: 18),
               if (canEdit)
                 OutlinedButton.icon(

@@ -590,7 +590,7 @@ class _LoanSheetState extends State<LoanSheet> {
       ],
       if (extra != null) ...[
         const SizedBox(height: 12),
-        OutlinedPanel(
+        SoftPanel(
           child: Text(
             extra['balloon_cents'] is int
                 ? 'Die Schlussrate sinkt auf '

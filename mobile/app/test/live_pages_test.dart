@@ -176,6 +176,19 @@ Future<ScriptedTransport> _pumpConnectedApp(WidgetTester tester) async {
   return transport;
 }
 
+/// Die Auswertung steht auf der Übersicht unter den letzten Umsätzen.
+Future<void> _openAnalysis(WidgetTester tester) async {
+  final row = find.text('Auswertung');
+  await tester.scrollUntilVisible(
+    row,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+}
+
 void main() {
   _contractTests();
   _incomeTests();
@@ -245,7 +258,7 @@ void main() {
     expect(find.text('1.284,50 €'), findsOneWidget);
     expect(find.text('Budget überschritten'), findsOneWidget);
 
-    await tester.tap(find.text('Auswertung'));
+    await _openAnalysis(tester);
     await tester.pumpAndSettle();
     expect(find.text('Nach Kategorie'), findsOneWidget);
     expect(find.text('Freizeit'), findsOneWidget);
@@ -355,7 +368,7 @@ void main() {
     expect(KlarColors.of(context).surface, KlarColors.dark.surface);
     expect(Theme.of(context).scaffoldBackgroundColor, KlarColors.dark.surface);
 
-    await tester.tap(find.text('Auswertung'));
+    await _openAnalysis(tester);
     await tester.pumpAndSettle();
     expect(find.text('Nach Kategorie'), findsOneWidget);
     await tester.pageBack();
@@ -472,7 +485,7 @@ void _affordTests() {
 
   testWidgets('the analysis shows the month in words', (tester) async {
     await _pumpConnectedApp(tester);
-    await tester.tap(find.text('Auswertung'));
+    await _openAnalysis(tester);
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Gespart 1.162,00 €, Sparquote 36 %.'),

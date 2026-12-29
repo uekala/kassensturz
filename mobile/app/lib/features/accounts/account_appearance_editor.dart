@@ -5,8 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
-import '../../core/design/klar_tint.dart';
 import '../../core/networking/mobile_connection_controller.dart';
+import '../../core/widgets/klar_widgets.dart';
 
 const _icons = {
   'wallet': (Icons.account_balance_wallet_outlined, 'Portemonnaie'),
@@ -17,16 +17,6 @@ const _icons = {
   'home': (Icons.home_outlined, 'Haus'),
   'car': (Icons.directions_car_outlined, 'Auto'),
   'cash': (Icons.payments_outlined, 'Bargeld'),
-};
-
-/// Dieselben Farben wie die Gruppen auf der Konten-Seite.
-KlarTint _tintFor(String kind) => switch (kind) {
-  'tagesgeld' || 'sparkonto' || 'festgeld' || 'vl' => KlarTint.green,
-  'depot' => KlarTint.violet,
-  'immobilie' => KlarTint.sky,
-  'fahrzeug' || 'taschengeld' => KlarTint.yellow,
-  'kredit' => KlarTint.pink,
-  _ => KlarTint.blue,
 };
 
 String _iconFor(String kind) => switch (kind) {
@@ -88,15 +78,15 @@ class _AccountAvatarState extends State<AccountAvatar> {
     final kind = widget.account['type'] as String? ?? 'giro';
     final icon =
         _icons[widget.account['account_icon']] ?? _icons[_iconFor(kind)]!;
-    final colors = _tintFor(kind).of(context);
-    final fallback = Icon(icon.$1, size: 20, color: colors.strong);
+    final klar = KlarColors.of(context);
+    final fallback = Icon(icon.$1, size: 20, color: klar.ink);
     return ExcludeSemantics(
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(12),
         child: SizedBox.square(
-          dimension: 36,
+          dimension: 38,
           child: ColoredBox(
-            color: colors.soft,
+            color: ListCard.isAround(context) ? klar.tile : klar.card,
             child: FutureBuilder<Uint8List?>(
               key: ValueKey((
                 widget.account['id'],

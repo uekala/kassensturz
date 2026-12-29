@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_appearance.dart';
 import '../../core/design/app_theme.dart';
-import '../../core/design/klar_tint.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_pairing_payload.dart';
@@ -387,11 +386,10 @@ class _MorePageState extends State<MorePage> {
               ],
               const SizedBox(height: 18),
               // Adresse und Gerät stehen schon in der Karte darüber.
-              TileGrid(
+              ListCard(
                 children: [
-                  KlarTile(
+                  KlarRow(
                     icon: Icons.home_outlined,
-                    tint: KlarTint.sky,
                     title: 'Heimnetz-Adresse',
                     subtitle: session?.internalUrl == null
                         ? 'Nicht eingetragen – tippen zum Eintragen'
@@ -400,16 +398,14 @@ class _MorePageState extends State<MorePage> {
                         : session!.internalUrl!,
                     onTap: state.isBusy ? null : _editInternal,
                   ),
-                  KlarTile(
+                  KlarRow(
                     icon: Icons.sync_rounded,
-                    tint: KlarTint.green,
                     title: 'Synchronisiert',
                     subtitle: _formatSync(state.lastSyncAt),
                   ),
                   if (widget.controller.canManage)
-                    KlarTile(
+                    KlarRow(
                       icon: Icons.category_outlined,
-                      tint: KlarTint.teal,
                       title: 'Kategorien',
                       subtitle: widget.controller.canManageRules
                           ? 'Kategorien, Regeln, Gelerntes'
@@ -422,9 +418,8 @@ class _MorePageState extends State<MorePage> {
                       ),
                     ),
                   if (widget.controller.canShowRewards)
-                    KlarTile(
+                    KlarRow(
                       icon: Icons.emoji_events_outlined,
-                      tint: KlarTint.yellow,
                       title: 'Erfolge',
                       subtitle: widget.controller.rewards?.enabled == false
                           ? 'Ausgeschaltet'
@@ -437,9 +432,8 @@ class _MorePageState extends State<MorePage> {
                       ),
                     ),
                   if (widget.controller.canAdminister)
-                    KlarTile(
+                    KlarRow(
                       icon: Icons.tune_rounded,
-                      tint: KlarTint.violet,
                       title: 'Verwaltung',
                       subtitle: 'Personen, Kalender, Geräte, Daten',
                       onTap: () => Navigator.of(context).push<void>(
@@ -449,9 +443,8 @@ class _MorePageState extends State<MorePage> {
                         ),
                       ),
                     ),
-                  const KlarTile(
+                  const KlarRow(
                     icon: Icons.privacy_tip_outlined,
-                    tint: KlarTint.slate,
                     title: 'Datenschutz',
                     subtitle: 'Alles bleibt auf deinem Server',
                   ),
@@ -463,7 +456,7 @@ class _MorePageState extends State<MorePage> {
             const SizedBox(height: 10),
             ValueListenableBuilder<Appearance>(
               valueListenable: AppAppearance.preferences,
-              builder: (context, appearance, _) => OutlinedPanel(
+              builder: (context, appearance, _) => SoftPanel(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -490,21 +483,6 @@ class _MorePageState extends State<MorePage> {
                       ],
                       onChanged: (mode) => AppAppearance.set(mode: mode),
                     ),
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<AppAccent>(
-                      initialValue: appearance.accent,
-                      decoration: const InputDecoration(
-                        labelText: 'Akzentfarbe',
-                      ),
-                      items: [
-                        for (final accent in AppAccent.values)
-                          DropdownMenuItem(
-                            value: accent,
-                            child: Text(accent.label),
-                          ),
-                      ],
-                      onChanged: (accent) => AppAppearance.set(accent: accent),
-                    ),
                   ],
                 ),
               ),
@@ -512,7 +490,7 @@ class _MorePageState extends State<MorePage> {
             const SizedBox(height: 10),
             ValueListenableBuilder<bool>(
               valueListenable: PrivacyMode.hidden,
-              builder: (context, hidden, _) => TileGrid(
+              builder: (context, hidden, _) => ListCard(
                 children: [
                   _SwitchTile(
                     icon: Icons.visibility_off_outlined,
@@ -525,9 +503,8 @@ class _MorePageState extends State<MorePage> {
                       when notices.supported && state.canUseNotices)
                     ValueListenableBuilder<NoticeState?>(
                       valueListenable: notices.state,
-                      builder: (context, value, _) => KlarTile(
+                      builder: (context, value, _) => KlarRow(
                         icon: Icons.notifications_outlined,
-                        tint: KlarTint.pink,
                         title: 'Benachrichtigungen',
                         subtitle: value?.on ?? false
                             ? 'Kommen direkt von dieser App'
@@ -602,11 +579,8 @@ class _MorePageState extends State<MorePage> {
     ),
   );
 
-  static BoxDecoration _cardDecoration(KlarColors klar) => BoxDecoration(
-    color: klar.surface,
-    borderRadius: BorderRadius.circular(20),
-    border: Border.all(color: klar.ink, width: 1.5),
-  );
+  static BoxDecoration _cardDecoration(KlarColors klar) =>
+      BoxDecoration(color: klar.card, borderRadius: BorderRadius.circular(20));
 }
 
 class _StatusCard extends StatelessWidget {
@@ -640,13 +614,12 @@ class _StatusCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final online = connected && !unreachable;
     final background = online ? klar.softBrand : klar.softWarn;
-    final foreground = online ? klar.brand : klar.warn;
+    final foreground = online ? klar.accent : klar.warn;
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: klar.surface,
+        color: klar.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: klar.ink, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -782,7 +755,7 @@ class _InfoTile extends StatelessWidget {
   }
 }
 
-/// Eine Kachel mit Schalter; ein Tipp irgendwo auf die Kachel schaltet um.
+/// Eine Zeile mit Schalter; ein Tipp irgendwo auf die Zeile schaltet um.
 class _SwitchTile extends StatelessWidget {
   const _SwitchTile({
     required this.icon,
@@ -800,50 +773,15 @@ class _SwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final klar = KlarColors.of(context);
-    final textTheme = Theme.of(context).textTheme;
     final change = onChanged;
     return Semantics(
       toggled: value,
-      child: Material(
-        color: klar.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: value ? klar.brand : klar.border, width: 1.5),
-        ),
-        child: InkWell(
-          onTap: change == null ? null : () => change(!value),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(icon, color: klar.brand),
-                    const Spacer(),
-                    Switch(value: value, onChanged: change),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  title,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-        ),
+      child: KlarRow(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        trailing: Switch(value: value, onChanged: change),
+        onTap: change == null ? null : () => change(!value),
       ),
     );
   }

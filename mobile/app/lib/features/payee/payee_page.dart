@@ -349,7 +349,7 @@ class PayeeMonthBars extends StatelessWidget {
                         _chartHeight * value(item) / highest,
                       ),
                       decoration: BoxDecoration(
-                        color: income ? klar.brand : klar.ink,
+                        color: income ? klar.accent : klar.ink,
                         borderRadius: BorderRadius.circular(5),
                       ),
                     ),

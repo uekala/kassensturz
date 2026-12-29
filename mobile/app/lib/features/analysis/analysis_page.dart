@@ -3,8 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
-import '../../core/design/category_looks.dart';
-import '../../core/design/klar_tint.dart';
+import '../../core/design/category_icons.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
@@ -193,7 +192,6 @@ class _AnalysisPageState extends State<AnalysisPage> {
                             ),
                           ),
                           icon: Icons.calendar_month_rounded,
-                          tint: KlarTint.sky,
                           label: 'Jahresrückblick ${_month.year}',
                         ),
                       if (controller.canShowReport)
@@ -208,7 +206,6 @@ class _AnalysisPageState extends State<AnalysisPage> {
                             ),
                           ),
                           icon: Icons.picture_as_pdf_rounded,
-                          tint: KlarTint.pink,
                           label: 'Monatsbericht',
                         ),
                     ],
@@ -227,7 +224,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   for (final category in categories)
                     _CategoryRow(
                       category: category,
-                      look: controller.lookOfCategory(
+                      icon: controller.iconOfCategory(
                         id: category['category_id'] is int
                             ? category['category_id'] as int
                             : null,
@@ -293,9 +290,9 @@ int _int(dynamic value) => value is int ? value : 0;
 double _double(dynamic value) => value is num ? value.toDouble() : 0.0;
 
 class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.category, required this.look, this.onTap});
+  const _CategoryRow({required this.category, required this.icon, this.onTap});
 
-  final CategoryLook look;
+  final IconData? icon;
 
   final Map<String, dynamic> category;
 
@@ -304,6 +301,7 @@ class _CategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
     final textTheme = Theme.of(context).textTheme;
     final share = _double(category['share']).clamp(0.0, 1.0).toDouble();
     return InkWell(
@@ -316,9 +314,9 @@ class _CategoryRow extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  look.icon ?? Icons.label_outline_rounded,
+                  icon ?? Icons.label_outline_rounded,
                   size: 20,
-                  color: look.tint.of(context).strong,
+                  color: klar.mutedInk,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -338,7 +336,7 @@ class _CategoryRow extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            ThickBar(value: share, tint: look.tint),
+            ThickBar(value: share),
           ],
         ),
       ),
@@ -407,7 +405,7 @@ class _HistoryBars extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          bar(_int(item['income_cents']), klar.income),
+                          bar(_int(item['income_cents']), klar.accent),
                           const SizedBox(width: 2),
                           bar(_int(item['expense_cents']), klar.brand),
                         ],
@@ -433,7 +431,7 @@ class _HistoryBars extends StatelessWidget {
         const SizedBox(height: 10),
         Row(
           children: [
-            legend('Einnahmen', klar.income),
+            legend('Einnahmen', klar.accent),
             const SizedBox(width: 16),
             legend('Ausgaben', klar.brand),
           ],
@@ -488,7 +486,7 @@ class _BalanceCurve extends StatelessWidget {
             painter: _CurvePainter(
               booked: booked,
               planned: planned,
-              line: klar.brand,
+              line: klar.accent,
               guide: klar.border,
               surface: klar.surface,
             ),
