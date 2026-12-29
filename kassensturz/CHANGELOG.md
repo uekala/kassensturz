@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.203
+
+- Zahlungen an DHL, Hermes und DPD landen von selbst unter „Versandkosten“. Es zählt nur der Empfänger: Ein Kauf mit
+  „Versand mit DHL“ im Verwendungszweck bleibt, wo er ist. Nach dem Update ordnet Kassensturz auch frühere Zahlungen
+  einmal neu zu; was du von Hand gesetzt hast und was gelernt ist, bleibt.
+
 ## 0.3.202
 
 - Neue Kategorie „Versandkosten“ unter „Shopping“, wählbar im Web und in der App, auch beim Aufteilen einer Buchung.
