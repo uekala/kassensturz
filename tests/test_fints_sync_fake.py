@@ -311,3 +311,12 @@ def test_start_runs_the_whole_fetch_and_saves_the_pin_only_when_asked(db, bank, 
     assert job.state == "done", job.error
     assert job.result["added"] == 3 and done == [1] and pins == {conn["id"]: "00000"}
     assert db.scalar("SELECT last_status FROM connections WHERE id = ?", (conn["id"],)) == "ok"
+
+
+def test_harmless_bank_replies_stay_out_of_the_log(caplog):
+    from types import SimpleNamespace
+
+    from fints.client import FinTS3Client
+    for code in ("3060", "3076", "3920", "9942"):
+        FinTS3Client._log_response(None, None, SimpleNamespace(code=code, text="Testtext", parameters=None))
+    assert [r.fints_response_code for r in caplog.records] == ["3920", "9942"]

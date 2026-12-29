@@ -14,6 +14,18 @@ from .importers import row_from_mt940
 
 log = logging.getLogger("kassensturz.fints")
 
+# Rückmeldungen ohne Bedeutung: 3060 ist der Umschlag „Teilweise liegen Warnungen/Hinweise vor“, 3076 sagt, dass
+# keine starke Authentifizierung nötig ist. Was dahinter steckt, meldet die Bank mit einem eigenen Code.
+HARMLESS_CODES = ("3060", "3076")
+
+
+def _worth_logging(record: logging.LogRecord) -> bool:
+    return getattr(record, "fints_response_code", None) not in HARMLESS_CODES
+
+
+# Ein Filter gilt nur für den Logger, der die Zeile schreibt, nicht für „fints“ darüber.
+logging.getLogger("fints.client").addFilter(_worth_logging)
+
 # FinTS-Kontoarten laut ZKA: 1–9 Giro, 10–19 Spar, 20–29 Festgeld, 50–59 Kreditkarte
 def _kind_for(account_type) -> str:
     try:
