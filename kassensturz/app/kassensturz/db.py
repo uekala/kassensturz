@@ -283,6 +283,16 @@ CREATE TABLE IF NOT EXISTS valuations(
 );
 CREATE UNIQUE INDEX IF NOT EXISTS valuations_day ON valuations(account_id, on_date);
 
+-- Wechselkurse für die Anzeige in Landeswährung: Einheiten je Euro und Tag des Kurses, siehe landeswaehrung.py.
+-- tried_at ist der letzte Versuch, failed = 1 heißt, er ist gescheitert und der alte Kurs steht noch.
+CREATE TABLE IF NOT EXISTS fx_rates(
+  currency TEXT PRIMARY KEY,
+  per_euro REAL,
+  rate_on TEXT,
+  tried_at TEXT,
+  failed INTEGER NOT NULL DEFAULT 0
+);
+
 -- Positionen eines Depots: von der Bank abgerufen (source 'bank') oder von Hand gepflegt ('hand').
 -- kind: 'wertpapier' oder 'krypto'. symbol: Kürzel für den Kursabruf (Börsenkürzel oder CoinGecko-ID).
 -- price ist der Kurs in Euro je Stück, value_cents der Wert der Position, cost_cents der Einstand.
@@ -642,6 +652,8 @@ MIGRATIONS = {
                  ("loan_asset_id", "INTEGER"),
                  # Sachwert: Beschreibung für die Schätzung, Tag der letzten Schätzung, geschätzter Wert am Kreditende
                  ("asset_details", "TEXT"), ("estimate_on", "TEXT"), ("asset_end_cents", "INTEGER"),
+                 # Immobilie: Landeswährung, in der der Wert zusätzlich steht; leer heißt nur Euro
+                 ("local_currency", "TEXT"),
                  # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
                  ("saving_cents", "INTEGER"), ("saving_next", "TEXT"),
                  # Girokonto: Dispo-Rahmen und Dispozins in Tausendstel Prozent pro Jahr, siehe dispo.py
@@ -693,7 +705,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 35
+SCHEMA_VERSION = 36
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

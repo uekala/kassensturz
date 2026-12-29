@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.133
+
+- Immobilie im Ausland: Wähle beim Bearbeiten die *Landeswährung*, etwa Türkische Lira. Unter dem Konto steht dann der
+  umgerechnete Wert mit dem Tag des Wechselkurses. Gehört zu Kassensturz 0.3.204.
+
 ## 0.3.132
 
 - PayPal später bezahlen: Einen selbst eingetragenen Kauf kannst du jetzt ändern, auch Kaufdatum und Kaufpreis. Läuft schon

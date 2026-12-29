@@ -227,6 +227,8 @@ def serialize_overview(
                 # Sachwert: Beschreibung für die Schätzung; Kredit: Sachwert dahinter
                 "asset_details": account.get("asset_details"),
                 "loan_asset_id": account.get("loan_asset_id"),
+                # Immobilie im Ausland: Wert in Landeswährung mit Kurs und Tag, sonst null
+                "local_value": account.get("local_value"),
                 "previous_value_cents": None
                 if account.get("value_prev_cents") is None
                 else int(account["value_prev_cents"]),
