@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../core/design/category_looks.dart';
+import '../../core/design/klar_tint.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
@@ -163,13 +165,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                AmountHeadline(
+                HeroCard(
                   label: 'Ausgaben',
                   amount: formatEuro(expense / 100),
                   note:
                       'Einnahmen ${formatEuro(income / 100)} · '
                       'Saldo ${formatSignedEuro((income - expense) / 100)}',
-                  size: 40,
                 ),
                 if (_reviewText(stats?['review']) case final review?) ...[
                   const SizedBox(height: 12),
@@ -177,12 +178,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 ],
                 WhyMoreSection(review: stats?['review']),
                 if (controller.canShowYear || controller.canShowReport) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 12),
                   Wrap(
-                    spacing: 4,
+                    spacing: 8,
                     children: [
                       if (controller.canShowYear)
-                        TextButton.icon(
+                        SoftButton(
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) => YearReviewPage(
@@ -191,14 +192,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
                               ),
                             ),
                           ),
-                          icon: const Icon(
-                            Icons.calendar_month_rounded,
-                            size: 18,
-                          ),
-                          label: Text('Jahresrückblick ${_month.year}'),
+                          icon: Icons.calendar_month_rounded,
+                          tint: KlarTint.sky,
+                          label: 'Jahresrückblick ${_month.year}',
                         ),
                       if (controller.canShowReport)
-                        TextButton.icon(
+                        SoftButton(
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) => ReportPage(
@@ -208,11 +207,9 @@ class _AnalysisPageState extends State<AnalysisPage> {
                               ),
                             ),
                           ),
-                          icon: const Icon(
-                            Icons.picture_as_pdf_rounded,
-                            size: 18,
-                          ),
-                          label: const Text('Monatsbericht'),
+                          icon: Icons.picture_as_pdf_rounded,
+                          tint: KlarTint.pink,
+                          label: 'Monatsbericht',
                         ),
                     ],
                   ),
@@ -230,6 +227,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   for (final category in categories)
                     _CategoryRow(
                       category: category,
+                      look: controller.lookOfCategory(
+                        id: category['category_id'] is int
+                            ? category['category_id'] as int
+                            : null,
+                        name: category['name']?.toString(),
+                      ),
                       onTap: category['category_id'] is int
                           ? () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -290,7 +293,9 @@ int _int(dynamic value) => value is int ? value : 0;
 double _double(dynamic value) => value is num ? value.toDouble() : 0.0;
 
 class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.category, this.onTap});
+  const _CategoryRow({required this.category, required this.look, this.onTap});
+
+  final CategoryLook look;
 
   final Map<String, dynamic> category;
 
@@ -310,6 +315,12 @@ class _CategoryRow extends StatelessWidget {
           children: [
             Row(
               children: [
+                Icon(
+                  look.icon ?? Icons.label_outline_rounded,
+                  size: 20,
+                  color: look.tint.of(context).strong,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     category['name']?.toString() ?? 'Ohne Kategorie',
@@ -327,7 +338,7 @@ class _CategoryRow extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            ThickBar(value: share),
+            ThickBar(value: share, tint: look.tint),
           ],
         ),
       ),
@@ -396,9 +407,9 @@ class _HistoryBars extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          bar(_int(item['income_cents']), klar.brand),
+                          bar(_int(item['income_cents']), klar.income),
                           const SizedBox(width: 2),
-                          bar(_int(item['expense_cents']), klar.ink),
+                          bar(_int(item['expense_cents']), klar.brand),
                         ],
                       ),
                     ),
@@ -422,9 +433,9 @@ class _HistoryBars extends StatelessWidget {
         const SizedBox(height: 10),
         Row(
           children: [
-            legend('Einnahmen', klar.brand),
+            legend('Einnahmen', klar.income),
             const SizedBox(width: 16),
-            legend('Ausgaben', klar.ink),
+            legend('Ausgaben', klar.brand),
           ],
         ),
       ],

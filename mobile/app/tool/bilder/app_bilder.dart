@@ -168,6 +168,10 @@ class _Phone {
     return false;
   }
 
+  /// Klappt auf der Übersicht alle Bereiche auf.
+  Future<void> allAreas() =>
+      open(find.textContaining(RegExp(r'^Alle \d+ Bereiche')), 'Alle Bereiche');
+
   /// Wechselt zu einem der vier Tabs unten.
   Future<void> tab(String label) async {
     final visible = find.text(label).hitTestable();
@@ -227,6 +231,9 @@ void main() {
       await phone.shot('03-leisten');
       await phone.back();
     }
+    await phone.shot('02-heute-unten');
+    await phone.allAreas();
+    await phone.shot('02b-alle-bereiche');
     if (await phone.open(find.text('Steuer'), 'Papierkram')) {
       await phone.shot('04-steuer-und-garantien');
       await phone.back();
@@ -237,8 +244,6 @@ void main() {
       await phone.shot('06-auswertung-unten');
       await phone.back();
     }
-    await phone.down();
-    await phone.shot('02-heute-unten');
     phone.done();
   });
 
@@ -452,6 +457,7 @@ void main() {
 
   _scene('Erfolge', (tester) async {
     final phone = await _Phone.start(tester, dark: true);
+    await phone.allAreas();
     if (await phone.open(find.text('Erfolge'), 'Erfolge')) {
       await phone.shot('37-erfolge');
       await phone.down();

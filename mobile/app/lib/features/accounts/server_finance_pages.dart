@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_appearance.dart';
 import '../../core/design/app_theme.dart';
+import '../../core/design/category_looks.dart';
+import '../../core/design/klar_tint.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
@@ -213,9 +215,10 @@ class ServerAccountsPage extends StatelessWidget {
               const QuietMessage('In dieser Gruppe ist kein Konto mehr.')
             else ...[
               if (group.totalCents != null) ...[
-                AmountHeadline(
+                HeroCard(
                   label: 'Summe',
                   amount: formatEuro(group.totalCents! / 100),
+                  tint: _groupTints[group.key] ?? KlarTint.slate,
                   size: 36,
                 ),
                 const SizedBox(height: 18),
@@ -260,9 +263,10 @@ class ServerAccountsPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           // Ein Kind hat nur sein Taschengeld; Gruppen würden sich als 0,00 € lesen.
-          AmountHeadline(
+          HeroCard(
             label: controller.isReadOnly ? 'Dein Geld' : 'Nettovermögen',
             amount: formatEuro(total / 100),
+            tint: KlarTint.teal,
           ),
           if (!controller.isReadOnly && accounts.isNotEmpty)
             ExpansionTile(
@@ -298,15 +302,18 @@ class ServerAccountsPage extends StatelessWidget {
             Text(scope, style: textTheme.bodySmall),
             for (final line in owed) Text(line, style: textTheme.bodySmall),
             if (controller.canShareExpenses)
-              Align(
+              Container(
+                margin: const EdgeInsets.only(top: 8),
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: SoftButton(
+                  icon: Icons.people_outline_rounded,
+                  label: 'Geteilte Ausgaben und Ausgleich',
+                  tint: KlarTint.sky,
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(
                       builder: (_) => HouseholdPage(controller: controller),
                     ),
                   ),
-                  child: const Text('Geteilte Ausgaben und Ausgleich'),
                 ),
               ),
           ],
@@ -321,22 +328,26 @@ class ServerAccountsPage extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (controller.canImportStatements)
-                  ActionChip(
+                  SoftButton(
                     onPressed: () => importStatement(
                       context,
                       controller,
                       picker: statementPicker,
                     ),
-                    avatar: const Icon(Icons.upload_file_rounded, size: 18),
-                    label: const Text('Auszug importieren'),
+                    icon: Icons.upload_file_rounded,
+                    label: 'Auszug importieren',
+                    tint: KlarTint.teal,
                   ),
                 if (controller.canManageAccounts)
-                  ActionChip(
-                    tooltip: 'Konto anlegen',
-                    onPressed: () =>
-                        showAccountEditSheet(context, controller: controller),
-                    avatar: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Konto'),
+                  Tooltip(
+                    message: 'Konto anlegen',
+                    child: SoftButton(
+                      onPressed: () =>
+                          showAccountEditSheet(context, controller: controller),
+                      icon: Icons.add_rounded,
+                      label: 'Konto',
+                      tint: KlarTint.blue,
+                    ),
                   ),
                 // Selten gebraucht: hinter drei Punkten statt als eigene Zeile.
                 if (controller.canShowChanges)
@@ -405,6 +416,7 @@ class ServerAccountsPage extends StatelessWidget {
                     KlarTile(
                       key: ValueKey('kontengruppe-${group.key}'),
                       icon: _groupIcons[group.key] ?? Icons.folder_outlined,
+                      tint: _groupTints[group.key] ?? KlarTint.slate,
                       title: group.title,
                       value: group.totalCents == null
                           ? null
@@ -419,6 +431,7 @@ class ServerAccountsPage extends StatelessWidget {
                       accounts.any((account) => account['type'] == 'paypal'))
                     KlarTile(
                       icon: Icons.schedule_rounded,
+                      tint: KlarTint.blue,
                       title: 'PayPal später bezahlen',
                       subtitle: 'Offene Käufe und Raten',
                       onTap: () => Navigator.of(context).push<void>(
@@ -433,6 +446,7 @@ class ServerAccountsPage extends StatelessWidget {
                   if (showLoans && !hasLoanGroup)
                     KlarTile(
                       icon: Icons.account_balance_rounded,
+                      tint: KlarTint.pink,
                       title: 'Kredite',
                       subtitle: 'Restschuld, Rate und Laufzeit im Blick',
                       onTap: openLoans,
@@ -769,6 +783,7 @@ class ServerBudgetPage extends StatelessWidget {
       if (controller.canShowProjects && !controller.isReadOnly)
         KlarTile(
           icon: Icons.folder_open_rounded,
+          tint: KlarTint.yellow,
           title: 'Projekte',
           subtitle: 'Urlaub, Umbau und Co.',
           onTap: () => Navigator.of(context).push<void>(
@@ -780,6 +795,7 @@ class ServerBudgetPage extends StatelessWidget {
       if (controller.canSuggestBudgets && controller.canEditBudgets)
         KlarTile(
           icon: Icons.auto_graph_rounded,
+          tint: KlarTint.violet,
           title: 'Budgets vorschlagen',
           subtitle: 'Aus deinen bisherigen Ausgaben',
           onTap: () => Navigator.of(context).push<void>(
@@ -796,7 +812,7 @@ class ServerBudgetPage extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          AmountHeadline(
+          HeroCard(
             label: remaining < 0
                 ? 'Über dem Budget'
                 : 'Von den Budgets noch übrig',
@@ -804,15 +820,11 @@ class ServerBudgetPage extends StatelessWidget {
             note:
                 'Ausgegeben: ${formatEuro(totalSpent / 100)} '
                 'von ${formatEuro(totalLimit / 100)}',
-            size: 40,
-          ),
-          const SizedBox(height: 12),
-          ThickBar(
-            value: totalLimit <= 0
+            progress: totalLimit <= 0
                 ? 0.0
                 : (totalSpent / totalLimit).clamp(0.0, 1.0).toDouble(),
             over: remaining < 0,
-            height: 14,
+            tint: KlarTint.violet,
           ),
           if (overPlanned > 0 && plan is Map) ...[
             const SizedBox(height: 12),
@@ -852,6 +864,7 @@ class ServerBudgetPage extends StatelessWidget {
                 for (final budget in budgets)
                   _BudgetTile(
                     budget: budget,
+                    tint: _budgetTint(controller, budget),
                     onTap: () => _openBudget(
                       context,
                       controller,
@@ -905,6 +918,7 @@ class ServerBudgetPage extends StatelessWidget {
                 for (final budget in ownBudgets)
                   _BudgetTile(
                     budget: budget,
+                    tint: _budgetTint(controller, budget),
                     onTap: () => _openBudget(
                       context,
                       controller,
@@ -967,8 +981,21 @@ void _openBudget(
   );
 }
 
+KlarTint _budgetTint(
+  MobileConnectionController controller,
+  Map<String, dynamic> budget,
+) => controller
+    .lookOfCategory(
+      id: budget['category_id'] is int ? budget['category_id'] as int : null,
+      name: budget['name']?.toString(),
+    )
+    .tint;
+
 class _BudgetTile extends StatelessWidget {
-  const _BudgetTile({required this.budget, this.onTap});
+  const _BudgetTile({required this.budget, required this.tint, this.onTap});
+
+  /// Die Farbe der Kategorie, wie in den Umsätzen.
+  final KlarTint tint;
 
   final Map<String, dynamic> budget;
   final VoidCallback? onTap;
@@ -983,7 +1010,9 @@ class _BudgetTile extends StatelessWidget {
     return KlarTile(
       badge: UsageRing(
         ratio: limit <= 0 ? (spent > 0 ? 1.0 : 0.0) : spent / limit,
+        tint: tint,
       ),
+      tint: tint,
       title: _string(budget['name'], 'Budget'),
       value: over
           ? '${formatEuro(left.abs() / 100)} drüber'
@@ -1084,6 +1113,17 @@ const _groupIcons = {
   'sachwerte': Icons.directions_car_outlined,
   'kredite': Icons.account_balance_rounded,
   'taschengeld': Icons.child_care_outlined,
+};
+
+/// Farbe je Gruppe, auf der Kachel und auf ihrer Seite.
+const _groupTints = {
+  'alltag': KlarTint.blue,
+  'ruecklagen': KlarTint.green,
+  'depots': KlarTint.violet,
+  'immobilien': KlarTint.sky,
+  'sachwerte': KlarTint.yellow,
+  'kredite': KlarTint.pink,
+  'taschengeld': KlarTint.yellow,
 };
 
 /// Teile des Vermögens, in der Reihenfolge, in der sie gezeigt werden.
@@ -1207,11 +1247,19 @@ class _GoalBlock extends StatelessWidget {
     final own = goal['ownership'] == 'mine';
     final note = own ? '$detail · nur für dich' : detail;
 
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: _goalBody(textTheme, saved, target, progress, note),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: KlarTint.green.of(context).soft,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: _goalBody(textTheme, saved, target, progress, note),
+          ),
+        ),
       ),
     );
   }
@@ -1244,7 +1292,10 @@ class _GoalBlock extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ThickBar(value: progress is num ? progress.toDouble() : 0),
+          ThickBar(
+            value: progress is num ? progress.toDouble() : 0,
+            tint: KlarTint.green,
+          ),
           const SizedBox(height: 6),
           Text(note, style: textTheme.bodySmall),
         ],

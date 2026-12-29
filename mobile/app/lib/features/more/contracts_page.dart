@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../core/design/category_looks.dart';
+import '../../core/design/klar_tint.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
@@ -87,7 +89,8 @@ class _ContractsViewState extends State<ContractsView> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
-              AmountHeadline(
+              HeroCard(
+                tint: KlarTint.violet,
                 label: 'Fixkosten pro Monat',
                 amount: formatEuro(monthly.abs() / 100),
                 note: '${contracts.length} laufende Verträge',
@@ -133,6 +136,13 @@ class _ContractsViewState extends State<ContractsView> {
                   if (index > 0) const Divider(height: 1),
                   _ContractRow(
                     contract: contracts[index],
+                    look: controller.lookOfCategory(
+                      id: controller.categories
+                          .where((c) => c.name == contracts[index].categoryName)
+                          .firstOrNull
+                          ?.id,
+                      name: contracts[index].categoryName,
+                    ),
                     nextDue: _date(contracts[index].nextDue),
                     deadline: _date(contracts[index].cancellationDeadline),
                     onTap: controller.canEditContracts
@@ -146,10 +156,11 @@ class _ContractsViewState extends State<ContractsView> {
                 ],
               if (controller.canManageContracts) ...[
                 const SizedBox(height: 12),
-                TextButton(
+                SoftButton(
+                  icon: Icons.visibility_off_outlined,
                   onPressed: () =>
                       _open(HiddenContractsPage(controller: controller)),
-                  child: const Text('Ausgeblendete Zahlungen'),
+                  label: 'Ausgeblendete Zahlungen',
                 ),
               ],
             ],
@@ -163,12 +174,14 @@ class _ContractsViewState extends State<ContractsView> {
 class _ContractRow extends StatelessWidget {
   const _ContractRow({
     required this.contract,
+    required this.look,
     required this.nextDue,
     required this.deadline,
     this.onTap,
   });
 
   final ServerContract contract;
+  final CategoryLook look;
   final String nextDue;
   final String deadline;
   final VoidCallback? onTap;
@@ -187,6 +200,7 @@ class _ContractRow extends StatelessWidget {
       detail: details.isEmpty ? 'Vertrag' : details,
       amount: formatSignedEuro(contract.amountCents / 100),
       positive: contract.amountCents > 0,
+      look: look,
       // Nur was Aufmerksamkeit braucht: „neu“ stand sonst an jedem erkannten
       // Vertrag.
       badge: (contract.priceChangeCents ?? 0) < 0 ? 'teurer' : null,

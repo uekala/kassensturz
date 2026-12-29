@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_appearance.dart';
 import '../../core/design/app_theme.dart';
+import '../../core/design/klar_tint.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_pairing_payload.dart';
@@ -390,6 +391,7 @@ class _MorePageState extends State<MorePage> {
                 children: [
                   KlarTile(
                     icon: Icons.home_outlined,
+                    tint: KlarTint.sky,
                     title: 'Heimnetz-Adresse',
                     subtitle: session?.internalUrl == null
                         ? 'Nicht eingetragen – tippen zum Eintragen'
@@ -400,12 +402,14 @@ class _MorePageState extends State<MorePage> {
                   ),
                   KlarTile(
                     icon: Icons.sync_rounded,
+                    tint: KlarTint.green,
                     title: 'Synchronisiert',
                     subtitle: _formatSync(state.lastSyncAt),
                   ),
                   if (widget.controller.canManage)
                     KlarTile(
                       icon: Icons.category_outlined,
+                      tint: KlarTint.teal,
                       title: 'Kategorien',
                       subtitle: widget.controller.canManageRules
                           ? 'Kategorien, Regeln, Gelerntes'
@@ -420,6 +424,7 @@ class _MorePageState extends State<MorePage> {
                   if (widget.controller.canShowRewards)
                     KlarTile(
                       icon: Icons.emoji_events_outlined,
+                      tint: KlarTint.yellow,
                       title: 'Erfolge',
                       subtitle: widget.controller.rewards?.enabled == false
                           ? 'Ausgeschaltet'
@@ -434,6 +439,7 @@ class _MorePageState extends State<MorePage> {
                   if (widget.controller.canAdminister)
                     KlarTile(
                       icon: Icons.tune_rounded,
+                      tint: KlarTint.violet,
                       title: 'Verwaltung',
                       subtitle: 'Personen, Kalender, Geräte, Daten',
                       onTap: () => Navigator.of(context).push<void>(
@@ -445,6 +451,7 @@ class _MorePageState extends State<MorePage> {
                     ),
                   const KlarTile(
                     icon: Icons.privacy_tip_outlined,
+                    tint: KlarTint.slate,
                     title: 'Datenschutz',
                     subtitle: 'Alles bleibt auf deinem Server',
                   ),
@@ -520,6 +527,7 @@ class _MorePageState extends State<MorePage> {
                       valueListenable: notices.state,
                       builder: (context, value, _) => KlarTile(
                         icon: Icons.notifications_outlined,
+                        tint: KlarTint.pink,
                         title: 'Benachrichtigungen',
                         subtitle: value?.on ?? false
                             ? 'Kommen direkt von dieser App'

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_appearance.dart';
+import 'klar_tint.dart';
 
 /// Die Farben einer Helligkeit. Widgets lesen sie mit
 /// `KlarColors.of(context)`, damit dasselbe Layout hell und dunkel funktioniert.
@@ -18,13 +19,15 @@ class KlarColors extends ThemeExtension<KlarColors> {
     required this.warn,
     required this.softWarn,
     required this.onSoftWarn,
+    required this.hero,
+    required this.income,
   });
 
-  /// Der eine Akzent: Aktionen, Fortschritt, Einnahmen.
+  /// Der eine Akzent: Aktionen und Fortschritt.
   final Color brand;
   final Color onBrand;
 
-  /// Hintergrund von Seite und Bereichen; es gibt keine getönten oder grauen Bereiche.
+  /// Hintergrund der Seite und von Karten ohne eigene Farbe.
   final Color surface;
   final Color ink;
   final Color mutedInk;
@@ -43,6 +46,12 @@ class KlarColors extends ThemeExtension<KlarColors> {
   final Color softWarn;
   final Color onSoftWarn;
 
+  /// Fläche der Kopfkarte auf der Übersicht; darauf steht immer weiße Schrift.
+  final Color hero;
+
+  /// Geld, das hereinkommt. Das Pluszeichen sagt es auch ohne Farbe.
+  final Color income;
+
   static const light = KlarColors(
     brand: Color(0xFF1F4FE0),
     onBrand: Color(0xFFFFFFFF),
@@ -55,6 +64,8 @@ class KlarColors extends ThemeExtension<KlarColors> {
     warn: Color(0xFFB4470A),
     softWarn: Color(0xFFFBEADF),
     onSoftWarn: Color(0xFF6E2A05),
+    hero: Color(0xFF1F4FE0),
+    income: Color(0xFF1B6A33),
   );
 
   static const dark = KlarColors(
@@ -69,6 +80,8 @@ class KlarColors extends ThemeExtension<KlarColors> {
     warn: Color(0xFFFF9E63),
     softWarn: Color(0xFF3A2212),
     onSoftWarn: Color(0xFFFFD2B5),
+    hero: Color(0xFF1F4FE0),
+    income: Color(0xFF8EDDA1),
   );
 
   static KlarColors of(BuildContext context) =>
@@ -87,6 +100,8 @@ class KlarColors extends ThemeExtension<KlarColors> {
     Color? warn,
     Color? softWarn,
     Color? onSoftWarn,
+    Color? hero,
+    Color? income,
   }) {
     return KlarColors(
       brand: brand ?? this.brand,
@@ -100,6 +115,8 @@ class KlarColors extends ThemeExtension<KlarColors> {
       warn: warn ?? this.warn,
       softWarn: softWarn ?? this.softWarn,
       onSoftWarn: onSoftWarn ?? this.onSoftWarn,
+      hero: hero ?? this.hero,
+      income: income ?? this.income,
     );
   }
 
@@ -118,14 +135,17 @@ class KlarColors extends ThemeExtension<KlarColors> {
       warn: Color.lerp(warn, other.warn, t)!,
       softWarn: Color.lerp(softWarn, other.softWarn, t)!,
       onSoftWarn: Color.lerp(onSoftWarn, other.onSoftWarn, t)!,
+      hero: Color.lerp(hero, other.hero, t)!,
+      income: Color.lerp(income, other.income, t)!,
     );
   }
 }
 
 /// Die gestalterische Grundlage von Kassensturz.
 ///
-/// Eine Flächenfarbe, kräftige Tinte und ein Blau. Formen werden mit Umrissen in Tinte
-/// statt getönter Füllungen gezeichnet; Orange markiert, was Aufmerksamkeit braucht.
+/// Weiße Seiten mit farbigen Karten: Der Akzent trägt die Aktionen, [KlarTint] gibt
+/// Bereichen und Kategorien ihre feste Farbe, Grün heißt Einnahme und Orange markiert,
+/// was Aufmerksamkeit braucht.
 /// Text ist in Inter gesetzt, Überschriften und große Beträge in Space Grotesk.
 abstract final class AppTheme {
   static const textFamily = 'Inter';
@@ -149,20 +169,24 @@ abstract final class AppTheme {
       (AppAccent.teal, false) => base.copyWith(
         brand: const Color(0xFF176454),
         softBrand: const Color(0xFFE0F2EC),
+        hero: const Color(0xFF176454),
       ),
       (AppAccent.teal, true) => base.copyWith(
         brand: const Color(0xFF8BDEC6),
         softBrand: const Color(0xFF28453F),
         onBrand: const Color(0xFF16322C),
+        hero: const Color(0xFF176454),
       ),
       (AppAccent.violet, false) => base.copyWith(
         brand: const Color(0xFF6443A7),
         softBrand: const Color(0xFFF0E9FB),
+        hero: const Color(0xFF6443A7),
       ),
       (AppAccent.violet, true) => base.copyWith(
         brand: const Color(0xFFDCC2FF),
         softBrand: const Color(0xFF443457),
         onBrand: const Color(0xFF2D203D),
+        hero: const Color(0xFF6443A7),
       ),
     };
     return _build(brightness, colors);
@@ -352,13 +376,35 @@ abstract final class AppTheme {
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) =>
-                states.contains(WidgetState.selected) ? c.ink : c.surface,
+                states.contains(WidgetState.selected) ? c.brand : c.surface,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) =>
-                states.contains(WidgetState.selected) ? c.surface : c.ink,
+                states.contains(WidgetState.selected) ? c.onBrand : c.brand,
           ),
-          side: WidgetStatePropertyAll(BorderSide(color: c.ink, width: 1.5)),
+          side: WidgetStatePropertyAll(BorderSide(color: c.brand, width: 1.5)),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: c.softBrand,
+        selectedColor: c.brand,
+        checkmarkColor: c.onBrand,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        iconTheme: IconThemeData(color: c.brand, size: 18),
+        labelStyle: TextStyle(
+          fontFamily: textFamily,
+          fontFamilyFallback: textFallback,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? c.mutedInk
+                : states.contains(WidgetState.selected)
+                ? c.onBrand
+                : c.ink,
+          ),
         ),
       ),
       dialogTheme: DialogThemeData(

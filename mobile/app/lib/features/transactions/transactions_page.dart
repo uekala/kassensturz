@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../core/design/category_looks.dart';
+import '../../core/design/klar_tint.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
@@ -210,15 +212,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
             style: textTheme.titleMedium,
           ),
         ),
-        TextButton(
+        SoftButton(
+          label: 'Kategorie',
           onPressed: _bulkBusy ? null : () => _bulkCategory(controller),
-          child: const Text('Kategorie'),
         ),
-        if (controller.canShowProjects)
-          TextButton(
+        if (controller.canShowProjects) ...[
+          const SizedBox(width: 8),
+          SoftButton(
+            label: 'Projekt',
             onPressed: _bulkBusy ? null : () => _bulkProject(controller),
-            child: const Text('Projekt'),
           ),
+        ],
       ],
     );
   }
@@ -580,6 +584,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                   const Divider(height: 1),
                 _LiveTransactionTile(
                   item: items[index],
+                  look: controller.lookOf(items[index]['category']),
                   selected: _selected.contains(items[index]['id']),
                   onTap: selecting
                       ? () => _toggle(items[index])
@@ -660,7 +665,7 @@ class _DayHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 2),
-      child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+      child: Text(label, style: Theme.of(context).textTheme.labelLarge),
     );
   }
 }
@@ -668,12 +673,14 @@ class _DayHeading extends StatelessWidget {
 class _LiveTransactionTile extends StatelessWidget {
   const _LiveTransactionTile({
     required this.item,
+    required this.look,
     required this.onTap,
     this.onLongPress,
     this.selected = false,
   });
 
   final Map<String, dynamic> item;
+  final CategoryLook look;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final bool selected;
@@ -709,6 +716,7 @@ class _LiveTransactionTile extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       selected: selected,
+      look: look,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/app_theme.dart';
+import '../design/klar_tint.dart';
 
 /// Eine kleine Beschriftung über einem großen Betrag: das erste Element einer Seite.
 class AmountHeadline extends StatelessWidget {
@@ -57,11 +58,15 @@ class ThickBar extends StatelessWidget {
     required this.value,
     this.over = false,
     this.height = 10,
+    this.tint,
     super.key,
   });
 
   final double value;
   final bool over;
+
+  /// Eigene Farbe des Balkens; ohne Angabe die Akzentfarbe.
+  final KlarTint? tint;
   final double height;
 
   @override
@@ -72,14 +77,16 @@ class ThickBar extends StatelessWidget {
       child: LinearProgressIndicator(
         value: over ? 1 : value,
         minHeight: height,
-        backgroundColor: klar.softBrand,
-        valueColor: AlwaysStoppedAnimation(over ? klar.warn : klar.brand),
+        backgroundColor: tint == null ? klar.softBrand : klar.border,
+        valueColor: AlwaysStoppedAnimation(
+          over ? klar.warn : tint?.of(context).strong ?? klar.brand,
+        ),
       ),
     );
   }
 }
 
-/// Ein Abschnittstitel mit optionaler Textaktion rechts.
+/// Ein Abschnittstitel mit optionalem Knopf rechts.
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.title, {this.action, this.onAction, super.key});
 
@@ -89,21 +96,16 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final klar = KlarColors.of(context);
     return Row(
       children: [
         Expanded(
           child: Text(title, style: Theme.of(context).textTheme.titleLarge),
         ),
         if (action != null)
-          TextButton(
+          SoftButton(
+            label: action!,
+            icon: action == 'Anlegen' ? Icons.add_rounded : null,
             onPressed: onAction,
-            style: TextButton.styleFrom(
-              foregroundColor: klar.brand,
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.only(left: 8),
-            ),
-            child: Text(action!),
           ),
       ],
     );
@@ -147,8 +149,12 @@ class EntryRow extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.selected = false,
+    this.look,
     super.key,
   });
+
+  /// Farbe und Symbol der Kategorie statt der Initiale in der Akzentfarbe.
+  final CategoryLook? look;
 
   final String title;
   final String detail;
@@ -165,6 +171,8 @@ class EntryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final tint = look?.tint.of(context);
+    final iconColor = tint?.strong ?? (positive ? klar.income : klar.brand);
     final initial = title.trim().isEmpty
         ? '?'
         : title.trim().substring(0, 1).toUpperCase();
@@ -182,15 +190,22 @@ class EntryRow extends StatelessWidget {
                 height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: selected || positive ? klar.brand : klar.softBrand,
+                  color: selected
+                      ? klar.brand
+                      : tint?.soft ??
+                            (positive
+                                ? KlarTint.green.of(context).soft
+                                : klar.softBrand),
                   shape: BoxShape.circle,
                 ),
                 child: selected
                     ? Icon(Icons.check_rounded, size: 20, color: klar.onBrand)
+                    : look?.icon != null
+                    ? Icon(look!.icon, size: 20, color: iconColor)
                     : Text(
                         initial,
                         style: TextStyle(
-                          color: positive ? klar.onBrand : klar.brand,
+                          color: iconColor,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -242,7 +257,7 @@ class EntryRow extends StatelessWidget {
               Text(
                 amount,
                 style: textTheme.titleMedium?.copyWith(
-                  color: positive ? klar.brand : klar.ink,
+                  color: positive ? klar.income : klar.ink,
                 ),
               ),
             ],
@@ -339,9 +354,13 @@ class KlarTile extends StatelessWidget {
     this.value,
     this.subtitle,
     this.warn = false,
+    this.tint = KlarTint.blue,
     this.onTap,
     super.key,
   });
+
+  /// Die feste Farbe des Bereichs; [warn] geht vor.
+  final KlarTint tint;
 
   final String title;
   final IconData? icon;
@@ -351,7 +370,7 @@ class KlarTile extends StatelessWidget {
   final String? value;
   final String? subtitle;
 
-  /// Orange statt blau: Schulden oder ein überzogenes Budget.
+  /// Orange statt der Bereichsfarbe: Schulden oder ein überzogenes Budget.
   final bool warn;
   final VoidCallback? onTap;
 
@@ -359,14 +378,11 @@ class KlarTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final accent = warn ? klar.warn : klar.brand;
+    final colors = tint.of(context);
     return Material(
-      color: klar.surface,
+      color: warn ? klar.softWarn : colors.soft,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: klar.border, width: 1.5),
-      ),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -380,10 +396,14 @@ class KlarTile extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: warn ? klar.softWarn : klar.softBrand,
+                    color: warn ? klar.warn : colors.strong,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(icon, size: 20, color: accent),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: warn ? klar.onBrand : colors.onStrong,
+                  ),
                 ),
               const SizedBox(height: 10),
               Text(
@@ -403,7 +423,7 @@ class KlarTile extends StatelessWidget {
                     maxLines: 1,
                     style: textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: warn ? klar.warn : klar.ink,
+                      color: warn ? klar.onSoftWarn : klar.ink,
                     ),
                   ),
                 ),
@@ -414,7 +434,7 @@ class KlarTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.bodySmall?.copyWith(
-                    color: warn ? klar.warn : null,
+                    color: warn ? klar.onSoftWarn : null,
                   ),
                 ),
               ],
@@ -462,7 +482,10 @@ class TileGrid extends StatelessWidget {
 
 /// Ein Ring, der zeigt, wie viel eines Budgets verbraucht ist.
 class UsageRing extends StatelessWidget {
-  const UsageRing({required this.ratio, this.size = 46, super.key});
+  const UsageRing({required this.ratio, this.size = 46, this.tint, super.key});
+
+  /// Eigene Farbe des Rings; ohne Angabe die Akzentfarbe.
+  final KlarTint? tint;
 
   /// 0 = nichts, 1 = alles; mehr als 1 heißt überzogen.
   final double ratio;
@@ -472,7 +495,7 @@ class UsageRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
     final over = ratio > 1;
-    final color = over ? klar.warn : klar.brand;
+    final color = over ? klar.warn : tint?.of(context).strong ?? klar.brand;
     return SizedBox(
       width: size,
       height: size,
@@ -483,7 +506,7 @@ class UsageRing extends StatelessWidget {
             value: ratio.clamp(0.0, 1.0).toDouble(),
             strokeWidth: 5,
             color: color,
-            backgroundColor: klar.border,
+            backgroundColor: klar.surface,
             strokeCap: StrokeCap.round,
           ),
           Center(
@@ -497,6 +520,221 @@ class UsageRing extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Ein getönter Knopf für die zweite Reihe: gut zu sehen, ohne dem Hauptknopf der
+/// Seite die Schau zu stehlen.
+class SoftButton extends StatelessWidget {
+  const SoftButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.tint,
+    super.key,
+  });
+
+  final String label;
+  final IconData? icon;
+
+  /// Ohne Angabe die Akzentfarbe.
+  final KlarTint? tint;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final colors = tint?.of(context);
+    final style = FilledButton.styleFrom(
+      backgroundColor: colors?.soft ?? klar.softBrand,
+      foregroundColor: colors?.strong ?? klar.brand,
+      // Sichtbar 40 hoch, antippen lässt er sich auf 48.
+      minimumSize: const Size(48, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    );
+    final text = Text(label);
+    return icon == null
+        ? FilledButton(onPressed: onPressed, style: style, child: text)
+        : FilledButton.icon(
+            onPressed: onPressed,
+            style: style,
+            icon: Icon(icon, size: 18),
+            label: text,
+          );
+  }
+}
+
+/// Die farbige Karte ganz oben auf einer Seite: der wichtigste Betrag, wahlweise ein
+/// Balken und ein paar Werte dazu.
+class HeroCard extends StatelessWidget {
+  const HeroCard({
+    required this.label,
+    required this.amount,
+    this.note,
+    this.progress,
+    this.over = false,
+    this.figures = const [],
+    this.tint,
+    this.size = 42,
+    super.key,
+  });
+
+  final String label;
+  final String amount;
+  final String? note;
+
+  /// 0 bis 1; null blendet den Balken aus.
+  final double? progress;
+
+  /// Mehr ausgegeben als da ist: Der Balken ist voll und gelb.
+  final bool over;
+
+  /// Bezeichnung und Betrag, nebeneinander unter dem Balken.
+  final List<(String, String)> figures;
+
+  /// Ohne Angabe die Akzentfarbe.
+  final KlarTint? tint;
+  final double size;
+
+  /// Schrift neben dem Betrag: etwas zurückgenommen, aber gut lesbar.
+  static const softWhite = Color(0xE6FFFFFF);
+  static const overBar = Color(0xFFFFCB45);
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final small = textTheme.bodySmall?.copyWith(color: softWhite);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        color: tint?.of(context).hero ?? KlarColors.of(context).hero,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label, style: textTheme.bodyMedium?.copyWith(color: softWhite)),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              amount,
+              style: TextStyle(
+                fontFamily: AppTheme.displayFamily,
+                fontFamilyFallback: AppTheme.displayFallback,
+                color: Colors.white,
+                fontSize: size,
+                height: 1.1,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1.4,
+              ),
+            ),
+          ),
+          if (progress case final value?) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: over ? 1 : value,
+                minHeight: 12,
+                backgroundColor: const Color(0x40FFFFFF),
+                valueColor: AlwaysStoppedAnimation(
+                  over ? overBar : Colors.white,
+                ),
+              ),
+            ),
+          ],
+          if (figures.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (name, value) in figures)
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: small),
+                        const SizedBox(height: 2),
+                        Text(
+                          value,
+                          style: textTheme.titleMedium?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (note case final note?) ...[
+            const SizedBox(height: 10),
+            Text(note, style: small),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Ein Schnellknopf: farbiges Symbol, ein Wort darunter.
+class QuickAction extends StatelessWidget {
+  const QuickAction({
+    required this.icon,
+    required this.label,
+    required this.tint,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final KlarTint tint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final klar = KlarColors.of(context);
+    final colors = tint.of(context);
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: colors.strong,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(icon, size: 26, color: colors.onStrong),
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: klar.ink,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

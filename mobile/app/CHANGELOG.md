@@ -1,5 +1,15 @@
 # Änderungen der Mobile-App
 
+## 0.3.134
+
+- Mehr Farbe: Der wichtigste Betrag steht auf jeder Hauptseite in einer farbigen Karte. Kacheln, Budgets, Kontogruppen
+  und die Leiste unten haben feste Farben. Kategorien erkennst du in Umsätzen, Verträgen und Auswertung an Farbe und
+  Symbol, Einnahmen sind grün. Orange bleibt für Warnungen.
+- Mehr Knöpfe: Unter „Frei verfügbar“ liegen Ausgabe, Kassenbon, Auszug und „Leisten?“ einen Tipp entfernt. Viele
+  Textlinks sind jetzt richtige Knöpfe.
+- Mehr Übersicht: Die Übersicht zeigt die zwei wichtigsten Hinweise und deine sechs meistgenutzten Bereiche. Der Rest
+  klappt mit „Alle Hinweise“ und „Alle Bereiche“ auf.
+
 ## 0.3.132
 
 - PayPal später bezahlen: Einen selbst eingetragenen Kauf kannst du jetzt ändern, auch Kaufdatum und Kaufpreis. Läuft schon

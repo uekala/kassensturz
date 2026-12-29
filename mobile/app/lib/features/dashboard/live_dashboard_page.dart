@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../core/design/category_looks.dart';
+import '../../core/design/klar_tint.dart';
 import '../../core/formatting.dart';
 import '../../core/privacy.dart';
 import '../../core/tile_usage.dart';
@@ -32,6 +34,9 @@ class LiveDashboardPage extends StatelessWidget {
     required this.controller,
     required this.onOpenTransactions,
     required this.onOpenAnalysis,
+    this.onAddExpense,
+    this.onScanReceipt,
+    this.onImportStatement,
     this.notices,
     super.key,
   });
@@ -39,6 +44,11 @@ class LiveDashboardPage extends StatelessWidget {
   final MobileConnectionController controller;
   final VoidCallback onOpenTransactions;
   final VoidCallback onOpenAnalysis;
+
+  /// Die Schnellknöpfe unter der Kopfkarte; null blendet den Knopf aus.
+  final VoidCallback? onAddExpense;
+  final VoidCallback? onScanReceipt;
+  final VoidCallback? onImportStatement;
 
   /// Für den einmaligen Hinweis auf Mitteilungen.
   final PhoneNotices? notices;
@@ -90,6 +100,7 @@ class LiveDashboardPage extends StatelessWidget {
           required VoidCallback open,
         }) => KlarTile(
           key: ValueKey('kachel-$id'),
+          tint: _areaTints[id] ?? KlarTint.slate,
           icon: icon,
           title: title,
           subtitle: subtitle,
@@ -107,7 +118,8 @@ class LiveDashboardPage extends StatelessWidget {
               subtitle: 'Kategorien und Verlauf',
               open: onOpenAnalysis,
             ),
-          if (controller.canAfford)
+          // Erwachsene haben dafür den Schnellknopf oben.
+          if (ownOnly && controller.canAfford)
             'leisten': tile(
               'leisten',
               icon: Icons.shopping_bag_outlined,
@@ -223,50 +235,75 @@ class LiveDashboardPage extends StatelessWidget {
             ),
         };
 
+        // Was man am häufigsten tut, mit einem Tipp. Ein Kind trägt nichts ein.
+        final quick = <Widget>[
+          if (!ownOnly) ...[
+            if (onAddExpense case final add?
+                when controller.canWriteTransactions)
+              QuickAction(
+                icon: Icons.add_rounded,
+                label: 'Ausgabe',
+                tint: KlarTint.blue,
+                onTap: add,
+              ),
+            if (onScanReceipt case final scan? when controller.canScanReceipts)
+              QuickAction(
+                icon: Icons.document_scanner_outlined,
+                label: 'Kassenbon',
+                tint: KlarTint.pink,
+                onTap: scan,
+              ),
+            if (onImportStatement case final import?
+                when controller.canImportStatements)
+              QuickAction(
+                icon: Icons.upload_file_rounded,
+                label: 'Auszug',
+                tint: KlarTint.teal,
+                onTap: import,
+              ),
+            if (controller.canAfford)
+              QuickAction(
+                icon: Icons.shopping_bag_outlined,
+                label: 'Leisten?',
+                tint: KlarTint.violet,
+                onTap: () => showAffordSheet(context, controller: controller),
+              ),
+          ],
+        ];
+
         return RefreshIndicator(
           onRefresh: controller.loadFinancialData,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
-              AmountHeadline(
-                label: ownOnly ? 'Dein Geld' : 'Frei verfügbar',
-                amount: formatEuro((ownOnly ? own : free) / 100),
-                size: 48,
-              ),
-              if (!ownOnly) ...[
-                const SizedBox(height: 14),
-                ThickBar(
-                  value: income <= 0
+              if (ownOnly)
+                HeroCard(label: 'Dein Geld', amount: formatEuro(own / 100))
+              else
+                HeroCard(
+                  label: 'Frei verfügbar',
+                  amount: formatEuro(free / 100),
+                  size: 46,
+                  progress: income <= 0
                       ? 0.0
                       : (expense / income).clamp(0.0, 1.0).toDouble(),
                   over: income > 0 && expense > income,
-                  height: 14,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Figure(
-                        label: 'Ausgaben',
-                        value: formatEuro(expense / 100),
-                      ),
-                    ),
-                    Expanded(
-                      child: _Figure(
-                        label: 'Einnahmen',
-                        value: formatEuro(income / 100),
-                      ),
-                    ),
+                  figures: [
+                    ('Ausgaben', formatEuro(expense / 100)),
+                    ('Einnahmen', formatEuro(income / 100)),
                   ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  monthEnd is int
+                  note: monthEnd is int
                       ? 'Kontostand ${formatEuro(balance / 100)} · '
                             'Monatsende ${formatEuro(monthEnd / 100)}'
                       : 'Kontostand ${formatEuro(balance / 100)}',
-                  style: textTheme.bodySmall,
+                ),
+              if (quick.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final action in quick) Expanded(child: action),
+                  ],
                 ),
               ],
               if (notices case final notices?)
@@ -309,9 +346,11 @@ class LiveDashboardPage extends StatelessWidget {
               ],
               if (alerts.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                for (final alert in alerts)
-                  _AlertRow(
+                _Alerts(
+                  alerts: alerts,
+                  row: (alert, short) => _AlertRow(
                     alert: alert,
+                    short: short,
                     onAction:
                         controller.canManagePlans ||
                             (controller.canShowAccountForecast &&
@@ -341,18 +380,11 @@ class LiveDashboardPage extends StatelessWidget {
                           }
                         : null,
                   ),
+                ),
               ],
               if (tiles.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                ValueListenableBuilder<Map<String, int>>(
-                  valueListenable: TileUsage.counts,
-                  builder: (context, counts, _) => TileGrid(
-                    children: [
-                      for (final id in TileUsage.order([...tiles.keys], counts))
-                        tiles[id]!,
-                    ],
-                  ),
-                ),
+                _Areas(tiles: tiles),
               ],
               if (!ownOnly)
                 PlansSection(
@@ -388,7 +420,10 @@ class LiveDashboardPage extends StatelessWidget {
                 for (var index = 0; index < 5; index++)
                   if (index < transactions.length) ...[
                     if (index > 0) const Divider(height: 1),
-                    _TransactionRow(transaction: transactions[index]),
+                    _TransactionRow(
+                      transaction: transactions[index],
+                      look: controller.lookOf(transactions[index]['category']),
+                    ),
                   ],
               if (controller.financeError != null) ...[
                 const SizedBox(height: 12),
@@ -470,7 +505,6 @@ class _DashboardUnavailable extends StatelessWidget {
   }
 }
 
-/// Ein kurzer Weg zu einer Nebenseite: Symbol und ein Wort, ohne Rahmen.
 void _push(BuildContext context, Widget page) =>
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
 
@@ -539,25 +573,121 @@ class _TodoCard extends StatelessWidget {
   }
 }
 
-class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.value});
+/// Die feste Farbe je Bereich.
+const _areaTints = {
+  'auswertung': KlarTint.blue,
+  'leisten': KlarTint.violet,
+  'wuensche': KlarTint.pink,
+  'alltag': KlarTint.teal,
+  'vertraege': KlarTint.violet,
+  'projekte': KlarTint.yellow,
+  'haushalt': KlarTint.sky,
+  'steuer': KlarTint.slate,
+  'voraus': KlarTint.green,
+  'schulden': KlarTint.pink,
+  'jahr': KlarTint.sky,
+  'kategorien': KlarTint.teal,
+  'erfolge': KlarTint.yellow,
+};
 
-  final String label;
-  final String value;
+/// Die meistgenutzten Bereiche; der Rest kommt auf Knopfdruck dazu.
+class _Areas extends StatefulWidget {
+  const _Areas({required this.tiles});
+
+  final Map<String, KlarTile> tiles;
+
+  /// So viele Kacheln stehen da, bevor man alle aufklappt.
+  static const shown = 6;
+
+  @override
+  State<_Areas> createState() => _AreasState();
+}
+
+class _AreasState extends State<_Areas> {
+  bool _all = false;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final tiles = widget.tiles;
+    // Für eine einzelne Kachel lohnt sich kein Knopf.
+    final foldable = tiles.length > _Areas.shown + 1;
+    return ValueListenableBuilder<Map<String, int>>(
+      valueListenable: TileUsage.counts,
+      builder: (context, counts, _) {
+        final order = TileUsage.order([...tiles.keys], counts);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionTitle('Bereiche'),
+            const SizedBox(height: 10),
+            TileGrid(
+              children: [
+                for (final id
+                    in foldable && !_all ? order.take(_Areas.shown) : order)
+                  tiles[id]!,
+              ],
+            ),
+            if (foldable) ...[
+              const SizedBox(height: 10),
+              SoftButton(
+                icon: _all ? Icons.expand_less_rounded : Icons.apps_rounded,
+                label: _all
+                    ? 'Weniger anzeigen'
+                    : 'Alle ${tiles.length} Bereiche',
+                onPressed: () => setState(() => _all = !_all),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Hinweise, die dringenden zuerst. Zugeklappt stehen nur zwei da, kurz gefasst.
+class _Alerts extends StatefulWidget {
+  const _Alerts({required this.alerts, required this.row});
+
+  final List<Map<String, dynamic>> alerts;
+  final Widget Function(Map<String, dynamic> alert, bool short) row;
+
+  static const shown = 2;
+
+  @override
+  State<_Alerts> createState() => _AlertsState();
+}
+
+class _AlertsState extends State<_Alerts> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final alerts = [
+      ...widget.alerts.where(_isUrgent),
+      ...widget.alerts.where((alert) => !_isUrgent(alert)),
+    ];
+    final foldable = alerts.length > _Alerts.shown;
+    final short = foldable && !_all;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, style: textTheme.bodySmall),
-        const SizedBox(height: 2),
-        Text(value, style: textTheme.titleMedium),
+        for (final alert in short ? alerts.take(_Alerts.shown) : alerts)
+          widget.row(alert, short),
+        if (foldable)
+          SoftButton(
+            icon: _all
+                ? Icons.expand_less_rounded
+                : Icons.notifications_none_rounded,
+            label: _all ? 'Weniger anzeigen' : 'Alle ${alerts.length} Hinweise',
+            onPressed: () => setState(() => _all = !_all),
+          ),
       ],
     );
   }
 }
+
+bool _isUrgent(Map<String, dynamic> alert) =>
+    alert['level'] == 'critical' || alert['level'] == 'warning';
 
 class _BudgetRow extends StatelessWidget {
   const _BudgetRow({required this.budget});
@@ -609,7 +739,10 @@ class _BudgetRow extends StatelessWidget {
 }
 
 class _AlertRow extends StatelessWidget {
-  const _AlertRow({required this.alert, this.onAction});
+  const _AlertRow({required this.alert, this.onAction, this.short = false});
+
+  /// Nur die ersten Zeilen der Erklärung.
+  final bool short;
 
   final Map<String, dynamic> alert;
   final Future<void> Function(String action)? onAction;
@@ -618,8 +751,8 @@ class _AlertRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final level = alert['level']?.toString() ?? 'info';
-    final urgent = level == 'critical' || level == 'warning';
+    final urgent = _isUrgent(alert);
+    final info = KlarTint.sky.of(context);
     final message = PrivacyMode.mask(alert['message']?.toString() ?? '');
     final actions = alert['actions'] is List
         ? (alert['actions'] as List)
@@ -632,15 +765,19 @@ class _AlertRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: OutlinedPanel(
+      child: Container(
         padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: urgent ? klar.softWarn : info.soft,
+          borderRadius: BorderRadius.circular(16),
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              Icons.info_outline_rounded,
-              color: urgent ? klar.warn : klar.brand,
-              size: 18,
+              urgent ? Icons.warning_amber_rounded : Icons.info_outline_rounded,
+              color: urgent ? klar.warn : info.strong,
+              size: 20,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -653,20 +790,41 @@ class _AlertRow extends StatelessWidget {
                   ),
                   if (message.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text(message, style: textTheme.bodyMedium),
+                    Text(
+                      message,
+                      maxLines: short ? 2 : null,
+                      overflow: short ? TextOverflow.ellipsis : null,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: urgent ? klar.onSoftWarn : null,
+                      ),
+                    ),
                   ],
                   if (act != null && actions.isNotEmpty)
-                    Wrap(
-                      spacing: 4,
-                      children: [
-                        for (final action in actions)
-                          TextButton(
-                            onPressed: () => act(action),
-                            child: Text(
-                              planActionLabel(action, expense: expense),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final action in actions)
+                            FilledButton(
+                              onPressed: () => act(action),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: klar.surface,
+                                foregroundColor: urgent
+                                    ? klar.warn
+                                    : info.strong,
+                                minimumSize: const Size(48, 40),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                              ),
+                              child: Text(
+                                planActionLabel(action, expense: expense),
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -679,7 +837,9 @@ class _AlertRow extends StatelessWidget {
 }
 
 class _TransactionRow extends StatelessWidget {
-  const _TransactionRow({required this.transaction});
+  const _TransactionRow({required this.transaction, required this.look});
+
+  final CategoryLook look;
 
   final Map<String, dynamic> transaction;
 
@@ -706,6 +866,7 @@ class _TransactionRow extends StatelessWidget {
       detail: detail.isEmpty ? 'Buchung' : detail,
       amount: formatSignedEuro(amount / 100),
       positive: amount > 0,
+      look: look,
     );
   }
 }

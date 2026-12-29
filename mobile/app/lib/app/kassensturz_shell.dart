@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/app_theme.dart';
+import '../core/design/klar_tint.dart';
 import '../core/networking/mobile_connection_controller.dart';
 import '../core/notifications/phone_notices.dart';
 import '../features/accounts/cash_account_dialog.dart';
@@ -513,6 +514,13 @@ class _KassensturzShellState extends State<KassensturzShell>
           controller: controller,
           onOpenTransactions: _openTransactions,
           onOpenAnalysis: _openAnalysis,
+          onAddExpense: _addTransaction,
+          onScanReceipt: _scanReceipt,
+          onImportStatement: () => importStatement(
+            context,
+            controller,
+            picker: widget.statementPicker,
+          ),
           notices: _notices,
         ),
       ),
@@ -693,12 +701,15 @@ class _ShellNavigation extends StatelessWidget {
               children: [
                 _NavigationItem(
                   label: 'Übersicht',
+                  selectedIcon: Icons.home_rounded,
                   icon: Icons.home_outlined,
                   selected: selectedIndex == 0,
                   onTap: () => onSelected(0),
                 ),
                 _NavigationItem(
                   label: 'Umsätze',
+                  selectedIcon: Icons.receipt_long_rounded,
+                  tint: KlarTint.pink,
                   icon: Icons.receipt_long_outlined,
                   selected: selectedIndex == 1,
                   onTap: () => onSelected(1),
@@ -721,12 +732,16 @@ class _ShellNavigation extends StatelessWidget {
                 if (showPlanning)
                   _NavigationItem(
                     label: 'Planung',
+                    selectedIcon: Icons.bar_chart_rounded,
+                    tint: KlarTint.violet,
                     icon: Icons.bar_chart_rounded,
                     selected: selectedIndex == 2,
                     onTap: () => onSelected(2),
                   ),
                 _NavigationItem(
                   label: 'Konten',
+                  selectedIcon: Icons.account_balance_wallet_rounded,
+                  tint: KlarTint.teal,
                   icon: Icons.account_balance_wallet_outlined,
                   selected: selectedIndex == 3,
                   onTap: () => onSelected(3),
@@ -744,19 +759,26 @@ class _NavigationItem extends StatelessWidget {
   const _NavigationItem({
     required this.label,
     required this.icon,
+    required this.selectedIcon,
     required this.selected,
     required this.onTap,
+    this.tint,
   });
 
   final String label;
   final IconData icon;
+  final IconData selectedIcon;
+
+  /// Farbe des Bereichs, solange er offen ist; ohne Angabe die Akzentfarbe.
+  final KlarTint? tint;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final klar = KlarColors.of(context);
-    final color = selected ? klar.brand : klar.mutedInk;
+    final colors = tint?.of(context);
+    final color = selected ? colors?.strong ?? klar.brand : klar.mutedInk;
     return Expanded(
       // Für die Sprachausgabe: ein Knopf, der sagt, ob sein Bereich gerade offen ist.
       child: Semantics(
@@ -767,7 +789,19 @@ class _NavigationItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 24, color: color),
+              Container(
+                width: 54,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: selected ? colors?.soft ?? klar.softBrand : null,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(
+                  selected ? selectedIcon : icon,
+                  size: 22,
+                  color: color,
+                ),
+              ),
               const SizedBox(height: 4),
               Text(
                 label,
