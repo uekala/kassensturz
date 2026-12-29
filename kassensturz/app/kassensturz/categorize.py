@@ -54,6 +54,8 @@ DEFAULT_CATEGORIES = [
     ("spenden", "Spenden & Geschenke", None, "expense"),
     ("sonstiges", "Sonstiges", None, "expense"),
     ("umbuchung", "Umbuchung", None, "transfer"),
+    # Spätere Ergänzungen ans Ende: Die Reihenfolge (sort) der übrigen hängt an ihrer Stelle in dieser Liste.
+    ("versand", "Versandkosten", "shopping", "expense"),
 ]
 
 # (Kategorie-key, Vorzeichen, Suchbegriffe). Reihenfolge = Priorität.
@@ -345,6 +347,14 @@ def ensure_categories(db: Database) -> None:
         ids = {r["builtin_key"]: r["id"] for r in db.query("SELECT id, builtin_key FROM categories WHERE builtin_key IS NOT NULL")}
         for i, (key, name, parent, kind) in enumerate(DEFAULT_CATEGORIES):
             if key in existing:
+                continue
+            same = db.query("SELECT id, builtin_key FROM categories WHERE lower(name) = lower(?) AND kind = ?", (name, kind))
+            if same:
+                # Den Namen gibt es schon: keine zweite Kategorie daneben. Eine eigene wird zur eingebauten und
+                # bleibt, wo sie ist; mit Unterkategorien entstünde beim Umhängen sonst eine dritte Ebene.
+                if len(same) == 1 and same[0]["builtin_key"] is None:
+                    db.update("categories", "id", same[0]["id"], {"builtin_key": key})
+                    ids[key] = same[0]["id"]
                 continue
             ids[key] = db.insert("categories", {
                 "name": name, "parent_id": ids.get(parent) if parent else None,

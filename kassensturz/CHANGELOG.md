@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.202
+
+- Neue Kategorie „Versandkosten“ unter „Shopping“, wählbar im Web und in der App, auch beim Aufteilen einer Buchung.
+  Hast du schon eine eigene mit diesem Namen, bleibt es bei der einen. Zugeordnet wird von Hand, vorhandene Buchungen
+  ändern sich nicht.
+
 ## 0.3.201
 
 - Python-Pakete aktualisiert (FastAPI, Starlette, python-multipart, pypdf, Pygments) und neuer Stand des
