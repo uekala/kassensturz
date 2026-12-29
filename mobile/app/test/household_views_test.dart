@@ -154,6 +154,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('16.200,00 €'), findsNothing);
+      await tester.tap(find.text('Mehr'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Alle Konten einzeln zeigen'));
       await tester.pumpAndSettle();
       expect(find.text('Langfristig'), findsOneWidget);
@@ -285,7 +287,7 @@ void main() {
     expect(find.text('Dein Geld'), findsOneWidget);
     expect(find.text('Nettovermögen'), findsNothing);
     expect(find.textContaining('Alltag'), findsNothing);
-    expect(find.text('Wer hat was geändert?'), findsNothing);
+    expect(find.text('Mehr'), findsNothing);
 
     await tester.tap(find.text('Erfundenes Depot'));
     await tester.pumpAndSettle();

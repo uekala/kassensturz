@@ -103,13 +103,14 @@ class ServerAccountsPage extends StatelessWidget {
     final split = household is Map && household['private_accounts'] == true;
     final person = household is Map ? household['person'] : null;
     final viewer = person is Map ? _string(person['name'], '') : '';
-    final String scope;
+    final String? scope;
     if (controller.isReadOnly) {
       scope = 'Das ist dein Geld. Ändern können es nur die Erwachsenen.';
     } else if (viewer.isEmpty) {
       scope = 'Du siehst hier nur die gemeinsamen Konten.';
     } else {
-      scope = 'Du siehst deine eigenen und die gemeinsamen Konten ($viewer).';
+      // Der Normalfall braucht keinen Satz: An jedem Konto steht, wem es gehört.
+      scope = null;
     }
     // Was zwischen dieser Person und den anderen aus geteilten Ausgaben offen ist.
     final open = household is Map ? household['balances'] : null;
@@ -330,7 +331,7 @@ class ServerAccountsPage extends StatelessWidget {
           ),
           if (split) ...[
             const SizedBox(height: 8),
-            Text(scope, style: textTheme.bodySmall),
+            if (scope != null) Text(scope, style: textTheme.bodySmall),
             for (final line in owed) Text(line, style: textTheme.bodySmall),
           ],
           const SizedBox(height: 18),
@@ -426,11 +427,7 @@ class ServerAccountsPage extends StatelessWidget {
                 ),
               ),
             ),
-          if (more.isNotEmpty) ...[
-            const SectionTitle('Mehr'),
-            const SizedBox(height: 10),
-            ListCard(children: more),
-          ],
+          if (more.isNotEmpty) ...[_More(rows: more)],
           if (controller.financeError != null && data != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -485,6 +482,39 @@ String? overdraftLine(Object? overdraft) {
     else if (used > 0 && overdraft['rate_milli'] == null)
       'Dispozins fehlt',
   ].join(' · ');
+}
+
+/// Seltenes hinter einer Zeile, damit die Konten für sich stehen.
+class _More extends StatefulWidget {
+  const _More({required this.rows});
+
+  final List<Widget> rows;
+
+  @override
+  State<_More> createState() => _MoreState();
+}
+
+class _MoreState extends State<_More> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => ListCard(
+    children: [
+      Semantics(
+        expanded: _open,
+        child: KlarRow(
+          icon: Icons.more_horiz_rounded,
+          title: 'Mehr',
+          trailing: Icon(
+            _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+            color: KlarColors.of(context).mutedInk,
+          ),
+          onTap: () => setState(() => _open = !_open),
+        ),
+      ),
+      if (_open) ...widget.rows,
+    ],
+  );
 }
 
 /// Jedes Konto mit seinem Stand und ob es zum Nettovermögen zählt.
@@ -998,9 +1028,8 @@ class _BudgetLine extends StatelessWidget {
       value: over
           ? '${formatEuro(left.abs() / 100)} drüber'
           : 'noch ${formatEuro(left / 100)}',
-      subtitle: share == null
-          ? '${formatEuro(spent / 100)} von ${formatEuro(limit / 100)}'
-          : '${formatEuro(spent / 100)} von ${formatEuro(limit / 100)} · $share',
+      // Wie viel weg ist, zeigt der Ring; das Limit steht beim Ändern.
+      subtitle: share,
       warn: over,
       onTap: onTap,
     );

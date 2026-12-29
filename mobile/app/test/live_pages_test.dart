@@ -391,7 +391,7 @@ void main() {
     final transport = await _pumpConnectedApp(tester);
     await tester.tap(find.text('Planung').last);
     await tester.pumpAndSettle();
-    expect(_inBudgets('312,00 € von 450,00 €'), findsOneWidget);
+    expect(_inBudgets('noch 138,00 €'), findsOneWidget);
 
     // Ein Tipp auf das Budget zeigt seine Buchungen; ändern geht von dort.
     await tester.tap(_inBudgets('Lebensmittel'));
@@ -411,8 +411,8 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     // Die Seite zeigt gleich den neuen Betrag, ohne den Tab zu wechseln.
-    expect(_inBudgets('312,00 € von 500,50 €'), findsOneWidget);
-    expect(_inBudgets('312,00 € von 450,00 €'), findsNothing);
+    expect(_inBudgets('noch 188,50 €'), findsOneWidget);
+    expect(_inBudgets('noch 138,00 €'), findsNothing);
 
     await tester.tap(_inBudgets('Lebensmittel'));
     await tester.pumpAndSettle();

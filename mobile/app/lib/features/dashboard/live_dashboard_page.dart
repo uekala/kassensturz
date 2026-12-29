@@ -73,8 +73,6 @@ class LiveDashboardPage extends StatelessWidget {
         final budgets = _asMaps(data['budgets']);
         final alerts = _asMaps(data['alerts']);
         final free = _asInt(forecast['free_cents']);
-        final balance = _asInt(forecast['balance_cents']);
-        final monthEnd = forecast['month_end_cents'];
         final income = _asInt(month['income_cents']);
         final expense = _asInt(month['expense_cents']).abs();
         final transactions = controller.transactionItems;
@@ -291,10 +289,6 @@ class LiveDashboardPage extends StatelessWidget {
                   free: free,
                   income: income,
                   expense: expense,
-                  note: monthEnd is int
-                      ? 'Kontostand ${formatEuro(balance / 100)} · '
-                            'Monatsende ${formatEuro(monthEnd / 100)}'
-                      : 'Kontostand ${formatEuro(balance / 100)}',
                 ),
               if (quick.isNotEmpty) ...[
                 const SizedBox(height: 18),
@@ -398,7 +392,7 @@ class LiveDashboardPage extends StatelessWidget {
               else
                 ListCard(
                   children: [
-                    for (final transaction in transactions.take(5))
+                    for (final transaction in transactions.take(3))
                       _TransactionRow(
                         transaction: transaction,
                         icon: controller.iconOf(transaction['category']),
@@ -518,14 +512,12 @@ class _FreeCard extends StatefulWidget {
     required this.free,
     required this.income,
     required this.expense,
-    required this.note,
   });
 
   final MobileConnectionController controller;
   final int free;
   final int income;
   final int expense;
-  final String note;
 
   @override
   State<_FreeCard> createState() => _FreeCardState();
@@ -567,7 +559,6 @@ class _FreeCardState extends State<_FreeCard> {
         ('Einnahmen', formatEuro(income / 100)),
         ('Ausgaben', formatEuro(expense / 100)),
       ],
-      note: widget.note,
     );
   }
 }
@@ -579,7 +570,7 @@ class _Areas extends StatefulWidget {
   final Map<String, KlarRow> tiles;
 
   /// So viele Zeilen stehen da, bevor man alle aufklappt.
-  static const shown = 4;
+  static const shown = 3;
 
   @override
   State<_Areas> createState() => _AreasState();
@@ -612,9 +603,18 @@ class _AreasState extends State<_Areas> {
             const SizedBox(height: 6),
             ListCard(
               children: [
-                for (final id
-                    in foldable && !_all ? order.take(_Areas.shown) : order)
-                  tiles[id]!,
+                // Zugeklappt reicht der Name; die Erklärung steht in der ganzen Liste.
+                if (foldable && !_all)
+                  for (final tile
+                      in order.take(_Areas.shown).map((id) => tiles[id]!))
+                    KlarRow(
+                      key: tile.key,
+                      icon: tile.icon,
+                      title: tile.title,
+                      onTap: tile.onTap,
+                    )
+                else
+                  for (final id in order) tiles[id]!,
               ],
             ),
           ],

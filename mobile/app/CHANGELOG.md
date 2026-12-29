@@ -5,11 +5,12 @@
 - Neues Aussehen: weiße Seiten, hellgraue Listen und oben eine schwarze Karte mit dem wichtigsten Betrag. Grün ist die
   einzige Farbe, Orange bleibt für Warnungen. Das gilt auch im Dunkelmodus. Die Auswahl der Akzentfarbe entfällt.
 - Übersicht: Die Kopfkarte zeigt den Kontostand der letzten Wochen als Linie. Darunter liegen Ausgabe, Kassenbon, Auszug
-  und „Leisten?“ einen Tipp entfernt. Vom wichtigsten Hinweis steht nur eine Zeile da, ein Tipp zeigt alle.
+  und „Leisten?“ einen Tipp entfernt. Danach kommen nur noch der wichtigste Hinweis als eine Zeile, drei Umsätze und
+  deine drei meistgenutzten Bereiche. Alles Weitere klappt auf.
 - Listen statt Kacheln: Konten, Budgets, Bereiche und Einstellungen stehen in kurzen Listen, Umsätze je Tag in einer
   Karte. Kategorien erkennst du am Symbol.
 - Konten: Ein geteilter Balken zeigt, woraus dein Vermögen besteht. Import, Zusammensetzung und die Ansicht aller Konten
-  liegen unten unter „Mehr“.
+  liegen hinter „Mehr“.
 
 ## 0.3.132
 

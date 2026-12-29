@@ -70,6 +70,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('−1,00 €'), findsWidgets);
 
+    await tester.tap(find.text('Mehr'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Auszug importieren'));
     await tester.pumpAndSettle();
     expect(find.text('Eine neue Buchung auf „Advanzia“.'), findsOneWidget);

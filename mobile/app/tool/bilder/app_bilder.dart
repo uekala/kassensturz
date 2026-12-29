@@ -332,6 +332,7 @@ void main() {
     final phone = await _Phone.start(tester);
     await phone.tab('Konten');
     await phone.shot('16-konten');
+    await phone.open(find.text('Mehr'), 'Mehr');
     if (await phone.open(
       find.text('Geteilte Ausgaben und Ausgleich'),
       'Haushalt',
