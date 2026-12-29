@@ -63,7 +63,8 @@ def notices(db, person_id: int | None, ids: list[int], today: date | None = None
         return []
     today = today or date.today()
     view = household.view(db, person_id)
-    start, end = periods.bounds(view, periods.month_of(view, today))
+    month = periods.month_of(view, today)
+    start, end = periods.bounds(view, month)
     bought = _purchases(view, ids, start, end)
     if not bought:
         return []
@@ -83,7 +84,7 @@ def notices(db, person_id: int | None, ids: list[int], today: date | None = None
             if not hits:
                 continue
             title, text = _text(budget, hits, end, today)
-            over = f"budget:{cid}:{today:%Y-%m}" if kind == "household" else f"own-budget:{person_id}:{cid}:{today:%Y-%m}"
+            over = f"budget:{cid}:{month}" if kind == "household" else f"own-budget:{person_id}:{cid}:{month}"
             out.append({"key": f"brake:{kind}:{cid}:{max(r['id'] for r, _ in hits)}", "title": title, "message": text,
                         "covers": over if budget["state"] == "over" else None})
     return out

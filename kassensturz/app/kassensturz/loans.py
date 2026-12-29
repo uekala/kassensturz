@@ -382,7 +382,7 @@ def summary(db: Database, payments_db: Database, today: date | None = None) -> d
             "missing_rates": len(booked_info.get("missing") or []) if booked_info.get("count") else 0,
             "payee": plan["payee"],
             "balloon": plan["balloon"], "balloon_cents": plan.get("balloon_cents"),
-            "balloon_contract_cents": plan["balloon_contract_cents"],
+            "balloon_contract_cents": plan["balloon_contract_cents"], "balloon_on": plan.get("balloon_on"),
         })
     open_items = [i for i in items if i["rest_cents"]]
     from . import dispo, ledger

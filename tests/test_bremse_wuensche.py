@@ -83,6 +83,19 @@ def test_over_budget_is_said_once_and_without_a_minus(db, home, sent):  # noqa: 
     assert not any("überschritten" in t for t in titles)
 
 
+def test_the_hint_belongs_to_the_salary_month(db, freeze):
+    """Gehaltsmonat Januar 2027 beginnt am 30.12.: Ein Budget, das im Dezember schon gerissen war, meldet sich neu."""
+    periods.set_basis(db, periods.SALARY)
+    account = db.insert("accounts", {"name": "KS-Giro", "kind": "giro"})
+    _budget(db, "shopping", 10_000)
+    cid = _cat(db, "shopping")
+    for day, month in ((date(2026, 12, 20), "2026-12"), (date(2026, 12, 31), "2027-01"), (date(2027, 1, 2), "2027-01")):
+        tx = _buy(db, account, 12_500, booking_date=day.isoformat())
+        freeze(day)
+        hints = [a["key"] for a in services.alerts(db, services.build_summary(db)) if a["key"].startswith("budget:")]
+        assert hints == [f"budget:{cid}:{month}"] == [n["covers"] for n in bremse.notices(db, None, [tx], day)]
+
+
 def test_only_new_spending_of_the_running_month_counts(db, home, sent):  # noqa: F811
     _budget(db, "shopping", 90_000)
     account = home["accounts"]["gemeinsam"]

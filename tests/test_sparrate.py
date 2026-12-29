@@ -47,7 +47,9 @@ def test_due_rate_raises_the_value_and_is_kept_in_the_history(client, db):
 
     acc = next(a for a in client.get("/api/accounts").json() if a["id"] == aid)
     assert (acc["balance_now"], acc["balance_date"]) == (104000, TODAY.isoformat())
-    assert acc["saving_next"] == add_months(TODAY, 1).isoformat()
+    # Am Monatsletzten bleibt es beim Monatsletzten (28.02. auf 31.03.).
+    following = add_months(TODAY, 1)
+    assert acc["saving_next"] == (month_end(following) if month_end(TODAY) == TODAY else following).isoformat()
     assert ledger.valuations(db, aid)[-1] == {"on_date": TODAY.isoformat(), "value_cents": 104000}
     assert acc["value_prev_cents"] == 100000
 
