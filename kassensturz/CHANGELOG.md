@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.199
+
+- „Budget überschritten“ meldet sich je Gehaltsmonat einmal. Bisher zählte der Kalendermonat: Nach dem Gehalt am
+  Monatsende blieb die Meldung für den neuen Zeitraum bis zum Ersten aus. Dasselbe gilt für eigene Budgets und für
+  „Budgets höher als das Einkommen“.
+- Jahresvorschau: Bei verknüpften Krediten zählt jede offene Rate. Bisher fehlte die letzte, wenn die Rate deutlich
+  später im Monat abgeht als der Tag, an dem die Restschuld eingetragen ist. Beim Ballonkredit steht die Schlussrate
+  jetzt an ihrem Fälligkeitstag.
+
 ## 0.3.198
 
 - PayPal später bezahlen: Bei einem von Hand eingetragenen Kauf lassen sich Händler, Kaufdatum und Kaufpreis jetzt ändern.
