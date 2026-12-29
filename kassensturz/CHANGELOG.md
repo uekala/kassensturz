@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.200
+
+- Protokoll: Die harmlosen Bankmeldungen 3060 und 3076 („keine starke Authentifizierung erforderlich“) stehen nicht mehr
+  als Warnung darin. Alle anderen Rückmeldungen der Bank bleiben sichtbar.
+
 ## 0.3.199
 
 - „Budget überschritten“ meldet sich je Gehaltsmonat einmal. Bisher zählte der Kalendermonat: Nach dem Gehalt am
