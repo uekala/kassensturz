@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.205
+
+- Neues Logo, passend zum Aussehen der App: schwarzer Grund, weißes K, der Pfeil nach oben in Grün. Es steht oben im
+  Web, im Browser-Tab und im Add-on-Store. Auf Unraid gilt es für das Symbol des Containers.
+
 ## 0.3.204
 
 - Immobilie im Ausland: Wähle im Konto die *Landeswährung*, etwa Türkische Lira. Unter dem Euro-Wert steht dann der

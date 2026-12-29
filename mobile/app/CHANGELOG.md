@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.135
+
+- Neues App-Symbol, passend zum Aussehen: schwarzer Grund, weißes K, der Pfeil nach oben in Grün. Mitteilungen tragen
+  dasselbe Grün statt Blau.
+
 ## 0.3.134
 
 - Neues Aussehen: weiße Seiten, hellgraue Listen und oben eine schwarze Karte mit dem wichtigsten Betrag. Grün ist die

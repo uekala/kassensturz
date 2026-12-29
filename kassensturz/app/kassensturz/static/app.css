@@ -1110,7 +1110,8 @@ h2 { font-weight: 600; }
 h3 { font-weight: 600; }
 
 .brand { font-weight: 700; letter-spacing: -.02em; }
-.brand::before { background: url("mark.svg") center / cover no-repeat; box-shadow: none; }
+/* Der helle Rand hält das schwarze Zeichen im Dunkelmodus vom Kopf getrennt. */
+.brand::before { background: url("mark.svg") center / cover no-repeat; box-shadow: 0 0 0 1px light-dark(transparent, rgba(255, 255, 255, .2)); }
 
 .top { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
