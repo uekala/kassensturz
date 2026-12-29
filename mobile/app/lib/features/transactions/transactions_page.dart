@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../core/design/category_icons.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
@@ -210,15 +211,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
             style: textTheme.titleMedium,
           ),
         ),
-        TextButton(
+        SoftButton(
+          label: 'Kategorie',
           onPressed: _bulkBusy ? null : () => _bulkCategory(controller),
-          child: const Text('Kategorie'),
         ),
-        if (controller.canShowProjects)
-          TextButton(
+        if (controller.canShowProjects) ...[
+          const SizedBox(width: 8),
+          SoftButton(
+            label: 'Projekt',
             onPressed: _bulkBusy ? null : () => _bulkProject(controller),
-            child: const Text('Projekt'),
           ),
+        ],
       ],
     );
   }
@@ -422,9 +425,19 @@ class _TransactionsPageState extends State<TransactionsPage> {
     return names[id] ?? fallback;
   }
 
-  static bool _startsDay(List<Map<String, dynamic>> items, int index) {
-    if (index == 0) return true;
-    return items[index]['booking_date'] != items[index - 1]['booking_date'];
+  /// Aufeinanderfolgende Buchungen eines Tages gehören in eine Karte.
+  static List<List<Map<String, dynamic>>> _days(
+    List<Map<String, dynamic>> items,
+  ) {
+    final days = <List<Map<String, dynamic>>>[];
+    for (final item in items) {
+      if (days.isEmpty ||
+          days.last.first['booking_date'] != item['booking_date']) {
+        days.add([]);
+      }
+      days.last.add(item);
+    }
+    return days;
   }
 
   static String _dayLabel(dynamic value) {
@@ -573,22 +586,25 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     : 'Noch keine Buchungen vorhanden.',
               )
             else
-              for (var index = 0; index < items.length; index++) ...[
-                if (_startsDay(items, index))
-                  _DayHeading(_dayLabel(items[index]['booking_date']))
-                else
-                  const Divider(height: 1),
-                _LiveTransactionTile(
-                  item: items[index],
-                  selected: _selected.contains(items[index]['id']),
-                  onTap: selecting
-                      ? () => _toggle(items[index])
-                      : canWrite
-                      ? () => _openEditor(controller, item: items[index])
-                      : null,
-                  onLongPress: canBulk && !_bulkBusy
-                      ? () => _toggle(items[index])
-                      : null,
+              for (final day in _days(items)) ...[
+                _DayHeading(_dayLabel(day.first['booking_date'])),
+                ListCard(
+                  children: [
+                    for (final item in day)
+                      _LiveTransactionTile(
+                        item: item,
+                        icon: controller.iconOf(item['category']),
+                        selected: _selected.contains(item['id']),
+                        onTap: selecting
+                            ? () => _toggle(item)
+                            : canWrite
+                            ? () => _openEditor(controller, item: item)
+                            : null,
+                        onLongPress: canBulk && !_bulkBusy
+                            ? () => _toggle(item)
+                            : null,
+                      ),
+                  ],
                 ),
               ],
             if (items.length < total) ...[
@@ -630,13 +646,10 @@ class _FilterButton extends StatelessWidget {
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        backgroundColor: active ? klar.softBrand : klar.surface,
+        backgroundColor: active ? klar.softBrand : klar.card,
         foregroundColor: klar.ink,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        side: BorderSide(
-          color: active ? klar.brand : klar.fieldBorder,
-          width: 1.5,
-        ),
+        side: BorderSide(color: active ? klar.brand : klar.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       child: Row(
@@ -659,8 +672,8 @@ class _DayHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 2),
-      child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+      padding: const EdgeInsets.only(top: 18, bottom: 8),
+      child: Text(label, style: Theme.of(context).textTheme.labelLarge),
     );
   }
 }
@@ -668,12 +681,14 @@ class _DayHeading extends StatelessWidget {
 class _LiveTransactionTile extends StatelessWidget {
   const _LiveTransactionTile({
     required this.item,
+    required this.icon,
     required this.onTap,
     this.onLongPress,
     this.selected = false,
   });
 
   final Map<String, dynamic> item;
+  final IconData? icon;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final bool selected;
@@ -709,6 +724,7 @@ class _LiveTransactionTile extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       selected: selected,
+      icon: icon,
     );
   }
 }

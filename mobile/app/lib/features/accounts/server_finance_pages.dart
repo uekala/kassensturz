@@ -104,19 +104,20 @@ class ServerAccountsPage extends StatelessWidget {
     final split = household is Map && household['private_accounts'] == true;
     final person = household is Map ? household['person'] : null;
     final viewer = person is Map ? _string(person['name'], '') : '';
-    final String scope;
+    final String? scope;
     if (controller.isReadOnly) {
       scope = 'Das ist dein Geld. Ändern können es nur die Erwachsenen.';
     } else if (viewer.isEmpty) {
       scope = 'Du siehst hier nur die gemeinsamen Konten.';
     } else {
-      scope = 'Du siehst deine eigenen und die gemeinsamen Konten ($viewer).';
+      // Der Normalfall braucht keinen Satz: An jedem Konto steht, wem es gehört.
+      scope = null;
     }
     // Was zwischen dieser Person und den anderen aus geteilten Ausgaben offen ist.
     final open = household is Map ? household['balances'] : null;
     final owed = _maps(open).map(_owedLine).toList();
 
-    Widget panelFor(Map<String, dynamic> account) => _AccountPanel(
+    Widget rowFor(Map<String, dynamic> account) => _AccountRow(
       account: account,
       controller: controller,
       showOwnership: split,
@@ -202,7 +203,7 @@ class ServerAccountsPage extends StatelessWidget {
         ? null
         : groups.where((g) => g.key == groupKey).firstOrNull;
 
-    // Die Seite hinter einer Kachel: nur die Konten dieser Gruppe.
+    // Die Seite hinter einer Zeile: nur die Konten dieser Gruppe.
     if (groupKey != null) {
       final group = selected;
       return RefreshIndicator(
@@ -215,7 +216,7 @@ class ServerAccountsPage extends StatelessWidget {
               const QuietMessage('In dieser Gruppe ist kein Konto mehr.')
             else ...[
               if (group.totalCents != null) ...[
-                AmountHeadline(
+                HeroCard(
                   label: 'Summe',
                   amount: formatEuro(group.totalCents! / 100),
                   size: 36,
@@ -232,7 +233,11 @@ class ServerAccountsPage extends StatelessWidget {
                     onTap: openLoans,
                   ),
                 ),
-              for (final account in group.accounts) panelFor(account),
+              ListCard(
+                children: [
+                  for (final account in group.accounts) rowFor(account),
+                ],
+              ),
             ],
           ],
         ),
@@ -255,6 +260,54 @@ class ServerAccountsPage extends StatelessWidget {
       ),
     );
 
+    // Was man seltener braucht, unter den Konten statt davor.
+    final more = <Widget>[
+      if (controller.canImportStatements)
+        KlarRow(
+          icon: Icons.upload_file_rounded,
+          title: 'Auszug importieren',
+          onTap: () =>
+              importStatement(context, controller, picker: statementPicker),
+        ),
+      if (split && controller.canShareExpenses)
+        KlarRow(
+          icon: Icons.people_outline_rounded,
+          title: 'Geteilte Ausgaben und Ausgleich',
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => HouseholdPage(controller: controller),
+            ),
+          ),
+        ),
+      if (!controller.isReadOnly && groups.isNotEmpty) ...[
+        KlarRow(
+          icon: Icons.view_list_outlined,
+          title: 'Alle Konten einzeln zeigen',
+          trailing: Switch(
+            value: asList,
+            onChanged: (value) => AppAppearance.set(accountList: value),
+          ),
+          onTap: () => AppAppearance.set(accountList: !asList),
+        ),
+        KlarRow(
+          icon: Icons.donut_large_rounded,
+          title: 'Zusammensetzung',
+          subtitle: 'Was zum Nettovermögen zählt',
+          onTap: () => _showComposition(context, accounts),
+        ),
+      ],
+      if (controller.canShowChanges)
+        KlarRow(
+          icon: Icons.history_rounded,
+          title: 'Wer hat was geändert?',
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => ChangesPage(controller: controller),
+            ),
+          ),
+        ),
+    ];
+
     return RefreshIndicator(
       onRefresh: controller.loadFinancialData,
       child: ListView(
@@ -262,105 +315,28 @@ class ServerAccountsPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           // Ein Kind hat nur sein Taschengeld; Gruppen würden sich als 0,00 € lesen.
-          AmountHeadline(
+          HeroCard(
             label: controller.isReadOnly ? 'Dein Geld' : 'Nettovermögen',
             amount: formatEuro(total / 100),
+            // Woraus das Vermögen besteht; Schulden sind kein Anteil davon.
+            parts: controller.isReadOnly
+                ? const []
+                : [
+                    for (final group in groups)
+                      if ((group.totalCents ?? 0) > 0 &&
+                          group.key != 'taschengeld')
+                        (
+                          group.totalCents!,
+                          _groupShade(context, group.key, onHero: true),
+                        ),
+                  ],
           ),
-          if (!controller.isReadOnly && accounts.isNotEmpty)
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Zusammensetzung'),
-              children: [
-                for (final account in accounts)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(_string(account['name'], 'Konto')),
-                    subtitle: Text(
-                      _isPocket(account)
-                          ? 'Taschengeld'
-                          : account['in_net_worth'] == false
-                          ? 'Ausgeschlossen'
-                          : account['balance_known'] != true
-                          ? 'Stand fehlt'
-                          : _integer(account['balance_cents']) < 0
-                          ? 'Abgezogen'
-                          : 'Berücksichtigt',
-                    ),
-                    trailing: Text(
-                      account['balance_known'] == true
-                          ? formatEuro(_integer(account['balance_cents']) / 100)
-                          : '–',
-                    ),
-                  ),
-              ],
-            ),
           if (split) ...[
             const SizedBox(height: 8),
-            Text(scope, style: textTheme.bodySmall),
+            if (scope != null) Text(scope, style: textTheme.bodySmall),
             for (final line in owed) Text(line, style: textTheme.bodySmall),
-            if (controller.canShareExpenses)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => HouseholdPage(controller: controller),
-                    ),
-                  ),
-                  child: const Text('Geteilte Ausgaben und Ausgleich'),
-                ),
-              ),
           ],
-          if (controller.canImportStatements ||
-              controller.canManageAccounts ||
-              controller.canShowChanges) ...[
-            const SizedBox(height: 12),
-            // Kleine Knöpfe: Die Kacheln darunter sind der Inhalt der Seite.
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (controller.canImportStatements)
-                  ActionChip(
-                    onPressed: () => importStatement(
-                      context,
-                      controller,
-                      picker: statementPicker,
-                    ),
-                    avatar: const Icon(Icons.upload_file_rounded, size: 18),
-                    label: const Text('Auszug importieren'),
-                  ),
-                if (controller.canManageAccounts)
-                  ActionChip(
-                    tooltip: 'Konto anlegen',
-                    onPressed: () =>
-                        showAccountEditSheet(context, controller: controller),
-                    avatar: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Konto'),
-                  ),
-                // Selten gebraucht: hinter drei Punkten statt als eigene Zeile.
-                if (controller.canShowChanges)
-                  PopupMenuButton<String>(
-                    tooltip: 'Weitere Aktionen',
-                    icon: const Icon(Icons.more_horiz_rounded),
-                    onSelected: (_) => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => ChangesPage(controller: controller),
-                      ),
-                    ),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'changes',
-                        child: Text('Wer hat was geändert?'),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           if (controller.financeLoading && data == null)
             const Center(child: CircularProgressIndicator())
           else if (data == null)
@@ -372,39 +348,38 @@ class ServerAccountsPage extends StatelessWidget {
             if (accounts.isEmpty)
               const QuietMessage('Der Server liefert noch keine Konten.')
             else
-              for (final account in accounts) panelFor(account)
+              ListCard(
+                children: [for (final account in accounts) rowFor(account)],
+              )
           else ...[
             if (accounts.isEmpty)
               const QuietMessage('Der Server liefert noch keine Konten.'),
-            if (groups.isNotEmpty) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Kacheln')),
-                    ButtonSegment(value: true, label: Text('Liste')),
-                  ],
-                  selected: {asList},
-                  onSelectionChanged: (value) =>
-                      AppAppearance.set(accountList: value.single),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
+            SectionTitle(
+              asList ? 'Konten' : 'Gruppen',
+              action: controller.canManageAccounts ? 'Konto anlegen' : null,
+              onAction: () =>
+                  showAccountEditSheet(context, controller: controller),
+            ),
+            const SizedBox(height: 6),
             if (asList)
               for (final group in groups) ...[
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Text(group.title, style: textTheme.titleMedium),
                 ),
-                for (final account in group.accounts) panelFor(account),
+                ListCard(
+                  children: [
+                    for (final account in group.accounts) rowFor(account),
+                  ],
+                ),
+                const SizedBox(height: 18),
               ]
             else
-              // Eine Kachel je Gruppe mit ihrer Summe; ein Tipp öffnet die Konten.
-              TileGrid(
+              // Eine Zeile je Gruppe mit ihrer Summe; ein Tipp öffnet die Konten.
+              ListCard(
                 children: [
                   for (final group in groups)
-                    KlarTile(
+                    KlarRow(
                       key: ValueKey('kontengruppe-${group.key}'),
                       icon: _groupIcons[group.key] ?? Icons.folder_outlined,
                       title: group.title,
@@ -414,12 +389,12 @@ class ServerAccountsPage extends StatelessWidget {
                       subtitle: group.accounts.length == 1
                           ? '1 Konto'
                           : '${group.accounts.length} Konten',
-                      warn: (group.totalCents ?? 0) < 0,
+                      dot: _groupShade(context, group.key),
                       onTap: () => openGroup(group),
                     ),
                   if (controller.canShowPaypalCredit &&
                       accounts.any((account) => account['type'] == 'paypal'))
-                    KlarTile(
+                    KlarRow(
                       icon: Icons.schedule_rounded,
                       title: 'PayPal später bezahlen',
                       subtitle: 'Offene Käufe und Raten',
@@ -433,7 +408,7 @@ class ServerAccountsPage extends StatelessWidget {
                   // Ohne Kredit-Gruppe der Weg, einen Kredit anzulegen; sonst steht
                   // der Tilgungsplan in der Gruppe „Kredite“.
                   if (showLoans && !hasLoanGroup)
-                    KlarTile(
+                    KlarRow(
                       icon: Icons.account_balance_rounded,
                       title: 'Kredite',
                       subtitle: 'Restschuld, Rate und Laufzeit im Blick',
@@ -454,6 +429,7 @@ class ServerAccountsPage extends StatelessWidget {
                 ),
               ),
             ),
+          if (more.isNotEmpty) ...[_More(rows: more)],
           if (controller.financeError != null && data != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -509,6 +485,81 @@ String? overdraftLine(Object? overdraft) {
       'Dispozins fehlt',
   ].join(' · ');
 }
+
+/// Seltenes hinter einer Zeile, damit die Konten für sich stehen.
+class _More extends StatefulWidget {
+  const _More({required this.rows});
+
+  final List<Widget> rows;
+
+  @override
+  State<_More> createState() => _MoreState();
+}
+
+class _MoreState extends State<_More> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => ListCard(
+    children: [
+      Semantics(
+        expanded: _open,
+        child: KlarRow(
+          icon: Icons.more_horiz_rounded,
+          title: 'Mehr',
+          trailing: Icon(
+            _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+            color: KlarColors.of(context).mutedInk,
+          ),
+          onTap: () => setState(() => _open = !_open),
+        ),
+      ),
+      if (_open) ...widget.rows,
+    ],
+  );
+}
+
+/// Jedes Konto mit seinem Stand und ob es zum Nettovermögen zählt.
+void _showComposition(
+  BuildContext context,
+  List<Map<String, dynamic>> accounts,
+) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (context) => SafeArea(
+    child: ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      children: [
+        Text('Zusammensetzung', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        for (final account in accounts)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(_string(account['name'], 'Konto')),
+            subtitle: Text(
+              _isPocket(account)
+                  ? 'Taschengeld'
+                  : account['in_net_worth'] == false
+                  ? 'Ausgeschlossen'
+                  : account['balance_known'] != true
+                  ? 'Stand fehlt'
+                  : _integer(account['balance_cents']) < 0
+                  ? 'Abgezogen'
+                  : 'Berücksichtigt',
+            ),
+            trailing: Text(
+              account['balance_known'] == true
+                  ? formatEuro(_integer(account['balance_cents']) / 100)
+                  : '–',
+            ),
+          ),
+      ],
+    ),
+  ),
+);
 
 /// Was der Tilgungsplan-Eintrag in der Gruppe „Kredite“ verrät. Die Summe steht
 /// schon über der Gruppe; zur Gruppe zählt auch eine Kreditkarte im Minus, die
@@ -601,8 +652,8 @@ class _Group {
   final int? totalCents;
 }
 
-class _AccountPanel extends StatelessWidget {
-  const _AccountPanel({
+class _AccountRow extends StatelessWidget {
+  const _AccountRow({
     required this.account,
     required this.controller,
     this.showOwnership = false,
@@ -671,71 +722,65 @@ class _AccountPanel extends StatelessWidget {
             : 'Saldo nicht bestätigt',
     ].join(' · ');
 
-    final panel = OutlinedPanel(
-      child: Row(
-        children: [
-          AccountAvatar(controller: controller, account: account),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _string(account['name'], 'Konto'),
-                  style: textTheme.titleMedium,
-                ),
-                const SizedBox(height: 3),
-                Text(detail, style: textTheme.bodySmall),
-                if (localValueLine(account['local_value'])
-                    case final String line)
-                  Text(line, style: textTheme.bodySmall),
-                if (onOverdraft != null)
-                  TextButton(
-                    onPressed: onOverdraft,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      _overdraftValue(account, 'limit_cents') == null
-                          ? 'Dispo eintragen'
-                          : 'Dispo ändern',
-                    ),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+        child: Row(
+          children: [
+            AccountAvatar(controller: controller, account: account),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _string(account['name'], 'Konto'),
+                    style: textTheme.titleMedium,
                   ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(detail, style: textTheme.bodySmall),
+                  if (localValueLine(account['local_value'])
+                      case final String line)
+                    Text(line, style: textTheme.bodySmall),
+                  if (onOverdraft != null)
+                    TextButton(
+                      onPressed: onOverdraft,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        _overdraftValue(account, 'limit_cents') == null
+                            ? 'Dispo eintragen'
+                            : 'Dispo ändern',
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            known ? formatEuro(balance / 100) : '–',
-            style: textTheme.titleMedium?.copyWith(
-              color: balance < 0 ? klar.warn : klar.ink,
+            const SizedBox(width: 10),
+            Text(
+              known ? formatEuro(balance / 100) : '–',
+              style: textTheme.titleMedium?.copyWith(
+                color: balance < 0 ? klar.warn : klar.ink,
+              ),
             ),
-          ),
-          if (onTap != null) ...[
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right_rounded, color: klar.mutedInk),
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, color: klar.mutedInk),
+            ],
+            if (onEdit != null)
+              IconButton(
+                tooltip: 'Konto bearbeiten',
+                visualDensity: VisualDensity.compact,
+                onPressed: onEdit,
+                icon: Icon(Icons.more_vert_rounded, color: klar.mutedInk),
+              ),
           ],
-          if (onEdit != null)
-            IconButton(
-              tooltip: 'Konto bearbeiten',
-              visualDensity: VisualDensity.compact,
-              onPressed: onEdit,
-              icon: Icon(Icons.more_vert_rounded, color: klar.mutedInk),
-            ),
-        ],
+        ),
       ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: onTap == null
-          ? panel
-          : InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(14),
-              child: panel,
-            ),
     );
   }
 }
@@ -769,10 +814,10 @@ class ServerBudgetPage extends StatelessWidget {
     final plan = data?['budget_plan'];
     final overPlanned = plan is Map ? _integer(plan['over_cents']) : 0;
     final regular = plan is Map && plan['regular'] == true;
-    // Was sonst zur Planung gehört, als Kacheln statt einer Reihe Knöpfe.
+    // Was sonst zur Planung gehört, in einer Liste statt einer Reihe Knöpfe.
     final tools = <Widget>[
       if (controller.canShowProjects && !controller.isReadOnly)
-        KlarTile(
+        KlarRow(
           icon: Icons.folder_open_rounded,
           title: 'Projekte',
           subtitle: 'Urlaub, Umbau und Co.',
@@ -783,7 +828,7 @@ class ServerBudgetPage extends StatelessWidget {
           ),
         ),
       if (controller.canSuggestBudgets && controller.canEditBudgets)
-        KlarTile(
+        KlarRow(
           icon: Icons.auto_graph_rounded,
           title: 'Budgets vorschlagen',
           subtitle: 'Aus deinen bisherigen Ausgaben',
@@ -801,7 +846,7 @@ class ServerBudgetPage extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          AmountHeadline(
+          HeroCard(
             label: remaining < 0
                 ? 'Über dem Budget'
                 : 'Von den Budgets noch übrig',
@@ -809,15 +854,10 @@ class ServerBudgetPage extends StatelessWidget {
             note:
                 'Ausgegeben: ${formatEuro(totalSpent / 100)} '
                 'von ${formatEuro(totalLimit / 100)}',
-            size: 40,
-          ),
-          const SizedBox(height: 12),
-          ThickBar(
-            value: totalLimit <= 0
+            progress: totalLimit <= 0
                 ? 0.0
                 : (totalSpent / totalLimit).clamp(0.0, 1.0).toDouble(),
             over: remaining < 0,
-            height: 14,
           ),
           if (overPlanned > 0 && plan is Map) ...[
             const SizedBox(height: 12),
@@ -851,11 +891,11 @@ class ServerBudgetPage extends StatelessWidget {
           if (data != null && budgets.isEmpty)
             const QuietMessage('Noch keine Budgets.')
           else if (data != null)
-            // Jedes Budget eine Kachel mit Ring: auf einen Blick, was drüber ist.
-            TileGrid(
+            // Jedes Budget eine Zeile mit Ring: auf einen Blick, was drüber ist.
+            ListCard(
               children: [
                 for (final budget in budgets)
-                  _BudgetTile(
+                  _BudgetLine(
                     budget: budget,
                     onTap: () => _openBudget(
                       context,
@@ -889,7 +929,7 @@ class ServerBudgetPage extends StatelessWidget {
             const SizedBox(height: 22),
             const SectionTitle('Auch hier'),
             const SizedBox(height: 10),
-            TileGrid(children: tools),
+            ListCard(children: tools),
           ],
           if (split && controller.canEditOwnBudgets && data != null) ...[
             const SizedBox(height: 22),
@@ -905,10 +945,10 @@ class ServerBudgetPage extends StatelessWidget {
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: 10),
-            TileGrid(
+            ListCard(
               children: [
                 for (final budget in ownBudgets)
-                  _BudgetTile(
+                  _BudgetLine(
                     budget: budget,
                     onTap: () => _openBudget(
                       context,
@@ -972,8 +1012,8 @@ void _openBudget(
   );
 }
 
-class _BudgetTile extends StatelessWidget {
-  const _BudgetTile({required this.budget, this.onTap});
+class _BudgetLine extends StatelessWidget {
+  const _BudgetLine({required this.budget, this.onTap});
 
   final Map<String, dynamic> budget;
   final VoidCallback? onTap;
@@ -985,7 +1025,7 @@ class _BudgetTile extends StatelessWidget {
     final left = _integer(budget['remaining_cents']);
     final over = spent > limit || _string(budget['state'], 'ok') == 'over';
     final share = _shareText(budget);
-    return KlarTile(
+    return KlarRow(
       badge: UsageRing(
         ratio: limit <= 0 ? (spent > 0 ? 1.0 : 0.0) : spent / limit,
       ),
@@ -993,9 +1033,8 @@ class _BudgetTile extends StatelessWidget {
       value: over
           ? '${formatEuro(left.abs() / 100)} drüber'
           : 'noch ${formatEuro(left / 100)}',
-      subtitle: share == null
-          ? '${formatEuro(spent / 100)} von ${formatEuro(limit / 100)}'
-          : '${formatEuro(spent / 100)} von ${formatEuro(limit / 100)} · $share',
+      // Wie viel weg ist, zeigt der Ring; das Limit steht beim Ändern.
+      subtitle: share,
       warn: over,
       onTap: onTap,
     );
@@ -1080,7 +1119,7 @@ const _valueTypes = {
   'kredit',
 };
 
-/// Symbol je Kachel einer Gruppe.
+/// Symbol je Gruppe.
 const _groupIcons = {
   'alltag': Icons.account_balance_wallet_outlined,
   'ruecklagen': Icons.savings_outlined,
@@ -1090,6 +1129,18 @@ const _groupIcons = {
   'kredite': Icons.account_balance_rounded,
   'taschengeld': Icons.child_care_outlined,
 };
+
+/// Farbe je Gruppe im Balken der Kopfkarte und als Punkt in der Liste: Grün und
+/// Grau, sonst nichts.
+Color _groupShade(BuildContext context, String key, {bool onHero = false}) =>
+    switch (key) {
+      'alltag' => onHero ? Colors.white : KlarColors.of(context).ink,
+      'ruecklagen' => const Color(0xFF17A67F),
+      'depots' => const Color(0xFF8FD3BC),
+      'immobilien' => const Color(0xFF4C7F92),
+      'sachwerte' => const Color(0xFF9AA5B1),
+      _ => const Color(0xFF7C8894),
+    };
 
 /// Teile des Vermögens, in der Reihenfolge, in der sie gezeigt werden.
 const _groupLabels = {
@@ -1149,13 +1200,17 @@ List<Widget> _savingsSections(
       const SizedBox(height: 10),
       if (goals.isEmpty)
         Text('Noch kein Sparziel.', style: textTheme.bodySmall),
-      for (final goal in goals)
-        _GoalBlock(
-          goal: goal,
-          onTap: controller.canManage
-              ? () => showGoalSheet(context, controller, goal: goal)
-              : null,
-        ),
+      ListCard(
+        children: [
+          for (final goal in goals)
+            _GoalBlock(
+              goal: goal,
+              onTap: controller.canManage
+                  ? () => showGoalSheet(context, controller, goal: goal)
+                  : null,
+            ),
+        ],
+      ),
     ],
     if (reserve is Map && items.isNotEmpty) ...[
       const SizedBox(height: 22),
@@ -1169,15 +1224,19 @@ List<Widget> _savingsSections(
         '${reserve['deducted'] == true ? ' Der Betrag ist von „frei verfügbar“ abgezogen.' : ''}',
         style: textTheme.bodySmall,
       ),
-      const SizedBox(height: 4),
-      for (final item in items)
-        EntryRow(
-          title: _string(item['name'], 'Vertrag'),
-          detail:
-              '${_string(item['interval'], '')} · nächste Zahlung '
-              '${formatShortDate(_string(item['next_due'], ''))}',
-          amount: formatEuro(_integer(item['amount_cents']) / 100),
-        ),
+      const SizedBox(height: 10),
+      ListCard(
+        children: [
+          for (final item in items)
+            EntryRow(
+              title: _string(item['name'], 'Vertrag'),
+              detail:
+                  '${_string(item['interval'], '')} · nächste Zahlung '
+                  '${formatShortDate(_string(item['next_due'], ''))}',
+              amount: formatEuro(_integer(item['amount_cents']) / 100),
+            ),
+        ],
+      ),
     ],
   ];
 }
@@ -1215,7 +1274,7 @@ class _GoalBlock extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(14),
         child: _goalBody(textTheme, saved, target, progress, note),
       ),
     );

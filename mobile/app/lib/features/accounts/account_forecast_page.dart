@@ -226,7 +226,7 @@ List<Widget> forecastBreakdown(
       style: textTheme.bodySmall,
     ),
     const SizedBox(height: 10),
-    OutlinedPanel(
+    SoftPanel(
       child: Column(
         children: [
           line('Kontostand heute', _int(account['balance_cents'])),

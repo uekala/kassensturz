@@ -264,7 +264,7 @@ List<Widget> overdraftSection(BuildContext context, Object? overdrafts) {
     for (final item in items)
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: OutlinedPanel(
+        child: SoftPanel(
           child: Row(
             children: [
               Expanded(
@@ -396,7 +396,7 @@ class _LoanCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-        child: OutlinedPanel(
+        child: SoftPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

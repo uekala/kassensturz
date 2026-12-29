@@ -200,9 +200,8 @@ class _TriagePageState extends State<TriagePage> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: klar.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: klar.ink, width: 1.5),
+              color: klar.card,
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

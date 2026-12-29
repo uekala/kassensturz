@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
+import '../../core/design/category_icons.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import 'receipts_section.dart';
@@ -271,6 +272,13 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
               children: [
                 for (final category in categories)
                   ChoiceChip(
+                    avatar: _category?.id == category.id
+                        ? null
+                        : Icon(
+                            controller.iconOfCategory(id: category.id) ??
+                                Icons.label_outline_rounded,
+                            color: klar.ink,
+                          ),
                     label: Text(category.name),
                     selected: _category?.id == category.id,
                     onSelected: _saving

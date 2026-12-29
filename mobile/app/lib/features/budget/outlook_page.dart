@@ -199,7 +199,7 @@ class _OutlookPageState extends State<OutlookPage> {
             painter: _OutlookPainter(
               base: _curve(base),
               changed: changed == null ? null : _curve(changed),
-              line: klar.brand,
+              line: klar.accent,
               guide: klar.border,
               zero: klar.warn,
             ),

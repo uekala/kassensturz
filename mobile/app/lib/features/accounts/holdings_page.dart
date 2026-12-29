@@ -298,7 +298,7 @@ class _HoldingRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-        child: OutlinedPanel(
+        child: SoftPanel(
           child: Row(
             children: [
               Expanded(

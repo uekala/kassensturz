@@ -168,6 +168,10 @@ class _Phone {
     return false;
   }
 
+  /// Klappt auf der Übersicht alle Bereiche auf.
+  Future<void> allAreas() =>
+      open(find.textContaining(RegExp(r'^Alle \d+$')), 'Alle Bereiche');
+
   /// Wechselt zu einem der vier Tabs unten.
   Future<void> tab(String label) async {
     final visible = find.text(label).hitTestable();
@@ -227,6 +231,9 @@ void main() {
       await phone.shot('03-leisten');
       await phone.back();
     }
+    await phone.shot('02-heute-unten');
+    await phone.allAreas();
+    await phone.shot('02b-alle-bereiche');
     if (await phone.open(find.text('Steuer'), 'Papierkram')) {
       await phone.shot('04-steuer-und-garantien');
       await phone.back();
@@ -237,8 +244,6 @@ void main() {
       await phone.shot('06-auswertung-unten');
       await phone.back();
     }
-    await phone.down();
-    await phone.shot('02-heute-unten');
     phone.done();
   });
 
@@ -327,6 +332,7 @@ void main() {
     final phone = await _Phone.start(tester);
     await phone.tab('Konten');
     await phone.shot('16-konten');
+    await phone.open(find.text('Mehr'), 'Mehr');
     if (await phone.open(
       find.text('Geteilte Ausgaben und Ausgleich'),
       'Haushalt',
@@ -336,12 +342,11 @@ void main() {
     }
     await phone.down();
     await phone.shot('18-konten-unten');
-    await phone.open(find.byTooltip('Weitere Aktionen'), 'Weitere Aktionen');
     if (await phone.open(find.text('Wer hat was geändert?'), 'Änderungen')) {
       await phone.shot('31-aenderungen');
       await phone.back();
     }
-    // Die Konten stehen hinter der Kachel ihrer Gruppe.
+    // Die Konten stehen hinter der Zeile ihrer Gruppe.
     if (await phone.open(
       find.byKey(const ValueKey('kontengruppe-kredite')),
       'Gruppe Kredite',
@@ -452,6 +457,7 @@ void main() {
 
   _scene('Erfolge', (tester) async {
     final phone = await _Phone.start(tester, dark: true);
+    await phone.allAreas();
     if (await phone.open(find.text('Erfolge'), 'Erfolge')) {
       await phone.shot('37-erfolge');
       await phone.down();

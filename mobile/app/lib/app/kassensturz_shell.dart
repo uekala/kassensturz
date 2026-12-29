@@ -494,12 +494,12 @@ class _KassensturzShellState extends State<KassensturzShell>
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: klar.warn, width: 1.5),
+        color: klar.softWarn,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
         message,
-        style: TextStyle(color: klar.warn, fontSize: 12, height: 1.4),
+        style: TextStyle(color: klar.onSoftWarn, fontSize: 12, height: 1.4),
       ),
     );
   }
@@ -513,6 +513,13 @@ class _KassensturzShellState extends State<KassensturzShell>
           controller: controller,
           onOpenTransactions: _openTransactions,
           onOpenAnalysis: _openAnalysis,
+          onAddExpense: _addTransaction,
+          onScanReceipt: _scanReceipt,
+          onImportStatement: () => importStatement(
+            context,
+            controller,
+            picker: widget.statementPicker,
+          ),
           notices: _notices,
         ),
       ),
@@ -619,19 +626,17 @@ class _ShellHeader extends StatelessWidget {
             const SizedBox(width: 10),
           ],
           const PrivacyButton(),
-          const SizedBox(width: 8),
           Stack(
             clipBehavior: Clip.none,
             children: [
-              IconButton.outlined(
+              IconButton(
                 tooltip: 'Einstellungen',
                 onPressed: onOpenSettings,
                 style: IconButton.styleFrom(
                   foregroundColor: klar.ink,
                   minimumSize: const Size(44, 44),
-                  side: BorderSide(color: klar.ink, width: 1.5),
                 ),
-                icon: const Icon(Icons.settings_outlined, size: 20),
+                icon: const Icon(Icons.settings_outlined, size: 22),
               ),
               // Der Punkt meldet nur ein Problem: keine Verbindung zum Server.
               // Ein dauerhafter Punkt sah aus wie eine ungelesene Nachricht.
@@ -693,12 +698,14 @@ class _ShellNavigation extends StatelessWidget {
               children: [
                 _NavigationItem(
                   label: 'Übersicht',
+                  selectedIcon: Icons.home_rounded,
                   icon: Icons.home_outlined,
                   selected: selectedIndex == 0,
                   onTap: () => onSelected(0),
                 ),
                 _NavigationItem(
                   label: 'Umsätze',
+                  selectedIcon: Icons.receipt_long_rounded,
                   icon: Icons.receipt_long_outlined,
                   selected: selectedIndex == 1,
                   onTap: () => onSelected(1),
@@ -721,12 +728,14 @@ class _ShellNavigation extends StatelessWidget {
                 if (showPlanning)
                   _NavigationItem(
                     label: 'Planung',
-                    icon: Icons.bar_chart_rounded,
+                    selectedIcon: Icons.pie_chart_rounded,
+                    icon: Icons.pie_chart_outline_rounded,
                     selected: selectedIndex == 2,
                     onTap: () => onSelected(2),
                   ),
                 _NavigationItem(
                   label: 'Konten',
+                  selectedIcon: Icons.account_balance_wallet_rounded,
                   icon: Icons.account_balance_wallet_outlined,
                   selected: selectedIndex == 3,
                   onTap: () => onSelected(3),
@@ -744,12 +753,15 @@ class _NavigationItem extends StatelessWidget {
   const _NavigationItem({
     required this.label,
     required this.icon,
+    required this.selectedIcon,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
+  final IconData selectedIcon;
+
   final bool selected;
   final VoidCallback onTap;
 
@@ -767,14 +779,14 @@ class _NavigationItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 24, color: color),
+              Icon(selected ? selectedIcon : icon, size: 23, color: color),
               const SizedBox(height: 4),
               Text(
                 label,
                 style: TextStyle(
                   color: color,
                   fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
             ],

@@ -75,10 +75,10 @@ class AdminPage extends StatelessWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
-          TileGrid(
+          ListCard(
             children: [
               if (c.canEditSettings)
-                KlarTile(
+                KlarRow(
                   icon: Icons.person_outline_rounded,
                   title: 'Du & Monat',
                   subtitle: 'Angaben für Kündigungen, Puffer, Monat',
@@ -86,42 +86,42 @@ class AdminPage extends StatelessWidget {
                       _open(context, ProfileSettingsPage(controller: c)),
                 ),
               if (c.canManagePersons)
-                KlarTile(
+                KlarRow(
                   icon: Icons.family_restroom_rounded,
                   title: 'Personen',
                   subtitle: 'Wer mitmacht, eigene Budgets',
                   onTap: () => _open(context, PersonsPage(controller: c)),
                 ),
               if (c.canEditSettings && c.canGroupPayees)
-                KlarTile(
+                KlarRow(
                   icon: Icons.merge_type_rounded,
                   title: 'Ähnliche Empfänger',
                   subtitle: 'Zusammenfassen und trennen',
                   onTap: () => _open(context, PayeeGroupsPage(controller: c)),
                 ),
               if (c.canManageCalendar)
-                KlarTile(
+                KlarRow(
                   icon: Icons.event_outlined,
                   title: 'Zahlungskalender',
                   subtitle: 'Für Home Assistant',
                   onTap: () => _open(context, CalendarPage(controller: c)),
                 ),
               if (c.canManageDevices)
-                KlarTile(
+                KlarRow(
                   icon: Icons.phone_android_rounded,
                   title: 'Geräte',
                   subtitle: 'Gekoppelte Handys',
                   onTap: () => _open(context, DevicesPage(controller: c)),
                 ),
               if (c.canManageImports)
-                KlarTile(
+                KlarRow(
                   icon: Icons.account_balance_rounded,
                   title: 'Konten & Import',
                   subtitle: 'Banken, Finanzguru-Abgleich, Dateien',
                   onTap: () => _open(context, KontenImportPage(controller: c)),
                 ),
               if (c.canExport || c.canCheckBackups)
-                KlarTile(
+                KlarRow(
                   icon: Icons.storage_rounded,
                   title: 'Daten',
                   subtitle: 'CSV, Sicherung prüfen',
@@ -805,7 +805,7 @@ class _PayeeGroupsPageState extends State<PayeeGroupsPage> {
                 const SizedBox(height: 8),
                 SectionTitle('Zusammengefasst (${_int(data['group_count'])})'),
                 for (final g in _list(data['groups']))
-                  OutlinedPanel(
+                  SoftPanel(
                     padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
