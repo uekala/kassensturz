@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -40,3 +41,14 @@ def client(db):
 
 def fixture_bytes(name: str) -> bytes:
     return (FIXTURES / name).read_bytes()
+
+
+@pytest.fixture
+def freeze(monkeypatch):
+    """Stellt das Datum von Kassensturz fest: ``freeze(date(2026, 12, 29))``."""
+    def _freeze(day):
+        fixed = type("Day", (date,), {"today": staticmethod(lambda: day)})
+        for name, module in list(sys.modules.items()):
+            if name.startswith("kassensturz.") and isinstance(getattr(module, "date", None), type):
+                monkeypatch.setattr(module, "date", fixed)
+    return _freeze

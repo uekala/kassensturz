@@ -262,20 +262,23 @@ def alerts(db: Database, summary: dict) -> list[dict]:
             "title": f"Kündigung noch nicht bestätigt: {event['name']}",
             "text": f"Vor {age_days} Tagen {action}. Bitte prüfen, ob die Kündigung tatsächlich versendet wurde.",
         })
+    # Budgets laufen im Auswertungsmonat. Mit dem Kalendermonat bliebe im neuen Gehaltsmonat die Meldung bis zum
+    # Ersten aus und käme danach doppelt. bremse.notices baut dieselben Schlüssel.
+    month = periods.month_of(db, today)
     plan = summary.get("budget_plan")
     if plan and plan["over_cents"] > 0:
         # Schlüssel mit Monat und Betrag: Ändern sich die Budgets, kommt der Hinweis neu.
-        out.append({"key": f"budget-plan:{today:%Y-%m}:{plan['planned_cents']}:{plan['income_cents']}",
+        out.append({"key": f"budget-plan:{month}:{plan['planned_cents']}:{plan['income_cents']}",
                     "level": "warning", "title": "Budgets höher als das Einkommen",
                     "text": analytics.budget_plan_text(plan)})
     for b in summary["budgets"]:
         if b["state"] == "over":
-            out.append({"key": f"budget:{b['category_id']}:{today:%Y-%m}", "level": "warning", "title": f"Budget {b['name']} überschritten",
+            out.append({"key": f"budget:{b['category_id']}:{month}", "level": "warning", "title": f"Budget {b['name']} überschritten",
                         "text": f"{euro(b['spent_cents'])} von {euro(b['budget_cents'])} ausgegeben."})
     for person, rows in household.all_own_budgets(db, today):
         for b in rows:
             if b["state"] == "over":
-                out.append({"key": f"own-budget:{person['id']}:{b['category_id']}:{today:%Y-%m}", "level": "warning",
+                out.append({"key": f"own-budget:{person['id']}:{b['category_id']}:{month}", "level": "warning",
                             "owner_person_id": person["id"], "title": f"Eigenes Budget {b['name']} überschritten",
                             "text": f"{person['name']}: {euro(b['spent_cents'])} von {euro(b['budget_cents'])} ausgegeben."})
     for s in openbanking.list_sessions(db):
