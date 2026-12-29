@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.201
+
+- Python-Pakete aktualisiert (FastAPI, Starlette, python-multipart, pypdf, Pygments) und neuer Stand des
+  Python-Grundabbilds.
+
 ## 0.3.200
 
 - Protokoll: Die harmlosen Bankmeldungen 3060 und 3076 („keine starke Authentifizierung erforderlich“) stehen nicht mehr
