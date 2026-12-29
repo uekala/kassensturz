@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.206
+
+- Das Web trägt jetzt die Farben der App: Knöpfe und der gewählte Bereich sind schwarz, im Dunkelmodus weiß. Links,
+  Linien und Balken sind grün statt blau, Warnungen bleiben orange. Bei der Akzentfarbe gibt es noch Grün und Violett;
+  Kobaltblau und Petrol werden zu Grün.
+
+## 0.3.205
+
+- Neues Logo, passend zum Aussehen der App: schwarzer Grund, weißes K, der Pfeil nach oben in Grün. Es steht oben im
+  Web, im Browser-Tab und im Add-on-Store. Auf Unraid gilt es für das Symbol des Containers.
+
 ## 0.3.204
 
 - Immobilie im Ausland: Wähle im Konto die *Landeswährung*, etwa Türkische Lira. Unter dem Euro-Wert steht dann der

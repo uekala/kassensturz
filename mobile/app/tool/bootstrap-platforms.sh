@@ -35,7 +35,7 @@ info["NSFaceIDUsageDescription"] = (
 with info_path.open("wb") as target:
     plistlib.dump(info, target, fmt=plistlib.FMT_XML, sort_keys=False)
 
-# App-Zeichen: ein K, dessen oberer Arm ein Pfeil nach oben ist, auf dem Blau der App.
+# App-Zeichen: ein K, dessen oberer Arm ein Pfeil nach oben ist, in Grün auf dem Schwarz der Kopfkarte.
 android = Path("android/app/src/main")
 manifest_path = android / "AndroidManifest.xml"
 manifest = manifest_path.read_text(encoding="utf-8")
@@ -64,12 +64,12 @@ MARK = """    <!-- Stamm des K -->
         android:pathData="M53,55 L70,77" />
     <!-- Oberer Arm als Pfeil nach oben -->
     <path
-        android:strokeColor="{main}"
+        android:strokeColor="{arrow}"
         android:strokeWidth="10"
         android:strokeLineCap="round"
         android:pathData="M50,58 L67,39" />
     <path
-        android:fillColor="{main}"
+        android:fillColor="{arrow}"
         android:pathData="M58,29.5 H76 a3,3 0 0 1 3,3 V50.5 a3,3 0 0 1 -5.1,2.1 L55.9,34.6 a3,3 0 0 1 2.1,-5.1 Z" />
 """
 VECTOR = """<?xml version="1.0" encoding="utf-8"?>
@@ -84,16 +84,16 @@ VECTOR = """<?xml version="1.0" encoding="utf-8"?>
 drawable = android / "res/drawable"
 drawable.mkdir(parents=True, exist_ok=True)
 (drawable / "ic_launcher_foreground.xml").write_text(
-    VECTOR.format(mark=MARK.format(main="#FFFFFF", soft="#A9C1FF")), encoding="utf-8")
+    VECTOR.format(mark=MARK.format(main="#FFFFFF", soft="#B4BBC4", arrow="#5ED6AC")), encoding="utf-8")
 # Einfarbige Fassung für die thematischen Symbole ab Android 13.
 (drawable / "ic_launcher_monochrome.xml").write_text(
-    VECTOR.format(mark=MARK.format(main="#FFFFFF", soft="#99FFFFFF")), encoding="utf-8")
+    VECTOR.format(mark=MARK.format(main="#FFFFFF", soft="#99FFFFFF", arrow="#FFFFFF")), encoding="utf-8")
 (drawable / "ic_launcher_background.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient
         android:angle="315"
-        android:startColor="#3D6BFF"
-        android:endColor="#1535B5" />
+        android:startColor="#23272E"
+        android:endColor="#0E1013" />
 </shape>
 """, encoding="utf-8")
 

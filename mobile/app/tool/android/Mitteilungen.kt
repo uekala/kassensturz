@@ -393,7 +393,7 @@ object Mitteilungen {
         } else {
             Notification.Builder(context)
         }
-        return builder.setSmallIcon(R.drawable.ic_mitteilung).setColor(0xFF2350E0.toInt())
+        return builder.setSmallIcon(R.drawable.ic_mitteilung).setColor(0xFF0B7A5E.toInt())
     }
 }
 
