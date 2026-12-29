@@ -1,5 +1,5 @@
 export const MODES = { system: "System", light: "Hell", dark: "Dunkel" };
-export const ACCENTS = { blue: "Kobaltblau", teal: "Petrol", violet: "Violett" };
+export const ACCENTS = { green: "Grün", violet: "Violett" };
 
 const KEY = "kassensturz.aussehen";
 
@@ -15,11 +15,11 @@ function initialTheme() {
   try { return JSON.parse(readPreference(KEY)) || {}; } catch { return {}; }
 }
 
-export const theme = { mode: "system", accent: "blue" };
+export const theme = { mode: "system", accent: "green" };
 
 export function applyTheme({ mode, accent }, save = true) {
   theme.mode = Object.hasOwn(MODES, mode) ? mode : "system";
-  theme.accent = Object.hasOwn(ACCENTS, accent) ? accent : "blue";
+  theme.accent = Object.hasOwn(ACCENTS, accent) ? accent : "green";
   document.documentElement.dataset.theme = theme.mode;
   document.documentElement.dataset.accent = theme.accent;
   if (save) writePreference(KEY, JSON.stringify(theme));

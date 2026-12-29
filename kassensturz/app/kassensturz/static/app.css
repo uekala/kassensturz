@@ -1027,7 +1027,7 @@ select, .input, textarea {
 
 
 /* ==========================================================================
-   Stil „Klar“ – dieselbe Optik wie die Mobile-App: Weiß, Tinte, ein Blau.
+   Stil „Klar“ – dieselben Farben wie die Mobile-App: Weiß, Schwarz, ein Grün.
    Keine grauen Flächen, keine Schatten, Trennung über feine Linien.
    Nur Farben, Schrift und Flächen; Aufbau und Verhalten bleiben gleich.
    ========================================================================== */
@@ -1036,14 +1036,15 @@ select, .input, textarea {
   color-scheme: light dark;
   --paper: light-dark(#ffffff, #0f1216);
   --surface: var(--paper);
-  --ink: light-dark(#101418, #f2f4f7);
+  --ink: light-dark(#0f1216, #f2f4f7);
   --muted: light-dark(#4a5560, #a9b2bd);
   --faint: light-dark(#6b7682, #8a94a0);
   --rule: light-dark(#d5dbe3, #2a313a);
-  --accent: light-dark(#1f4fe0, #8fb0ff);
+  /* Grün für Links, Linien und Balken. Knöpfe und was gerade gewählt ist, sind schwarz, im Dunkeln weiß. */
+  --accent: light-dark(#0b7a5e, #5ed6ac);
   --accent-text: var(--accent);
-  --accent-soft: light-dark(#e4eafd, #1a274d);
-  --pos: light-dark(#0b7a3b, #6fd39b);
+  --accent-soft: light-dark(#ebedf0, #262c34);
+  --pos: light-dark(#0b7a5e, #5ed6ac);
   --neg-chart: light-dark(#b4470a, #ff9e63);
   --warn: var(--neg-chart);
   --warn-fill: light-dark(#d9731f, #e0853f);
@@ -1052,8 +1053,8 @@ select, .input, textarea {
   --crit-fill: light-dark(#d03b3b, #e0605a);
   --crit-soft: light-dark(#fde8e6, #3d1c1a);
   --chart-line: var(--accent);
-  --btn: var(--accent);
-  --on-btn: light-dark(#ffffff, #0b1220);
+  --btn: var(--ink);
+  --on-btn: light-dark(#ffffff, #0f1216);
   --shadow: none;
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
@@ -1061,20 +1062,13 @@ select, .input, textarea {
 
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
-:root[data-accent="teal"] {
-  --accent: light-dark(#176454, #8bdec6);
-  --accent-soft: light-dark(#e0f2ec, #28453f);
-  --on-btn: light-dark(#ffffff, #16322c);
-}
 :root[data-accent="violet"] {
   --accent: light-dark(#6443a7, #dcc2ff);
-  --accent-soft: light-dark(#f0e9fb, #443457);
-  --on-btn: light-dark(#ffffff, #2d203d);
 }
 
 .account-view-tools { margin-top: 20px; flex-wrap: wrap; }
 .account-view-tools .actions { margin: 0; }
-.account-view-tools button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.account-view-tools button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); }
 .account-group { margin: 14px 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
 .account-group h3 { margin: 0; padding: 8px 12px; color: var(--muted); font-size: .88rem; border-bottom: 1px solid var(--rule); }
 .row.account-row { grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 2px 9px; }
@@ -1082,7 +1076,7 @@ select, .input, textarea {
 .row.account-row .account-avatar { grid-column: 1; grid-row: 1 / span 2; }
 .row.account-row .title, .row.account-row .sub { grid-column: 2; overflow-wrap: anywhere; }
 .row.account-row .amount { grid-column: 3; }
-.account-avatar { display: grid; place-items: center; position: relative; width: 2rem; height: 2rem; border-radius: 8px; overflow: hidden; color: var(--accent-text); background: var(--accent-soft); }
+.account-avatar { display: grid; place-items: center; position: relative; width: 2rem; height: 2rem; border-radius: 8px; overflow: hidden; color: var(--ink); background: var(--accent-soft); }
 .account-avatar svg { width: 1rem; height: 1rem; stroke: currentColor; fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .account-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--surface); }
 .account-tile-name { display: flex; align-items: center; gap: 7px; }
@@ -1157,7 +1151,10 @@ a.row:hover .title, button.row:hover .title { color: var(--accent-text); }
 /* Reiterleiste: flach, wie die Leiste der App */
 .tabs { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .tabs a { font-weight: 500; }
-.tabs a[aria-current="page"] { background: transparent; color: var(--accent-text); font-weight: 600; }
+.tabs a[aria-current="page"] { background: transparent; color: var(--ink); font-weight: 600; box-shadow: none; }
+/* Was gewählt ist, steht in Tinte; Grün heißt: führt weiter. */
+.segmented button[aria-pressed="true"], .cat-list button[aria-pressed="true"],
+.icon-btn.active, .icon-btn:hover, .icon-btn:focus-visible { color: var(--ink); }
 @media (max-width: 899px) {
   .tabs {
     left: 0; right: 0; bottom: 0;
@@ -1255,7 +1252,7 @@ input[type="checkbox"][aria-invalid="true"] { outline: 2px solid var(--crit); ou
 /* Einstellungen als Unterseiten: eine Gruppe je Seite, die Leiste oben wechselt zwischen ihnen. */
 .cols.single { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
 .cols.single [hidden] { display: none !important; }
-.group-nav .chip[aria-current="page"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.group-nav .chip[aria-current="page"] { background: var(--accent-soft); border-color: var(--ink); color: var(--ink); font-weight: 600; }
 
 /* Wie alt die Zahlen sind: unter dem Kontostand, wenn ein Konto schon länger nichts bekommen hat. */
 .tally-lines li.tally-note { display: flex; align-items: flex-start; gap: 6px; padding: 0 0 4px calc(1.2em + 8px); font-size: .8rem; color: var(--warn); }
@@ -1287,7 +1284,7 @@ html.locked { overflow: hidden; }
 .lock-pin { width: 100%; text-align: center; font-size: 1.6rem; letter-spacing: .4em; }
 .lock-error { min-height: 1.3em; color: var(--crit); }
 .lock-card .btn { width: 100%; }
-#privacy-btn[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
+#privacy-btn[aria-pressed="true"] { color: var(--ink); background: var(--accent-soft); }
 /* Mit Auge und Schloss wird die Kopfzeile am Handy eng: dort nur das Zahnrad ohne Wort. */
 @media (max-width: 479px) {
   header.top .settings-link::after { content: none !important; }
