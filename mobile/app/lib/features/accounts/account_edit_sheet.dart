@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
+import '../../core/local_currency.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
@@ -35,6 +36,7 @@ Future<void> showAccountEditSheet(
   int? depreciationMilli,
   String? assetKind,
   String? assetDetails,
+  String? localCurrency,
   int? loanAssetId,
   bool overdraft = false,
   bool forecastWarn = true,
@@ -54,6 +56,7 @@ Future<void> showAccountEditSheet(
       depreciationMilli: depreciationMilli,
       assetKind: assetKind,
       assetDetails: assetDetails,
+      localCurrency: localCurrency,
       loanAssetId: loanAssetId,
       overdraft: overdraft,
       forecastWarn: forecastWarn,
@@ -72,6 +75,7 @@ class AccountEditSheet extends StatefulWidget {
     this.depreciationMilli,
     this.assetKind,
     this.assetDetails,
+    this.localCurrency,
     this.loanAssetId,
     this.overdraft = false,
     this.forecastWarn = true,
@@ -94,6 +98,9 @@ class AccountEditSheet extends StatefulWidget {
   final int? depreciationMilli;
   final String? assetKind;
   final String? assetDetails;
+
+  /// Bei einer Immobilie im Ausland: Kürzel der Landeswährung, sonst null.
+  final String? localCurrency;
 
   /// Bei einem Kredit: der Sachwert dahinter.
   final int? loanAssetId;
@@ -133,6 +140,7 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
     },
   );
   int? _assetId;
+  late String? _currency = widget.localCurrency;
   DateTime? _end;
   String _kind = 'giro';
   bool _saving = false;
@@ -189,6 +197,9 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
   String get _lossError => _assetKind == 'immobilie'
       ? 'Erlaubt sind −20 bis 50 %.'
       : 'Der Wertverlust muss zwischen 0 und 50 liegen.';
+
+  bool get _showCurrency =>
+      _assetKind == 'immobilie' && widget.controller.canSetLocalCurrency;
 
   static const _assetKinds = {'fahrzeug', 'immobilie'};
 
@@ -257,8 +268,9 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
         }
       }
       final details = _assetKinds.contains(_kind) ? _details.text.trim() : '';
+      final currency = _showCurrency ? _currency : null;
       await _finish(
-        value == null && loss == null && details.isEmpty
+        value == null && loss == null && details.isEmpty && currency == null
             ? widget.controller.createAccount(
                 name,
                 _kind,
@@ -270,6 +282,7 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                 valueCents: value,
                 depreciationMilli: loss,
                 assetDetails: details.isEmpty ? null : details,
+                localCurrency: currency,
                 presentation: presentation,
               ),
         'Konto angelegt.',
@@ -336,6 +349,9 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
       if (details != (widget.assetDetails ?? '')) {
         changes['asset_details'] = details.isEmpty ? null : details;
       }
+      if (_showCurrency && _currency != widget.localCurrency) {
+        changes['local_currency'] = _currency;
+      }
     }
     if (widget.loan && _assetId != widget.loanAssetId) {
       changes['loan_asset_id'] = _assetId;
@@ -396,6 +412,28 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
           : 'z. B. VW Golf 8, Baujahr 2022, 35.000 km',
       counterText: '',
     ),
+  );
+
+  Widget _currencyField() => DropdownButtonFormField<String?>(
+    initialValue: _currency,
+    isExpanded: true,
+    decoration: const InputDecoration(
+      labelText: 'Landeswährung (Immobilie im Ausland)',
+      helperText: 'Zeigt den Wert zusätzlich umgerechnet. Euro bleibt.',
+    ),
+    items: [
+      const DropdownMenuItem(value: null, child: Text('nur Euro')),
+      for (final entry in localCurrencies.entries)
+        DropdownMenuItem(
+          value: entry.key,
+          child: Text('${entry.value.name} (${entry.key})'),
+        ),
+      // Ein neuerer Server kann eine Währung kennen, die dieser App fehlt.
+      if (_currency case final String code
+          when !localCurrencies.containsKey(code))
+        DropdownMenuItem(value: code, child: Text(code)),
+    ],
+    onChanged: _saving ? null : (value) => setState(() => _currency = value),
   );
 
   /// Fahrzeuge und Immobilien, an denen ein Kredit hängen kann.
@@ -567,6 +605,10 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
                 _lossField(),
                 const SizedBox(height: 12),
                 _detailsField(),
+                if (_showCurrency) ...[
+                  const SizedBox(height: 12),
+                  _currencyField(),
+                ],
               ],
               const SizedBox(height: 8),
               Text(
@@ -592,6 +634,10 @@ class _AccountEditSheetState extends State<AccountEditSheet> {
               _lossField(),
               const SizedBox(height: 12),
               _detailsField(),
+              if (_showCurrency) ...[
+                const SizedBox(height: 12),
+                _currencyField(),
+              ],
             ],
             if (!_isNew && widget.overdraft) ...[
               const SizedBox(height: 12),

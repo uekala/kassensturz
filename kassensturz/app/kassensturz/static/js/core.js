@@ -110,6 +110,12 @@ export function relDay(iso) {
 export const KIND_LABEL = { giro: "Girokonto", tagesgeld: "Tagesgeld", sparkonto: "Sparkonto", festgeld: "Festgeld", vl: "VL / Bausparen", depot: "Depot", immobilie: "Immobilie", fahrzeug: "Fahrzeug", kredit: "Kredit", kreditkarte: "Kreditkarte", paypal: "PayPal", bargeld: "Bargeld", taschengeld: "Taschengeld", sonstiges: "Sonstiges" };
 // Konten, deren Wert man einträgt statt Buchungen abzurufen.
 export const PCT = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+// Landeswährungen für Immobilien im Ausland, wie CURRENCIES in landeswaehrung.py
+export const LOCAL_CURRENCIES = { TRY: "Türkische Lira", CHF: "Schweizer Franken", GBP: "Britisches Pfund", USD: "US-Dollar", PLN: "Polnischer Złoty", CZK: "Tschechische Krone",
+  HUF: "Ungarischer Forint", RON: "Rumänischer Leu", RSD: "Serbischer Dinar", BAM: "Konvertible Mark (Bosnien)", ALL: "Albanischer Lek", MKD: "Mazedonischer Denar", DKK: "Dänische Krone",
+  SEK: "Schwedische Krone", NOK: "Norwegische Krone", ISK: "Isländische Krone", MAD: "Marokkanischer Dirham", TND: "Tunesischer Dinar", EGP: "Ägyptisches Pfund", AED: "VAE-Dirham",
+  THB: "Thailändischer Baht", CAD: "Kanadischer Dollar", AUD: "Australischer Dollar" };
+export const localMoney = (amount, currency) => privacy.on ? "•••" : new Intl.NumberFormat("de-DE", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount);
 export const VALUE_KINDS = new Set(["depot", "festgeld", "vl", "immobilie", "fahrzeug", "kredit"]);
 export const SAVINGS_KINDS = new Set(["tagesgeld", "sparkonto", ...VALUE_KINDS]);
 export const MATURING_KINDS = new Set(["festgeld", "kredit"]);

@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
-from . import categorize, dispo
+from . import categorize, dispo, landeswaehrung
 from .db import Database, now_iso
 from .util import tx_hash
 
@@ -306,6 +306,7 @@ def accounts_with_balance(db: Database, include_archived: bool = False) -> list[
         a.pop("fints_ref", None)
         a["group"] = worth_group(a)
         a["dispo"] = dispo.status(a)
+        a["local_value"] = landeswaehrung.value(db, a)
         drift = balance_drift(db, a["id"])
         a["drift_cents"], a["drift_since"] = (drift["cents"], drift["since"]) if drift else (None, None)
         a["value_prev_cents"] = a["value_prev_date"] = None

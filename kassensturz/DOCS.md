@@ -340,6 +340,10 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
   Wertsteigerung); Wert am Kreditende und Wertverlust dürfen fehlen (`12:1850000::12000`). Beim nächsten Abruf trägt
   Kassensturz den Wert ein und übernimmt den Wertverlust, der von dort weiterrechnet. Ohne Angabe bleibt der
   eingetragene Wertverlust. Kassensturz selbst liest keine Portale aus.
+- **Immobilie im Ausland** (ab 0.3.204): Wähle im Konto die *Landeswährung*, etwa Türkische Lira. Unter dem Euro-Wert
+  steht dann der umgerechnete Betrag, auf ganze Einheiten gerundet, mit dem Tag des Wechselkurses. Eingetragen,
+  gespeichert und gerechnet wird weiter in Euro; Vermögen und Prognose ändern sich nicht. Den Kurs holt Kassensturz alle
+  sechs Stunden über Yahoo Finance, hinaus geht nur das Währungskürzel. Klappt das nicht, bleibt der letzte Kurs stehen.
 - **Depot mit Positionen** (ab 0.3.127): Tipp im Konto auf *Positionen*. Ein Depot, das per FinTS abgerufen wird (etwa ING,
   comdirect, Sparkasse), bekommt seinen Bestand beim normalen Bankabruf: Wertpapier, Stückzahl, Kurs, Wert und, wenn die
   Bank ihn meldet, den Einstand. Kassensturz legt das Depot dabei selbst an. Hast du es vorher von Hand angelegt,

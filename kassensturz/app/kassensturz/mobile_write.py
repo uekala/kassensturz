@@ -625,7 +625,7 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
 
     allowed = {"name", "archived", "loan_rate_milli", "loan_payment_cents", "loan_balloon_cents", "matures_on",
                "loan_amount_cents", "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id",
-               "asset_details", "overdraft_cents", "overdraft_rate_milli", "forecast_warn",
+               "asset_details", "local_currency", "overdraft_cents", "overdraft_rate_milli", "forecast_warn",
                "everyday_override_cents", "in_forecast"}
     if not payload or set(payload) - (allowed | account_details.FIELDS):
         raise _invalid("Die Anfrage enthält unbekannte Felder.")
@@ -689,6 +689,16 @@ def update_account(db: Database, account_id: int, payload: dict) -> tuple[dict |
         except wertverlust.DepreciationError as error:
             raise _invalid(str(error)) from None
         notes.append(f"Wertverlust von „{account['name']}“ geändert")
+    if "local_currency" in payload:
+        from . import landeswaehrung
+
+        if account["kind"] != landeswaehrung.KIND:
+            raise _invalid("Eine Landeswährung gibt es nur bei einer Immobilie.")
+        try:
+            data["local_currency"] = landeswaehrung.clean(payload["local_currency"])
+        except landeswaehrung.CurrencyError as error:
+            raise _invalid(str(error)) from None
+        notes.append(f"Landeswährung von „{account['name']}“ geändert")
     if {"overdraft_cents", "overdraft_rate_milli", "forecast_warn", "everyday_override_cents"} & set(payload):
         from . import dispo
 
@@ -781,6 +791,8 @@ def list_accounts(db: Database) -> dict:
                 "ownership": ownership(account, getattr(db, "person_id", None)),
                 # Girokonto: Dispo-Rahmen, Zinssatz, genutzt, noch verfügbar, Zinsen im Monat; sonst null
                 "overdraft": account.get("dispo"),
+                # Immobilie im Ausland: Wert in Landeswährung mit Kurs und Tag, sonst null
+                "local_value": account.get("local_value"),
                 **account_details.presentation(account),
             }
         )
