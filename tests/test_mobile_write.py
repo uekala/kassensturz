@@ -106,6 +106,7 @@ def test_create_manual_transaction_updates_balance_and_is_listed(db, monkeypatch
                 "holdings_count": 0,
                 "ownership": "shared",
                 "overdraft": None,
+                "local_value": None,
                 "account_category_id": None,
                 "account_category_name": None,
                 "account_icon": None,

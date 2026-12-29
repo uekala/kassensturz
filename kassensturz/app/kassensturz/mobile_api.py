@@ -34,6 +34,7 @@ from . import (
     household,
     importers,
     kategorien,
+    landeswaehrung,
     ledger,
     loans,
     mobile_import,
@@ -105,6 +106,8 @@ CAPABILITIES = (
     "accounts.overdraft",
     # Dispozins der Bank im Netz suchen (GET /api/v1/accounts/{id}/overdraft-rate)
     "accounts.overdraft.search",
+    # Immobilie zusätzlich in Landeswährung (PATCH /api/v1/accounts/{id}, Feld local_value in der Kontenliste)
+    "accounts.local_currency",
     # Prognose je Girokonto mit Bestandteilen (GET /api/v1/accounts/{id}/forecast)
     "accounts.forecast",
     # Regelmäßige Umbuchungen anlegen, bestätigen, ausschließen (GET/POST /api/v1/transfers)
@@ -986,6 +989,8 @@ async def update_account(account_id: str, request: Request):
     except mobile_write.MobileWriteError as error:
         return _write_error(error)
     audit.note(sentence, parsed)
+    # Im Thread, damit ein langsamer Kursdienst nichts anderes aufhält.
+    await run_in_threadpool(landeswaehrung.ensure, db, payload.get("local_currency"))
     services.schedule_refresh()
     account = next((a for a in mobile_write.list_accounts(_view(device))["items"] if a["id"] == parsed), None)
     return {"account": account}

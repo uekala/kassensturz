@@ -15,6 +15,7 @@ from . import (
     dispo_zins,
     holdings,
     household,
+    landeswaehrung,
     ledger,
     loans,
     marktwert,
@@ -35,7 +36,8 @@ router = APIRouter()
 ACCOUNT_FIELDS = ("name", "kind", "iban", "bank", "settlement_pattern", "in_forecast", "archived", "sort", "matures_on",
                   "owner_person_id", "allowance_cents", "allowance_interval", "loan_rate_milli", "loan_payment_cents",
                   "loan_balloon_cents", "loan_amount_cents",
-                  "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id", "asset_details", "saving_cents", "saving_next",
+                  "loan_start", "loan_down_cents", "depreciation_milli", "loan_asset_id", "asset_details", "local_currency",
+                  "saving_cents", "saving_next",
                   "overdraft_cents", "overdraft_rate_milli", "forecast_warn", "everyday_override_cents")
 
 
@@ -81,8 +83,10 @@ def _allowance_rules(existing: dict | None, data: dict) -> dict:
         data.update({"overdraft_cents": None, "overdraft_rate_milli": None})
     dispo.with_source(existing, data)
     try:
+        data = landeswaehrung.rules(existing, data)
         return wertverlust.rules(existing, sparrate.rules(existing, allowance.rules(get_db(), existing, data)))
-    except (allowance.AllowanceError, sparrate.SavingError, wertverlust.DepreciationError) as error:
+    except (allowance.AllowanceError, sparrate.SavingError, wertverlust.DepreciationError,
+            landeswaehrung.CurrencyError) as error:
         _err(400, str(error))
 
 
@@ -246,6 +250,7 @@ def create_account(body: dict = Body(...)):
         if image is not None:
             account_details.save_image(db, aid, image)
     audit.subject(name[:60], aid)
+    landeswaehrung.ensure(db, data.get("local_currency"))
     categorize.recategorize(db)
     return db.one("SELECT * FROM accounts WHERE id = ?", (aid,))
 
@@ -283,6 +288,7 @@ def update_account(aid: int, body: dict = Body(...)):
             account_details.save_image(db, aid, image)
     renamed = data.get("name") and data["name"] != existing["name"]
     audit.subject(f"{existing['name']} heißt jetzt {data['name']}" if renamed else existing["name"], aid)
+    landeswaehrung.ensure(db, data.get("local_currency"))
     if {"settlement_pattern", "iban", "kind", "archived"} & set(data):
         categorize.recategorize(db)
     _changed()

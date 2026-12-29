@@ -57,6 +57,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const loansLinkCapability = 'loans.link';
   static const overdraftCapability = 'accounts.overdraft';
   static const overdraftSearchCapability = 'accounts.overdraft.search';
+  static const localCurrencyCapability = 'accounts.local_currency';
   static const accountForecastCapability = 'accounts.forecast';
   static const transfersCapability = 'transfers';
   static const changesCapability = 'changes';
@@ -626,6 +627,10 @@ class MobileConnectionController extends ChangeNotifier {
   bool get canEditOverdraft =>
       canManageAccounts && _capabilities.contains(overdraftCapability);
 
+  /// Ob der Server den Wert einer Immobilie in Landeswährung zeigt (Kassensturz 0.3.204).
+  bool get canSetLocalCurrency =>
+      canManageAccounts && _capabilities.contains(localCurrencyCapability);
+
   /// Ob der Server den Dispozins einer Bank im Netz suchen kann.
   bool get canSearchOverdraftRate =>
       canEditOverdraft && _capabilities.contains(overdraftSearchCapability);
@@ -685,6 +690,7 @@ class MobileConnectionController extends ChangeNotifier {
     int? valueCents,
     int? depreciationMilli,
     String? assetDetails,
+    String? localCurrency,
     Map<String, dynamic> presentation = const {},
   }) => _write(() async {
     final created = await _apiClient.createAccount(
@@ -702,6 +708,7 @@ class MobileConnectionController extends ChangeNotifier {
       if (depreciationMilli != null && depreciationMilli != 0)
         'depreciation_milli': depreciationMilli,
       'asset_details': ?assetDetails,
+      'local_currency': ?localCurrency,
     };
     if (extra.isNotEmpty) await _apiClient.updateAccount(id, extra);
     return created;

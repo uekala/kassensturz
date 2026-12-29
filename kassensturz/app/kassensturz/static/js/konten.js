@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, konten. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, MATURING_KINDS, PCT, SAVINGS_KINDS, SAVING_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fieldError, fmtMonth, html, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
+import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, LOCAL_CURRENCIES, MATURING_KINDS, PCT, SAVINGS_KINDS, SAVING_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fieldError, fmtMonth, html, localMoney, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
 import { connectionSheet, syncSheet } from "./fints.js";
 import { finanzguruSheet, importSheet, pickImportFile } from "./import.js";
 import { drawPaypal } from "./paypal.js";
@@ -60,6 +60,9 @@ export async function renderAccounts(view, _params, seq) {
   const groups = Object.keys(GROUP_LABEL).map((g) => [GROUP_LABEL[g], sum(live.filter((a) => a.group === g))]);
   const worth = { total: sum(live), parts: groups.filter(([, c]) => c) };
   const included = new Set(live.map((a) => a.id));
+  // Wert einer Immobilie im Ausland in Landeswährung, darunter der Tag des Kurses
+  const localLine = (v) => !v ? "" : v.amount === null ? html`<small>Kurs für ${v.currency} fehlt noch</small>`
+    : html`<small>≈ ${localMoney(v.amount, v.currency)}</small><small>Kurs vom ${dShort(v.rate_on)}</small>`;
   const accountRow = (a) => html`<li><button class="row account-row" data-acc="${a.id}">
     ${accountAvatar(a)}<span class="title">${a.name}${a.owner_person_id ? html` <span class="chip neutral">${personName(a.owner_person_id)}</span>` : ""}</span>
     <span class="sub">${VALUE_KINDS.has(a.kind) ? source(a) : `${KIND_LABEL[a.kind] || a.kind}, ${source(a)}`}
@@ -67,7 +70,7 @@ export async function renderAccounts(view, _params, seq) {
       ${!a.in_forecast && !a.archived && !VALUE_KINDS.has(a.kind) && a.kind !== "taschengeld" ? html` <span class="chip neutral">nicht in Prognose</span>` : ""}
       ${a.drift_cents ? html` <span class="chip warn">passt nicht</span>` : ""}${a.dispo?.used_cents ? html` <span class="chip ${a.dispo.over_cents ? "crit" : "warn"}">${a.dispo.over_cents ? "über Dispo" : "im Dispo"}</span>` : ""}</span>
     <span class="amount">${a.balance_known ? money(a.balance_now) : html`<span class="chip warn">${VALUE_KINDS.has(a.kind) ? "Wert fehlt" : "Stand fehlt"}</span>`}
-      <small>${VALUE_KINDS.has(a.kind) ? (a.balance_known ? `Stand ${dShort(a.balance_date)}` : "") : `${a.tx_count} Buchungen`}</small></span></button></li>`;
+      ${a.balance_known ? localLine(a.local_value) : ""}<small>${VALUE_KINDS.has(a.kind) ? (a.balance_known ? `Stand ${dShort(a.balance_date)}` : "") : `${a.tx_count} Buchungen`}</small></span></button></li>`;
   const points = (networth.history || []).map((h) => h.cents);
   const spark = points.length > 2 ? (() => {
     const lo = Math.min(...points), hi = Math.max(...points), span = hi - lo || 1;
@@ -596,6 +599,10 @@ export function accountSheet(a) {
       <label class="field"><span>Wertverlust in % pro Jahr (negativ: Wertsteigerung)</span><input class="input" id="ac-loss-pct" inputmode="decimal" value="${a.depreciation_milli ? PCT.format(a.depreciation_milli / 1000) : ""}" placeholder="z. B. 15"></label>
       <p class="small muted" style="margin-top:-6px">Der Wert sinkt jeden Monat um ein Zwölftel davon (bei negativem Wert steigt er), gerechnet vom zuletzt eingetragenen Wert. Ein neu eingetragener Wert gilt, auch eine Marktwert-Schätzung; leer heißt keine Änderung von selbst.</p>
     </div>
+    <div id="ac-local" ${a.kind === "immobilie" ? "" : raw("hidden")}>
+      <label class="field"><span>Landeswährung (für Immobilien im Ausland)</span><select id="ac-currency"><option value="">nur Euro</option>${Object.entries(LOCAL_CURRENCIES).map(([code, name]) => html`<option value="${code}" ${code === a.local_currency ? raw("selected") : ""}>${name} (${code})</option>`)}</select></label>
+      <p class="small muted" style="margin-top:-6px">Unter dem Euro-Wert steht dann der umgerechnete Betrag mit dem Tag des Wechselkurses. Gerechnet wird weiter in Euro.</p>
+    </div>
     <div id="ac-pocket" ${a.kind === "taschengeld" ? "" : raw("hidden")}>
       <div class="field-row">
         <label class="field"><span>Taschengeld je Termin</span><input class="input" id="ac-allow" inputmode="decimal" value="${toInput(a.allowance_cents)}" placeholder="z. B. 5,00"></label>
@@ -675,6 +682,7 @@ export function accountSheet(a) {
       body.depreciation_milli = pct ? Math.round(pct * 1000) : null;
       body.asset_details = $("#ac-details", sh.el).value.trim() || null;
     }
+    if (body.kind === "immobilie") body.local_currency = $("#ac-currency", sh.el).value || null;
     if (!isNew) body.archived = $("#ac-arch", sh.el).checked ? 1 : 0;
     if (body.kind === "giro") {
       // Ein bestehendes Girokonto hat dafür sein eigenes Blatt (dispoSheet).
@@ -717,6 +725,7 @@ export function accountSheet(a) {
     $("#ac-pocket", sh.el).hidden = kind !== "taschengeld";
     $("#ac-saving", sh.el).hidden = !SAVING_KINDS.has(kind);
     $("#ac-loss", sh.el).hidden = kind !== "fahrzeug" && kind !== "immobilie";
+    $("#ac-local", sh.el).hidden = kind !== "immobilie";
     $("#ac-asset-row", sh.el).hidden = kind !== "kredit";
     $("#ac-loan-terms", sh.el).hidden = kind !== "kredit";
     $("#ac-dispo", sh.el).hidden = kind !== "giro";

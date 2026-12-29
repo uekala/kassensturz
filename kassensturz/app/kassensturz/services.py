@@ -25,6 +25,7 @@ from . import (
     holdings,
     household,
     inbox,
+    landeswaehrung,
     ledger,
     marktwert,
     mitteilungen,
@@ -632,6 +633,11 @@ def _scheduler_loop() -> None:
                     schedule_refresh()
                 except Exception:
                     log.exception("Kurse nicht geholt")
+            if currencies := landeswaehrung.due(get_db()):
+                try:
+                    landeswaehrung.refresh(get_db(), currencies)
+                except Exception:
+                    log.exception("Wechselkurse nicht geholt")
             if vorab.due(get_db()):
                 try:
                     vorab.refresh(get_db())

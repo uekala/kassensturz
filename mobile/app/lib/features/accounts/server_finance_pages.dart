@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/app_appearance.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
+import '../../core/local_currency.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../analysis/category_transactions_page.dart';
@@ -135,6 +136,7 @@ class ServerAccountsPage extends StatelessWidget {
               assetDetails: account['asset_details'] is String
                   ? account['asset_details'] as String
                   : null,
+              localCurrency: localCurrencyOf(account['local_value']),
               loanAssetId: account['loan_asset_id'] is int
                   ? account['loan_asset_id'] as int
                   : null,
@@ -738,6 +740,9 @@ class _AccountRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(detail, style: textTheme.bodySmall),
+                  if (localValueLine(account['local_value'])
+                      case final String line)
+                    Text(line, style: textTheme.bodySmall),
                   if (onOverdraft != null)
                     TextButton(
                       onPressed: onOverdraft,
