@@ -217,6 +217,8 @@ NAME_TERMS: dict[str, list[str]] = {
     "sparen": ["vivid", "bsh"],
     "kredite": ["santander", "ikano"],
     "haushalt": ["hellweg", "smidt wohncenter"],
+    # Nur als Empfänger: „Versand mit DHL“ steht im Verwendungszweck vieler Käufe.
+    "versand": ["dhl", "dpd", "hermes", "myhermes", "hermesworld"],
 }
 
 # Ganze Namen, in denen ein kürzerer Begriff aus einer anderen Kategorie steckt: „Uber Eats“ ist keine
@@ -886,7 +888,7 @@ def suggestions(db: Database, txs: list[dict]) -> dict[int, int]:
 
 
 # Steigt, wenn sich Wörterbuch oder Erkennung ändern. Dann wird der Bestand einmal neu zugeordnet.
-RULES_VERSION = 12
+RULES_VERSION = 13
 RULES_VERSION_KEY = "rules_version"
 
 
