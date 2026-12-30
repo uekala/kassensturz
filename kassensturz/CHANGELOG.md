@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.210
+
+- *Frei verfügbar* mit eingerechneten Budgets zieht feste Zahlungen nicht mehr doppelt ab. Hatte die Miete ein eigenes
+  Budget, zählte sie einmal als Abbuchung und einmal als offenes Budget. Haben Ober- und Unterkategorie beide ein
+  Budget, zählt jetzt nur das der Oberkategorie.
+
 ## 0.3.209
 
 - *Frei verfügbar* zählt das nächste Hauptgehalt nicht mehr mit. War als erwarteter Tag der 30. oder 31. eingetragen und
