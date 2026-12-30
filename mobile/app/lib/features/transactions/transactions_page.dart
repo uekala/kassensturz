@@ -11,6 +11,7 @@ import '../../core/widgets/klar_widgets.dart';
 import '../../core/widgets/part_filter.dart';
 import '../analysis/category_transactions_page.dart' show monthLabel;
 import '../budget/triage_page.dart';
+import 'planned_transactions.dart';
 import 'transaction_editor_page.dart';
 
 class TransactionsPage extends StatefulWidget {
@@ -30,8 +31,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
   final Set<int> _selected = {};
   bool _bulkBusy = false;
 
+  final _scroll = ScrollController();
+
+  /// Das Geplante über den Buchungen; seine Höhe sagt, wo „Heute“ beginnt.
+  final _plannedKey = GlobalKey();
+
+  /// Wofür die Liste zuletzt an „Heute“ gestellt wurde. Danach bestimmt der Finger.
+  String? _placedFor;
+
   @override
   void dispose() {
+    _scroll.dispose();
     _searchDelay?.cancel();
     _search.dispose();
     super.dispose();
@@ -45,6 +55,32 @@ class _TransactionsPageState extends State<TransactionsPage> {
       const Duration(milliseconds: 400),
       () => widget.controller.setTransactionSearch(value),
     );
+  }
+
+  /// Öffnet die Liste bei „Heute“, das Nächste steht direkt darüber. Weiter oben
+  /// liegt, was später im Monat kommt.
+  void _placeAtToday(String view) {
+    if (_placedFor == view) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients || _placedFor == view) return;
+      final box = _plannedKey.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) {
+        // Weit unten ist das Geplante nicht aufgebaut; oben steht es im nächsten Bild.
+        if (_scroll.offset > 0) {
+          _scroll.jumpTo(0);
+          setState(() {});
+        }
+        return;
+      }
+      final position = _scroll.position;
+      _placedFor = view;
+      _scroll.jumpTo(
+        (box.size.height - position.viewportDimension * 0.45).clamp(
+          0.0,
+          position.maxScrollExtent,
+        ),
+      );
+    });
   }
 
   void _applySearch(String value) {
@@ -449,6 +485,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final distance = today.difference(day).inDays;
     if (distance == 0) return 'Heute';
     if (distance == 1) return 'Gestern';
+    if (distance == -1) return 'Morgen';
     return formatDate(date);
   }
 
@@ -474,6 +511,12 @@ class _TransactionsPageState extends State<TransactionsPage> {
         canWrite ||
         controller.canSearchTransactions ||
         controller.canFilterParts;
+    final planned = plannedTransactions(controller, DateTime.now());
+    if (planned.isNotEmpty && !controller.financeLoading) {
+      _placeAtToday('${controller.filterAccountId}/${controller.filterKind}');
+    } else if (planned.isEmpty) {
+      _placedFor = null;
+    }
     // Was gerade eingeschränkt ist, in Worten; die Suche steht schon im Feld.
     final filters = <String>[
       if (controller.canFilterParts && controller.viewPart == 'own') 'Ich',
@@ -493,137 +536,179 @@ class _TransactionsPageState extends State<TransactionsPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _clearSelection();
       },
-      child: RefreshIndicator(
-        onRefresh: controller.refreshTransactions,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          children: [
-            if (selecting) ...[
-              _selectionBar(controller),
-              if (_bulkBusy) const LinearProgressIndicator(minHeight: 2),
-            ] else
-              Row(
-                children: [
-                  Expanded(
-                    child: controller.canSearchTransactions
-                        ? TextField(
-                            controller: _search,
-                            textInputAction: TextInputAction.search,
-                            onChanged: _onSearchChanged,
-                            onSubmitted: _applySearch,
-                            decoration: InputDecoration(
-                              hintText: 'Suchen',
-                              prefixIcon: const Icon(Icons.search_rounded),
-                              suffixIcon: _search.text.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: 'Suche leeren',
-                                      onPressed: _clearSearch,
-                                      icon: const Icon(Icons.close_rounded),
-                                    ),
+      child: Column(
+        children: [
+          // Suche und Filter bleiben stehen: Die Liste öffnet bei „Heute“, nicht oben.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (selecting) ...[
+                  _selectionBar(controller),
+                  if (_bulkBusy) const LinearProgressIndicator(minHeight: 2),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: controller.canSearchTransactions
+                            ? TextField(
+                                controller: _search,
+                                textInputAction: TextInputAction.search,
+                                onChanged: _onSearchChanged,
+                                onSubmitted: _applySearch,
+                                decoration: InputDecoration(
+                                  hintText: 'Suchen',
+                                  prefixIcon: const Icon(Icons.search_rounded),
+                                  suffixIcon: _search.text.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: 'Suche leeren',
+                                          onPressed: _clearSearch,
+                                          icon: const Icon(Icons.close_rounded),
+                                        ),
+                                ),
+                              )
+                            : Text(countLabel, style: textTheme.bodyMedium),
+                      ),
+                      if (hasFilterSheet) ...[
+                        const SizedBox(width: 8),
+                        Badge(
+                          isLabelVisible: filters.isNotEmpty,
+                          label: Text('${filters.length}'),
+                          backgroundColor: klar.brand,
+                          textColor: klar.onBrand,
+                          child: IconButton.outlined(
+                            tooltip: 'Filter',
+                            onPressed: () => _openFilters(controller),
+                            style: IconButton.styleFrom(
+                              foregroundColor: klar.ink,
+                              minimumSize: const Size(48, 48),
+                              side: BorderSide(
+                                color: filters.isEmpty
+                                    ? klar.fieldBorder
+                                    : klar.brand,
+                                width: 1.5,
+                              ),
                             ),
-                          )
-                        : Text(countLabel, style: textTheme.bodyMedium),
-                  ),
-                  if (hasFilterSheet) ...[
-                    const SizedBox(width: 8),
-                    Badge(
-                      isLabelVisible: filters.isNotEmpty,
-                      label: Text('${filters.length}'),
-                      backgroundColor: klar.brand,
-                      textColor: klar.onBrand,
-                      child: IconButton.outlined(
-                        tooltip: 'Filter',
-                        onPressed: () => _openFilters(controller),
-                        style: IconButton.styleFrom(
-                          foregroundColor: klar.ink,
-                          minimumSize: const Size(48, 48),
-                          side: BorderSide(
-                            color: filters.isEmpty
-                                ? klar.fieldBorder
-                                : klar.brand,
-                            width: 1.5,
+                            icon: const Icon(
+                              Icons.filter_list_rounded,
+                              size: 22,
+                            ),
                           ),
                         ),
-                        icon: const Icon(Icons.filter_list_rounded, size: 22),
+                      ],
+                    ],
+                  ),
+                if (!selecting) ...[
+                  const SizedBox(height: 10),
+                  _QuickFilters(controller: controller),
+                ],
+                if (!selecting &&
+                    (controller.canSearchTransactions ||
+                        filters.isNotEmpty)) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    filters.isEmpty
+                        ? countLabel
+                        : '$countLabel · ${filters.join(' · ')}',
+                    style: textTheme.bodySmall,
+                  ),
+                ],
+                if (controller.financeError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    controller.financeError!,
+                    style: textTheme.bodySmall?.copyWith(color: klar.warn),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: controller.refreshTransactions,
+              child: ListView(
+                controller: _scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                children: [
+                  if (planned.isNotEmpty)
+                    Column(
+                      key: _plannedKey,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final day in _days(planned)) ...[
+                          _DayHeading(
+                            '${_dayLabel(day.first['booking_date'])}, geplant',
+                          ),
+                          ListCard(
+                            children: [
+                              for (final item in day)
+                                _LiveTransactionTile(
+                                  item: item,
+                                  icon: controller.iconOf(item['category']),
+                                  onTap: null,
+                                  planned: true,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  if (items.isEmpty && controller.financeLoading)
+                    const Padding(
+                      padding: EdgeInsets.all(28),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (items.isEmpty)
+                    _EmptyState(
+                      controller.hasTransactionFilter
+                          ? 'Keine Buchungen für diese Auswahl.'
+                          : 'Noch keine Buchungen vorhanden.',
+                    )
+                  else
+                    for (final day in _days(items)) ...[
+                      _DayHeading(_dayLabel(day.first['booking_date'])),
+                      ListCard(
+                        children: [
+                          for (final item in day)
+                            _LiveTransactionTile(
+                              item: item,
+                              icon: controller.iconOf(item['category']),
+                              selected: _selected.contains(item['id']),
+                              onTap: selecting
+                                  ? () => _toggle(item)
+                                  : canWrite
+                                  ? () => _openEditor(controller, item: item)
+                                  : null,
+                              onLongPress: canBulk && !_bulkBusy
+                                  ? () => _toggle(item)
+                                  : null,
+                            ),
+                        ],
                       ),
+                    ],
+                  if (items.length < total) ...[
+                    const SizedBox(height: 14),
+                    OutlinedButton(
+                      onPressed: controller.financeLoading
+                          ? null
+                          : controller.loadMoreTransactions,
+                      child: controller.financeLoading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Weitere Buchungen laden'),
                     ),
                   ],
                 ],
               ),
-            if (!selecting) ...[
-              const SizedBox(height: 10),
-              _QuickFilters(controller: controller),
-            ],
-            if (!selecting &&
-                (controller.canSearchTransactions || filters.isNotEmpty)) ...[
-              const SizedBox(height: 8),
-              Text(
-                filters.isEmpty
-                    ? countLabel
-                    : '$countLabel · ${filters.join(' · ')}',
-                style: textTheme.bodySmall,
-              ),
-            ],
-            if (controller.financeError != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                controller.financeError!,
-                style: textTheme.bodySmall?.copyWith(color: klar.warn),
-              ),
-            ],
-            const SizedBox(height: 6),
-            if (items.isEmpty && controller.financeLoading)
-              const Padding(
-                padding: EdgeInsets.all(28),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (items.isEmpty)
-              _EmptyState(
-                controller.hasTransactionFilter
-                    ? 'Keine Buchungen für diese Auswahl.'
-                    : 'Noch keine Buchungen vorhanden.',
-              )
-            else
-              for (final day in _days(items)) ...[
-                _DayHeading(_dayLabel(day.first['booking_date'])),
-                ListCard(
-                  children: [
-                    for (final item in day)
-                      _LiveTransactionTile(
-                        item: item,
-                        icon: controller.iconOf(item['category']),
-                        selected: _selected.contains(item['id']),
-                        onTap: selecting
-                            ? () => _toggle(item)
-                            : canWrite
-                            ? () => _openEditor(controller, item: item)
-                            : null,
-                        onLongPress: canBulk && !_bulkBusy
-                            ? () => _toggle(item)
-                            : null,
-                      ),
-                  ],
-                ),
-              ],
-            if (items.length < total) ...[
-              const SizedBox(height: 14),
-              OutlinedButton(
-                onPressed: controller.financeLoading
-                    ? null
-                    : controller.loadMoreTransactions,
-                child: controller.financeLoading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Weitere Buchungen laden'),
-              ),
-            ],
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -685,7 +770,11 @@ class _LiveTransactionTile extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.selected = false,
+    this.planned = false,
   });
+
+  /// Kommt erst noch: ausgegraut und nur zum Ansehen.
+  final bool planned;
 
   final Map<String, dynamic> item;
   final IconData? icon;
@@ -707,6 +796,7 @@ class _LiveTransactionTile extends StatelessWidget {
         ? purpose
         : 'Buchung';
     final detail = <String>[
+      if (item['overdue'] == true) 'überfällig',
       if (categoryName != null && categoryName.isNotEmpty) categoryName,
       if (item['account_name'] is String) item['account_name'] as String,
       if (item['receipt_count'] is int && item['receipt_count'] as int > 0)
@@ -717,13 +807,14 @@ class _LiveTransactionTile extends StatelessWidget {
 
     return EntryRow(
       title: title,
-      detail: detail.isEmpty ? 'Buchung' : detail,
+      detail: detail.isEmpty ? (planned ? 'Geplant' : 'Buchung') : detail,
       amount: formatSignedEuro(cents / 100),
       positive: cents > 0,
       badge: item['manual'] == true ? 'von Hand' : null,
       onTap: onTap,
       onLongPress: onLongPress,
       selected: selected,
+      faded: planned,
       icon: icon,
     );
   }

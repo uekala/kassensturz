@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.136
+
+- Umsätze: Über „Heute“ stehen jetzt ausgegraut die geplanten Umsätze des nächsten Monats, also Verträge, Gehalt,
+  Umbuchungen, Raten und Vorgemerktes. Die Liste öffnet bei „Heute“; wer nach oben wischt, sieht, was später kommt.
+  Suche und Filter bleiben dabei stehen. Der Filter nach Konto braucht den Server ab 0.3.207.
+
 ## 0.3.135
 
 - Neues App-Symbol, passend zum Aussehen: schwarzer Grund, weißes K, der Pfeil nach oben in Grün. Mitteilungen tragen

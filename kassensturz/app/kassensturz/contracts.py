@@ -512,7 +512,8 @@ def upcoming(db: Database, start: date, end: date, contracts: list[dict] | None 
             continue
         anchor = date.fromisoformat(c["next_due"])
         item = {"key": c["key"], "name": c["name"], "amount_cents": c["amount_cents"], "kind": c["kind"],
-                "account_id": c["account_id"], "interval": c["interval"]}
+                "account_id": c["account_id"], "interval": c["interval"],
+                "category_id": c.get("category_id"), "category_name": c.get("category_name")}
         dates = _series(c, anchor)
         d = next(dates)
         if d < start:
