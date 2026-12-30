@@ -14,6 +14,7 @@ from . import (
     analytics,
     contracts,
     expected,
+    ledger,
     mobile_write,
     options,
     payees,
@@ -628,6 +629,43 @@ def get_payee(db: Database, name: Any, *, today: date | None = None) -> dict:
         "count_12": count_12,
         "months": [{"month": k, "cents": v} for k, v in per_month.items()],
         "recent": recent,
+    }
+
+
+INCOME_MONTHS = 12
+
+
+def get_income_history(db: Database, *, today: date | None = None) -> dict:
+    """Was in den letzten zwölf Kalendermonaten an Einkommen einging, je Monat nach dem Buchungstag.
+
+    Es zählt, was zu einem regelmäßigen Eingang gehört, auch zu einem beendeten, und was die Kategorie Gehalt trägt,
+    etwa eine Nachzahlung. Ausgeblendete Eingänge zählen nie. Der Schnitt beginnt mit dem ersten Monat, in dem etwas
+    einging; der laufende Monat zählt erst mit, wenn in ihm etwas eingegangen ist."""
+    today = today or date.today()
+    months: list[str] = []
+    y, m = today.year, today.month
+    for _ in range(INCOME_MONTHS):
+        months.insert(0, f"{y:04d}-{m:02d}")
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    per_month = dict.fromkeys(months, 0)
+    ignored: dict[str, bool] = {
+        r["key"]: r["status"] == "ignored" for r in db.query("SELECT key, status FROM contracts WHERE kind = 'income'")}
+    salary = db.scalar("SELECT id FROM categories WHERE builtin_key = 'gehalt'")
+    for e in ledger.entries(db, f"{months[0]}-01", today.isoformat()):
+        if e["is_transfer"]:
+            continue
+        hidden = ignored.get(e["contract_key"])
+        by_category = hidden is None and e["amount_cents"] > 0 and salary is not None and e["category_id"] == salary
+        if hidden is False or by_category:
+            per_month[e["booking_date"][:7]] += int(e["amount_cents"])
+    counted = list(per_month.values())
+    if not counted[-1]:
+        counted.pop()
+    while counted and not counted[0]:
+        counted.pop(0)
+    return {
+        "months": [{"month": k, "cents": v} for k, v in per_month.items()],
+        "average_cents": round(sum(counted) / len(counted)) if counted else 0,
     }
 
 

@@ -512,6 +512,9 @@ class MobileApiClient {
 
   /// Legt einen manuellen Umsatz an. [fields] muss eine `client_request_id`
   /// enthalten; dieselbe ID erneut zu senden bucht nie doppelt.
+  Future<Map<String, dynamic>> incomeHistory() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/incomes/history');
+
   Future<Map<String, dynamic>> netWorthHistory() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/networth');
 

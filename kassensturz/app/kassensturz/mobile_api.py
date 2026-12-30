@@ -152,6 +152,8 @@ CAPABILITIES = (
     "holdings",
     # Einkommen ansehen, von Hand anlegen, ändern, löschen und das Hauptgehalt wählen
     "incomes",
+    # Einkommen der letzten zwölf Monate (GET /api/v1/incomes/history)
+    "incomes.history",
     # Ähnliche Empfänger zusammengefasst; Schreibweisen ansehen, trennen und wieder zusammenfassen
     "payee.group",
     # Alltagsrate aufschlüsseln, Empfänger herausnehmen (/api/v1/forecast/everyday)
@@ -1057,6 +1059,17 @@ def contracts_list(request: Request):
     if isinstance(device, Response):
         return device
     return mobile_write.list_contracts(get_db(), view=_view(device))
+
+
+@router.get("/api/v1/incomes/history")
+def income_history(request: Request):
+    """Einkommen der letzten zwölf Monate, je Monat eine Summe."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    if household.is_child(get_db(), device.person_id):
+        return _error(403, "read_only", "Das Einkommen ist auf diesem Handy nicht sichtbar.")
+    return mobile_read.get_income_history(_view(device))
 
 
 @router.post("/api/v1/transactions")

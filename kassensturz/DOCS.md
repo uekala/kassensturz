@@ -480,6 +480,9 @@ In der App stehen alle unter *Planung → Einkommen*. Dort trägst du auch einen
 noch nicht kennt, etwa einen neuen Arbeitgeber. Mit dem Absender, wie er in der Buchung steht, findet Kassensturz die
 Eingänge danach selbst; eine schon erkannte Reihe derselben Buchungen zählt dann nicht mehr doppelt.
 
+Darüber steht der Verlauf der letzten zwölf Monate. Gezählt wird nach dem Buchungstag: Kommt ein Gehalt schon am letzten
+Tag des Vormonats, zählt es dort.
+
 Einer davon ist das **Hauptgehalt**, ohne Wahl der größte Eingang ab 200 €. Nach ihm richten sich „frei bis zum
 nächsten Gehalt“ und „Kann ich mir das leisten?“. Die anderen Eingänge beenden diesen Zeitraum nicht, sondern zählen
 darin als feste Einnahme mit. Ein anderes Hauptgehalt wählst du in der App oder im Web unter Verträge, wenn du

@@ -37,6 +37,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const ownBudgetCapability = 'budgets.own';
   static const contractCapability = 'contracts.write';
   static const incomeCapability = 'incomes';
+  static const incomeHistoryCapability = 'incomes.history';
   static const affordCapability = 'afford';
   static const taxCapability = 'tax';
   static const receiptsCapability = 'receipts';
@@ -774,6 +775,10 @@ class MobileConnectionController extends ChangeNotifier {
 
   /// Der Server kennt mehrere Einkommen mit Hauptgehalt und nimmt welche von Hand an.
   bool get canEditIncomes => _capabilities.contains(incomeCapability);
+
+  /// Ob der Server das Einkommen der letzten zwölf Monate liefert.
+  bool get canShowIncomeHistory =>
+      _capabilities.contains(incomeHistoryCapability);
 
   /// True, sobald der Server Budgetänderungen aus der App annimmt.
   bool get canEditBudgets => _capabilities.contains(budgetCapability);
