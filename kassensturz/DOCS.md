@@ -41,7 +41,7 @@ Die ersten drei kommen auch als Benachrichtigung, höchstens einmal pro Woche. E
 Tagen nichts gebucht wurde, gilt als ruhend und wird nicht genannt. Bargeld und Taschengeld zählen hier nicht.
 
 **Alltag ohne Ausreißer:** „Für den Alltag gibst du sonst rund … im Monat aus“ und die Prognose rechnen mit deinen
-gewöhnlichen Ausgaben. Eine einzelne Ausgabe ab 500 €, die kein Vertrag ist und sich bei diesem Empfänger in keinem
+gewöhnlichen Ausgaben. Hast du den Alltag selbst festgelegt oder ausgeschaltet, steht das stattdessen da. Eine einzelne Ausgabe ab 500 €, die kein Vertrag ist und sich bei diesem Empfänger in keinem
 anderen Monat des letzten halben Jahres wiederholt (die Küche, die Anzahlung fürs Auto), bleibt dabei außen vor. Sie steht
 weiter im Kontostand und in den Budgets des Monats; *Ohne N große Einzelausgaben* unter dem Betrag listet sie auf. Die
 Budget-Vorschläge lassen sie ebenfalls weg. Steht so etwas noch bevor, gehört es zu den geplanten Ausgaben.

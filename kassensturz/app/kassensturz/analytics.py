@@ -76,6 +76,8 @@ def everyday(db: Database, account_ids: list[int], today: date | None = None) ->
         "categories": parts["categories"],
         "basis": parts["basis"],
         "explain": parts["explain"],
+        "fixed_cents": parts.get("fixed_cents"),
+        "auto_month_cents": parts.get("auto_month_cents", 0),
         "excluded_count": len(excluded_payees(db)),
         "one_off_min_cents": ONE_OFF_MIN_CENTS,
         "one_off_count": len(left_out),
