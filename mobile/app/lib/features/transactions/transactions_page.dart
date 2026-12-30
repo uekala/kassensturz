@@ -11,6 +11,7 @@ import '../../core/widgets/klar_widgets.dart';
 import '../../core/widgets/part_filter.dart';
 import '../analysis/category_transactions_page.dart' show monthLabel;
 import '../budget/triage_page.dart';
+import 'planned_sheet.dart';
 import 'planned_transactions.dart';
 import 'transaction_editor_page.dart';
 
@@ -648,7 +649,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
                                 _LiveTransactionTile(
                                   item: item,
                                   icon: controller.iconOf(item['category']),
-                                  onTap: null,
+                                  onTap: selecting
+                                      ? null
+                                      : plannedAction(
+                                          context,
+                                          controller: controller,
+                                          item: item,
+                                        ),
                                   planned: true,
                                 ),
                             ],
@@ -773,7 +780,7 @@ class _LiveTransactionTile extends StatelessWidget {
     this.planned = false,
   });
 
-  /// Kommt erst noch: ausgegraut und nur zum Ansehen.
+  /// Kommt erst noch: ausgegraut, antippen zum Ändern.
   final bool planned;
 
   final Map<String, dynamic> item;

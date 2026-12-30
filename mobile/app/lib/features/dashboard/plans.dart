@@ -171,7 +171,12 @@ class _PlanRow extends StatelessWidget {
         : '';
     return InkWell(
       onTap: controller.canManagePlans
-          ? () => _openActions(context, label)
+          ? () => showPlanActions(
+              context,
+              controller: controller,
+              item: item,
+              expense: expense,
+            )
           : null,
       child: Padding(
         padding: EdgeInsets.symmetric(
@@ -211,90 +216,96 @@ class _PlanRow extends StatelessWidget {
       ),
     );
   }
+}
 
-  Future<void> _openActions(BuildContext context, String label) async {
-    final kind = expense ? 'planned' : 'expected';
-    final id = item['id'] is int ? item['id'] as int : 0;
-    final actions = expense
-        ? const ['paid', 'drop']
-        : const ['received', 'drop'];
-    final candidates = controller.canEditPlans && item['candidates'] is List
-        ? (item['candidates'] as List)
-              .whereType<Map>()
-              .map(Map<String, dynamic>.from)
-              .toList()
-        : const <Map<String, dynamic>>[];
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(title: Text(label)),
-            if (candidates.isNotEmpty)
-              ListTile(
-                dense: true,
-                title: Text(
-                  expense
-                      ? 'Ist es eine dieser Abbuchungen?'
-                      : 'Ist es einer dieser Eingänge?',
+/// Was sich mit einer geplanten Ausgabe oder einem erwarteten Eingang machen lässt:
+/// einer Buchung zuordnen, ändern, abhaken oder verwerfen.
+Future<void> showPlanActions(
+  BuildContext context, {
+  required MobileConnectionController controller,
+  required Map<String, dynamic> item,
+  required bool expense,
+}) async {
+  final label = item['label']?.toString() ?? '';
+  final kind = expense ? 'planned' : 'expected';
+  final id = item['id'] is int ? item['id'] as int : 0;
+  final actions = expense ? const ['paid', 'drop'] : const ['received', 'drop'];
+  final candidates = controller.canEditPlans && item['candidates'] is List
+      ? (item['candidates'] as List)
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList()
+      : const <Map<String, dynamic>>[];
+  final chosen = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: Text(label)),
+          if (candidates.isNotEmpty)
+            ListTile(
+              dense: true,
+              title: Text(
+                expense
+                    ? 'Ist es eine dieser Abbuchungen?'
+                    : 'Ist es einer dieser Eingänge?',
+              ),
+            ),
+          for (final c in candidates)
+            ListTile(
+              leading: const Icon(Icons.link_rounded),
+              title: Text(c['counterparty']?.toString() ?? 'Buchung'),
+              subtitle: Text(
+                formatShortDate(c['booking_date']?.toString() ?? ''),
+              ),
+              trailing: Text(
+                formatEuro(
+                  (c['amount_cents'] is int ? c['amount_cents'] as int : 0) /
+                      100,
                 ),
               ),
-            for (final c in candidates)
-              ListTile(
-                leading: const Icon(Icons.link_rounded),
-                title: Text(c['counterparty']?.toString() ?? 'Buchung'),
-                subtitle: Text(
-                  formatShortDate(c['booking_date']?.toString() ?? ''),
-                ),
-                trailing: Text(
-                  formatEuro(
-                    (c['amount_cents'] is int ? c['amount_cents'] as int : 0) /
-                        100,
-                  ),
-                ),
-                onTap: () => Navigator.of(context).pop('tx:${c['tx_id']}'),
+              onTap: () => Navigator.of(context).pop('tx:${c['tx_id']}'),
+            ),
+          if (expense && controller.canEditPlans)
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Ändern'),
+              onTap: () => Navigator.of(context).pop('edit'),
+            ),
+          for (final action in actions)
+            ListTile(
+              leading: Icon(
+                action == 'drop'
+                    ? Icons.close_rounded
+                    : Icons.check_circle_outline_rounded,
               ),
-            if (expense && controller.canEditPlans)
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Ändern'),
-                onTap: () => Navigator.of(context).pop('edit'),
-              ),
-            for (final action in actions)
-              ListTile(
-                leading: Icon(
-                  action == 'drop'
-                      ? Icons.close_rounded
-                      : Icons.check_circle_outline_rounded,
-                ),
-                title: Text(planActionLabel(action, expense: expense)),
-                onTap: () => Navigator.of(context).pop(action),
-              ),
-          ],
-        ),
+              title: Text(planActionLabel(action, expense: expense)),
+              onTap: () => Navigator.of(context).pop(action),
+            ),
+        ],
       ),
-    );
-    if (chosen == null || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    if (chosen == 'edit') {
-      await showEditPlannedSheet(context, controller: controller, item: item);
-      return;
-    }
-    final String? error;
-    if (chosen.startsWith('tx:')) {
-      error = (await controller.request(
-        'POST',
-        '/api/v1/$kind/$id/${expense ? 'paid' : 'received'}',
-        body: {'tx_id': int.parse(chosen.substring(3))},
-        reload: true,
-      )).error;
-    } else {
-      error = await controller.settlePlan(kind, id, chosen);
-    }
-    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Erledigt')));
+    ),
+  );
+  if (chosen == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  if (chosen == 'edit') {
+    await showEditPlannedSheet(context, controller: controller, item: item);
+    return;
   }
+  final String? error;
+  if (chosen.startsWith('tx:')) {
+    error = (await controller.request(
+      'POST',
+      '/api/v1/$kind/$id/${expense ? 'paid' : 'received'}',
+      body: {'tx_id': int.parse(chosen.substring(3))},
+      reload: true,
+    )).error;
+  } else {
+    error = await controller.settlePlan(kind, id, chosen);
+  }
+  messenger.showSnackBar(SnackBar(content: Text(error ?? 'Erledigt')));
 }
 
 /// Öffnet das Formular, das eine einmalige Ausgabe plant, optional mit Betrag.

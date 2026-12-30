@@ -167,7 +167,7 @@ def _detected_transfers(db: Database, account_ids: list[int], start: date, end: 
         # Der Tag wandert mit Wochenenden; die Mitte der bisherigen Tage trifft ihn am ehesten.
         day = int(statistics.median(int(r["booking_date"][8:10]) for r in regular))
         item = {"key": key, "name": f"Übertrag an {targets[target]['name']}", "target_id": target,
-                "amount_cents": last["amount_cents"], "kind": "transfer", "account_id": source, "interval": "monatlich"}
+                "amount_cents": last["amount_cents"], "kind": "transfer", "account_id": source, "interval": "monatlich", "day": day}
         cursor = month_start(today)
         while cursor <= end:
             due = date(cursor.year, cursor.month, min(day, calendar.monthrange(cursor.year, cursor.month)[1]))
@@ -551,7 +551,9 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     days_left = (period_end - today).days + 1
     # Rücklage für seltene Kosten: immer ausgewiesen, abgezogen nur auf Wunsch. Wer sie auf
     # einem Tagesgeldkonto hält, hat sie schon aus dem Alltag herausgenommen.
-    rsv = savings.reserve(cons, today, period_end)
+    # Mit den Änderungen an einzelnen Zahlungen, sonst zählte eine verschobene doppelt oder gar nicht.
+    changed = contracts_mod.changes(db)
+    rsv = savings.reserve([contracts_mod.next_payment(c, changed.get(c["key"])) for c in cons], today, period_end)
     deduct = bool(db.get_setting("deduct_reserve", False))
     budgets_reserved = _budgets_reserved(db, today)
     free = (balance_now + fixed_in + fixed_out + planned_out - buffer

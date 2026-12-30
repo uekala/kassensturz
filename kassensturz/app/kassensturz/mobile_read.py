@@ -174,10 +174,31 @@ def _forecast_dto(source: dict) -> dict:
                     if item.get("category_id") is not None
                     else None
                 ),
+                "ref": _upcoming_ref(item),
             }
             for item in source.get("upcoming", [])
         ],
     }
+
+
+def _upcoming_ref(item: dict) -> dict | None:
+    """Woran die App eine geplante Zahlung wiedererkennt, wenn man sie antippt und ändert."""
+    key = str(item.get("key") or "")
+    kind = item.get("kind")
+    if item.get("planned"):
+        return {"kind": "planned", "id": int(item["planned"])}
+    if key.startswith("vorab:"):
+        return {"kind": "tax"}
+    if key.startswith("paypal-credit:"):
+        return {"kind": "paypal"}
+    if kind == "transfer":
+        return {"kind": "transfer", "rule_id": item.get("rule"),
+                "detected_key": item.get("detected_key") if item.get("rule") else key,
+                "source_id": item.get("source_id") or item.get("account_id"),
+                "target_id": item.get("target_id") or item.get("account_id"), "day": item.get("day")}
+    if key and item.get("due"):
+        return {"kind": "contract", "key": key, "due": item["due"], "changed": bool(item.get("changed"))}
+    return None
 
 
 def budget_items(budgets: list[dict]) -> list[dict]:

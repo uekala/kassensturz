@@ -52,6 +52,7 @@ def delete(db: Database, category_id: int) -> dict:
     with db.tx():
         for table in ("transactions", "splits", "rules", "contracts", "challenges", "wishes"):
             db.execute(f"UPDATE {table} SET category_id = ? WHERE category_id = ?", (fallback, category_id))
+        db.execute("UPDATE contracts SET own_category_id = ? WHERE own_category_id = ?", (fallback, category_id))
         db.execute("DELETE FROM learned_categories WHERE category_id = ?", (category_id,))
         db.execute("DELETE FROM receipt_items WHERE category_id = ?", (category_id,))
         db.execute("DELETE FROM person_budgets WHERE category_id = ?", (category_id,))

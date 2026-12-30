@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kassensturz_mobile/app/kassensturz_app.dart';
 import 'package:kassensturz_mobile/core/networking/mobile_api_client.dart';
@@ -20,7 +22,9 @@ Map<String, dynamic> _upcoming(
   int cents, {
   int account = 1,
   bool overdue = false,
+  Map<String, dynamic>? ref,
 }) => {
+  'ref': ref,
   'date': _day(fromToday),
   'name': name,
   'amount_cents': cents,
@@ -47,8 +51,10 @@ final _bookings = <Map<String, dynamic>>[
 
 Future<MobileConnectionController> _pump(
   WidgetTester tester,
-  List<Map<String, dynamic>> upcoming,
-) async {
+  List<Map<String, dynamic>> upcoming, {
+  List<RecordedRequest>? sent,
+  bool oldServer = false,
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -56,18 +62,46 @@ Future<MobileConnectionController> _pump(
   final controller = MobileConnectionController(
     apiClient: MobileApiClient(
       sessionStore: await pairedStore(),
-      transport: ScriptedTransport(
-        (request) => request.uri.path == '/api/v1/overview'
+      transport: ScriptedTransport((request) {
+        if (request.method != 'GET') sent?.add(request);
+        return request.uri.path == '/api/v1/overview'
             ? jsonResponse(200, {
                 'as_of': '${_day(0)}T08:00:00+00:00',
-                'accounts': <Object>[],
+                'accounts': [
+                  {'id': 1, 'name': 'Girokonto', 'in_forecast': true},
+                  {'id': 2, 'name': 'Zweitkonto', 'in_forecast': true},
+                  {'id': 3, 'name': 'Sparbuch', 'in_forecast': false},
+                ],
+                'plans': {
+                  'planned': [
+                    {
+                      'id': 9,
+                      'label': 'Reifen',
+                      'cents': 30000,
+                      'due_date': _day(3),
+                    },
+                  ],
+                  'expected': <Object>[],
+                },
                 'budgets': <Object>[],
                 'alerts': <Object>[],
                 'month': {'income_cents': 0, 'expense_cents': 0},
                 'forecast': {'free_cents': 0, 'upcoming': upcoming},
               })
-            : serverAnswer(request, transactions: _bookings),
-      ),
+            : request.method != 'GET'
+            ? jsonResponse(200, {'ok': true})
+            : serverAnswer(
+                request,
+                transactions: _bookings,
+                capabilities: [
+                  ...fullCapabilities,
+                  'plans',
+                  'plans.edit',
+                  'transfers',
+                  if (!oldServer) 'upcoming.edit',
+                ],
+              );
+      }),
       refreshRetryDelay: Duration.zero,
     ),
     readRetryDelay: Duration.zero,
@@ -80,6 +114,9 @@ Future<MobileConnectionController> _pump(
   await tester.pumpAndSettle();
   return controller;
 }
+
+Map<String, dynamic> _body(RecordedRequest request) =>
+    jsonDecode(request.body!) as Map<String, dynamic>;
 
 void main() {
   testWidgets('opens at today with the next payments right above', (
@@ -110,13 +147,180 @@ void main() {
     expect(tester.getTopLeft(find.text('Morgen, geplant')).dy, lessThan(260));
   });
 
-  testWidgets('a planned payment cannot be opened or selected', (tester) async {
-    await _pump(tester, [_upcoming('Miete', 1, -77000)]);
+  final contract = {
+    'kind': 'contract',
+    'key': 'miete',
+    'due': _day(1),
+    'changed': false,
+  };
+
+  testWidgets('an older server or a missing reference opens nothing', (
+    tester,
+  ) async {
+    await _pump(tester, [
+      _upcoming('Miete', 1, -77000, ref: contract),
+      _upcoming('Ohne Bezug', 2, -100),
+    ], oldServer: true);
     await tester.tap(find.text('Miete'));
+    await tester.tap(find.text('Ohne Bezug'));
     await tester.longPress(find.text('Miete'));
     await tester.pumpAndSettle();
-    expect(find.text('Miete'), findsOneWidget);
+    expect(find.text('Speichern'), findsNothing);
     expect(find.textContaining('ausgewählt'), findsNothing);
+  });
+
+  testWidgets('saves only what was changed', (tester) async {
+    final sent = <RecordedRequest>[];
+    await _pump(tester, [
+      _upcoming('Miete', 1, -77000, ref: contract),
+    ], sent: sent);
+    await tester.tap(find.text('Miete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Änderungen zurücksetzen'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Betrag'), '800,50');
+    await tester.tap(find.text('Lebensmittel').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Gehalt'), findsNothing);
+    await tester.tap(find.text('Wohnen').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Girokonto').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Sparbuch'), findsNothing);
+    await tester.tap(find.text('Zweitkonto').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(sent.single.uri.path, '/api/v1/upcoming/change');
+    expect(_body(sent.single), {
+      'key': 'miete',
+      'due': _day(1),
+      'amount_cents': -80050,
+      'category_id': 5,
+      'account_id': 2,
+    });
+    expect(find.text('Speichern'), findsNothing);
+  });
+
+  testWidgets('a payment can be left out once and brought back', (
+    tester,
+  ) async {
+    final sent = <RecordedRequest>[];
+    await _pump(tester, [
+      _upcoming('Miete', 1, -77000, ref: contract),
+    ], sent: sent);
+    await tester.tap(find.text('Miete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fällt diesmal aus'));
+    await tester.pumpAndSettle();
+    expect(_body(sent.single)['skip'], isTrue);
+    await tester.tap(find.text('Rückgängig'));
+    await tester.pumpAndSettle();
+    expect(_body(sent.last)['skip'], isFalse);
+  });
+
+  testWidgets('a contract can be stopped or reset', (tester) async {
+    final sent = <RecordedRequest>[];
+    await _pump(tester, [
+      _upcoming('Miete', 1, -77000, ref: {...contract, 'changed': true}),
+    ], sent: sent);
+    await tester.tap(find.text('Miete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Änderungen zurücksetzen'));
+    await tester.pumpAndSettle();
+    expect(_body(sent.single)['reset'], isTrue);
+    await tester.tap(find.text('Miete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kommt nicht mehr'));
+    await tester.pumpAndSettle();
+    expect(sent.last.uri.path, '/api/v1/contracts/miete');
+    expect(_body(sent.last), {'status': 'ignored'});
+  });
+
+  testWidgets('a detected transfer becomes an own one or is excluded', (
+    tester,
+  ) async {
+    final sent = <RecordedRequest>[];
+    await _pump(tester, [
+      _upcoming(
+        'Übertrag an Sparen',
+        1,
+        -5000,
+        ref: {
+          'kind': 'transfer',
+          'rule_id': null,
+          'detected_key': 'transfer:1:3',
+          'source_id': 1,
+          'target_id': 3,
+          'day': 4,
+        },
+      ),
+    ], sent: sent);
+    await tester.tap(find.text('Übertrag an Sparen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Betrag'), '60');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(_body(sent.single), {
+      'source_id': 1,
+      'target_id': 3,
+      'cents': 6000,
+      'day': 4,
+      'detected_key': 'transfer:1:3',
+    });
+    await tester.tap(find.text('Übertrag an Sparen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kommt nicht mehr'));
+    await tester.pumpAndSettle();
+    expect(sent.last.uri.path, '/api/v1/transfers/exclude');
+  });
+
+  testWidgets('an own transfer is changed and removed for good', (
+    tester,
+  ) async {
+    final sent = <RecordedRequest>[];
+    await _pump(tester, [
+      _upcoming(
+        'Übertrag an Sparen',
+        1,
+        -5000,
+        ref: {
+          'kind': 'transfer',
+          'rule_id': 7,
+          'detected_key': 'transfer:1:3',
+          'source_id': 1,
+          'target_id': 3,
+          'day': 4,
+        },
+      ),
+    ], sent: sent);
+    await tester.tap(find.text('Übertrag an Sparen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Am Tag'), '9');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(
+      (sent.single.method, sent.single.uri.path),
+      ('PATCH', '/api/v1/transfers/7'),
+    );
+    expect(_body(sent.single), {'cents': 5000, 'day': 9});
+    sent.clear();
+    await tester.tap(find.text('Übertrag an Sparen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kommt nicht mehr'));
+    await tester.pumpAndSettle();
+    expect(
+      [for (final r in sent) '${r.method} ${r.uri.path}'],
+      ['POST /api/v1/transfers/exclude', 'DELETE /api/v1/transfers/7'],
+    );
+  });
+
+  testWidgets('a one-off expense opens its known actions', (tester) async {
+    await _pump(tester, [
+      _upcoming('Reifen', 3, -30000, ref: {'kind': 'planned', 'id': 9}),
+    ]);
+    await tester.tap(find.text('Reifen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ändern'), findsOneWidget);
   });
 
   testWidgets('filters apply to planned payments too', (tester) async {

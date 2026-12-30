@@ -371,13 +371,15 @@ def detect(db: Database) -> dict:
         for key, old in existing.items():
             if key in found or old["manual"]:
                 continue
-            touched = old["status"] in ("confirmed", "cancelled") or old["notes"] or old["customer_no"]
+            touched = (old["status"] in ("confirmed", "cancelled", "ignored") or old["notes"] or old["customer_no"]
+                       or old["own_category_id"] or old["own_account_id"])
             # Ist das Konto gelöscht, gibt es keine Buchungen mehr, aus denen der
             # Vertrag stammt. Dann verschwindet er auch, wenn er bestätigt war.
             if touched and old["account_id"] in account_ids:
                 db.update("contracts", "key", key, {"active": 0})
             else:
                 db.execute("DELETE FROM contract_links WHERE contract_key = ?", (key,))
+                db.execute("DELETE FROM planned_changes WHERE contract_key = ?", (key,))
                 db.execute("DELETE FROM contracts WHERE key = ?", (key,))
         _link_manual(db, links, own)
         # Einzeln zugeordnete Buchungen behalten ihren Vertrag auch, wenn sie älter als der Suchzeitraum sind.
@@ -451,10 +453,15 @@ def enrich(c: dict) -> dict:
 
 
 def list_contracts(db: Database) -> list[dict]:
+    # Eine eigene Zuordnung (own_…) gilt vor dem, was die Erkennung aus den Buchungen liest.
     rows = db.query(
-        "SELECT k.*, c.name AS category_name, a.name AS account_name FROM contracts k LEFT JOIN categories c ON c.id = k.category_id "
-        "LEFT JOIN accounts a ON a.id = k.account_id ORDER BY k.kind DESC, ABS(k.amount_cents) DESC"
+        "SELECT k.*, c.name AS category_name, a.name AS account_name FROM contracts k "
+        "LEFT JOIN categories c ON c.id = COALESCE(k.own_category_id, k.category_id) "
+        "LEFT JOIN accounts a ON a.id = COALESCE(k.own_account_id, k.account_id) ORDER BY k.kind DESC, ABS(k.amount_cents) DESC"
     )
+    for r in rows:
+        r["category_id"] = r["own_category_id"] or r["category_id"]
+        r["account_id"] = r["own_account_id"] or r["account_id"]
     return [enrich(r) for r in rows]
 
 
@@ -504,29 +511,85 @@ def _series(c: dict, anchor: date):
             anchor, k = d, 0
 
 
+def changes(db: Database) -> dict[str, list[dict]]:
+    """Die Änderungen an einzelnen erwarteten Zahlungen, je Vertrag."""
+    out: dict[str, list[dict]] = defaultdict(list)
+    for r in db.query("SELECT * FROM planned_changes ORDER BY due"):
+        out[r["contract_key"]].append(r)
+    return out
+
+
+def occurrences(c: dict, until: date, own: list[dict] | None = None) -> list[tuple[date, dict | None]]:
+    """Die berechneten Termine eines Vertrags ab dem nächsten bis ``until``, je mit seiner Änderung.
+
+    Kommt eine Buchung ein paar Tage früher oder später, rücken die Termine danach mit. Eine Änderung ohne genau
+    passenden Termin gilt darum für den nächstgelegenen innerhalb der Toleranz der Erkennung. Liegt ihr Termin
+    weiter zurück, ist die Zahlung schon gebucht und die Änderung erledigt."""
+    if not c.get("next_due") or c["interval"] not in INTERVAL_BY_NAME:
+        return []
+    tol = INTERVAL_BY_NAME[c["interval"]][2]
+    own = own or []
+    last = max([until, *(date.fromisoformat(r["due"]) + timedelta(days=tol) for r in own)])
+    dates = []
+    for d in _series(c, date.fromisoformat(c["next_due"])):
+        if d > last or len(dates) >= 400:
+            break
+        dates.append(d)
+    found: dict[date, dict] = {}
+    rest = []
+    for r in own:
+        due = date.fromisoformat(r["due"])
+        if due in dates:
+            found[due] = r
+        else:
+            rest.append((due, r))
+    for due, r in rest:
+        near = min((d for d in dates if d not in found and abs((d - due).days) <= tol), key=lambda d: abs((d - due).days), default=None)
+        if near:
+            found[near] = r
+    return [(d, found.get(d)) for d in dates]
+
+
+def next_payment(c: dict, own: list[dict] | None) -> dict:
+    """Der Vertrag mit Tag und Betrag der nächsten Zahlung, wie sie nach den Änderungen erwartet wird."""
+    if not own or not c.get("next_due") or c["interval"] not in INTERVAL_BY_NAME:
+        return c
+    anchor = date.fromisoformat(c["next_due"])
+    left = [((ch or {}).get("moved_to") or d.isoformat(), (ch or {}).get("amount_cents") or c["amount_cents"])
+            for d, ch in occurrences(c, add_months(anchor, 24), own) if not (ch and ch["skip"])]
+    if not left:
+        return c
+    day, cents = min(left, key=lambda x: x[0])
+    return {**c, "next_due": day, "amount_cents": cents}
+
+
 def upcoming(db: Database, start: date, end: date, contracts: list[dict] | None = None) -> list[dict]:
-    """Erwartete Zahlungen aus Verträgen zwischen start und end (inklusive)."""
+    """Erwartete Zahlungen aus Verträgen zwischen start und end (inklusive).
+
+    ``due`` ist der berechnete Termin, ``date`` der Tag, an dem die Zahlung erwartet wird."""
     out = []
+    changed = changes(db) if db is not None else {}
     for c in contracts if contracts is not None else list_contracts(db):
-        if not c.get("next_due") or c["interval"] not in INTERVAL_BY_NAME:
-            continue
-        anchor = date.fromisoformat(c["next_due"])
-        item = {"key": c["key"], "name": c["name"], "amount_cents": c["amount_cents"], "kind": c["kind"],
+        item = {"key": c["key"], "name": c["name"], "kind": c["kind"],
                 "account_id": c["account_id"], "interval": c["interval"],
                 "category_id": c.get("category_id"), "category_name": c.get("category_name")}
-        dates = _series(c, anchor)
-        d = next(dates)
-        if d < start:
+        assigned = bool(c.get("own_category_id") or c.get("own_account_id"))
+        for i, (due, ch) in enumerate(occurrences(c, end, changed.get(c["key"]))):
+            if ch and ch["skip"]:
+                continue
+            moved = date.fromisoformat(ch["moved_to"]) if ch and ch["moved_to"] else None
+            day = moved or due
+            if day > end:
+                continue
+            late = day < start
             # überfällig, aber noch aktiv: einmal als „demnächst" werten
-            if (start - d).days <= 10 and is_running(c, start):
-                out.append({**item, "date": start.isoformat(), "overdue": True})
-            while d < start:
-                d = next(dates)
-        guard = 0
-        while d <= end and guard < 60:
-            if is_running(c, d):
-                out.append({**item, "date": d.isoformat(), "overdue": False})
-            d = next(dates)
-            guard += 1
+            if late and ((start - day).days > 10 or (i and not moved)):
+                continue
+            # Eine verschobene Zahlung darf länger ausbleiben, als die Erkennung einen Vertrag für aktiv hält.
+            if not is_running({**c, "active": 1} if moved else c, start if late else due):
+                continue
+            out.append({**item, "amount_cents": (ch and ch["amount_cents"]) or c["amount_cents"],
+                        "date": (start if late else day).isoformat(), "overdue": late,
+                        "due": due.isoformat(), "changed": bool(ch) or assigned})
     out.sort(key=lambda x: (x["date"], x["amount_cents"]))
     return out

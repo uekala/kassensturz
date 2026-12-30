@@ -522,6 +522,17 @@ CREATE TABLE IF NOT EXISTS contract_links(
 );
 CREATE INDEX IF NOT EXISTS contract_links_contract ON contract_links(contract_key);
 
+-- Änderung an genau einer erwarteten Zahlung eines Vertrags. due ist der berechnete Termin, moved_to der neue.
+CREATE TABLE IF NOT EXISTS planned_changes(
+  contract_key TEXT NOT NULL,
+  due TEXT NOT NULL,
+  skip INTEGER NOT NULL DEFAULT 0,
+  amount_cents INTEGER,
+  moved_to TEXT,
+  updated TEXT,
+  PRIMARY KEY(contract_key, due)
+);
+
 -- Einmalige Ausgaben, die schon feststehen. Offen zählen sie in der Prognose mit.
 -- Regelmäßige Umbuchung zwischen eigenen Konten, von Hand angelegt oder eine erkannte bestätigt (status active),
 -- oder eine erkannte Reihe, die nicht in die Prognose soll (status excluded, nur detected_key zählt).
@@ -668,6 +679,8 @@ MIGRATIONS = {
                  ("everyday_override_cents", "INTEGER"),
                  ("account_category_id", "INTEGER"), ("account_icon", "TEXT"),
                  ("in_net_worth", "INTEGER NOT NULL DEFAULT 1")],
+    # In der App von Hand gewählt; gilt vor dem, was die Erkennung bei jedem Abruf neu einträgt
+    "contracts": [("own_category_id", "INTEGER"), ("own_account_id", "INTEGER")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
     # Summe nachgetragener alter Buchungen seit diesem Abruf; der Selbsttest zählt sie nicht als neu
     "balance_checks": [("backfill_cents", "INTEGER DEFAULT 0")],
@@ -705,7 +718,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 36
+SCHEMA_VERSION = 37
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {
@@ -742,6 +755,8 @@ _SCOPED_VIEWS = {
     "contract_links": "SELECT * FROM main.contract_links WHERE contract_key IN "
                       "(SELECT key FROM main.contracts WHERE account_id IS NULL OR account_id IN ({accounts})) "
                       "AND (tx_id IS NULL OR tx_id IN (SELECT id FROM main.transactions WHERE account_id IN ({accounts})))",
+    "planned_changes": "SELECT * FROM main.planned_changes WHERE contract_key IN "
+                       "(SELECT key FROM main.contracts WHERE account_id IS NULL OR account_id IN ({accounts}))",
     "cancellation_events": "SELECT * FROM main.cancellation_events WHERE contract_key IN "
                            "(SELECT key FROM main.contracts WHERE account_id IS NULL OR account_id IN ({accounts}))",
     # Ein Ziel gehört wie ein Konto einer Person oder allen; hängt es an einem Konto, muss auch das sichtbar sein

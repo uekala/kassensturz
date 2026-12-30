@@ -1014,6 +1014,81 @@ def update_contract(db: Database, key: str, payload: dict, *, today: date | None
     return _item(db, key, today or date.today())
 
 
+CHANGE_FIELDS = {"key", "due", "amount_cents", "date", "skip", "category_id", "account_id", "reset"}
+CHANGE_KEEP_DAYS = 60
+
+
+def _iso_day(value) -> date:
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise _invalid("Das Datum ist ungültig.") from None
+
+
+def change_upcoming(db: Database, view, payload: dict, *, today: date | None = None) -> str:
+    """Betrag, Tag und Ausfall gelten nur für die Zahlung vom ``due``, Kategorie und Konto dauerhaft für den Vertrag.
+
+    Gibt zurück, was sich geändert hat, für das Änderungsprotokoll."""
+    today = today or date.today()
+    contract = _contract(db, payload["key"])
+    key, due = contract["key"], _iso_day(payload.get("due"))
+    fields = set(payload) - {"key", "due"}
+    if not fields or fields - CHANGE_FIELDS:
+        raise _invalid("Unbekannte Angaben.")
+    if "reset" in fields and (payload["reset"] is not True or len(fields) > 1):
+        raise _invalid("Zurücksetzen geht nur allein.")
+    if "skip" in fields and not isinstance(payload["skip"], bool):
+        raise _invalid("skip muss true oder false sein.")
+    old = [r for r in db.query("SELECT * FROM planned_changes WHERE contract_key = ? ORDER BY due", (key,))]
+    match = next((o for o in contracts.occurrences(contract, due, old) if o[0] == due), None)
+    if match is None:
+        raise MobileWriteError(409, "conflict", "Diese Zahlung wird so nicht mehr erwartet. Bitte lade die Umsätze neu.")
+    before = match[1] or {}
+    row = {"skip": before.get("skip") or 0, "amount_cents": before.get("amount_cents"), "moved_to": before.get("moved_to")}
+    own: dict = {}
+    said = []
+    if "reset" in fields:
+        row = {"skip": 0, "amount_cents": None, "moved_to": None}
+        own = {"own_category_id": None, "own_account_id": None}
+        said.append("zurückgesetzt")
+    if "amount_cents" in fields:
+        cents = _manual_fields(db, {"amount_cents": payload["amount_cents"]}, contract["kind"])["amount_cents"]
+        row["amount_cents"] = cents if cents != contract["amount_cents"] else None
+        said.append(f"am {due.strftime('%d.%m.%Y')} {euro(cents)}")
+    if "date" in fields:
+        day = _iso_day(payload["date"])
+        if not today < day <= today + timedelta(days=366):
+            raise _invalid("Der Tag muss zwischen morgen und in einem Jahr liegen.")
+        row["moved_to"] = day.isoformat() if day != due else None
+        said.append(f"kommt am {day.strftime('%d.%m.%Y')} statt am {due.strftime('%d.%m.%Y')}")
+    if "skip" in fields:
+        row["skip"] = int(payload["skip"])
+        said.append(f"fällt am {due.strftime('%d.%m.%Y')} aus" if payload["skip"] else "fällt doch nicht aus")
+    if "category_id" in fields:
+        cid = payload["category_id"]
+        category = db.one("SELECT id, name, kind FROM categories WHERE id = ?", (cid,)) if type(cid) is int else None
+        if not category or category["kind"] == "transfer":
+            raise _invalid("Die Kategorie gibt es nicht.")
+        own["own_category_id"] = cid if cid != contract["category_id"] else None
+        said.append(f"Kategorie {category['name']}")
+    if "account_id" in fields:
+        aid = payload["account_id"]
+        account = view.one("SELECT id, name FROM accounts WHERE id = ? AND archived = 0", (aid,)) if type(aid) is int else None
+        if not account:
+            raise _invalid("Das Konto gibt es nicht.")
+        own["own_account_id"] = aid if aid != contract["account_id"] else None
+        said.append(f"Konto {account['name']}")
+    with db.tx():
+        db.execute("DELETE FROM planned_changes WHERE contract_key = ? AND due IN (?, ?)", (key, due.isoformat(), before.get("due")))
+        db.execute("DELETE FROM planned_changes WHERE MAX(due, COALESCE(moved_to, due)) < ?",
+                   ((today - timedelta(days=CHANGE_KEEP_DAYS)).isoformat(),))
+        if any(row.values()):
+            db.insert("planned_changes", {"contract_key": key, "due": due.isoformat(), **row, "updated": now_iso()})
+        if own:
+            db.update("contracts", "key", key, {**own, "updated": now_iso()})
+    return ", ".join(said)
+
+
 def delete_contract(db: Database, key: str) -> None:
     """Einen selbst angelegten Eintrag löschen. Ein erkannter wird nur ausgeblendet, sonst käme er
     mit dem nächsten Abruf wieder."""
@@ -1022,6 +1097,7 @@ def delete_contract(db: Database, key: str) -> None:
         if contract["manual"]:
             db.execute("UPDATE transactions SET contract_key = NULL WHERE contract_key = ?", (key,))
             db.execute("DELETE FROM contract_links WHERE contract_key = ?", (key,))
+            db.execute("DELETE FROM planned_changes WHERE contract_key = ?", (key,))
             db.execute("DELETE FROM contracts WHERE key = ?", (key,))
         else:
             db.update("contracts", "key", key, {"status": "ignored", "updated": now_iso()})

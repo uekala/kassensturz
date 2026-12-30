@@ -108,6 +108,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const receiptItemsCapability = 'receipts.items';
   static const paypalCreditCapability = 'paypal.credit';
   static const contractsManageCapability = 'contracts.manage';
+  static const upcomingEditCapability = 'upcoming.edit';
   static const contractsAssignCapability = 'contracts.assign';
   static const accountsDeleteCapability = 'accounts.delete';
   static const inboxCapability = 'inbox';
@@ -1589,6 +1590,10 @@ class MobileConnectionController extends ChangeNotifier {
       _capabilities.contains(resetCapability) && !isReadOnly;
   bool get canManageProjects =>
       _capabilities.contains(projectsManageCapability) && !isReadOnly;
+
+  /// Ob sich eine geplante Zahlung antippen und ändern lässt (Kassensturz 0.3.208).
+  bool get canEditUpcoming =>
+      _capabilities.contains(upcomingEditCapability) && !isReadOnly;
   bool get canAssignContract =>
       _capabilities.contains(contractsAssignCapability) && !isReadOnly;
 

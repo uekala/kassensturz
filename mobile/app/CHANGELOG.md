@@ -1,5 +1,12 @@
 # Änderungen der Mobile-App
 
+## 0.3.137
+
+- Geplante Umsätze kannst du jetzt antippen. Betrag und Datum änderst du für diese eine Zahlung, Kategorie und Konto
+  dauerhaft. *Fällt diesmal aus* lässt sie einmal weg, *Kommt nicht mehr* nimmt sie ganz aus der Vorschau. Bei
+  Umbuchungen gelten Betrag und Tag ab jetzt immer. Vorgemerkte Ausgaben, PayPal-Raten und die Steuer auf Fonds öffnen
+  ihre gewohnte Ansicht. Gehört zu Kassensturz 0.3.208.
+
 ## 0.3.136
 
 - Umsätze: Über „Heute“ stehen jetzt ausgegraut die geplanten Umsätze des nächsten Monats, also Verträge, Gehalt,

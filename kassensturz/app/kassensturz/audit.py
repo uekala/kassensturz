@@ -212,6 +212,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("PUT", "/api/v1/budgets/{category_id}"): "Budget geändert",
     ("PUT", "/api/v1/budgets/own/{category_id}"): "Eigenes Budget geändert",
     ("PATCH", "/api/v1/contracts/{key:path}"): "Vertrag geändert",
+    ("POST", "/api/v1/upcoming/change"): "Geplante Zahlung geändert",
     ("POST", "/api/v1/contracts"): "Eintrag von Hand angelegt",
     ("DELETE", "/api/v1/contracts/{key:path}"): "Vertrag gelöscht",
     ("POST", "/api/v1/alerts/ack"): "Auffälligkeit als geprüft ausgeblendet",

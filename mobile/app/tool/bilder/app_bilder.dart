@@ -254,6 +254,14 @@ void main() {
     final items =
         (_body('anna', '/api/v1/transactions')['items'] as List<dynamic>)
             .cast<Map<String, dynamic>>();
+    final forecast = _body('anna', '/api/v1/overview')['forecast'] as Map;
+    final next = (forecast['upcoming'] as List).cast<Map>().firstWhere(
+      (item) => (item['ref'] as Map?)?['kind'] == 'contract',
+    );
+    if (await phone.open(find.text(next['name'].toString()), 'Geplantes')) {
+      await phone.shot('07b-geplant-aendern');
+      await phone.back();
+    }
     // Eine gewöhnliche Ausgabe von der Bank, nicht das Taschengeld obendrauf.
     final first = items.firstWhere(
       (item) => (item['amount_cents'] as int) < 0,

@@ -85,6 +85,8 @@ def test_overview_dto_allowlists_fields_and_uses_integer_cents():
         "amount_cents": -80000, "interval": "monatlich", "overdue": False,
         "account_id": 7, "account_name": "Girokonto",
         "category": {"id": 4, "name": "Miete & Nebenkosten"},
+        # Den Schlüssel gibt es nur zusammen mit einem Termin, den man ändern kann.
+        "ref": None,
     }]
     assert dto["budgets"][0]["remaining_cents"] == 10000
     assert dto["month"]["balance_cents"] == 100000
