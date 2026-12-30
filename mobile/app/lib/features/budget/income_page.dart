@@ -5,6 +5,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import 'income_history.dart';
 
 /// Alle regelmäßigen Eingänge: zweiter Arbeitgeber, Nebenjob, Rente. Einer ist das
 /// Hauptgehalt, nach ihm richtet sich „bis zum nächsten Gehalt“. Die anderen zählen
@@ -19,12 +20,36 @@ class IncomeView extends StatefulWidget {
 }
 
 class _IncomeViewState extends State<IncomeView> {
+  Map<String, dynamic>? _history;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.controller.loadContracts();
+      if (mounted) _load();
     });
+  }
+
+  Future<void> _load() =>
+      Future.wait([widget.controller.loadContracts(), _loadHistory()]);
+
+  /// Fehlt der Verlauf, etwa bei einem Netzaussetzer, bleibt der letzte stehen.
+  Future<void> _loadHistory() async {
+    if (!widget.controller.canShowIncomeHistory) return;
+    final result = await widget.controller.readOnce(
+      (api) => api.incomeHistory(),
+    );
+    if (mounted && result.data != null) setState(() => _history = result.data);
+  }
+
+  Future<void> _openSheet({ServerContract? income}) async {
+    await showIncomeSheet(
+      context,
+      controller: widget.controller,
+      income: income,
+    );
+    // Ein ausgeblendeter oder neuer Eingang ändert auch den Verlauf.
+    if (mounted) await _loadHistory();
   }
 
   @override
@@ -49,7 +74,7 @@ class _IncomeViewState extends State<IncomeView> {
         );
         final canEdit = controller.canEditIncomes;
         return RefreshIndicator(
-          onRefresh: controller.loadContracts,
+          onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -63,6 +88,7 @@ class _IncomeViewState extends State<IncomeView> {
                 size: 40,
               ),
               const SizedBox(height: 18),
+              if (_history != null) IncomeHistory(data: _history!),
               if (controller.contractsError != null) ...[
                 Text(
                   controller.contractsError!,
@@ -93,11 +119,7 @@ class _IncomeViewState extends State<IncomeView> {
                         positive: true,
                         badge: incomes[index].mainIncome ? 'Hauptgehalt' : null,
                         onTap: canEdit
-                            ? () => showIncomeSheet(
-                                context,
-                                controller: controller,
-                                income: incomes[index],
-                              )
+                            ? () => _openSheet(income: incomes[index])
                             : null,
                       ),
                   ],
@@ -105,8 +127,7 @@ class _IncomeViewState extends State<IncomeView> {
               const SizedBox(height: 18),
               if (canEdit)
                 OutlinedButton.icon(
-                  onPressed: () =>
-                      showIncomeSheet(context, controller: controller),
+                  onPressed: _openSheet,
                   icon: const Icon(Icons.add_rounded),
                   label: const Text('Einkommen eintragen'),
                 )

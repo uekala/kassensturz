@@ -31,7 +31,7 @@ DEFAULTS = {
     "backup_password": "",
 }
 
-VERSION = "0.3.211"
+VERSION = "0.3.212"
 
 # Viele Banken erlauben vier Abrufe am Tag, ohne dass jemand davorsitzt; einer bleibt als Reserve.
 MAX_SYNCS = 3

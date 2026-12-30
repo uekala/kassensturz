@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.212
+
+- Für die Handy-App: Der Server liefert das Einkommen der letzten zwölf Monate. Die App zeigt es unter *Planung →
+  Einkommen* als Verlauf (ab App 0.3.139). Beendete Einkommen und Nachzahlungen mit der Kategorie Gehalt zählen mit,
+  ausgeblendete nicht.
+
 ## 0.3.211
 
 - Übersicht: Ist der Alltag in der Prognose ausgeschaltet, steht unter *Frei verfügbar* nicht mehr „rund 0 € im Monat“,

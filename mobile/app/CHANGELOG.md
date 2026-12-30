@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.139
+
+- Planung → Einkommen zeigt jetzt den Verlauf der letzten zwölf Monate. Tippe einen Monat an, um zu sehen, was
+  eingegangen ist. Darunter steht der Schnitt. Gehört zu Kassensturz 0.3.212.
+
 ## 0.3.138
 
 - Umsätze: Eine geplante Zahlung, deren Tag schon da oder vorbei ist, heißt jetzt „schon fällig“ statt „überfällig“.
