@@ -129,7 +129,7 @@ void main() {
     ]);
 
     expect(find.text('Morgen, geplant'), findsOneWidget);
-    expect(find.textContaining('überfällig'), findsOneWidget);
+    expect(find.textContaining('schon fällig'), findsOneWidget);
     final planned = tester.getTopLeft(find.text('Miete')).dy;
     final booked = tester.getTopLeft(find.text('Gebucht 0')).dy;
     expect(planned, lessThan(booked));

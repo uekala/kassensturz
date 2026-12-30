@@ -803,7 +803,7 @@ class _LiveTransactionTile extends StatelessWidget {
         ? purpose
         : 'Buchung';
     final detail = <String>[
-      if (item['overdue'] == true) 'überfällig',
+      if (item['overdue'] == true) 'schon fällig',
       if (categoryName != null && categoryName.isNotEmpty) categoryName,
       if (item['account_name'] is String) item['account_name'] as String,
       if (item['receipt_count'] is int && item['receipt_count'] as int > 0)

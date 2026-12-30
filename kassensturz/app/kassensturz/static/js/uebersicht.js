@@ -87,8 +87,9 @@ export async function renderOverview(view, _params, seq) {
   // Was Handeln verlangt, steht über der Rechnung; Hinweise zum Nachlesen darunter, damit die Zahl oben bleibt.
   const alerts = o.alerts.filter((a) => a.level !== "info").map(alertHtml);
   const notes = o.alerts.filter((a) => a.level === "info").map(alertHtml);
+  // Was fällig, aber noch nicht gebucht ist, steht in der Prognose mit dem Datum von morgen; „morgen“ wäre hier falsch.
   const upcoming = o.upcoming.slice(0, 8).map((u) => html`
-      <li class="row static"><span class="title">${u.name}</span><span class="sub">${relDay(u.date)}${u.overdue ? ", überfällig" : ""}</span>
+      <li class="row static"><span class="title">${u.name}</span><span class="sub">${u.overdue ? "schon fällig, noch nicht gebucht" : relDay(u.date)}</span>
       <span class="amount ${u.amount_cents > 0 ? "pos" : ""}">${money(u.amount_cents, { plus: true })}</span></li>`);
   const budgets = o.budgets.slice(0, 4).map(budgetRow);
   const accounts = o.accounts.filter((a) => !a.archived).map((a) => html`
@@ -112,7 +113,7 @@ export async function renderOverview(view, _params, seq) {
           </ul>
           <div class="tally-sum">
             <span class="hero-number ${free < 0 ? "negative" : ""}">${heroMoney(free)}</span>
-            <p class="hero-caption">${(periodText + perDay).replace(/\.$/, "")}. Für den Alltag gibst du sonst rund ${moneyRound(fc.variable_daily_cents * 30)} im Monat aus.${fc.variable_daily_cents > 0 || ev.one_off_count || ev.excluded_count ? html` <button class="link-btn" id="ov-everyday">So setzt sich das zusammen</button>` : ""}</p>
+            <p class="hero-caption">${(periodText + perDay).replace(/\.$/, "")}.${everydayText(fc, ev)}${fc.variable_daily_cents > 0 || ev.fixed_cents != null || ev.one_off_count || ev.excluded_count ? html` <button class="link-btn" id="ov-everyday">So setzt sich das zusammen</button>` : ""}</p>
           </div>
         </section>
         ${notes.length ? html`<div class="alerts">${notes}</div>` : ""}
@@ -212,6 +213,16 @@ export async function renderOverview(view, _params, seq) {
   $("#exp-add").onclick = () => expectedNewSheet(null);
   on(view, "[data-exp]", "click", (_e, el) => expectedSheet(o.expected.open.find((x) => x.id === Number(el.dataset.exp))));
   bindBudgetRows(view);
+}
+
+// Der Satz zum Alltag unter „Frei verfügbar“. Ein selbst festgelegter Betrag ist nicht das, was du ausgibst.
+function everydayText(fc, ev) {
+  if (ev.fixed_cents === 0) {
+    const auto = ev.auto_month_cents > 0 ? `, nach deinen Buchungen gibst du rund ${moneyRound(ev.auto_month_cents)} im Monat aus` : "";
+    return ` Der Alltag ist in der Prognose ausgeschaltet${auto}.`;
+  }
+  if (ev.fixed_cents != null) return ` Für den Alltag hast du rund ${moneyRound(ev.fixed_cents)} im Monat festgelegt.`;
+  return fc.variable_daily_cents > 0 ? ` Für den Alltag gibst du sonst rund ${moneyRound(fc.variable_daily_cents * 30)} im Monat aus.` : "";
 }
 
 // Unter dem Kontostand: welche Konten schon länger nichts bekommen haben, das älteste zuerst.

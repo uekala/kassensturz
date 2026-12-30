@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.211
+
+- Übersicht: Ist der Alltag in der Prognose ausgeschaltet, steht unter *Frei verfügbar* nicht mehr „rund 0 € im Monat“,
+  sondern was du laut Buchungen ausgibst. Hast du einen Betrag festgelegt, steht das auch so da.
+- *Als Nächstes*: Was fällig, aber noch nicht gebucht ist, heißt jetzt „schon fällig, noch nicht gebucht“ statt „morgen,
+  überfällig“.
+
 ## 0.3.210
 
 - *Frei verfügbar* mit eingerechneten Budgets zieht feste Zahlungen nicht mehr doppelt ab. Hatte die Miete ein eigenes

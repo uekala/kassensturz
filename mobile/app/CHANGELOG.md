@@ -1,5 +1,9 @@
 # Änderungen der Mobile-App
 
+## 0.3.138
+
+- Umsätze: Eine geplante Zahlung, deren Tag schon da oder vorbei ist, heißt jetzt „schon fällig“ statt „überfällig“.
+
 ## 0.3.137
 
 - Geplante Umsätze kannst du jetzt antippen. Betrag und Datum änderst du für diese eine Zahlung, Kategorie und Konto

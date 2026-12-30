@@ -115,6 +115,37 @@ def test_month_counts_from_the_salary(page):
     assert "+0,00" not in tally.inner_text()
 
 
+def test_everyday_line_names_a_fixed_or_switched_off_amount(page, server):
+    """„Rund 0 € im Monat“ stand da, wenn der Alltag aus war, obwohl die Buchungen etwas anderes sagen."""
+    caption = page.locator(".hero-caption")
+    try:
+        _call(server, "api/forecast/everyday/fixed", "POST", {"cents": 0})
+        _open(page, "")
+        sync_api.expect(caption).to_contain_text("Der Alltag ist in der Prognose ausgeschaltet, nach deinen Buchungen gibst du rund")
+        assert "rund 0" not in caption.inner_text()
+        sync_api.expect(page.locator("#ov-everyday")).to_be_visible()
+        _call(server, "api/forecast/everyday/fixed", "POST", {"cents": 80_000})
+        page.reload()
+        sync_api.expect(caption).to_contain_text("Für den Alltag hast du rund 800")
+    finally:
+        _call(server, "api/forecast/everyday/fixed", "POST", {"cents": None})
+    page.reload()
+    sync_api.expect(caption).to_contain_text("Für den Alltag gibst du sonst rund")
+
+
+def test_a_due_payment_is_not_announced_for_tomorrow(page):
+    def answer(route):
+        data = route.fetch().json()
+        data["upcoming"] = [{"name": "Fällig", "date": data["forecast"]["today"], "amount_cents": -6500, "overdue": True}]
+        route.fulfill(json=data)
+
+    page.route("**/api/overview", answer)
+    _open(page, "")
+    row = page.locator("#view li.row", has_text="Fällig").first
+    sync_api.expect(row).to_contain_text("schon fällig, noch nicht gebucht")
+    assert "morgen" not in row.inner_text() and "heute" not in row.inner_text()
+
+
 def test_several_transactions_get_one_category(page, server):
     _open(page, "umsaetze")
     page.wait_for_selector("#tx-list [data-tx]")
