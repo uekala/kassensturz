@@ -148,9 +148,13 @@ class EntryRow extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.selected = false,
+    this.faded = false,
     this.icon,
     super.key,
   });
+
+  /// Zurückgenommen, etwa für eine Zahlung, die erst noch kommt.
+  final bool faded;
 
   /// Das Symbol der Kategorie; ohne steht dort die Initiale.
   final IconData? icon;
@@ -185,10 +189,13 @@ class EntryRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              IconTile(
-                icon: selected ? Icons.check_rounded : icon,
-                letter: initial,
-                selected: selected,
+              Opacity(
+                opacity: faded ? 0.5 : 1,
+                child: IconTile(
+                  icon: selected ? Icons.check_rounded : icon,
+                  letter: initial,
+                  selected: selected,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -199,7 +206,9 @@ class EntryRow extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium,
+                      style: textTheme.titleMedium?.copyWith(
+                        color: faded ? klar.mutedInk : null,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -236,7 +245,11 @@ class EntryRow extends StatelessWidget {
               Text(
                 amount,
                 style: textTheme.titleMedium?.copyWith(
-                  color: positive ? klar.accent : klar.ink,
+                  color: faded
+                      ? klar.mutedInk
+                      : positive
+                      ? klar.accent
+                      : klar.ink,
                 ),
               ),
             ],

@@ -29,10 +29,12 @@ def test_overview_dto_allowlists_fields_and_uses_integer_cents():
             "variable_daily_cents": 1000, "variable_expected_cents": 10000,
             "buffer_cents": 5000, "month_end_cents": 90000,
             "low_point": {"date": "2026-11-10", "cents": 80000},
+            "accounts": [{"id": 7, "name": "Girokonto", "balance": 100000, "known": True}],
             "upcoming": [{
                 "key": "internal-contract-key", "name": "Miete",
                 "date": "2026-11-05", "amount_cents": -80000,
                 "interval": "monatlich", "account_id": 7, "overdue": False,
+                "category_id": 4, "category_name": "Miete & Nebenkosten",
                 "provider_id": "private",
             }],
             "raw_internal_field": "must not escape",
@@ -81,6 +83,8 @@ def test_overview_dto_allowlists_fields_and_uses_integer_cents():
     assert dto["forecast"]["upcoming"] == [{
         "date": "2026-11-05", "name": "Miete",
         "amount_cents": -80000, "interval": "monatlich", "overdue": False,
+        "account_id": 7, "account_name": "Girokonto",
+        "category": {"id": 4, "name": "Miete & Nebenkosten"},
     }]
     assert dto["budgets"][0]["remaining_cents"] == 10000
     assert dto["month"]["balance_cents"] == 100000

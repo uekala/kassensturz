@@ -116,6 +116,7 @@ def _like_pattern(text: str) -> str:
 
 def _forecast_dto(source: dict) -> dict:
     low = source.get("low_point") or {}
+    accounts = {a["id"]: a.get("name") for a in source.get("accounts", [])}
     return {
         "today": source.get("today"),
         "balance_cents": int(source.get("balance_now") or 0),
@@ -165,6 +166,14 @@ def _forecast_dto(source: dict) -> dict:
                 "amount_cents": int(item.get("amount_cents") or 0),
                 "interval": _text(item.get("interval"), 32),
                 "overdue": bool(item.get("overdue", False)),
+                # Für die Umsatzliste; Überträge, Raten und Geplantes haben keine Kategorie.
+                "account_id": item.get("account_id"),
+                "account_name": _text(accounts.get(item.get("account_id")), 80),
+                "category": (
+                    {"id": int(item["category_id"]), "name": _text(item.get("category_name"), 80)}
+                    if item.get("category_id") is not None
+                    else None
+                ),
             }
             for item in source.get("upcoming", [])
         ],

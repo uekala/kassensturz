@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.207
+
+- Für die Handy-App: Zu jeder kommenden Zahlung schickt der Server jetzt auch Konto und Kategorie mit. Die App zeigt
+  damit geplante Umsätze in der Umsatzliste (ab App 0.3.136).
+
 ## 0.3.206
 
 - Das Web trägt jetzt die Farben der App: Knöpfe und der gewählte Bereich sind schwarz, im Dunkelmodus weiß. Links,
