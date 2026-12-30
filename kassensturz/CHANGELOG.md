@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.209
+
+- *Frei verfügbar* zählt das nächste Hauptgehalt nicht mehr mit. War als erwarteter Tag der 30. oder 31. eingetragen und
+  kam das Gehalt schon am letzten Bankarbeitstag davor, stand der Betrag um ein Gehalt zu hoch. Der Zeitraum endet jetzt
+  immer am Tag vor dem nächsten Gehalt.
+
 ## 0.3.208
 
 - Eine geplante Zahlung lässt sich in der App ändern, verschieben oder einmal ausfallen lassen (ab App 0.3.137). Das gilt
