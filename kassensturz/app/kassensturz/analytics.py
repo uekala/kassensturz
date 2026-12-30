@@ -490,6 +490,40 @@ def _salary_period(db: Database, today: date) -> bool:
                for rule in salary_rules.list_rules(base))
 
 
+def _main_salary_key(db: Database, cons: list[dict], today: date) -> str | None:
+    """Der Vertrag zum Hauptgehalt: der der jüngsten Buchung, die die Regel trifft, sonst der größte Eingang."""
+    base = getattr(db, "parent", db)
+    rules = salary_rules.list_rules(base)
+    known = {c["key"] for c in cons}
+    rows = base.query(
+        "SELECT account_id, amount_cents, counterparty, counterparty_iban, purpose, is_transfer, contract_key "
+        "FROM transactions WHERE amount_cents > 0 AND COALESCE(is_transfer, 0) = 0 AND contract_key IS NOT NULL "
+        "ORDER BY booking_date DESC, id DESC")
+    for tx in rows:
+        if tx["contract_key"] not in known:
+            continue
+        hit = salary_rules.match_rule(base, tx, rules)
+        if hit and int(hit.get("is_primary") or 0) == 1:
+            return tx["contract_key"]
+    return contracts_mod.main_income_key(db, cons, today)
+
+
+def _before_next_salary(db: Database, cons: list[dict], upcoming: list[dict], period_end: date, today: date) -> date:
+    """Der letzte Tag vor dem nächsten Hauptgehalt, höchstens ``period_end``.
+
+    Die Budgetperiode rechnet mit dem erwarteten Tag, der Vertrag mit dem letzten Bankarbeitstag. Fällt der 30. auf
+    einen Samstag, kommt das Gehalt schon am 29., also am letzten Tag der Periode, und zählte sonst mit. Als nächstes
+    Gehalt gilt ein Termin in den letzten Tagen der Periode, so weit wie eine Buchung vor dem erwarteten Tag die
+    neue Periode beginnt. Ein noch offenes Gehalt vom Anfang der Periode bleibt eine feste Einnahme."""
+    key = _main_salary_key(db, cons, today)
+    since = (period_end + timedelta(days=1 - periods.RULE_WINDOW_DAYS)).isoformat()
+    for u in upcoming:
+        # ``due`` ist der wahre Termin, bei einer überfälligen Zahlung steht in ``date`` schon morgen.
+        if u["key"] == key and since <= u["due"] <= period_end.isoformat():
+            return max(today, min(period_end, date.fromisoformat(u["date"]) - timedelta(days=1)))
+    return period_end
+
+
 def _budgets_reserved(db: Database, today: date) -> int:
     """Offene Restbudgets. Ohne die Einstellung bleibt der Posten null."""
     if not db.get_setting("forecast_reserve_budgets", False):
@@ -504,7 +538,8 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     balance_now = sum(a["balance_now"] for a in accounts)
     cons = contracts_mod.list_contracts(db)
     horizon_end = today + timedelta(days=horizon_days)
-    # Mit Hauptgehalt endet der Zeitraum am letzten Tag der laufenden Budgetperiode.
+    # Mit Hauptgehalt endet der Zeitraum am letzten Tag der laufenden Budgetperiode, spätestens am Tag vor dem
+    # nächsten Gehalt.
     # Ohne Regel bleibt es beim nächsten Hauptgehalt binnen 40 Tagen oder dem Monatsende.
     period_end = None
     forecast_basis = "bisher"
@@ -517,6 +552,8 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     window = today + timedelta(days=1)
     upcoming = [u for u in contracts_mod.upcoming(db, window, end, cons)
                 if u["account_id"] in ids or u["account_id"] is None]
+    if period_end:
+        period_end = _before_next_salary(db, cons, upcoming, period_end, today)
     # Überträge auf eigene Konten außerhalb der Prognose stehen fest wie eine Abbuchung.
     standing = standing_transfers(db, ids, window, end, today)
     # Käufe mit PayPal „Später bezahlen“: Der Kauf ist gebucht, das Geld geht erst mit den Raten vom Bankkonto.
