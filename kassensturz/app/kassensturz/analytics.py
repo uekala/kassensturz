@@ -524,11 +524,32 @@ def _before_next_salary(db: Database, cons: list[dict], upcoming: list[dict], pe
     return period_end
 
 
-def _budgets_reserved(db: Database, today: date) -> int:
-    """Offene Restbudgets. Ohne die Einstellung bleibt der Posten null."""
+def _budgets_reserved(db: Database, today: date, in_period: list[dict]) -> int:
+    """Offene Restbudgets ohne das, was schon als Zahlung feststeht. Ohne die Einstellung bleibt der Posten null.
+
+    ``in_period`` sind die festen Zahlungen des Zeitraums: Die Miete steckt schon in den Abbuchungen, vom Budget
+    „Wohnen“ zählt nur noch, was darüber hinaus offen ist. Hat eine Oberkategorie ein Budget, enthält es ihre
+    Unterkategorien; deren eigene Budgets kommen dann nicht noch einmal dazu."""
     if not db.get_setting("forecast_reserve_budgets", False):
         return 0
-    return sum(row["left_cents"] for row in budgets(db, today) if row["left_cents"] > 0)
+    _cats, top = category_tree(db)
+    fixed: dict[int, int] = defaultdict(int)
+    for u in in_period:
+        cid = u.get("category_id")
+        if cid is None or u["amount_cents"] >= 0:
+            continue
+        for budget_of in {cid, top.get(cid, cid)}:
+            fixed[budget_of] -= u["amount_cents"]
+    rows = [row for row in budgets(db, today) if row["budget_cents"] > 0]
+    own = {row["category_id"] for row in rows}
+    total = 0
+    for row in rows:
+        cid = row["category_id"]
+        parent = top.get(cid, cid)
+        if parent != cid and parent in own:
+            continue
+        total += max(0, row["left_cents"] - fixed[cid])
+    return total
 
 
 def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
@@ -592,7 +613,7 @@ def forecast(db: Database, horizon_days: int = HORIZON_DAYS) -> dict:
     changed = contracts_mod.changes(db)
     rsv = savings.reserve([contracts_mod.next_payment(c, changed.get(c["key"])) for c in cons], today, period_end)
     deduct = bool(db.get_setting("deduct_reserve", False))
-    budgets_reserved = _budgets_reserved(db, today)
+    budgets_reserved = _budgets_reserved(db, today, in_period)
     free = (balance_now + fixed_in + fixed_out + planned_out - buffer
             - (rsv["reserved_cents"] if deduct else 0) - budgets_reserved)
 
