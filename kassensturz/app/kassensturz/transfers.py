@@ -76,11 +76,13 @@ def apply(db: Database, detected: list[dict], account_ids: list[int], start: dat
             if inside:
                 out.append({"key": f"rule:{r['id']}", "rule": r["id"], "name": f"Übertrag an {names.get(r['target_id'], '?')}",
                             "amount_cents": -int(r["cents"]), "kind": "transfer", "account_id": r["source_id"],
-                            "target_id": r["target_id"], "interval": _interval(r), "date": due.isoformat(), "overdue": False})
+                            "target_id": r["target_id"], "interval": _interval(r), "day": r["day"],
+                            "detected_key": r["detected_key"], "date": due.isoformat(), "overdue": False})
             else:
                 out.append({"key": f"rule:{r['id']}", "rule": r["id"], "name": f"Übertrag von {names.get(r['source_id'], '?')}",
                             "amount_cents": int(r["cents"]), "kind": "transfer", "account_id": r["target_id"],
-                            "source_id": r["source_id"], "interval": _interval(r), "date": due.isoformat(), "overdue": False})
+                            "source_id": r["source_id"], "interval": _interval(r), "day": r["day"],
+                            "detected_key": r["detected_key"], "date": due.isoformat(), "overdue": False})
     out.sort(key=lambda x: (x["date"], x["amount_cents"]))
     return out
 

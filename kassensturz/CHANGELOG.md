@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.208
+
+- Eine geplante Zahlung lässt sich in der App ändern, verschieben oder einmal ausfallen lassen (ab App 0.3.137). Das gilt
+  auch für *Frei verfügbar*, den Zahlungskalender und die Rücklage für seltene Kosten. Kategorie und Konto eines
+  Vertrags bleiben, wie du sie wählst, auch wenn die Buchungen etwas anderes nahelegen.
+- Ausgeblendete Zahlungen bleiben ausgeblendet, auch wenn der Vertrag zwischendurch nicht mehr erkannt wurde.
+
 ## 0.3.207
 
 - Für die Handy-App: Zu jeder kommenden Zahlung schickt der Server jetzt auch Konto und Kategorie mit. Die App zeigt

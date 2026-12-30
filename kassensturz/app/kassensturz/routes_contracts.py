@@ -63,6 +63,8 @@ def update_contract(key: str, body: dict = Body(...)):
         data["price_change_ack"] = c["amount_cents"]
     if data.get("status") == "cancelled" and not c["cancelled_on"] and "cancelled_on" not in data:
         data["cancelled_on"] = date.today().isoformat()
+    if "category_id" in data:
+        data["own_category_id"] = None  # sonst verdeckt die Zuordnung aus der App die neue Kategorie
     data["updated"] = now_iso()
     db.update("contracts", "key", key, data)
     _changed()
@@ -96,6 +98,7 @@ def delete_contract(key: str):
     if c["manual"]:
         db.execute("UPDATE transactions SET contract_key = NULL WHERE contract_key = ?", (key,))
         db.execute("DELETE FROM contract_links WHERE contract_key = ?", (key,))
+        db.execute("DELETE FROM planned_changes WHERE contract_key = ?", (key,))
         db.execute("DELETE FROM contracts WHERE key = ?", (key,))
     else:
         db.update("contracts", "key", key, {"status": "ignored"})

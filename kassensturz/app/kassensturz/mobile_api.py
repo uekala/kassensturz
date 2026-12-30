@@ -220,6 +220,8 @@ CAPABILITIES = (
     "wishes",
     # Nach einem Kauf den Rest des Budgets melden (PUT /api/v1/budgets/{id}/brake)
     "budgets.brake",
+    # Eine geplante Zahlung ändern, ausfallen lassen oder anders zuordnen (POST /api/v1/upcoming/change)
+    "upcoming.edit",
 )
 # Was das Handy eines Kindes bekommt: sein eigenes Konto lesen, nichts, was schreibt.
 CHILD_CAPABILITIES = ("overview", "transactions", "accounts", "categories", "transactions.search", "stats", "goals",
@@ -2519,6 +2521,27 @@ async def update_contract(key: str, request: Request):
         return _write_error(error)
     services.schedule_refresh()
     return {"contract": contract}
+
+
+@router.post("/api/v1/upcoming/change")
+async def change_upcoming(request: Request):
+    """Eine erwartete Zahlung eines Vertrags ändern, verschieben, ausfallen lassen oder den Vertrag anders zuordnen."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    payload = await _json_object(request)
+    if payload is None or not isinstance(payload.get("key"), str):
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    if not household.sees_contract(get_db(), device.person_id, payload["key"]):
+        return _not_found("Vertrag")
+    try:
+        text = mobile_write.change_upcoming(get_db(), _view(device), payload)
+    except mobile_write.MobileWriteError as error:
+        return _write_error(error)
+    row = get_db().one("SELECT name, account_id FROM contracts WHERE key = ?", (payload["key"],))
+    audit.note(f"Geplante Zahlung {row['name']}: {text}", row["account_id"])
+    services.schedule_refresh()
+    return {"ok": True}
 
 
 @router.post("/api/v1/contracts")

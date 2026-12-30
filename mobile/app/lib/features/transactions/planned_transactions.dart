@@ -42,6 +42,8 @@ List<Map<String, dynamic>> plannedTransactions(
       'category': entry['category'],
       'account_name': entry['account_name'],
       'overdue': entry['overdue'],
+      'account_id': entry['account_id'],
+      'ref': entry['ref'],
     });
   }
   // Der Server sortiert nach Tag; umgekehrt steht morgen direkt über „Heute“.
