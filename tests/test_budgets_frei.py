@@ -79,3 +79,15 @@ def test_spent_money_and_payment_without_category(db, account):
     _book(db, account, "2026-12-30", -10_000, category_id=food)
     _pay(db, account, "manual:ohne", date(2027, 1, 2), -7_000, "expense")
     assert _run(db)["budgets_reserved_cents"] == 30_000
+
+
+def test_household_budgets_do_not_reduce_a_childs_free_money(db, account):
+    mia = db.insert("persons", {"name": "Mia", "is_child": 1})
+    ben = db.insert("persons", {"name": "Ben"})
+    own = _giro(db)
+    db.execute("UPDATE accounts SET owner_person_id = ? WHERE id = ?", (mia, own))
+    ledger.set_balance_anchor(db, own, 5_000, "2026-12-30")
+    _cat(db, "Essen T", 40_000)
+    child = _run(db.scoped(mia))
+    assert (child["budgets_reserved_cents"], child["free_cents"]) == (0, 5_000)
+    assert _run(db.scoped(ben))["budgets_reserved_cents"] == 40_000

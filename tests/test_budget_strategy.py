@@ -466,3 +466,43 @@ def test_free_budget_counts_parent_and_child_once(client, db):
     assert budget_strategy.free_budget_cents(db, miete) == 180_000
     assert budget_strategy.free_budget_cents(db, nebenkosten) == 150_000
     assert budget_strategy.free_budget_cents(db, wohnen) == 210_000
+
+
+def _planned(db):
+    """Was nach dem Anwenden verplant ist: Einkommen ohne den freien Rest."""
+    return 300_000 - budget_strategy.free_budget_cents(db)
+
+
+def test_plan_counts_fixed_parent_and_child_once(db):
+    _setup(db)
+    shares = budget_strategy.TEMPLATES["ausgewogen"]["shares"]
+    db.update("categories", "id", _key(db, "wohnen"), {"budget_cents": 120_000})
+    before = budget_strategy.plan(db, shares)
+    # Die Miete steckt schon in Wohnen: Am Vorschlag ändert sie nichts
+    db.update("categories", "id", _key(db, "miete"), {"budget_cents": 90_000})
+    assert budget_strategy.plan(db, shares)["categories"] == before["categories"]
+    budget_strategy.apply(db, shares)
+    assert 299_900 <= _planned(db) <= 300_000
+
+
+def test_plan_fixed_child_is_part_of_the_parents_share(db):
+    _setup(db)
+    shares = budget_strategy.TEMPLATES["ausgewogen"]["shares"]
+    before = budget_strategy.plan(db, shares)
+    # Wohnen bekommt einen Anteil, der Festbetrag der Miete liegt darin
+    db.update("categories", "id", _key(db, "miete"), {"budget_cents": 80_000})
+    assert budget_strategy.plan(db, shares)["categories"] == before["categories"]
+    budget_strategy.apply(db, shares)
+    assert 299_900 <= _planned(db) <= 300_000
+
+
+def test_plan_counts_fixed_child_when_the_parent_gets_nothing(db):
+    _setup(db)
+    # Mobilität hatte keine Ausgaben und bekommt keinen Anteil: Der Festbetrag darunter zählt selbst
+    child = db.insert("categories", {"name": "Test Fahrkarte", "parent_id": _key(db, "mobilitaet"),
+                                     "kind": "expense", "budget_cents": 60_000})
+    r = budget_strategy.apply(db, budget_strategy.TEMPLATES["ausgewogen"]["shares"])
+    rows = {x["category_id"]: x for x in r["categories"]}
+    assert rows[_key(db, "mobilitaet")]["share_bp"] == 0 and child not in rows
+    assert sum(x["share_bp"] for x in r["categories"]) == 8_000
+    assert 299_900 <= _planned(db) <= 300_000

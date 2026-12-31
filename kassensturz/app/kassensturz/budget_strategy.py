@@ -212,6 +212,45 @@ def _cap_percent_to_income(income: int, fixed_total: int, shares_by_cat: dict[in
     return _split(max_bp, shares_by_cat)
 
 
+def _distribute(cats: dict[int, dict], units: list[int], avg: dict[int, int], fixed: dict[int, int], income: int,
+                shares: dict[str, int]) -> tuple[dict, dict, dict, dict, int]:
+    """Verteilt, was neben den Festbeträgen bleibt, auf die Einheiten ohne Festbetrag.
+
+    Hat die Oberkategorie selbst einen Festbetrag oder bekommt sie einen Anteil, steckt der Festbetrag ihrer
+    Unterkategorie schon darin (wie in ``_counted``) und wird nicht noch einmal abgezogen. Bleibt der Anteil der
+    Oberkategorie 0, hat sie am Ende kein Budget: Dann zählt der Festbetrag doch, und es wird neu verteilt."""
+    by_group: dict[str, dict[int, int]] = {g: {} for g in GROUPS}
+    for u in units:
+        if u not in fixed:
+            by_group[group_of(cats, u)][u] = avg[u]
+    budgeted = set(fixed) | set(units)
+    while True:
+        counted = {cid: cents for cid, cents in fixed.items() if cats[cid].get("parent_id") not in budgeted}
+        fixed_total = sum(counted.values())
+        # Festbeträge belegen ihren Teil der Gruppe; verteilt wird, was davon übrig bleibt.
+        fixed_bp = {g: 0 for g in GROUPS}
+        for cid, cents in counted.items():
+            fixed_bp[group_of(cats, cid)] += cents * 10_000 // income if income else 0
+        result: dict[int, int] = {}
+        left_bp = {g: max(0, shares[g] - fixed_bp[g]) for g in GROUPS}
+        # Brauchen Festbeträge mehr als ihre Gruppe, geht das von den anderen Gruppen ab: zusammen nie über 100 %.
+        excess = sum(max(0, fixed_bp[g] - shares[g]) for g in GROUPS)
+        for g in ("wuensche", "sparen", "bedarf"):
+            take = min(excess, left_bp[g])
+            left_bp[g] -= take
+            excess -= take
+        for g, weights in by_group.items():
+            # Sparen richtet sich nach dem Ziel, nicht nach dem bisherigen Verhalten.
+            result.update(_split(left_bp[g], {k: 0 for k in weights} if g == "sparen" else weights))
+        # Abgerundete Festbetrags-Anteile würden sonst die Prozent-Budgets über das Einkommen schieben.
+        result = _cap_percent_to_income(income, fixed_total, result)
+        empty = {cats[cid].get("parent_id") for cid in fixed} & budgeted - set(fixed)
+        empty = {cid for cid in empty if not result.get(cid)}
+        if not empty:
+            return result, by_group, left_bp, fixed_bp, fixed_total
+        budgeted -= empty
+
+
 def plan(db: Database, shares: dict, today: date | None = None, keep_fixed: bool = True) -> dict:
     """Vorschlag ohne zu speichern: je Kategorie Gruppe, bisherige Ausgaben und neuer Anteil.
 
@@ -225,28 +264,7 @@ def plan(db: Database, shares: dict, today: date | None = None, keep_fixed: bool
     fixed = all_fixed if keep_fixed else {}
     period = analytics.period_income(db, today)
     income = period["cents"]
-    fixed_total = sum(fixed.values())
-    # Festbeträge belegen ihren Teil der Gruppe; verteilt wird, was davon übrig bleibt.
-    fixed_bp = {g: 0 for g in GROUPS}
-    for cid, cents in fixed.items():
-        fixed_bp[group_of(cats, cid)] += cents * 10_000 // income if income else 0
-    by_group: dict[str, dict[int, int]] = {g: {} for g in GROUPS}
-    for u in units:
-        if u not in fixed:
-            by_group[group_of(cats, u)][u] = avg[u]
-    result = {}
-    left_bp = {g: max(0, shares[g] - fixed_bp[g]) for g in GROUPS}
-    # Brauchen Festbeträge mehr als ihre Gruppe, geht das von den anderen Gruppen ab: zusammen nie über 100 %.
-    excess = sum(max(0, fixed_bp[g] - shares[g]) for g in GROUPS)
-    for g in ("wuensche", "sparen", "bedarf"):
-        take = min(excess, left_bp[g])
-        left_bp[g] -= take
-        excess -= take
-    for g, weights in by_group.items():
-        # Sparen richtet sich nach dem Ziel, nicht nach dem bisherigen Verhalten.
-        result.update(_split(left_bp[g], {k: 0 for k in weights} if g == "sparen" else weights))
-    # Abgerundete Festbetrags-Anteile würden sonst die Prozent-Budgets über das Einkommen schieben.
-    result = _cap_percent_to_income(income, fixed_total, result)
+    result, by_group, left_bp, fixed_bp, fixed_total = _distribute(cats, units, avg, fixed, income, shares)
     spent_total = sum(avg.values())
     hints = []
     if income and fixed_total > income:
