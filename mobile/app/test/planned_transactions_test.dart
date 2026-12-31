@@ -54,6 +54,7 @@ Future<MobileConnectionController> _pump(
   List<Map<String, dynamic>> upcoming, {
   List<RecordedRequest>? sent,
   bool oldServer = false,
+  List<Map<String, dynamic>> early = const [],
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -92,12 +93,13 @@ Future<MobileConnectionController> _pump(
             ? jsonResponse(200, {'ok': true})
             : serverAnswer(
                 request,
-                transactions: _bookings,
+                transactions: [...early, ..._bookings],
                 capabilities: [
                   ...fullCapabilities,
                   'plans',
                   'plans.edit',
                   'transfers',
+                  'transactions.bulk',
                   if (!oldServer) 'upcoming.edit',
                 ],
               );
@@ -140,6 +142,49 @@ void main() {
     // Der ganze Monat ist da, was danach kommt nicht.
     expect(find.text('Vertrag 21'), findsOneWidget);
     expect(find.text('Erst später'), findsNothing);
+  });
+
+  testWidgets('a booking dated ahead stands in order among the planned', (
+    tester,
+  ) async {
+    Map<String, dynamic> early(int id, String name, int day) => {
+      ..._bookings.first,
+      'id': id,
+      'counterparty': name,
+      'booking_date': _day(day),
+    };
+    final controller = await _pump(
+      tester,
+      [
+        _upcoming('Miete', 1, -77000),
+        _upcoming('Strom', 3, -5000),
+        for (var i = 5; i < 22; i++) _upcoming('Vertrag $i', i, -1000),
+      ],
+      early: [early(90, 'Übertrag', 4), early(91, 'Erstattung', 3)],
+    );
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Vertrag 5'), lessThan(top('Übertrag')));
+    expect(top('Übertrag'), lessThan(top('Erstattung')));
+    expect(top('Erstattung'), lessThan(top('Strom')));
+    expect(top('Strom'), lessThan(top('Miete')));
+    expect(top('Miete'), lessThan(top('Gebucht 0')));
+    expect(find.textContaining('vorgemerkt'), findsOneWidget);
+    // „Heute“ ist weiter im Blick, und die Buchung lässt sich auswählen.
+    expect(top('Gebucht 0'), lessThan(700));
+    await tester.ensureVisible(find.text('Übertrag'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Übertrag'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ausgewählt'), findsOneWidget);
+    await tester.tap(find.text('Übertrag'));
+    await tester.pumpAndSettle();
+
+    // Ohne Geplantes bleibt sie oben und beschriftet.
+    await controller.setTransactionSearch('x');
+    await tester.pumpAndSettle();
+    expect(find.text('Miete'), findsNothing);
+    expect(find.textContaining('vorgemerkt'), findsNWidgets(2));
+    expect(top('Übertrag'), lessThan(top('Gebucht 0')));
   });
 
   testWidgets('few planned payments leave no gap at the top', (tester) async {

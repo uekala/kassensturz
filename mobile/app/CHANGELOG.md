@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.142
+
+- Umsätze: Buchungen, die deine Bank schon mit einem späteren Datum meldet, stehen jetzt nach Datum sortiert zwischen
+  den geplanten Umsätzen und heißen „vorgemerkt“. Bisher rutschten sie unter „Morgen“.
+- Umsätze: Wer sucht oder nach Monat oder Kategorie filtert, sieht die Treffer jetzt immer von oben.
+
 ## 0.3.141
 
 - Planung → Budgets: Die schwarze Karte zählt Ober- und Unterkategorien nicht mehr doppelt, wenn beide ein Budget
