@@ -68,6 +68,8 @@ def import_rows(db: Database, account_id: int, rows: list[dict], source: str, fi
 
 # So weit darf die Bank den Buchungstag einer Buchung nachträglich verschieben.
 MOVED_DAYS = 5
+# Ändert sich dabei auch der Name ganz (etwa „Deutsche Post“ zu „DHL“), muss es enger beieinander liegen.
+RENAMED_DAYS = 2
 # Alles, was an einer Buchung hängen kann. Daran wird beim Aufräumen nichts gelöscht.
 _TX_LINKS = (("splits", "tx_id"), ("receipts", "tx_id"), ("tx_shares", "tx_id"), ("project_tx", "tx_id"),
              ("contract_links", "tx_id"), ("charging_sessions", "tx_id"), ("planned_expenses", "paid_tx_id"),
@@ -88,7 +90,8 @@ def follow_moved_dates(db: Database, account_id: int, rows: list[dict], since: d
     endgültigem Buchungstag. ``import_rows`` vergleicht Tag und Betrag und hielte ihn für einen neuen.
     Maßgeblich ist, was die Bank jetzt meldet: Fehlt eine gespeicherte Buchung ab ``since`` in ihrer Liste
     und steht dort dieselbe (Betrag, Empfänger) an einem nahen Tag, ist es ein und derselbe Umsatz.
-    Meldet die Bank beide, bleiben beide stehen."""
+    Oft wechselt dabei der Händlername („dm“ wird zu „DM DROGERIE SAGT DANKE“). Dann reicht das gleiche erste
+    Wort, bei ganz anderem Namen nur ein eindeutiger Treffer kurz danach. Meldet die Bank beide, bleiben beide stehen."""
     stored = db.query("SELECT id, booking_date, amount_cents, counterparty, source, category_locked, note FROM transactions "
                       "WHERE account_id = ? AND booking_date >= ? ORDER BY booking_date, id", (account_id, since.isoformat()))
     listed: dict[tuple, list[dict]] = defaultdict(list)
@@ -113,29 +116,50 @@ def follow_moved_dates(db: Database, account_id: int, rows: list[dict], since: d
     gone = [tx for tx in gone if tx["source"] == "openbanking"]
     fresh = [r for pool in listed.values() for r in pool]
 
-    def nearest(tx: dict, candidates: list[dict]) -> dict | None:
-        day, payee = date.fromisoformat(tx["booking_date"]), counterparty_key(tx["counterparty"])
+    def first_word(name: str | None) -> str:
+        return counterparty_key(name).partition(" ")[0]
+
+    def nearest(tx: dict, candidates: list[dict], match) -> dict | None:
+        day = date.fromisoformat(tx["booking_date"])
         near = [(abs((date.fromisoformat(c["booking_date"]) - day).days), i) for i, c in enumerate(candidates)
-                if payee and c["amount_cents"] == tx["amount_cents"] and counterparty_key(c.get("counterparty")) == payee]
+                if c["amount_cents"] == tx["amount_cents"] and match(tx, c)]
         gap, i = min(near, default=(MOVED_DAYS + 1, -1))
         return candidates.pop(i) if gap <= MOVED_DAYS else None
+
+    def by_payee(tx: dict, c: dict) -> bool:
+        return bool(key := counterparty_key(tx["counterparty"])) and counterparty_key(c.get("counterparty")) == key
+
+    def by_first_word(tx: dict, c: dict) -> bool:
+        return bool(word := first_word(tx["counterparty"])) and first_word(c.get("counterparty")) == word
+
+    def by_single_candidate(tx: dict, c: dict) -> bool:
+        def near(x: dict, y: dict) -> bool:
+            gap = (date.fromisoformat(y["booking_date"]) - date.fromisoformat(x["booking_date"])).days
+            return x["amount_cents"] == y["amount_cents"] and 0 <= gap <= RENAMED_DAYS
+        return near(tx, c) and sum(near(tx, y) for y in fresh + twins) == 1 and sum(near(x, c) for x in gone) == 1
 
     moved = removed = 0
     twins = [tx for tx in present if tx["source"] == "openbanking"]
     with db.tx():
-        for tx in gone:
-            if (r := nearest(tx, fresh)) is not None:
-                db.update("transactions", "id", tx["id"], {
-                    "booking_date": r["booking_date"], "value_date": r.get("value_date"),
-                    "hash": tx_hash(account_id, r["booking_date"], r["amount_cents"], r.get("counterparty"), r.get("purpose"))})
-                moved += 1
-            elif _untouched(db, tx) and nearest(tx, twins) is not None:
-                # Altlast: Der Umsatz steht schon mit neuem Tag da, der alte Eintrag blieb übrig.
-                db.execute("DELETE FROM transactions WHERE id = ?", (tx["id"],))
-                # Hat ein Selbsttest sie schon mitgezählt, gleicht der nächste das wieder aus.
-                if db.scalar("SELECT 1 FROM balance_checks WHERE account_id = ? AND last_tx_id < ? LIMIT 1", (account_id, tx["id"])):
-                    note_backfill(db, account_id, tx["amount_cents"])
-                removed += 1
+        # Erst die sicheren Treffer, damit ein ähnlicher Name keinem genauen die Buchung wegnimmt.
+        for match in (by_payee, by_first_word, by_single_candidate):
+            rest = []
+            for tx in gone:
+                if (r := nearest(tx, fresh, match)) is not None:
+                    db.update("transactions", "id", tx["id"], {
+                        "booking_date": r["booking_date"], "value_date": r.get("value_date"),
+                        "hash": tx_hash(account_id, r["booking_date"], r["amount_cents"], r.get("counterparty"), r.get("purpose"))})
+                    moved += 1
+                elif _untouched(db, tx) and nearest(tx, twins, match) is not None:
+                    # Altlast: Der Umsatz steht schon mit neuem Tag da, der alte Eintrag blieb übrig.
+                    db.execute("DELETE FROM transactions WHERE id = ?", (tx["id"],))
+                    # Hat ein Selbsttest sie schon mitgezählt, gleicht der nächste das wieder aus.
+                    if db.scalar("SELECT 1 FROM balance_checks WHERE account_id = ? AND last_tx_id < ? LIMIT 1", (account_id, tx["id"])):
+                        note_backfill(db, account_id, tx["amount_cents"])
+                    removed += 1
+                else:
+                    rest.append(tx)
+            gone = rest
     return {"moved": moved, "removed": removed}
 
 

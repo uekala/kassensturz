@@ -54,10 +54,50 @@ def test_moved_and_new_purchase_on_the_same_day(db, account):
 
 
 @pytest.mark.parametrize("other", [
-    _row("2026-12-24", cents=-13106), _row("2026-12-24", name="Baumarkt Süd"), _row("2026-12-29"), _row("2026-12-24", cents=13105)])
+    _row("2026-12-24", cents=-13106), _row("2026-12-27", name="Baumarkt Süd"), _row("2026-12-29"), _row("2026-12-24", cents=13105)])
 def test_different_booking_is_not_taken_for_the_same(db, account, other):
     _sync(db, account, _row("2026-12-23"))
     assert _sync(db, account, other) == {"moved": 0, "removed": 0}
+    assert len(_days(db)) == 2
+
+
+@pytest.mark.parametrize("before,after,day", [
+    ("dm", "DM DROGERIE SAGT DANKE", "2026-12-24"), ("Kaufland", "KAUFLAND STADT 1234", "2026-12-25"),
+    ("Rewe", "REWE T. Muster", "2026-12-24"), ("Deutsche Post", "DHL*AB12CD34", "2026-12-24")])
+def test_payee_changes_with_the_date(db, account, before, after, day):
+    # neu: gleich beim ersten Wechsel erkannt
+    _sync(db, account, _row("2026-12-23", name=before))
+    assert _sync(db, account, _row(day, name=after)) == {"moved": 1, "removed": 0}
+    assert _days(db) == [day]
+    # Altlast: beide schon gespeichert
+    db.execute("DELETE FROM transactions")
+    ledger.import_rows(db, account, [_row("2026-12-23", name=before)], "openbanking")
+    ledger.import_rows(db, account, [_row(day, name=after)], "openbanking")
+    assert _sync(db, account, _row(day, name=after)) == {"moved": 0, "removed": 1}
+    assert _days(db) == [day]
+
+
+def test_two_purchases_at_renamed_payees_stay_two(db, account):
+    first, second = _row("2026-12-23", name="dm"), _row("2026-12-23", name="dm")
+    _sync(db, account, first, second)
+    later = _row("2026-12-24", name="DM DROGERIE SAGT DANKE")
+    assert _sync(db, account, later, later) == {"moved": 2, "removed": 0}
+    assert _days(db) == ["2026-12-24", "2026-12-24"]
+
+
+@pytest.mark.parametrize("listed", [
+    [_row("2026-12-24", name="Baumarkt Süd"), _row("2026-12-25", name="Kiosk")],  # zwei kämen in Frage
+    [_row("2026-12-26", name="Baumarkt Süd")],  # zu weit weg
+    [_row("2026-12-22", name="Baumarkt Süd")]])  # davor statt danach
+def test_other_payee_only_with_a_single_close_match(db, account, listed):
+    _sync(db, account, _row("2026-12-23"))
+    assert _sync(db, account, *listed) == {"moved": 0, "removed": 0}
+    assert len(_days(db)) == 1 + len(listed)
+
+
+def test_exact_payee_wins_over_similar_one(db, account):
+    _sync(db, account, _row("2026-12-23", name="Lidl Nord"), _row("2026-12-23", name="Lidl Süd"))
+    assert _sync(db, account, _row("2026-12-24", name="Lidl Süd"), _row("2026-12-24", name="Lidl Nord")) == {"moved": 2, "removed": 0}
     assert len(_days(db)) == 2
 
 
