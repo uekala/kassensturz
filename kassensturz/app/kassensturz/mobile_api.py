@@ -619,14 +619,13 @@ def overview(request: Request):
         return device
     profile = household.profile(get_db(), device.person_id)
     wishes = [] if profile["read_only"] else wuensche.alerts(get_db(), device.person_id)
-    result = mobile_read.get_overview(get_db(), view=_view(device), extra_alerts=wishes)
+    # Ein Kind sieht nur sein eigenes Geld: Budgets und Einkommen des Haushalts bleiben bei den Erwachsenen.
+    result = mobile_read.get_overview(get_db(), view=_view(device), extra_alerts=wishes,
+                                      household_budgets=not profile["read_only"])
     result["household"] = profile
     result["household"]["balances"] = sharing.for_person(get_db(), device.person_id)
     # Budgets, die nur die eigenen Konten dieser Person zählen; "budgets" sind die des Haushalts.
     result["own_budgets"] = mobile_read.budget_items(household.own_budgets(get_db(), device.person_id))
-    if result["household"]["read_only"]:
-        # Ein Kind sieht nur sein eigenes Geld: was der Haushalt gegen seine Budgets ausgibt, bleibt bei den Erwachsenen.
-        result.update(budgets=[], budget_total=None)
     return result
 
 

@@ -52,16 +52,28 @@ def _fixed(cats: dict[int, dict]) -> dict[int, int]:
             if c.get("budget_bp") is None and c.get("budget_cents")}
 
 
+def _counted(db: Database, category_id: int | None) -> list[dict]:
+    """Die Budgets, die gegen das Einkommen zählen, ohne die Kategorie, für die gefragt wird.
+
+    Das Budget einer Oberkategorie enthält die ihrer Unterkategorien, wie in ``analytics.budget_total``: Hat sie eins,
+    zählen deren eigene nicht dazu. Gefragt für eine Oberkategorie oder für eine Unterkategorie in so einem Budget,
+    bleibt deshalb die ganze Familie außen vor."""
+    rows = db.query("SELECT id, parent_id, budget_cents, budget_bp FROM categories WHERE kind = 'expense'")
+    parents = {r["id"]: r["parent_id"] for r in rows}
+    own = {r["id"] for r in rows if (r["budget_bp"] if r["budget_bp"] is not None else r["budget_cents"])}
+    parent = parents.get(category_id)
+    family = parent if parent in own else category_id
+    return [r for r in rows if r["id"] in own and r["parent_id"] not in own
+            and r["id"] != category_id and (family is None or family not in (r["id"], r["parent_id"]))]
+
+
 def free_share_bp(db: Database, category_id: int | None = None, today: date | None = None) -> int:
     """Wie viel Prozent des Einkommens (Hundertstel) noch frei sind, ohne die Kategorie selbst.
 
     Belegt sind die Anteile der übrigen Kategorien und ihre Festbeträge, gemessen am Einkommen der Budgets."""
-    rows = db.query("SELECT id, kind, budget_cents, budget_bp FROM categories WHERE kind = 'expense'")
     income = analytics.period_income(analytics._budget_income_db(db), today)["cents"]
     used = 0
-    for r in rows:
-        if r["id"] == category_id:
-            continue
+    for r in _counted(db, category_id):
         if r["budget_bp"] is not None:
             used += int(r["budget_bp"])
         elif r["budget_cents"] and income:
@@ -78,11 +90,8 @@ def free_budget_cents(db: Database, category_id: int | None = None, today: date 
     income = analytics.period_income(analytics._budget_income_db(db), today)["cents"]
     if not income:
         return None
-    rows = db.query("SELECT id, budget_cents, budget_bp FROM categories WHERE kind = 'expense'")
     used = 0
-    for r in rows:
-        if r["id"] == category_id:
-            continue
+    for r in _counted(db, category_id):
         if r["budget_bp"] is not None:
             used += income * int(r["budget_bp"]) // 10_000
         elif r["budget_cents"]:
