@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.215
+
+- Kinderhandys: Der Hinweis „Budgets höher als das Einkommen“ und Hinweise zu überschrittenen Budgets des Haushalts
+  erscheinen dort nicht mehr. Bisher stand darin auch das Einkommen des Haushalts.
+- Budgets speichern: Haben eine Oberkategorie und ihre Unterkategorie beide ein Budget, zählt das Geld auch bei der
+  Obergrenze nur noch einmal. Bisher konnte „Höchstens … sind noch frei“ zu wenig nennen.
+
 ## 0.3.214
 
 - Budgets: Haben eine Oberkategorie und ihre Unterkategorie beide ein Budget, zählt das Geld in der Summe nur noch

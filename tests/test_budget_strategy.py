@@ -436,3 +436,33 @@ def test_refresh_reapplies_budgets_after_primary_salary(db):
     assert db.scalar("SELECT budget_cents FROM categories WHERE id = ?", (wohnen,)) == 80_000
     assert db.get_setting(budget_strategy.SETTING)["template"] == "sparfokus"
     assert db.scalar("SELECT SUM(budget_bp) FROM categories") is not None
+
+
+def test_free_budget_counts_parent_and_child_once(client, db):
+    _setup(db)
+    wohnen, miete, freizeit = _key(db, "wohnen"), _key(db, "miete"), _key(db, "freizeit")
+    for cid, cents in ((wohnen, 150_000), (miete, 60_000), (freizeit, 90_000)):
+        db.update("categories", "id", cid, {"budget_cents": cents})
+    # 3.000 − 1.500 − 900; die 600 € für Miete stecken schon in Wohnen
+    assert budget_strategy.free_budget_cents(db) == 60_000
+    assert budget_strategy.free_share_bp(db) == 2_000
+    # Wohnen und Miete dürfen je bis zu dem, was neben Freizeit bleibt
+    for cid in (wohnen, miete):
+        assert budget_strategy.free_budget_cents(db, cid) == 210_000
+        assert budget_strategy.free_share_bp(db, cid) == 7_000
+    assert budget_strategy.free_budget_cents(db, freizeit) == 150_000
+    assert client.patch(f"/api/categories/{wohnen}", json={"budget_cents": 210_000}).status_code == 200
+    assert client.patch(f"/api/categories/{wohnen}", json={"budget_cents": 210_001}).status_code == 400
+
+    # Ein Anteil der Oberkategorie zählt genauso
+    db.update("categories", "id", wohnen, {"budget_cents": None, "budget_bp": 5_000})
+    assert budget_strategy.free_budget_cents(db) == 60_000 and budget_strategy.free_share_bp(db) == 2_000
+
+    # Ohne Budget der Oberkategorie zählen die Unterkategorien einzeln
+    db.update("categories", "id", wohnen, {"budget_bp": None})
+    nebenkosten = db.insert("categories", {"name": "Test Nebenkosten", "parent_id": wohnen, "kind": "expense",
+                                           "budget_cents": 30_000})
+    assert budget_strategy.free_budget_cents(db) == 120_000
+    assert budget_strategy.free_budget_cents(db, miete) == 180_000
+    assert budget_strategy.free_budget_cents(db, nebenkosten) == 150_000
+    assert budget_strategy.free_budget_cents(db, wohnen) == 210_000

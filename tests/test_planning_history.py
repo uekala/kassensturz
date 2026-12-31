@@ -131,3 +131,32 @@ def test_planning_history_respects_private_accounts_and_children(db, monkeypatch
         db.execute("UPDATE mobile_devices SET person_id = ?", (h["anna"],))
         seen = client.get("/api/v1/overview", headers=headers).json()["budget_total"]
         assert seen == {"limit_cents": 50000, "spent_cents": 2000}
+
+
+def test_child_overview_hides_household_income_and_budget_alerts(db, monkeypatch):
+    from test_mobile_plans import home
+    from test_mobile_write import https_client, paired_headers
+
+    h = home(db, monkeypatch)
+    monkeypatch.setattr(analytics, "period_income", lambda *a, **k: {"cents": 312345, "mode": "stabil"})
+    _budget(db, _family(db)[2], 500000)
+    small = _budget(db, _family(db)[0], 1000)
+    _tx(db, h["shared"], date.today().isoformat(), -2000, category_id=small)
+    with https_client() as client:
+        headers = paired_headers(client)
+
+        def seen(person):
+            db.execute("UPDATE mobile_devices SET person_id = ?", (person,))
+            answer = client.get("/api/v1/overview", headers=headers)
+            assert answer.status_code == 200
+            titles = [a["title"] for a in answer.json()["alerts"]]
+            return answer, [t for t in titles if "Budget" in t]
+
+        adult, titles = seen(h["anna"])
+        assert adult.json()["budget_plan"]["income_cents"] == 312345
+        assert "Budgets höher als das Einkommen" in titles and any("überschritten" in t for t in titles)
+        child, titles = seen(h["mia"])
+        body = child.json()
+        assert titles == [] and body["budgets"] == []
+        assert body["budget_plan"] is None and body["budget_total"] is None
+        assert "312345" not in child.text and "3.123,45" not in child.text
