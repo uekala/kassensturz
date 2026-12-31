@@ -6,6 +6,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
+import '../budget/month_history.dart';
 import 'contract_detail_page.dart';
 import 'contract_sheet.dart';
 
@@ -23,6 +24,7 @@ class ContractsView extends StatefulWidget {
 
 class _ContractsViewState extends State<ContractsView> {
   List<Map<String, dynamic>> _pending = const [];
+  Map<String, dynamic>? _history;
 
   @override
   void initState() {
@@ -33,7 +35,28 @@ class _ContractsViewState extends State<ContractsView> {
     });
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh() => Future.wait([_loadContracts(), _loadHistory()]);
+
+  /// Fehlt der Verlauf, etwa bei einem Netzaussetzer, bleibt der letzte stehen.
+  Future<void> _loadHistory() async {
+    if (!widget.controller.canShowPlanningHistory) return;
+    final result = await widget.controller.readOnce(
+      (api) => api.contractHistory(),
+    );
+    if (mounted && result.data != null) setState(() => _history = result.data);
+  }
+
+  Future<void> _openSheet(ServerContract contract) async {
+    await showContractSheet(
+      context,
+      controller: widget.controller,
+      contract: contract,
+    );
+    // Ein ausgeblendeter Vertrag fehlt auch im Verlauf.
+    if (mounted) await _loadHistory();
+  }
+
+  Future<void> _loadContracts() async {
     final controller = widget.controller;
     await controller.loadContracts();
     if (!controller.canManageContracts) return;
@@ -95,6 +118,13 @@ class _ContractsViewState extends State<ContractsView> {
                 size: 40,
               ),
               const SizedBox(height: 18),
+              if (_history != null)
+                MonthHistory(
+                  data: _history!,
+                  hint:
+                      'Der Verlauf erscheint ab dem zweiten Monat mit einer '
+                      'Abbuchung.',
+                ),
               if (_pending.isNotEmpty) ...[
                 SectionTitle('Offene Kündigungen (${_pending.length})'),
                 const SizedBox(height: 10),
@@ -152,11 +182,7 @@ class _ContractsViewState extends State<ContractsView> {
                         nextDue: _date(contracts[index].nextDue),
                         deadline: _date(contracts[index].cancellationDeadline),
                         onTap: controller.canEditContracts
-                            ? () => showContractSheet(
-                                context,
-                                controller: controller,
-                                contract: contracts[index],
-                              )
+                            ? () => _openSheet(contracts[index])
                             : null,
                       ),
                   ],

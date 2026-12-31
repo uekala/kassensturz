@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
+import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 
 const _monthNames = [
@@ -23,19 +24,31 @@ const _monthNames = [
 
 typedef _Month = ({int year, int month, int cents});
 
-/// Einkommen der letzten zwölf Monate als Balken. Ein Tipp auf einen Monat zeigt,
-/// was dort einging; ohne Auswahl ist es der letzte Monat mit einem Eingang.
-class IncomeHistory extends StatefulWidget {
-  const IncomeHistory({required this.data, super.key});
+/// Beträge der letzten zwölf Monate als Balken. Ein Tipp auf einen Monat zeigt
+/// seinen Betrag; ohne Auswahl ist es der letzte Monat mit einer Buchung.
+class MonthHistory extends StatefulWidget {
+  const MonthHistory({
+    required this.data,
+    required this.hint,
+    this.averageNote = '',
+    super.key,
+  });
 
-  /// Antwort von `/api/v1/incomes/history`.
+  /// `months` und `average_cents` vom Server, bei Budgets auch `limit_cents`:
+  /// Darauf liegt eine Linie, Monate darüber sind orange.
   final Map<String, dynamic> data;
 
+  /// Steht statt der Balken da, solange nur ein Monat Buchungen hat.
+  final String hint;
+
+  /// Folgt auf „Im Schnitt … im Monat“.
+  final String averageNote;
+
   @override
-  State<IncomeHistory> createState() => _IncomeHistoryState();
+  State<MonthHistory> createState() => _MonthHistoryState();
 }
 
-class _IncomeHistoryState extends State<IncomeHistory> {
+class _MonthHistoryState extends State<MonthHistory> {
   static const _chartHeight = 96.0;
 
   int? _selected;
@@ -62,17 +75,16 @@ class _IncomeHistoryState extends State<IncomeHistory> {
     if (filled == 1) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 18),
-        child: Text(
-          'Der Verlauf erscheint ab dem zweiten Monat mit einem Eingang.',
-          style: textTheme.bodySmall,
-        ),
+        child: Text(widget.hint, style: textTheme.bodySmall),
       );
     }
     final selected = _selected != null && _selected! < months.length
         ? _selected!
         : months.lastIndexWhere((month) => month.cents > 0);
     final shown = months[selected];
-    final highest = months.map((month) => month.cents).reduce(math.max);
+    final rawLimit = widget.data['limit_cents'];
+    final limit = rawLimit is int ? rawLimit : 0;
+    final highest = months.map((month) => month.cents).fold(limit, math.max);
     final average = widget.data['average_cents'];
 
     return Padding(
@@ -101,17 +113,31 @@ class _IncomeHistoryState extends State<IncomeHistory> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Row(
+                Stack(
                   children: [
-                    for (var index = 0; index < months.length; index++)
-                      Expanded(
-                        child: _bar(
-                          months[index],
-                          selected: index == selected,
-                          highest: highest,
-                          klar: klar,
-                          textTheme: textTheme,
-                          onTap: () => setState(() => _selected = index),
+                    Row(
+                      children: [
+                        for (var index = 0; index < months.length; index++)
+                          Expanded(
+                            child: _bar(
+                              months[index],
+                              selected: index == selected,
+                              highest: highest,
+                              limit: limit,
+                              klar: klar,
+                              textTheme: textTheme,
+                              onTap: () => setState(() => _selected = index),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (limit > 0)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: _chartHeight * (1 - limit / highest),
+                        child: IgnorePointer(
+                          child: Container(height: 1, color: klar.mutedInk),
                         ),
                       ),
                   ],
@@ -119,7 +145,16 @@ class _IncomeHistoryState extends State<IncomeHistory> {
                 if (average is int && average > 0) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Im Schnitt ${formatEuro(average / 100)} im Monat',
+                    'Im Schnitt ${formatEuro(average / 100)} im Monat'
+                    '${widget.averageNote}',
+                    style: textTheme.bodySmall,
+                  ),
+                ],
+                if (limit > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Linie: deine heutigen Budgets, zusammen '
+                    '${formatEuro(limit / 100)}',
                     style: textTheme.bodySmall,
                   ),
                 ],
@@ -135,11 +170,13 @@ class _IncomeHistoryState extends State<IncomeHistory> {
     _Month month, {
     required bool selected,
     required int highest,
+    required int limit,
     required KlarColors klar,
     required TextTheme textTheme,
     required VoidCallback onTap,
   }) {
     final name = _monthNames[month.month - 1];
+    final color = limit > 0 && month.cents > limit ? klar.warn : klar.accent;
     return Semantics(
       button: true,
       selected: selected,
@@ -159,9 +196,7 @@ class _IncomeHistoryState extends State<IncomeHistory> {
                   width: 12,
                   height: math.max(3.0, _chartHeight * month.cents / highest),
                   decoration: BoxDecoration(
-                    color: selected
-                        ? klar.accent
-                        : klar.accent.withValues(alpha: 0.35),
+                    color: selected ? color : color.withValues(alpha: 0.35),
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
@@ -180,4 +215,53 @@ class _IncomeHistoryState extends State<IncomeHistory> {
       ),
     );
   }
+}
+
+/// Der Verlauf unter „Planung → Budgets“. Lädt sich neu, sobald neue Übersichtsdaten
+/// da sind, etwa nach einem geänderten Budget.
+class BudgetHistory extends StatefulWidget {
+  const BudgetHistory({
+    required this.controller,
+    required this.overview,
+    super.key,
+  });
+
+  final MobileConnectionController controller;
+  final Map<String, dynamic>? overview;
+
+  @override
+  State<BudgetHistory> createState() => _BudgetHistoryState();
+}
+
+class _BudgetHistoryState extends State<BudgetHistory> {
+  Map<String, dynamic>? _history;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(BudgetHistory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.overview, widget.overview)) _load();
+  }
+
+  /// Fehlt der Verlauf, etwa bei einem Netzaussetzer, bleibt der letzte stehen.
+  Future<void> _load() async {
+    final result = await widget.controller.readOnce(
+      (api) => api.budgetHistory(),
+    );
+    if (mounted && result.data != null) setState(() => _history = result.data);
+  }
+
+  @override
+  Widget build(BuildContext context) => _history == null
+      ? const SizedBox.shrink()
+      : MonthHistory(
+          data: _history!,
+          hint: 'Der Verlauf erscheint ab dem zweiten Monat mit Ausgaben.',
+          averageNote: ', ohne den laufenden',
+        );
 }

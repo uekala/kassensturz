@@ -927,6 +927,13 @@ noch eine davon erwarten würde. Eine Nachzahlung mit deutlich anderem Betrag ä
 Preiserhöhung) inklusive Widerruf des SEPA-Mandats. Es lässt sich als E-Mail öffnen, kopieren oder als PDF drucken.
 Dafür einmal unter *Einstellungen* Name und Anschrift eintragen. Die Schreiben sind Vorlagen, keine Rechtsberatung.
 
+**Verlauf** (App 0.3.140): *Planung → Verträge* zeigt die letzten zwölf Monate. Gezählt wird, was an dem Tag wirklich
+abgebucht wurde, auch für beendete Verträge. Ein Jahresbeitrag steht deshalb ganz in seinem Monat, während „Fixkosten pro
+Monat“ ihn auf zwölf Monate verteilt. Auch *Planung → Budgets* hat einen Verlauf: die Ausgaben von den gemeinsamen Konten
+in allen Kategorien, die heute ein Budget haben. Die Linie ist die Summe deiner heutigen Budgets; frühere Beträge
+speichert Kassensturz nicht. Hat eine Oberkategorie ein Budget, sind ihre Unterkategorien darin enthalten und zählen
+nicht noch einmal.
+
 ## Steuer und Belege
 
 In jeder Buchung gibt es den Abschnitt „Steuer und Belege“.

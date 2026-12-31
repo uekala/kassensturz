@@ -22,9 +22,10 @@ from . import (
     planned,
     savings,
     services,
+    sharing,
 )
 from .db import Database
-from .util import counterparty_key, search_amount
+from .util import add_months, counterparty_key, search_amount
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 100
@@ -632,7 +633,7 @@ def get_payee(db: Database, name: Any, *, today: date | None = None) -> dict:
     }
 
 
-INCOME_MONTHS = 12
+HISTORY_MONTHS = 12
 
 
 def get_income_history(db: Database, *, today: date | None = None) -> dict:
@@ -642,24 +643,69 @@ def get_income_history(db: Database, *, today: date | None = None) -> dict:
     etwa eine Nachzahlung. Ausgeblendete Eingänge zählen nie. Der Schnitt beginnt mit dem ersten Monat, in dem etwas
     einging; der laufende Monat zählt erst mit, wenn in ihm etwas eingegangen ist."""
     today = today or date.today()
-    months: list[str] = []
-    y, m = today.year, today.month
-    for _ in range(INCOME_MONTHS):
-        months.insert(0, f"{y:04d}-{m:02d}")
-        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
-    per_month = dict.fromkeys(months, 0)
+    per_month = _history_months(today)
     ignored: dict[str, bool] = {
         r["key"]: r["status"] == "ignored" for r in db.query("SELECT key, status FROM contracts WHERE kind = 'income'")}
     salary = db.scalar("SELECT id FROM categories WHERE builtin_key = 'gehalt'")
-    for e in ledger.entries(db, f"{months[0]}-01", today.isoformat()):
+    for e in ledger.entries(db, f"{next(iter(per_month))}-01", today.isoformat()):
         if e["is_transfer"]:
             continue
         hidden = ignored.get(e["contract_key"])
         by_category = hidden is None and e["amount_cents"] > 0 and salary is not None and e["category_id"] == salary
         if hidden is False or by_category:
             per_month[e["booking_date"][:7]] += int(e["amount_cents"])
+    return _history(per_month)
+
+
+def get_contract_history(db: Database, *, today: date | None = None) -> dict:
+    """Was in den letzten zwölf Kalendermonaten für Verträge abging, je Monat nach dem Buchungstag.
+
+    Es zählen auch beendete Verträge, ausgeblendete und Umbuchungen nicht. Eine Jahreszahlung steht ganz in ihrem
+    Monat; auf Monate verteilt sind nur die Fixkosten der Übersicht. Eine Erstattung mindert ihren Monat."""
+    today = today or date.today()
+    per_month = _history_months(today)
+    keys = {r["key"] for r in db.query("SELECT key FROM contracts WHERE kind = 'expense' AND status != 'ignored'")}
+    for e in ledger.entries(db, f"{next(iter(per_month))}-01", today.isoformat()):
+        if not e["is_transfer"] and e["contract_key"] in keys:
+            per_month[e["booking_date"][:7]] -= int(e["amount_cents"])
+    return _history(per_month)
+
+
+def get_budget_history(db: Database, *, today: date | None = None) -> dict:
+    """Was in den letzten zwölf Auswertungsmonaten in den Kategorien ausgegeben wurde, die heute ein Budget haben.
+
+    Gezählt werden wie bei den Budgets die gemeinsamen Konten. Hat eine Oberkategorie ein Budget, enthält es ihre
+    Unterkategorien; jede Ausgabe und jeder Betrag zählt also einmal. Frühere Budgetbeträge sind nicht gespeichert,
+    ``limit_cents`` ist die Summe von heute. Der Schnitt lässt den laufenden Monat weg."""
+    today = today or date.today()
+    shared = db.part("shared")
+    _cats, top = analytics.category_tree(shared)
+    rows = {r["category_id"]: r["budget_cents"] for r in analytics.budgets(shared, today) if r["budget_cents"] > 0}
+    limit = sum(cents for cid, cents in rows.items() if top.get(cid, cid) == cid or top[cid] not in rows)
+    first = date.fromisoformat(f"{periods.month_of(shared, today)}-01")
+    labels = [add_months(first, i - HISTORY_MONTHS + 1).strftime("%Y-%m") for i in range(HISTORY_MONTHS)]
+    edges = [(*(day.isoformat() for day in periods.bounds(shared, label)), label) for label in labels]
+    entries: dict[str, list[dict]] = {label: [] for label in labels}
+    for e in sharing.spending(shared, edges[0][0], edges[-1][1]):
+        label = next((k for lo, hi, k in edges if lo <= e["booking_date"][:10] <= hi), None)
+        if label is not None:
+            entries[label].append(e)
+    per_month = {
+        label: sum(cents for cid, cents in analytics.flows(es)[1].items() if cid in rows or top.get(cid) in rows)
+        for label, es in entries.items()}
+    return {**_history(per_month, running=False), "limit_cents": limit}
+
+
+def _history_months(today: date) -> dict[str, int]:
+    """Die letzten zwölf Kalendermonate bis heute, jeder mit null Cent."""
+    first = today.replace(day=1)
+    return {add_months(first, i - HISTORY_MONTHS + 1).strftime("%Y-%m"): 0 for i in range(HISTORY_MONTHS)}
+
+
+def _history(per_month: dict[str, int], *, running: bool = True) -> dict:
+    """Monate und Schnitt ab dem ersten Monat mit Buchungen; der laufende nur mit ``running`` und erst ab der ersten."""
     counted = list(per_month.values())
-    if not counted[-1]:
+    if not running or not counted[-1]:
         counted.pop()
     while counted and not counted[0]:
         counted.pop(0)

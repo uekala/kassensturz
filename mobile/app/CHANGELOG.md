@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.140
+
+- Planung → Verträge und Planung → Budgets zeigen jetzt auch den Verlauf der letzten zwölf Monate. Bei den Budgets
+  steht eine Linie für deine heutigen Budgets, Monate darüber sind orange. Gehört zu Kassensturz 0.3.213.
+
 ## 0.3.139
 
 - Planung → Einkommen zeigt jetzt den Verlauf der letzten zwölf Monate. Tippe einen Monat an, um zu sehen, was
