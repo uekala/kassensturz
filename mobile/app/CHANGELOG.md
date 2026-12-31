@@ -1,5 +1,10 @@
 # Änderungen der Mobile-App
 
+## 0.3.141
+
+- Planung → Budgets: Die schwarze Karte zählt Ober- und Unterkategorien nicht mehr doppelt, wenn beide ein Budget
+  haben. Gehört zu Kassensturz 0.3.214.
+
 ## 0.3.140
 
 - Planung → Verträge und Planung → Budgets zeigen jetzt auch den Verlauf der letzten zwölf Monate. Bei den Budgets

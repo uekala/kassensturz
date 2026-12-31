@@ -316,6 +316,7 @@ def serialize_overview(
         "forecast": _forecast_dto(summary.get("forecast") or {}),
         "month": month_dto,
         "budgets": budgets,
+        "budget_total": summary.get("budget_total"),
         "budget_plan": _budget_plan_dto(summary.get("budget_plan")),
         "alerts": alert_dto,
     }
@@ -680,8 +681,8 @@ def get_budget_history(db: Database, *, today: date | None = None) -> dict:
     today = today or date.today()
     shared = db.part("shared")
     _cats, top = analytics.category_tree(shared)
-    rows = {r["category_id"]: r["budget_cents"] for r in analytics.budgets(shared, today) if r["budget_cents"] > 0}
-    limit = sum(cents for cid, cents in rows.items() if top.get(cid, cid) == cid or top[cid] not in rows)
+    budgets = analytics.budgets(shared, today)
+    rows = {r["category_id"] for r in budgets if r["budget_cents"] > 0}
     first = date.fromisoformat(f"{periods.month_of(shared, today)}-01")
     labels = [add_months(first, i - HISTORY_MONTHS + 1).strftime("%Y-%m") for i in range(HISTORY_MONTHS)]
     edges = [(*(day.isoformat() for day in periods.bounds(shared, label)), label) for label in labels]
@@ -693,7 +694,7 @@ def get_budget_history(db: Database, *, today: date | None = None) -> dict:
     per_month = {
         label: sum(cents for cid, cents in analytics.flows(es)[1].items() if cid in rows or top.get(cid) in rows)
         for label, es in entries.items()}
-    return {**_history(per_month, running=False), "limit_cents": limit}
+    return {**_history(per_month, running=False), "limit_cents": analytics.budget_total(budgets)["limit_cents"]}
 
 
 def _history_months(today: date) -> dict[str, int]:

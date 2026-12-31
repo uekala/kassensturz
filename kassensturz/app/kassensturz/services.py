@@ -72,6 +72,7 @@ def build_summary(db: Database) -> dict:
         "goals": savings.list_goals(db, today),
         # Budgets des Haushalts zählen die gemeinsamen Konten; eigene Budgets stehen bei der Person.
         "budgets": budget_rows,
+        "budget_total": analytics.budget_total(budget_rows),
         "income_period": income,
         "budget_plan": analytics.budget_plan(budget_rows, income),
         "month": month,

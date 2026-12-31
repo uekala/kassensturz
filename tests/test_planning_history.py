@@ -3,7 +3,7 @@ from datetime import date
 
 from test_income_history import _contract, _months, _tx
 
-from kassensturz import mobile_read, periods
+from kassensturz import analytics, mobile_read, periods
 
 TODAY = date(2026, 12, 15)
 
@@ -67,6 +67,24 @@ def test_budget_history_counts_parent_and_child_once(db):
     assert result["limit_cents"] == 20000 and _months(result) == {"2026-10": 30000, "2026-12": 10000}
 
 
+def test_budget_total_counts_parent_and_child_once(db):
+    acc = db.insert("accounts", {"name": "Testkonto", "kind": "giro"})
+    parent_key, child_key, other_key = _family(db)
+    parent, child, other = _budget(db, parent_key, 50000), _budget(db, child_key, 20000), _budget(db, other_key, 5000)
+    for cents, category in ((-10000, child), (-20000, parent), (-1000, other)):
+        _tx(db, acc, "2026-12-05", cents, category_id=category)
+
+    def total():
+        return analytics.budget_total(analytics.budgets(db, TODAY))
+
+    assert total() == {"limit_cents": 55000, "spent_cents": 31000}
+    plan = analytics.budget_plan(analytics.budgets(db, TODAY), {"cents": 60000})
+    assert (plan["planned_cents"], plan["over_cents"]) == (55000, 0)
+    _budget(db, parent_key, None)
+    assert total() == {"limit_cents": 25000, "spent_cents": 11000}
+    assert analytics.budget_total([]) == {"limit_cents": 0, "spent_cents": 0}
+
+
 def test_budget_history_follows_the_evaluation_month(db, monkeypatch):
     acc = db.insert("accounts", {"name": "Testkonto", "kind": "giro"})
     cat = _budget(db, _family(db)[2], 50000)
@@ -109,3 +127,7 @@ def test_planning_history_respects_private_accounts_and_children(db, monkeypatch
         assert last(h["anna"]) == [2000, 2000]
         assert last(h["ben"]) == [2500, 2000]  # Budgets zählen die gemeinsamen Konten
         assert [a.status_code for a in answers(h["mia"])] == [403, 403]
+        assert client.get("/api/v1/overview", headers=headers).json()["budget_total"] is None
+        db.execute("UPDATE mobile_devices SET person_id = ?", (h["anna"],))
+        seen = client.get("/api/v1/overview", headers=headers).json()["budget_total"]
+        assert seen == {"limit_cents": 50000, "spent_cents": 2000}

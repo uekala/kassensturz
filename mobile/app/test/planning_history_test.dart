@@ -28,6 +28,7 @@ Future<(ScriptedTransport, MobileConnectionController)> _pump(
   WidgetTester tester,
   Widget Function(MobileConnectionController controller) page, {
   bool supported = true,
+  Map<String, dynamic>? total,
 }) async {
   final transport = ScriptedTransport((request) {
     if (request.uri.path == _contractPath) {
@@ -48,7 +49,14 @@ Future<(ScriptedTransport, MobileConnectionController)> _pump(
             'limit_cents': 50000,
             'spent_cents': 10000,
           },
+          {
+            'category_id': 6,
+            'name': 'Unterkategorie',
+            'limit_cents': 20000,
+            'spent_cents': 4000,
+          },
         ],
+        'budget_total': ?total,
         'alerts': <Object>[],
         'forecast': <String, Object>{},
         'month': <String, Object>{},
@@ -142,6 +150,20 @@ void main() {
     await tester.runAsync(controller.loadFinancialData);
     await tester.pumpAndSettle();
     expect(_calls(transport, _budgetPath), before + 1);
+  });
+
+  testWidgets('the card uses the total of the server', (tester) async {
+    await _pump(
+      tester,
+      (c) => ServerBudgetPage(controller: c),
+      total: {'limit_cents': 50000, 'spent_cents': 10000},
+    );
+    expect(find.text('Ausgegeben: 100,00 € von 500,00 €'), findsOneWidget);
+  });
+
+  testWidgets('without a total the card adds up the budgets', (tester) async {
+    await _pump(tester, (c) => ServerBudgetPage(controller: c));
+    expect(find.text('Ausgegeben: 140,00 € von 700,00 €'), findsOneWidget);
   });
 
   testWidgets('an older server is not asked for either history', (
