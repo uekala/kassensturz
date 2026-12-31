@@ -789,12 +789,22 @@ def period_income(db: Database, on: date | None = None) -> dict:
     }
 
 
+def budget_total(budget_rows: list[dict]) -> dict:
+    """Alle Budgets zusammen, jedes Geld einmal. Hat eine Oberkategorie ein Budget, stecken Betrag und Verbrauch ihrer
+    Unterkategorien schon in ihrer Zeile (``budgets``); deren eigene Zeilen kommen dann nicht dazu."""
+    rows = [b for b in budget_rows if int(b.get("budget_cents") or 0) > 0]
+    own = {b["category_id"] for b in rows}
+    counted = [b for b in rows if b.get("parent_id") not in own]
+    return {"limit_cents": sum(int(b["budget_cents"]) for b in counted),
+            "spent_cents": sum(int(b["spent_cents"]) for b in counted)}
+
+
 def budget_plan(budget_rows: list[dict], income: dict) -> dict | None:
     """Budgets zusammen gegen das Einkommen (regelmäßig oder der Periode). Ohne Einkommensregel: None."""
     income_cents = int(income.get("cents") or 0)
     if not income_cents:
         return None
-    planned = sum(int(b.get("budget_cents") or 0) for b in budget_rows)
+    planned = budget_total(budget_rows)["limit_cents"]
     return {"planned_cents": planned, "income_cents": income_cents, "over_cents": max(0, planned - income_cents),
             "mode": income.get("mode") or "stabil"}
 

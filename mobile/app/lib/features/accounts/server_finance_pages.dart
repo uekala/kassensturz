@@ -803,14 +803,14 @@ class ServerBudgetPage extends StatelessWidget {
     final household = data?['household'];
     final split = household is Map && household['private_accounts'] == true;
     final textTheme = Theme.of(context).textTheme;
-    final totalLimit = budgets.fold<int>(
-      0,
-      (sum, item) => sum + _integer(item['limit_cents']),
-    );
-    final totalSpent = budgets.fold<int>(
-      0,
-      (sum, item) => sum + _integer(item['spent_cents']),
-    );
+    // Der Server zählt Unterkategorien nicht noch einmal, wenn ihre Oberkategorie
+    // ein Budget hat. Ein älterer schickt nur die einzelnen Budgets.
+    final total = data?['budget_total'];
+    int sumOf(String field) => total is Map
+        ? _integer(total[field])
+        : budgets.fold<int>(0, (sum, item) => sum + _integer(item[field]));
+    final totalLimit = sumOf('limit_cents');
+    final totalSpent = sumOf('spent_cents');
     final remaining = totalLimit - totalSpent;
     final plan = data?['budget_plan'];
     final overPlanned = plan is Map ? _integer(plan['over_cents']) : 0;

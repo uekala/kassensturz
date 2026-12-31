@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.214
+
+- Budgets: Haben eine Oberkategorie und ihre Unterkategorie beide ein Budget, zählt das Geld in der Summe nur noch
+  einmal. Das betrifft den Hinweis „mehr als das Einkommen“ und in der Handy-App die schwarze Karte unter *Planung →
+  Budgets* (ab App 0.3.141).
+
 ## 0.3.213
 
 - Für die Handy-App: Der Server liefert auch für Verträge und Budgets die letzten zwölf Monate. Die App zeigt sie unter

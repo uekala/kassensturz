@@ -626,7 +626,7 @@ def overview(request: Request):
     result["own_budgets"] = mobile_read.budget_items(household.own_budgets(get_db(), device.person_id))
     if result["household"]["read_only"]:
         # Ein Kind sieht nur sein eigenes Geld: was der Haushalt gegen seine Budgets ausgibt, bleibt bei den Erwachsenen.
-        result["budgets"] = []
+        result.update(budgets=[], budget_total=None)
     return result
 
 
