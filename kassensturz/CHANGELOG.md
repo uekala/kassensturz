@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.216
+
+- Kinderhandys: Ist „Offene Budgets abziehen“ eingeschaltet, mindern die Budgets des Haushalts dort nicht mehr
+  „Frei verfügbar“, und ihre Summe wird nicht mehr mitgeschickt.
+- Budgets automatisch aufteilen: Der Festbetrag einer Unterkategorie zählt nicht mehr zusätzlich, wenn auch die
+  Oberkategorie ein Budget hat oder bekommt. Es bleibt mehr zum Verteilen.
+
 ## 0.3.215
 
 - Kinderhandys: Der Hinweis „Budgets höher als das Einkommen“ und Hinweise zu überschrittenen Budgets des Haushalts

@@ -534,6 +534,10 @@ def _budgets_reserved(db: Database, today: date, in_period: list[dict]) -> int:
     Unterkategorien; deren eigene Budgets kommen dann nicht noch einmal dazu."""
     if not db.get_setting("forecast_reserve_budgets", False):
         return 0
+    # Ein Kind sieht nur sein eigenes Geld: Budgets des Haushalts mindern es nicht, und ihre Summe geht es nichts an.
+    person = getattr(db, "person_id", None)
+    if person is not None and db.scalar("SELECT is_child FROM persons WHERE id = ?", (person,)):
+        return 0
     _cats, top = category_tree(db)
     fixed: dict[int, int] = defaultdict(int)
     for u in in_period:
