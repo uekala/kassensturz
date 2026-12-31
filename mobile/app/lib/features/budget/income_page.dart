@@ -5,7 +5,7 @@ import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/networking/mobile_models.dart';
 import '../../core/widgets/klar_widgets.dart';
-import 'income_history.dart';
+import 'month_history.dart';
 
 /// Alle regelmäßigen Eingänge: zweiter Arbeitgeber, Nebenjob, Rente. Einer ist das
 /// Hauptgehalt, nach ihm richtet sich „bis zum nächsten Gehalt“. Die anderen zählen
@@ -88,7 +88,13 @@ class _IncomeViewState extends State<IncomeView> {
                 size: 40,
               ),
               const SizedBox(height: 18),
-              if (_history != null) IncomeHistory(data: _history!),
+              if (_history != null)
+                MonthHistory(
+                  data: _history!,
+                  hint:
+                      'Der Verlauf erscheint ab dem zweiten Monat mit einem '
+                      'Eingang.',
+                ),
               if (controller.contractsError != null) ...[
                 Text(
                   controller.contractsError!,

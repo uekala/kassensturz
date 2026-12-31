@@ -193,7 +193,9 @@ def build() -> dict:
                                 headers=headers), "Challenge")
             views[key] = _reads(client, headers)
             if key == "anna":  # Kinderhandys fragen nicht danach
-                for path, what in (("/api/v1/rewards", "Erfolge"), ("/api/v1/incomes/history", "Einkommensverlauf")):
+                for path, what in (("/api/v1/rewards", "Erfolge"), ("/api/v1/incomes/history", "Einkommensverlauf"),
+                                   ("/api/v1/contracts/history", "Vertragsverlauf"),
+                                   ("/api/v1/budgets/history", "Budgetverlauf")):
                     views[key][f"GET {path}"] = {"status": 200, "body": _ok(client.get(path, headers=headers), what)}
     failed = [f"{view}: {name} → {answer['status']}" for view, answers in views.items()
               for name, answer in answers.items() if answer["status"] >= 500]

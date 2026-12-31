@@ -515,6 +515,12 @@ class MobileApiClient {
   Future<Map<String, dynamic>> incomeHistory() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/incomes/history');
 
+  Future<Map<String, dynamic>> contractHistory() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/contracts/history');
+
+  Future<Map<String, dynamic>> budgetHistory() =>
+      _authenticatedJson(method: 'GET', path: '/api/v1/budgets/history');
+
   Future<Map<String, dynamic>> netWorthHistory() =>
       _authenticatedJson(method: 'GET', path: '/api/v1/networth');
 

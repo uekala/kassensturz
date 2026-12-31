@@ -154,6 +154,8 @@ CAPABILITIES = (
     "incomes",
     # Einkommen der letzten zwölf Monate (GET /api/v1/incomes/history)
     "incomes.history",
+    # Verträge und Budgets der letzten zwölf Monate (GET /api/v1/contracts/history, GET /api/v1/budgets/history)
+    "planning.history",
     # Ähnliche Empfänger zusammengefasst; Schreibweisen ansehen, trennen und wieder zusammenfassen
     "payee.group",
     # Alltagsrate aufschlüsseln, Empfänger herausnehmen (/api/v1/forecast/everyday)
@@ -1070,6 +1072,27 @@ def income_history(request: Request):
     if household.is_child(get_db(), device.person_id):
         return _error(403, "read_only", "Das Einkommen ist auf diesem Handy nicht sichtbar.")
     return mobile_read.get_income_history(_view(device))
+
+
+@router.get("/api/v1/contracts/history")
+def contract_history(request: Request):
+    """Abgebuchte Vertragskosten der letzten zwölf Monate, je Monat eine Summe."""
+    return _planning_history(request, mobile_read.get_contract_history)
+
+
+@router.get("/api/v1/budgets/history")
+def budget_history(request: Request):
+    """Ausgaben in den Kategorien mit Budget, je Monat eine Summe, dazu die Summe der heutigen Budgets."""
+    return _planning_history(request, mobile_read.get_budget_history)
+
+
+def _planning_history(request: Request, read):
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    if household.is_child(get_db(), device.person_id):
+        return _error(403, "read_only", "Der Verlauf ist auf diesem Handy nicht sichtbar.")
+    return read(_view(device))
 
 
 @router.post("/api/v1/transactions")

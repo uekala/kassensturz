@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.213
+
+- Für die Handy-App: Der Server liefert auch für Verträge und Budgets die letzten zwölf Monate. Die App zeigt sie unter
+  *Planung* als Verlauf (ab App 0.3.140). Bei den Verträgen zählt, was wirklich abgebucht wurde. Bei den Budgets zählen
+  die Ausgaben in den Kategorien, die heute ein Budget haben.
+
 ## 0.3.212
 
 - Für die Handy-App: Der Server liefert das Einkommen der letzten zwölf Monate. Die App zeigt es unter *Planung →

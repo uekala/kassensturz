@@ -8,6 +8,7 @@ import '../../core/networking/mobile_connection_controller.dart';
 import '../../core/widgets/klar_widgets.dart';
 import '../analysis/category_transactions_page.dart';
 import '../budget/budget_editor_sheet.dart';
+import '../budget/month_history.dart';
 import '../budget/strategy_sheet.dart';
 import '../budget/triage_page.dart';
 import '../more/changes_page.dart';
@@ -871,6 +872,8 @@ class ServerBudgetPage extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 24),
+          if (budgets.isNotEmpty && controller.canShowPlanningHistory)
+            BudgetHistory(controller: controller, overview: data),
           if (controller.financeLoading && data == null)
             const Center(child: CircularProgressIndicator())
           else if (data == null)
