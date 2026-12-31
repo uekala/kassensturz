@@ -512,11 +512,33 @@ class _TransactionsPageState extends State<TransactionsPage> {
         canWrite ||
         controller.canSearchTransactions ||
         controller.canFilterParts;
-    final planned = plannedTransactions(controller, DateTime.now());
+    final now = DateTime.now();
+    final planned = plannedTransactions(controller, now);
+    final booked = items.where((item) => isAhead(item, now)).toList();
+    final ahead = mergeAhead(booked, planned);
+    Widget bookedTile(Map<String, dynamic> item) => _LiveTransactionTile(
+      item: item,
+      icon: controller.iconOf(item['category']),
+      selected: _selected.contains(item['id']),
+      onTap: selecting
+          ? () => _toggle(item)
+          : canWrite
+          ? () => _openEditor(controller, item: item)
+          : null,
+      onLongPress: canBulk && !_bulkBusy ? () => _toggle(item) : null,
+    );
     if (planned.isNotEmpty && !controller.financeLoading) {
-      _placeAtToday('${controller.filterAccountId}/${controller.filterKind}');
-    } else if (planned.isEmpty) {
+      // Kommt eine künftige Buchung dazu, wird der Block höher und neu gemessen.
+      _placeAtToday(
+        '${controller.filterAccountId}/${controller.filterKind}/'
+        '${booked.length}',
+      );
+    } else if (planned.isEmpty && _placedFor != null) {
+      // Ohne das Geplante zeigt die Liste Treffer; die beginnen oben.
       _placedFor = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+      });
     }
     // Was gerade eingeschränkt ist, in Worten; die Suche steht schon im Feld.
     final filters = <String>[
@@ -634,30 +656,34 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                 children: [
-                  if (planned.isNotEmpty)
+                  if (ahead.isNotEmpty)
                     Column(
                       key: _plannedKey,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final day in _days(planned)) ...[
+                        for (final day in _days(ahead)) ...[
                           _DayHeading(
-                            '${_dayLabel(day.first['booking_date'])}, geplant',
+                            '${_dayLabel(day.first['booking_date'])}, '
+                            '${day.any((item) => item['planned'] == true) ? 'geplant' : 'vorgemerkt'}',
                           ),
                           ListCard(
                             children: [
                               for (final item in day)
-                                _LiveTransactionTile(
-                                  item: item,
-                                  icon: controller.iconOf(item['category']),
-                                  onTap: selecting
-                                      ? null
-                                      : plannedAction(
-                                          context,
-                                          controller: controller,
-                                          item: item,
-                                        ),
-                                  planned: true,
-                                ),
+                                if (item['planned'] == true)
+                                  _LiveTransactionTile(
+                                    item: item,
+                                    icon: controller.iconOf(item['category']),
+                                    onTap: selecting
+                                        ? null
+                                        : plannedAction(
+                                            context,
+                                            controller: controller,
+                                            item: item,
+                                          ),
+                                    planned: true,
+                                  )
+                                else
+                                  bookedTile(item),
                             ],
                           ),
                         ],
@@ -675,25 +701,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
                           : 'Noch keine Buchungen vorhanden.',
                     )
                   else
-                    for (final day in _days(items)) ...[
+                    for (final day in _days([
+                      for (final item in items)
+                        if (!isAhead(item, now)) item,
+                    ])) ...[
                       _DayHeading(_dayLabel(day.first['booking_date'])),
                       ListCard(
-                        children: [
-                          for (final item in day)
-                            _LiveTransactionTile(
-                              item: item,
-                              icon: controller.iconOf(item['category']),
-                              selected: _selected.contains(item['id']),
-                              onTap: selecting
-                                  ? () => _toggle(item)
-                                  : canWrite
-                                  ? () => _openEditor(controller, item: item)
-                                  : null,
-                              onLongPress: canBulk && !_bulkBusy
-                                  ? () => _toggle(item)
-                                  : null,
-                            ),
-                        ],
+                        children: [for (final item in day) bookedTile(item)],
                       ),
                     ],
                   if (items.length < total) ...[

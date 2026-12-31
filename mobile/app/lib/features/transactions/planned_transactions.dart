@@ -44,10 +44,31 @@ List<Map<String, dynamic>> plannedTransactions(
       'overdue': entry['overdue'],
       'account_id': entry['account_id'],
       'ref': entry['ref'],
+      'planned': true,
     });
   }
   // Der Server sortiert nach Tag; umgekehrt steht morgen direkt über „Heute“.
   return items.reversed.toList();
+}
+
+/// Ob eine Buchung erst nach heute datiert ist; die Bank meldet manche schon vorher.
+bool isAhead(Map<String, dynamic> item, DateTime now) {
+  final date = item['booking_date'];
+  return date is String && date.compareTo(_iso(now)) > 0;
+}
+
+/// Alles nach heute, das Späteste zuerst: Buchungen, die schon da sind, und Geplantes.
+List<Map<String, dynamic>> mergeAhead(
+  List<Map<String, dynamic>> booked,
+  List<Map<String, dynamic>> planned,
+) {
+  final rows = [...booked, ...planned].indexed.toList();
+  // Am selben Tag bleibt die Reihenfolge, wie sie war.
+  rows.sort((a, b) {
+    final day = '${b.$2['booking_date']}'.compareTo('${a.$2['booking_date']}');
+    return day != 0 ? day : a.$1.compareTo(b.$1);
+  });
+  return [for (final (_, row) in rows) row];
 }
 
 String _iso(DateTime date) =>
