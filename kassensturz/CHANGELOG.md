@@ -12,6 +12,16 @@
   weiter. Verträge von *Vertrag hinzufügen* laufen weiter, bis du sie beendest.
 - Verträge mit Suchbegriff: Ihre Buchungen erscheinen nicht mehr zusätzlich als beendete Reihe unter „Nicht mehr
   abgebucht“. Passen mehrere Suchbegriffe, gilt der längste.
+- Open Banking: Meldet die Bank eine Buchung später mit einem anderen Buchungstag, steht sie nicht mehr doppelt da. Schon
+  vorhandene Doppelte entfernt der nächste Abruf, sofern niemand sie bearbeitet hat.
+- Kontostand: Buchungen, die die Bank am Wochenende oder an Feiertagen schon mit dem nächsten Bankarbeitstag meldet, zählen
+  nicht mehr zweimal.
+
+## 0.3.217
+
+- Sparrate aus einem anderen Konto: Beim Depot und beim VL-Vertrag lässt sich unter „Kommt aus“ ein Konto mit
+  eingetragenem Wert wählen, etwa das Verrechnungskonto beim selben Broker. Am Termin wächst das Depot, und der Wert
+  des anderen Kontos sinkt um die Sparrate. Bisher blieb er stehen, und das Vermögen stieg jeden Monat zu weit.
 
 ## 0.3.216
 

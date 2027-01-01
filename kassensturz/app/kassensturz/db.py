@@ -667,6 +667,8 @@ MIGRATIONS = {
                  ("local_currency", "TEXT"),
                  # Depot und VL: Einzahlung je Monat und nächster Termin; der Wert wächst dann von selbst
                  ("saving_cents", "INTEGER"), ("saving_next", "TEXT"),
+                 # Konto mit eingetragenem Wert, aus dem die Sparrate kommt; leer heißt von außen
+                 ("saving_from", "INTEGER"),
                  # Girokonto: Dispo-Rahmen und Dispozins in Tausendstel Prozent pro Jahr, siehe dispo.py
                  ("overdraft_cents", "INTEGER"), ("overdraft_rate_milli", "INTEGER"),
                  # Quelle des Rahmens: bank vom Abruf, hand von Hand. Leer mit Rahmen gilt als hand.

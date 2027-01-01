@@ -475,6 +475,13 @@ def pick_balance(balances: list[dict]) -> tuple[int, str] | None:
     return (best[1], best[2]) if best else None
 
 
+# So weit greift jeder Abruf zurück. C24 filtert offenbar nach dem Kauftag: Eine Kartenzahlung, die erst nach
+# mehr als einer Woche gebucht wird, fehlte bei sieben Tagen für immer.
+OVERLAP_DAYS = 30
+# Am Anfang des Zeitraums kann die Liste deshalb lückenhaft sein. Erst danach gilt eine fehlende Buchung als verschoben.
+SETTLE_DAYS = 14
+
+
 def fetch_transactions(db: Database, uid: str, date_from: date, psu: dict | None) -> list[dict]:
     params = {"date_from": date_from.isoformat()}
     out: list[dict] = []
@@ -544,7 +551,7 @@ def _sync(job: Job, eb_id: int, psu: dict | None) -> dict:
             job.set_step(f"Lade Umsätze für {acc['name']} …")
             last = db.scalar("SELECT MAX(booking_date) FROM transactions WHERE account_id = ? AND source = 'openbanking'", (acc["id"],))
             if last:
-                start = date.fromisoformat(last) - timedelta(days=7)
+                start = date.fromisoformat(last) - timedelta(days=OVERLAP_DAYS)
                 txs = fetch_transactions(db, acc["eb_uid"], start, psu)
             else:
                 start = date.today() - timedelta(days=int(sess["history_days"] or 365))
@@ -568,10 +575,14 @@ def _sync(job: Job, eb_id: int, psu: dict | None) -> dict:
                     raise
                 log.info("Kontostand nicht verfügbar: %s", exc)
             _refresh_credit_limit(db, acc, psu)
+            if last:
+                fixed = ledger.follow_moved_dates(db, acc["id"], rows, start + timedelta(days=SETTLE_DAYS))
+                if any(fixed.values()):
+                    log.info("%s: %d Buchungen mit neuem Buchungstag, %d doppelte entfernt", sess["aspsp_name"],
+                             fixed["moved"], fixed["removed"])
             r = ledger.import_rows(db, acc["id"], rows, "openbanking", f"Open Banking {sess['aspsp_name']}", meta)
             if meta:
-                ledger.set_balance_anchor(db, acc["id"], meta["balance_cents"], meta["balance_date"])
-                ledger.check_balance(db, acc["id"], meta["balance_cents"])
+                ledger.set_bank_balance(db, acc["id"], meta["balance_cents"], meta["balance_date"])
             summary["accounts"].append({"id": acc["id"], "name": acc["name"], "added": r["added"]})
             summary["added"] += r["added"]
             summary["skipped"] += r["skipped"]
