@@ -174,6 +174,25 @@ def test_later_bookings_that_fall_due_one_after_the_other(db):
     assert _shown(db, acc) == 50000
 
 
+def test_pending_payment_booked_for_a_later_day_counts_once(db):
+    acc = _account(db)
+    ledger.set_bank_balance(db, acc, 100000, "2026-12-31", date(2026, 12, 31))
+    ledger.set_bank_balance(db, acc, 98000, "2027-01-01", date(2027, 1, 1))   # vorgemerkt, die Buchung fehlt noch
+    _add(db, acc, "2027-01-04", -2000)
+    for _ in range(2):
+        ledger.set_bank_balance(db, acc, 98000, "2027-01-02", date(2027, 1, 2))
+        assert _shown(db, acc) == 98000
+
+
+def test_an_old_drift_of_the_same_size_does_not_matter(db):
+    acc = _account(db)
+    ledger.set_bank_balance(db, acc, 100000, "2026-12-01", date(2026, 12, 1))
+    ledger.set_bank_balance(db, acc, 102000, "2026-12-10", date(2026, 12, 10))   # 20 € ungeklärt
+    _add(db, acc, "2027-01-04", -2000)
+    ledger.set_bank_balance(db, acc, 100000, "2027-01-01", date(2027, 1, 1))     # im Stand schon enthalten
+    assert _shown(db, acc) == 100000
+
+
 def test_balance_of_an_earlier_day_gets_later_bookings_added(db):
     """Manche Banken melden den Schlussstand von gestern. Was heute gebucht ist, kommt dann wie bisher dazu."""
     acc, today = _account(db), date(2026, 11, 3)

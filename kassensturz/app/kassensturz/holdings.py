@@ -487,16 +487,17 @@ def prices_due(db: Database, now: datetime | None = None) -> bool:
 MAX_SAVING_CATCH_UP = 12
 
 
-def apply_savings(db: Database, today: date | None = None) -> int:
+def apply_savings(db: Database, today: date | None = None, start: dict[int, tuple[int, str | None]] | None = None) -> int:
     """Sparrate eines Depots oder VL-Vertrags mit genau einer von Hand gepflegten Position.
 
     Am Termin kauft die Sparrate Anteile zum letzten bekannten Kurs: Die Stückzahl wächst, der Einstand auch.
     Das ist eine Schätzung (Ausführungskurs und Gebühren kennt Kassensturz nicht); die echte Stückzahl vom
     Auszug trägst du ab und zu nach. Bei mehreren Positionen oder Positionen von der Bank passiert nichts.
     Gibt die Zahl der Einzahlungen zurück."""
-    from .sparrate import _step, take
+    from .sparrate import _step, starting_values, take
 
     today = today or date.today()
+    start = starting_values(db) if start is None else start
     due = db.query("SELECT id FROM accounts WHERE archived = 0 AND saving_cents > 0 AND saving_next IS NOT NULL "
                    "AND saving_next <= ? AND id IN (SELECT account_id FROM holdings)", (today.isoformat(),))
     added = 0
@@ -526,7 +527,7 @@ def apply_savings(db: Database, today: date | None = None) -> int:
                 db.update("holdings", "id", only["id"], {"quantity": round(quantity, 6), "cost_cents": cost, "updated": now_iso(),
                                                          "value_cents": round(quantity * only["price"] * 100)})
                 added += len(bought)
-                take(db, account["saving_from"], account["saving_cents"], bought)
+                take(db, account["saving_from"], account["saving_cents"], bought, start)
         if only and bought:
             revalue(db, found["id"])
     return added

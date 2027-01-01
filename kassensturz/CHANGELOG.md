@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.219
+
+- Doppelte Buchungen aus Open Banking: Hast du an einer davon eine Steuerart oder das Ende einer Garantie gesetzt, bleibt
+  sie stehen. Bisher schützten nur Notiz, eigene Kategorie, Beleg, Aufteilung und Zuordnungen davor.
+- Geänderter Buchungstag: Eine Buchung rutscht nicht mehr auf den Platz einer anderen, die knapp vor dem geprüften
+  Zeitraum liegt.
+- Kontostand: War eine Zahlung erst vorgemerkt und kommt dann mit einem späteren Buchungstag, zählt sie nicht mehr zweimal.
+  Eine alte Abweichung im Selbsttest bringt die Rechnung auch nicht mehr durcheinander.
+- Sparrate aus einem anderen Konto: War Kassensturz länger aus und zahlen mehrere Sparraten aus demselben Konto, fehlt
+  beim Nachholen kein Termin mehr.
+
 ## 0.3.218
 
 - Buchung öffnen und unter „Vertrag“ auf *Neuen Vertrag daraus machen* tippen: Das Formular ist ausgefüllt, darunter

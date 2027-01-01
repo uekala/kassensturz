@@ -161,6 +161,56 @@ def test_a_later_entered_value_already_holds_the_withdrawal_and_it_stops_at_zero
         ("2026-02-15", 15000), ("2026-03-01", 5000), ("2026-04-01", 0)]
 
 
+def _plan(client, db, cash, cents, due):
+    aid = _vl(client, saving_cents=cents)["id"]
+    db.update("accounts", "id", aid, {"saving_next": due, "saving_from": cash, "balance_cents": 0, "balance_date": "2026-01-15"})
+    return aid
+
+
+def test_several_rates_catch_up_on_every_date(client, db):
+    cash = _cash(client, 100000, date(2026, 1, 15))
+    plans = [_plan(client, db, cash, cents, due) for cents, due in ((10000, "2026-02-01"), (2000, "2026-02-10"))]
+    assert sparrate.apply(db, date(2026, 3, 20)) == 4
+    assert [_state(db, p)["balance_cents"] for p in plans] == [20000, 4000]
+    assert [(v["on_date"], v["value_cents"]) for v in ledger.valuations(db, cash)] == [
+        ("2026-01-15", 100000), ("2026-02-01", 90000), ("2026-02-10", 88000), ("2026-03-01", 78000), ("2026-03-10", 76000)]
+    assert _state(db, cash) == {"balance_cents": 76000, "balance_date": "2026-03-10"}
+    assert sparrate.apply(db, date(2026, 3, 20)) == 0
+
+
+def test_own_rate_of_the_source_is_not_lost(client, db):
+    plan_first = _vl(client, saving_cents=10000)["id"]          # kleinere Nummer als das Herkunftskonto
+    cash = _cash(client, 5000, date(2026, 1, 15))
+    db.update("accounts", "id", cash, {"saving_cents": 20000, "saving_next": "2026-02-01"})
+    db.update("accounts", "id", plan_first, {"saving_next": "2026-02-01", "saving_from": cash, "balance_cents": 0, "balance_date": "2026-01-15"})
+    sparrate.apply(db, date(2026, 3, 20))
+    assert _state(db, cash) == {"balance_cents": 5000 + 2 * 20000 - 2 * 10000, "balance_date": "2026-03-01"}
+
+
+def test_rates_with_and_without_shares_catch_up_together(client, db):
+    cash = _cash(client, 100000, TODAY - timedelta(days=70))
+    first = TODAY - timedelta(days=65)
+    _plan(client, db, cash, 10000, first.isoformat())
+    db.update("accounts", "id", db.scalar("SELECT MAX(id) FROM accounts"), {"balance_date": (TODAY - timedelta(days=70)).isoformat()})
+    depot = client.post("/api/accounts", json={"name": "Testdepot", "kind": "depot", "saving_cents": 2000, "saving_from": cash}).json()["id"]
+    db.update("accounts", "id", depot, {"saving_next": first.isoformat()})
+    db.insert("holdings", {"account_id": depot, "source": "hand", "kind": "wertpapier", "symbol": "KS.DE", "name": "KS-ETF",
+                           "quantity": 10, "price": 50.0, "value_cents": 50000})
+    services.build_summary(db)
+    bought = round((db.scalar("SELECT quantity FROM holdings") - 10) * 50 / 20)
+    assert bought >= 2
+    assert _state(db, cash)["balance_cents"] == 100000 - bought * 12000
+
+
+def test_late_withdrawal_never_pushes_a_later_value_below_zero(client, db):
+    cash = _cash(client, 25000, date(2026, 1, 15))
+    for cents, due in ((10000, "2026-02-01"), (10000, "2026-02-10")):
+        _plan(client, db, cash, cents, due)
+    sparrate.apply(db, date(2026, 3, 20))
+    values = [v["value_cents"] for v in ledger.valuations(db, cash)]
+    assert values[-1] == 0 and min(values) >= 0 and values == sorted(values, reverse=True)
+
+
 def test_source_must_be_another_account_with_an_entered_value(client, db):
     cash = _cash(client)
     aid = _vl(client, saving_cents=4000, saving_from=cash)["id"]

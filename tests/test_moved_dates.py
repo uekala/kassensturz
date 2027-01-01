@@ -122,6 +122,30 @@ def test_cleanup_keeps_what_someone_worked_on(db, account):
     assert len(_days(db)) == 2
 
 
+@pytest.mark.parametrize("mark", [{"tax_kind": "handwerker"}, {"warranty_until": "2028-12-23"}])
+def test_cleanup_keeps_tax_kind_and_warranty(db, account, mark):
+    ledger.import_rows(db, account, [_row("2026-12-23"), _row("2026-12-24")], "openbanking")
+    db.update("transactions", "id", db.scalar("SELECT MIN(id) FROM transactions"), mark)
+    assert _sync(db, account, _row("2026-12-24")) == {"moved": 0, "removed": 0}
+    assert len(_days(db)) == 2
+
+
+def test_open_question_on_the_phone_moves_to_the_booking_that_stays(db, account):
+    ledger.import_rows(db, account, [_row("2026-12-23"), _row("2026-12-24")], "openbanking")
+    old, kept = (r["id"] for r in db.query("SELECT id FROM transactions ORDER BY booking_date"))
+    db.insert("phone_notices", {"person_id": 0, "key": f"category:{old}", "title": "Frage", "message": "", "kind": "buchungen",
+                                "target": "triage", "created": "2026-12-23T10:00:00", "tx_id": old})
+    assert _sync(db, account, _row("2026-12-24")) == {"moved": 0, "removed": 1}
+    assert db.scalar("SELECT tx_id FROM phone_notices") == kept
+
+
+def test_booking_just_before_the_window_keeps_its_place(db, account):
+    # Die Buchung vom 9. liegt vor dem Zeitraum, steht aber in der Liste der Bank. Die vom 11. fehlt dort.
+    ledger.import_rows(db, account, [_row("2026-12-09"), _row("2026-12-11")], "openbanking")
+    assert _sync(db, account, _row("2026-12-09")) == {"moved": 0, "removed": 0}
+    assert _days(db) == ["2026-12-09", "2026-12-11"]
+
+
 def test_only_bank_rows_inside_the_window_are_touched(db, account):
     ledger.import_rows(db, account, [_row("2026-12-09")], "openbanking")
     ledger.import_rows(db, account, [_row("2026-12-23", cents=-500)], "manual")
