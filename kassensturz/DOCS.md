@@ -924,16 +924,16 @@ Wiederkehrende Zahlungen werden über Gläubiger-ID und Mandatsreferenz erkannt,
 jährlich). Steigt der Betrag, erscheint ein Hinweis mit den Mehrkosten pro Jahr. Zu jedem Vertrag kannst du Kundennummer,
 Vertragsende und Kündigungsfrist hinterlegen; Kassensturz erinnert dann rechtzeitig vor Fristende.
 
-**Vertrag aus einer Buchung anlegen** (Web, ab 0.3.218): Öffne die Buchung und tippe unter „Vertrag“ auf *Neuen Vertrag
-daraus machen*. Name, Betrag, Rhythmus, nächste Zahlung, Konto und Kategorie sind ausgefüllt. Darunter stehen die ähnlichen
-Buchungen desselben Anbieters; angehakt sind die, die vermutlich dazugehören. Den Rhythmus schlägt Kassensturz aus ihren
-Abständen vor, bei nur einer Buchung „jährlich“. Künftige Abbuchungen erkennt Kassensturz an einer Nummer im
-Verwendungszweck, die in allen angehakten und in keiner anderen Buchung steht, etwa der Vertragsnummer. Gibt es keine,
-zählt der Betrag, und zwar höchstens bis zur Mitte zum nächsten anderen Betrag dieses Anbieters. So bleiben zwei
-Versicherungen über 100 € und 98 € getrennt. Hat eine nicht angehakte Buchung denselben Betrag, ordnet Kassensturz nur die
-angehakten zu und sagt das im Formular. Betrag und Termin aus dem Formular gelten bis zur nächsten Abbuchung. Bleibt sie
-länger als eineinhalb Zeiträume aus, gilt der Vertrag als beendet; kommt doch noch eine, läuft er weiter. Löschst du ihn,
-sind seine Buchungen wieder frei.
+**Vertrag aus einer Buchung anlegen** (Web ab 0.3.218, App ab 0.3.143): Öffne die Buchung und tippe unter „Vertrag“ auf
+*Neuen Vertrag daraus machen*. Name, Betrag, Rhythmus, nächste Zahlung, Konto und Kategorie sind ausgefüllt. Darunter
+stehen die ähnlichen Buchungen desselben Anbieters; angehakt sind die, die vermutlich dazugehören. Den Rhythmus schlägt
+Kassensturz aus ihren Abständen vor, bei nur einer Buchung „jährlich“. Künftige Abbuchungen erkennt Kassensturz an einer
+Nummer im Verwendungszweck, die in allen angehakten und in keiner anderen Buchung steht, etwa der Vertragsnummer. Gibt
+es keine, zählt der Betrag, und zwar höchstens bis zur Mitte zum nächsten anderen Betrag dieses Anbieters. So bleiben
+zwei Versicherungen über 100 € und 98 € getrennt. Hat eine nicht angehakte Buchung denselben Betrag, ordnet Kassensturz
+nur die angehakten zu und sagt das im Formular. Betrag und Termin aus dem Formular gelten bis zur nächsten Abbuchung.
+Bleibt sie länger als eineinhalb Zeiträume aus, gilt der Vertrag als beendet; kommt doch noch eine, läuft er weiter.
+Löschst du ihn, sind seine Buchungen wieder frei.
 
 **Buchung einem Vertrag zuordnen** (ab 0.3.177, App 0.3.112): Bucht ein Anbieter von einem anderen Konto, mit neuem Mandat
 oder unter anderem Namen ab, erkennt Kassensturz das nicht immer als denselben Vertrag. Öffne die Buchung und wähle unter

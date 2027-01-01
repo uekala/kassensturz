@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/formatting.dart';
 import '../../core/networking/mobile_connection_controller.dart';
+import 'new_contract_sheet.dart';
 
 typedef _Choice = ({String key, String name, String detail});
 
 /// Der Vertrag eines Umsatzes, mit einer Auswahl zum Ändern. Zur Wahl stehen
-/// alle Verträge, auch die von anderen Konten. Zeigt nichts bei Umbuchungen und
-/// solange es keine Verträge gibt.
+/// alle Verträge, auch die von anderen Konten. Darunter lässt sich aus der
+/// Buchung ein neuer Vertrag anlegen. Zeigt nichts bei Umbuchungen und wenn es
+/// weder Verträge gibt noch der Server neue aus Buchungen anlegt.
 class ContractSection extends StatefulWidget {
   const ContractSection({
     required this.controller,
@@ -105,9 +107,38 @@ class _ContractSectionState extends State<ContractSection> {
     );
   }
 
+  /// Öffnet das Formular für einen neuen Vertrag, ausgefüllt vom Server.
+  Future<void> _create() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    final draft = await widget.controller.readOnce(
+      (api) => api.contractDraft(widget.transactionId),
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    final data = draft.data;
+    if (data == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(draft.error ?? 'Das hat nicht geklappt.')),
+      );
+      return;
+    }
+    final done = await showNewContractSheet(
+      context,
+      controller: widget.controller,
+      transactionId: widget.transactionId,
+      draft: data,
+    );
+    if (done == null || !mounted) return;
+    messenger.showSnackBar(SnackBar(content: Text(done)));
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_data?['assignable'] != true || _choices.isEmpty) {
+    final canCreate = widget.controller.canCreateContractFromTransaction;
+    final canPick = _choices.isNotEmpty;
+    if (_data?['assignable'] != true || (!canPick && !canCreate)) {
       return const SizedBox.shrink();
     }
     final klar = KlarColors.of(context);
@@ -119,33 +150,43 @@ class _ContractSectionState extends State<ContractSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Vertrag', style: textTheme.labelMedium),
-          const SizedBox(height: 6),
-          Material(
-            color: klar.surface,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: klar.fieldBorder, width: 1.5),
-            ),
-            child: InkWell(
-              onTap: _saving ? null : _pick,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(_label, style: textTheme.bodyLarge)),
-                    const Icon(Icons.expand_more_rounded),
-                  ],
+          if (canPick) ...[
+            const SizedBox(height: 6),
+            Material(
+              color: klar.surface,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: klar.fieldBorder, width: 1.5),
+              ),
+              child: InkWell(
+                onTap: _saving ? null : _pick,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(_label, style: textTheme.bodyLarge)),
+                      const Icon(Icons.expand_more_rounded),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
           if (origin != null) ...[
             const SizedBox(height: 6),
             Text(origin, style: textTheme.bodySmall),
+          ],
+          if (canCreate) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _saving ? null : _create,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Neuen Vertrag daraus machen'),
+            ),
           ],
         ],
       ),

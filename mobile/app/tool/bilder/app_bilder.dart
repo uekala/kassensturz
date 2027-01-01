@@ -262,6 +262,10 @@ void main() {
       await phone.shot('07b-geplant-aendern');
       await phone.back();
     }
+    // Mit Beleg oder Steuerangabe ist der Bereich schon aufgeklappt.
+    Future<bool> more() async =>
+        find.text('Für die Steuererklärung').evaluate().isNotEmpty ||
+        await phone.open(find.text('Weitere Angaben'), 'Weitere Angaben');
     // Eine gewöhnliche Ausgabe von der Bank, nicht das Taschengeld obendrauf.
     final first = items.firstWhere(
       (item) => (item['amount_cents'] as int) < 0,
@@ -270,9 +274,21 @@ void main() {
     final title = first['counterparty'].toString();
     if (await phone.open(find.text(title), 'Buchung $title')) {
       await phone.shot('08-buchung');
-      if (await phone.open(find.text('Weitere Angaben'), 'Weitere Angaben')) {
+      if (await more()) {
         await phone.down();
         await phone.shot('09-buchung-unten');
+      }
+      await phone.back();
+    }
+    // Aus einer Buchung, die sich wiederholt, einen Vertrag machen.
+    final rent = find.text('Wohnbau Musterstadt eG');
+    if (await phone.open(rent, 'Buchung Miete')) {
+      final create = find.text('Neuen Vertrag daraus machen');
+      if (await more() && await phone.open(create, 'Neuer Vertrag')) {
+        await phone.shot('09b-neuer-vertrag');
+        await phone.down();
+        await phone.shot('09c-neuer-vertrag-unten');
+        await phone.back();
       }
       await phone.back();
     }

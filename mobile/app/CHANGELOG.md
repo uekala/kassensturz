@@ -1,5 +1,11 @@
 # Änderungen der Mobile-App
 
+## 0.3.143
+
+- Umsätze: In einer Buchung steht unter „Vertrag“ jetzt „Neuen Vertrag daraus machen“, auch wenn du noch gar keinen
+  Vertrag hast. Name, Betrag, Rhythmus, nächste Zahlung, Konto und Kategorie sind ausgefüllt, und du wählst, welche
+  Buchungen dazugehören. Braucht Kassensturz 0.3.218 oder neuer.
+
 ## 0.3.142
 
 - Umsätze: Buchungen, die deine Bank schon mit einem späteren Datum meldet, stehen jetzt nach Datum sortiert zwischen
