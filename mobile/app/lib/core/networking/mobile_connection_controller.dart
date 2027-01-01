@@ -112,6 +112,7 @@ class MobileConnectionController extends ChangeNotifier {
   static const contractsManageCapability = 'contracts.manage';
   static const upcomingEditCapability = 'upcoming.edit';
   static const contractsAssignCapability = 'contracts.assign';
+  static const contractFromTransactionCapability = 'contracts.from_transaction';
   static const accountsDeleteCapability = 'accounts.delete';
   static const inboxCapability = 'inbox';
   static const importMappingCapability = 'import.mapping';
@@ -1607,6 +1608,10 @@ class MobileConnectionController extends ChangeNotifier {
   bool get canAssignContract =>
       _capabilities.contains(contractsAssignCapability) && !isReadOnly;
 
+  /// Ob sich aus einer Buchung ein Vertrag anlegen lässt (Kassensturz 0.3.218).
+  bool get canCreateContractFromTransaction =>
+      _capabilities.contains(contractFromTransactionCapability) && !isReadOnly;
+
   /// Ob langes Drücken eine Kategorie für alle Buchungen eines Empfängers setzt.
   bool get canAssignPayee =>
       _capabilities.contains(payeeCategoryCapability) && !isReadOnly;
@@ -1788,6 +1793,20 @@ class MobileConnectionController extends ChangeNotifier {
     ),
     capability: contractsAssignCapability,
   );
+
+  /// Legt aus einer Buchung einen Vertrag an und lädt die Verträge neu. Null,
+  /// wenn es geklappt hat.
+  Future<String?> createContractFromTransaction(
+    int transactionId,
+    Map<String, dynamic> fields,
+  ) async {
+    final error = await _write(
+      () => _apiClient.createContractFromTransaction(transactionId, fields),
+      capability: contractFromTransactionCapability,
+    );
+    if (error == null) await loadContracts();
+    return error;
+  }
 
   /// Ordnet mehrere Buchungen einer Kategorie oder einem Projekt zu (siehe
   /// [MobileApiClient.bulkUpdateTransactions]). Null bei Erfolg, sonst die Meldung.

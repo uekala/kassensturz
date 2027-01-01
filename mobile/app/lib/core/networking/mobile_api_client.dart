@@ -1239,6 +1239,39 @@ class MobileApiClient {
     );
   }
 
+  /// Der Vorschlag für einen neuen Vertrag aus einer Buchung. Ohne
+  /// [transactionIds] wählt der Server die Buchungen, die dazugehören.
+  Future<Map<String, dynamic>> contractDraft(
+    int transactionId, {
+    List<int>? transactionIds,
+  }) {
+    if (transactionId <= 0) {
+      throw const FormatException('Die Buchung ist ungültig.');
+    }
+    return _authenticatedJson(
+      method: 'GET',
+      path: '/api/v1/transactions/$transactionId/contract/draft',
+      query: transactionIds == null
+          ? null
+          : {'tx_ids': transactionIds.join(',')},
+    );
+  }
+
+  /// Legt aus einer Buchung einen Vertrag an, mit allen Buchungen in `tx_ids`.
+  Future<Map<String, dynamic>> createContractFromTransaction(
+    int transactionId,
+    Map<String, dynamic> fields,
+  ) {
+    if (transactionId <= 0) {
+      throw const FormatException('Die Buchung ist ungültig.');
+    }
+    return _authenticatedJson(
+      method: 'POST',
+      path: '/api/v1/transactions/$transactionId/contract',
+      body: fields,
+    );
+  }
+
   /// Ordnet mehrere Buchungen auf einmal einer Kategorie oder einem Projekt
   /// zu. Genau eines von [categoryId] oder [project] ist gesetzt; ein
   /// Projekt von null nimmt die Buchungen aus ihrem Projekt.
