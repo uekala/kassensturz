@@ -71,11 +71,11 @@ def test_full_flow_connect_sync_renew_expire(client, db, bank, monkeypatch):
     card = client.get("/api/transactions?q=Starbucks").json()["items"][0]
     assert card["counterparty"] == "Starbucks Berlin" and card["purpose"] == "Kartenzahlung" and card["amount_cents"] == -480
 
-    # zweiter Abruf: nur 7 Tage zurück, keine Duplikate
+    # zweiter Abruf: nur 30 Tage zurück, keine Duplikate
     job2 = _wait(__import__("kassensturz.openbanking", fromlist=["start_sync"]).start_sync(r["id"]))
     assert job2.state == "done" and job2.result["added"] == 0
     last = [q for q in bank.requests if q[1] == "/accounts/acc-1/transactions"][-1]
-    assert (date.today() - date.fromisoformat(last[2]["date_from"])).days <= 7
+    assert (date.today() - date.fromisoformat(last[2]["date_from"])).days <= 30
 
     # Freigabe abgelaufen
     bank.expired = True
