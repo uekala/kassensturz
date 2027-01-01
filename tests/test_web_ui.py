@@ -14,7 +14,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -181,6 +181,45 @@ def test_booking_is_put_into_a_contract_by_hand(page, server):
         page.screenshot(path=shot)
     page.click("#tx-contract-auto")
     sync_api.expect(page.locator("#tx-contract-box")).to_contain_text("zu keinem Vertrag")
+
+
+def test_contract_is_made_from_a_booking(page, server):
+    """Das Formular ist ausgefüllt, andere Häkchen ändern den Vorschlag, und die nebenher laufende Police bleibt draußen."""
+    account = _call(server, "api/accounts", "POST", {"name": "Policenkonto", "kind": "giro"})["id"]
+    ids = {}
+    for cents, shift in ((-10000, 0), (-9800, 9)):
+        for days in (190, 98, 6):
+            day = (date.today() - timedelta(days=days + shift)).isoformat()
+            made = _call(server, "api/transactions", "POST", {"account_id": account, "booking_date": day, "amount_cents": cents,
+                                                              "counterparty": "Erfundene Police"})
+            ids[cents, days] = made["id"]
+    _open(page, "umsaetze?q=Erfundene+Police")
+    page.locator(f"[data-tx='{ids[-10000, 6]}']").first.click()
+    page.click("#tx-contract-new")
+    sync_api.expect(page.locator("#m-amt")).to_have_value("-100,00")
+    sync_api.expect(page.locator("#m-int")).to_have_value("vierteljährlich")
+    sync_api.expect(page.locator("[data-m-tx]:checked")).to_have_count(3)
+    sync_api.expect(page.locator("[data-m-tx]")).to_have_count(6)
+    page.fill("#m-name", "Hausrat")
+    if shots := os.environ.get("KASSENSTURZ_SHOTS"):
+        page.screenshot(path=f"{shots}/formular.png")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.screenshot(path=f"{shots}/formular-schmal.png")
+        page.set_viewport_size({"width": 1280, "height": 900})
+    for days in (190, 98):
+        page.uncheck(f"[data-m-tx='{ids[-10000, days]}']")
+    sync_api.expect(page.locator("#m-int")).to_have_value("jährlich")
+    sync_api.expect(page.locator("#m-future")).to_contain_text("nicht sicher zuordnen")
+    for days in (190, 98):
+        page.check(f"[data-m-tx='{ids[-10000, days]}']")
+    sync_api.expect(page.locator("#m-int")).to_have_value("vierteljährlich")
+    sync_api.expect(page.locator("#m-name")).to_have_value("Hausrat")
+    page.click("#m-save")
+    sync_api.expect(page.locator("#m-save")).to_have_count(0)
+    made = next(c for c in _call(server, "api/contracts")["items"] if c["name"] == "Hausrat")
+    assert (made["count"], made["amount_cents"], made["account_id"]) == (3, -10000, account)
+    _open(page, "vertraege")
+    sync_api.expect(page.locator("#view")).to_contain_text("Hausrat")
 
 
 def test_main_income_is_shown_and_can_be_chosen(page):

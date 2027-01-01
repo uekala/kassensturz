@@ -443,3 +443,25 @@ def _note_tx(db, tx_id: int, what: str) -> None:
     tx = db.one("SELECT * FROM transactions WHERE id = ?", (tx_id,))
     if tx:
         audit.note(f"{audit.tx_label(tx)}: {what}", tx["account_id"])
+
+
+@router.get("/api/transactions/{tx_id}/contract/draft")
+def transaction_contract_draft(tx_id: int, tx_ids: str = ""):
+    """Vorschlag für einen neuen Vertrag aus dieser Buchung, auf Wunsch nur aus den angehakten Buchungen."""
+    try:
+        return contract_links.draft(get_db(), tx_id, tx_ids=contract_links.parse_ids(tx_ids))
+    except contract_links.LinkError as error:
+        _err(error.status, error.message)
+
+
+@router.post("/api/transactions/{tx_id}/contract")
+def create_transaction_contract(tx_id: int, body: dict = Body(...)):
+    """Aus einer Buchung einen Vertrag anlegen, samt den angehakten und künftigen Buchungen."""
+    db = get_db()
+    try:
+        result = contract_links.create(db, tx_id, body)
+    except contract_links.LinkError as error:
+        _err(error.status, error.message)
+    _note_tx(db, tx_id, contract_links.created_note(result))
+    _changed()
+    return result

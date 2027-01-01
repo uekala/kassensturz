@@ -680,7 +680,9 @@ MIGRATIONS = {
                  ("account_category_id", "INTEGER"), ("account_icon", "TEXT"),
                  ("in_net_worth", "INTEGER NOT NULL DEFAULT 1")],
     # In der App von Hand gewählt; gilt vor dem, was die Erkennung bei jedem Abruf neu einträgt
-    "contracts": [("own_category_id", "INTEGER"), ("own_account_id", "INTEGER")],
+    "contracts": [("own_category_id", "INTEGER"), ("own_account_id", "INTEGER"),
+                  # Aus einer Buchung angelegt: endet von selbst, wenn nichts mehr abgebucht wird
+                  ("auto_end", "INTEGER")],
     "cancellation_events": [("provider_confirmed_at", "TEXT"), ("aborted_at", "TEXT")],
     # Summe nachgetragener alter Buchungen seit diesem Abruf; der Selbsttest zählt sie nicht als neu
     "balance_checks": [("backfill_cents", "INTEGER DEFAULT 0")],
@@ -718,7 +720,7 @@ def now_iso() -> str:
 
 
 # Steigt mit jeder Änderung am Aufbau der Datenbank. Steht als user_version in der Datei.
-SCHEMA_VERSION = 37
+SCHEMA_VERSION = 39
 
 # Erst nach dem Umbau der Mobile-Tabellen ergänzt, weil der nur die alten Spalten übernimmt.
 MOBILE_MIGRATIONS = {

@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.3.218
+
+- Buchung öffnen und unter „Vertrag“ auf *Neuen Vertrag daraus machen* tippen: Das Formular ist ausgefüllt, darunter
+  stehen die Buchungen, die dazugehören, jede mit Häkchen. Künftige Abbuchungen kommen von selbst dazu. Der Abschnitt
+  „Vertrag“ erscheint jetzt auch, wenn es noch gar keinen Vertrag gibt.
+- Mehrere Verträge beim selben Anbieter bleiben getrennt, auch bei fast gleichen Beträgen. Kassensturz unterscheidet sie an
+  einer Nummer im Verwendungszweck, sonst am Betrag. Reicht beides nicht, zählen nur die angehakten Buchungen, und das
+  steht im Formular.
+- Ein Vertrag aus einer Buchung endet von selbst, wenn nichts mehr abgebucht wird, und läuft mit der nächsten Abbuchung
+  weiter. Verträge von *Vertrag hinzufügen* laufen weiter, bis du sie beendest.
+- Verträge mit Suchbegriff: Ihre Buchungen erscheinen nicht mehr zusätzlich als beendete Reihe unter „Nicht mehr
+  abgebucht“. Passen mehrere Suchbegriffe, gilt der längste.
+
 ## 0.3.216
 
 - Kinderhandys: Ist „Offene Budgets abziehen“ eingeschaltet, mindern die Budgets des Haushalts dort nicht mehr

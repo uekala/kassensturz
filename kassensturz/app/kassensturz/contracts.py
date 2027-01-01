@@ -210,6 +210,46 @@ def _near(cents: int, usual: int | None) -> bool:
     return bool(usual) and abs(cents - usual) <= max(150, abs(usual) * LINK_SPREAD)
 
 
+def still_paid(last: str | None, interval: str | None, next_due: str | None) -> bool:
+    """Ob nach der letzten Zahlung noch eine zu erwarten ist, mit derselben Frist wie bei der Erkennung. Ein von Hand
+    eingetragener Termin in der Zukunft zählt auch dann, wenn die letzte Zahlung lange her ist."""
+    today = date.today()
+    if next_due and next_due >= today.isoformat():
+        return True
+    spec = INTERVAL_BY_NAME.get(interval or "")
+    if not last or not spec:
+        return False
+    return today <= date.fromisoformat(last) + timedelta(days=round(spec[1] * 1.5) + 6)
+
+
+def pattern_rx(pattern: str | None) -> re.Pattern | None:
+    """Der Suchbegriff eines Vertrags als ganzes Wort, passend zu ``norm``."""
+    word = norm(pattern)
+    return re.compile(r"(?<![a-z0-9])" + re.escape(word) + r"(?![a-z0-9])") if word else None
+
+
+def pattern_hits(db: Database, links: Links) -> dict[str, list[dict]]:
+    """Die Buchungen, die ein Suchbegriff seinem Vertrag zuordnet. Passen mehrere Begriffe, gewinnt der längste.
+
+    Was von Hand zugeordnet ist, holt sich kein Suchbegriff. Bei einem Vertrag aus einer Buchung muss auch der Betrag
+    ungefähr stimmen: Unter einer Kundennummer laufen oft Tarif und Handyrate."""
+    wanted = [(c, rx) for c in db.query("SELECT * FROM contracts WHERE manual = 1") if (rx := pattern_rx(c["match_pattern"]))]
+    out: dict[str, list[dict]] = defaultdict(list)
+    if not wanted:
+        return out
+    wanted.sort(key=lambda w: len(norm(w[0]["match_pattern"])))
+    for t in db.query("SELECT id, account_id, booking_date, amount_cents, counterparty, purpose, creditor_id, mandate_ref "
+                      "FROM transactions WHERE amount_cents <> 0 AND booking_date >= ?",
+                      ((date.today() - timedelta(days=LOOKBACK_DAYS)).isoformat(),)):
+        texts = norm(t["counterparty"]), norm(t["purpose"])
+        kind = "income" if t["amount_cents"] > 0 else "expense"
+        fits = [c for c, rx in wanted if c["kind"] == kind and any(rx.search(text) for text in texts)
+                and (not c["auto_end"] or _near(t["amount_cents"], c["amount_cents"]))]
+        if fits and links.target(t) is None:
+            out[fits[-1]["key"]].append(t)
+    return out
+
+
 def _usual_account(txs: list[dict]) -> int:
     """Das Konto, von dem die nächste Zahlung zu erwarten ist: das häufigste der letzten drei, sonst das letzte.
     Eine einzelne Zahlung von einem anderen Konto verschiebt die Prognose nicht, ein Kontowechsel schon."""
@@ -296,7 +336,9 @@ def detect(db: Database) -> dict:
     for t in txs:
         if target := links.target(t):
             own[target].append(t)
-    linked_ids = {t["id"] for group in own.values() for t in group}
+    hits = pattern_hits(db, links)
+    # Was zu einem Vertrag von Hand gehört, bildet daneben keine eigene Reihe. Sonst stünde es doppelt in der Prognose.
+    linked_ids = {t["id"] for group in (*own.values(), *hits.values()) for t in group}
     txs = [t for t in txs if t["id"] not in linked_ids]
     groups: dict[str, list[dict]] = defaultdict(list)
     for t in txs:
@@ -381,54 +423,43 @@ def detect(db: Database) -> dict:
                 db.execute("DELETE FROM contract_links WHERE contract_key = ?", (key,))
                 db.execute("DELETE FROM planned_changes WHERE contract_key = ?", (key,))
                 db.execute("DELETE FROM contracts WHERE key = ?", (key,))
-        _link_manual(db, links, own)
         # Einzeln zugeordnete Buchungen behalten ihren Vertrag auch, wenn sie älter als der Suchzeitraum sind.
         db.execute("DELETE FROM contract_links WHERE tx_id IS NOT NULL AND tx_id NOT IN (SELECT id FROM transactions)")
         db.execute("UPDATE transactions SET contract_key = (SELECT l.contract_key FROM contract_links l WHERE l.tx_id = transactions.id) "
                    "WHERE is_transfer = 0 AND id IN (SELECT l.tx_id FROM contract_links l JOIN contracts k ON k.key = l.contract_key)")
+        _link_manual(db, hits, own)
     return {"found": len(found)}
 
 
-def _link_manual(db: Database, links: Links, own: dict[str, list[dict]]) -> None:
+def _link_manual(db: Database, found: dict[str, list[dict]], own: dict[str, list[dict]]) -> None:
+    """Hängt Buchungen an die Verträge von Hand: ``found`` über den Suchbegriff, ``own`` von Hand zugeordnet."""
     for c in db.query("SELECT * FROM contracts WHERE manual = 1"):
-        pattern = norm(c["match_pattern"])
         linked = own.get(c["key"], [])
-        hits = []
-        if pattern:
-            rx = re.compile(r"(?<![a-z0-9])" + re.escape(pattern) + r"(?![a-z0-9])")
-            sign = 1 if c["kind"] == "income" else -1
-            rows = db.query("SELECT id, account_id, booking_date, amount_cents, counterparty, purpose, creditor_id, mandate_ref "
-                            "FROM transactions WHERE amount_cents * ? > 0 AND booking_date >= ?",
-                            (sign, (date.today() - timedelta(days=LOOKBACK_DAYS)).isoformat()))
-            # Was von Hand zugeordnet ist, holt sich kein Suchbegriff.
-            hits = [r for r in rows if (rx.search(norm(r["counterparty"])) or rx.search(norm(r["purpose"])))
-                    and links.target(r) is None]
+        hits = found.get(c["key"], [])
         regular = hits + [t for t in linked if _near(t["amount_cents"], c["amount_cents"])]
         hits = hits + linked
-        if not hits:
-            continue
-        ids = [h["id"] for h in hits]
-        marks = ','.join('?' * len(ids))
-        # Hatte Kassensturz dieselben Buchungen schon als eigene Reihe erkannt, zählt nur noch der Eintrag von Hand.
-        # Sonst stünde ein Gehalt doppelt in Prognose und Einkommen.
-        before = {r["contract_key"] for r in db.query(
-            f"SELECT DISTINCT contract_key FROM transactions WHERE contract_key IS NOT NULL AND id IN ({marks})", ids)}
-        db.execute(f"UPDATE transactions SET contract_key = ? WHERE id IN ({marks})", (c["key"], *ids))
-        for key in before - {c["key"]}:
-            if not key.startswith("manual:") and not db.scalar("SELECT 1 FROM transactions WHERE contract_key = ?", (key,)):
-                db.execute("UPDATE contracts SET active = 0 WHERE key = ? AND manual = 0", (key,))
-        upd = {"first_date": min(h["booking_date"] for h in hits), "count": len(hits)}
-        if regular:
+        upd = {}
+        if hits:
+            ids = [h["id"] for h in hits]
+            db.execute(f"UPDATE transactions SET contract_key = ? WHERE id IN ({','.join('?' * len(ids))})", (c["key"], *ids))
+            # Auch Buchungen vor dem Suchzeitraum zählen mit, sie stehen ja beim Vertrag.
+            upd = db.one("SELECT MIN(booking_date) AS first_date, COUNT(*) AS count FROM transactions WHERE contract_key = ?",
+                         (c["key"],))
+            upd["last_date"] = max(h["booking_date"] for h in regular or hits)
+        # Bei einem Vertrag aus einer Buchung gelten Betrag und Termin aus dem Formular bis zur nächsten Zahlung.
+        if regular and not (c["auto_end"] and upd["last_date"] == c["last_date"]):
             last = max(regular, key=lambda h: h["booking_date"])
-            upd.update({"last_date": last["booking_date"], "amount_cents": last["amount_cents"]})
-            if linked:
-                upd["account_id"] = _usual_account(regular)
-        else:
-            upd["last_date"] = max(h["booking_date"] for h in hits)
-        if regular and c["interval"] in INTERVAL_BY_NAME:
-            dates = sorted(date.fromisoformat(h["booking_date"]) for h in regular)
-            upd["next_due"] = next_after(dates[-1], c["interval"], c["kind"] == "income" and paid_at_month_end(dates)).isoformat()
-        db.update("contracts", "key", c["key"], upd)
+            upd["amount_cents"] = last["amount_cents"]
+            if c["interval"] in INTERVAL_BY_NAME:
+                dates = sorted(date.fromisoformat(h["booking_date"]) for h in regular)
+                upd["next_due"] = next_after(dates[-1], c["interval"], c["kind"] == "income" and paid_at_month_end(dates)).isoformat()
+        if regular and (linked or c["auto_end"]):
+            upd["account_id"] = _usual_account(regular)
+        if c["auto_end"]:
+            state = {**c, **upd}
+            upd["active"] = 1 if still_paid(state["last_date"], state["interval"], state["next_due"]) else 0
+        if upd:
+            db.update("contracts", "key", c["key"], upd)
 
 
 def deadline_for(c: dict) -> str | None:
@@ -486,7 +517,7 @@ def main_income_key(db, contracts: list[dict], on: date | None = None) -> str | 
 
 def is_running(c: dict, on: date) -> bool:
     """Ob der Vertrag an diesem Tag noch Zahlungen auslöst."""
-    if c["status"] == "ignored" or (not c["active"] and not c["manual"]):
+    if c["status"] == "ignored" or (not c["active"] and (not c["manual"] or c.get("auto_end"))):
         return False
     if c["status"] == "cancelled":
         eff = c.get("cancel_effective")

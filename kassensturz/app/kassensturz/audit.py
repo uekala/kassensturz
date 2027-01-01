@@ -62,6 +62,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("PUT", "/api/transactions/{tx_id}/receipt-items"): "Buchung nach Artikeln aufgeteilt",
     ("PUT", "/api/v1/transactions/{tx_id}/receipt-items"): "Buchung nach Artikeln aufgeteilt",
     ("PUT", "/api/transactions/{tx_id}/contract"): "Vertrag einer Buchung geändert",
+    ("POST", "/api/transactions/{tx_id}/contract"): "Vertrag aus einer Buchung angelegt",
     ("PUT", "/api/transactions/{tx_id}/payee-category"): "Kategorie für alle Buchungen einer Gegenstelle gesetzt",
     ("POST", "/api/transactions/bulk"): "Mehrere Buchungen geändert",
     ("POST", "/api/triage/accept"): "Vorschläge in „Zuordnen“ übernommen",
@@ -218,6 +219,7 @@ LABELS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/alerts/ack"): "Auffälligkeit als geprüft ausgeblendet",
     ("PUT", "/api/v1/transactions/{tx_id}/project"): "Projekt einer Buchung geändert",
     ("PUT", "/api/v1/transactions/{tx_id}/contract"): "Vertrag einer Buchung geändert",
+    ("POST", "/api/v1/transactions/{tx_id}/contract"): "Vertrag aus einer Buchung angelegt",
     ("PUT", "/api/v1/transactions/{tx_id}/payee-category"): "Kategorie für alle Buchungen einer Gegenstelle gesetzt",
     # Ohne Namen: Das Protokoll sehen alle, ein Wunsch gehört nur seiner Person.
     ("POST", "/api/v1/wishes"): "Wunsch angelegt",
