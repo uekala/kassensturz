@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, konten. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, LOCAL_CURRENCIES, MATURING_KINDS, PCT, SAVINGS_KINDS, SAVING_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fieldError, fmtMonth, html, localMoney, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
+import { $, $$, D, GROUP_LABEL, ICON, KIND_LABEL, LOCAL_CURRENCIES, MATURING_KINDS, PCT, SAVINGS_KINDS, SAVING_KINDS, SAVING_SOURCE_KINDS, VALUE_KINDS, api, confirmButton, dFull, dShort, fieldError, fmtMonth, html, localMoney, money, on, openSheet, parseMoney, personName, raw, sheetHead, store, toInput, toast, todayIso } from "./core.js";
 import { connectionSheet, syncSheet } from "./fints.js";
 import { finanzguruSheet, importSheet, pickImportFile } from "./import.js";
 import { drawPaypal } from "./paypal.js";
@@ -22,7 +22,8 @@ export async function renderAccounts(view, _params, seq) {
       const due = MATURING_KINDS.has(a.kind) && a.matures_on ? `, ${a.kind === "kredit" ? "läuft bis" : "fällig am"} ${dFull(a.matures_on)}` : "";
       if (!a.balance_known) return `${label}, ${a.kind === "kredit" ? "Restschuld" : "Wert"} noch nicht eingetragen${due}`;
       const change = a.value_prev_cents !== null ? a.balance_now - a.value_prev_cents : null;
-      const saving = a.saving_cents ? `, Sparrate ${money(a.saving_cents)} im Monat` : "";
+      const from = a.saving_from ? accounts.find((x) => x.id === a.saving_from) : null;
+      const saving = a.saving_cents ? `, Sparrate ${money(a.saving_cents)} im Monat${from ? ` aus ${from.name}` : ""}` : "";
       const loss = a.depreciation_milli ? (a.depreciation_milli > 0 ? `, verliert ${PCT.format(a.depreciation_milli / 1000)} % im Jahr` : `, gewinnt ${PCT.format(-a.depreciation_milli / 1000)} % im Jahr`) : "";
       return label + (change !== null ? `, ${money(change, { plus: true })} seit ${dShort(a.value_prev_date)}` : "") + saving + loss + due;
     }
@@ -527,6 +528,8 @@ export function accountSheet(a) {
   const isNew = !a;
   a = a || { name: "", kind: "giro", iban: "", settlement_pattern: "", in_forecast: 1, archived: 0 };
   const credit = store.accounts.find((account) => !account.archived && account.loan_asset_id === a.id && a.id);
+  // Woraus die Sparrate kommen kann: eigene Konten mit eingetragenem Wert, ohne Positionen.
+  const sources = store.accounts.filter((x) => SAVING_SOURCE_KINDS.has(x.kind) && !x.archived && !x.holdings_count && x.id !== a.id);
   const sh = openSheet(html`${sheetHead(isNew ? "Konto anlegen" : a.name)}
     ${!isNew ? html`<div class="big-amount">${a.balance_known ? money(a.balance_now) : "Kontostand fehlt"}</div>
       <div class="actions" style="margin-top:0">${a.kind === "depot" || a.kind === "vl" ? html`<button class="btn small" id="ac-hold">Positionen${a.holdings_count ? ` (${a.holdings_count})` : ""}</button>` : ""}
@@ -592,6 +595,8 @@ export function accountSheet(a) {
         <label class="field"><span>Sparrate im Monat</span><input class="input" id="ac-save-rate" inputmode="decimal" value="${toInput(a.saving_cents)}" placeholder="z. B. 40,00"></label>
         <label class="field"><span>Nächste Einzahlung am</span><input class="input" type="date" id="ac-save-next" value="${a.saving_next || ""}"></label>
       </div>
+      ${sources.length ? html`<label class="field"><span>Kommt aus</span><select id="ac-save-from"><option value="">von außen (Girokonto, Arbeitgeber)</option>${sources.map((x) => html`<option value="${x.id}" ${x.id === a.saving_from ? raw("selected") : ""}>${x.name}</option>`)}</select></label>
+      <p class="small muted" style="margin-top:-6px">Liegt das Geld schon beim Broker, wähl das Konto hier aus: Sein Wert sinkt am Termin um die Sparrate.</p>` : ""}
       <p class="small muted" style="margin-top:-6px">Am Termin wächst der Wert um die Sparrate, danach jeden Monat am selben Tag, vom Monatsletzten aus immer am Monatsletzten. Ohne Datum beginnt VL zum Monatsende (sie kommt mit dem Gehalt), ein Depot am Ersten des nächsten Monats. Kurs, Zinsen und Zulagen kennt Kassensturz nicht: Trag ab und zu den echten Wert ein, die nächste Einzahlung kommt obendrauf. Kontostand und Prognose ändert die Sparrate nicht.</p>
     </div>
     <div id="ac-loss" ${a.kind === "fahrzeug" || a.kind === "immobilie" ? "" : raw("hidden")}>
@@ -674,6 +679,7 @@ export function accountSheet(a) {
     if (SAVING_KINDS.has(body.kind)) {
       body.saving_cents = Math.abs(parseMoney($("#ac-save-rate", sh.el).value) || 0) || null;
       body.saving_next = $("#ac-save-next", sh.el).value;
+      if ($("#ac-save-from", sh.el)) body.saving_from = Number($("#ac-save-from", sh.el).value) || null;
     }
     if (body.kind === "fahrzeug" || body.kind === "immobilie") {
       const loss = $("#ac-loss-pct", sh.el).value.trim().replace("%", "").trim();

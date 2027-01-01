@@ -98,3 +98,82 @@ def test_rate_does_not_touch_balance_or_forecast(client, db):
     after = analytics.forecast(db)
     assert (after["balance_now"], after["free_cents"], after["month_end_cents"]) == (
         before["balance_now"], before["free_cents"], before["month_end_cents"])
+
+
+def _cash(client, cents=430000, on=None, name="Test-Cash"):
+    aid = client.post("/api/accounts", json={"name": name, "kind": "depot"}).json()["id"]
+    client.post(f"/api/accounts/{aid}/balance", json={"balance_cents": cents, "date": (on or TODAY - timedelta(days=10)).isoformat()})
+    return aid
+
+
+def _state(db, aid):
+    return db.one("SELECT balance_cents, balance_date FROM accounts WHERE id = ?", (aid,))
+
+
+def test_rate_from_another_account_lowers_its_value_once(client, db):
+    cash = _cash(client)
+    aid = _vl(client, saving_cents=10000, saving_next=TODAY.isoformat(), saving_from=cash)["id"]
+    client.post(f"/api/accounts/{aid}/balance", json={"balance_cents": 50000, "date": (TODAY - timedelta(days=10)).isoformat()})
+
+    services.build_summary(db)
+    services.build_summary(db)                                  # ein zweiter Lauf bucht nicht noch einmal ab
+
+    assert _state(db, aid) == {"balance_cents": 60000, "balance_date": TODAY.isoformat()}
+    assert _state(db, cash) == {"balance_cents": 420000, "balance_date": TODAY.isoformat()}
+    assert ledger.valuations(db, cash)[-1] == {"on_date": TODAY.isoformat(), "value_cents": 420000}
+
+
+def test_rate_that_buys_shares_also_comes_from_the_other_account(client, db):
+    cash = _cash(client)
+    aid = client.post("/api/accounts", json={"name": "Testdepot", "kind": "depot", "saving_cents": 10000,
+                                             "saving_next": TODAY.isoformat(), "saving_from": cash}).json()["id"]
+    hid = db.insert("holdings", {"account_id": aid, "source": "hand", "kind": "wertpapier", "symbol": "KS.DE", "name": "KS-ETF",
+                                 "quantity": 10, "price": 50.0, "value_cents": 50000})
+    services.build_summary(db)
+    assert db.scalar("SELECT quantity FROM holdings WHERE id = ?", (hid,)) == 12
+    assert (_state(db, aid)["balance_cents"], _state(db, cash)["balance_cents"]) == (60000, 420000)
+
+    # Mit einer zweiten Position kauft die Sparrate nichts mehr, also geht auch nichts ab.
+    db.insert("holdings", {"account_id": aid, "source": "hand", "kind": "wertpapier", "symbol": "KS2.DE", "name": "KS-2",
+                           "quantity": 1, "price": 10.0, "value_cents": 1000})
+    db.update("accounts", "id", aid, {"saving_next": TODAY.isoformat()})
+    services.build_summary(db)
+    assert _state(db, cash)["balance_cents"] == 420000
+
+
+def test_two_rates_and_an_own_one_on_the_same_day_all_count(client, db):
+    cash = _cash(client, 100000)
+    db.update("accounts", "id", cash, {"saving_cents": 5000, "saving_next": TODAY.isoformat()})
+    for cents in (10000, 2000):
+        aid = _vl(client, saving_cents=cents, saving_next=TODAY.isoformat(), saving_from=cash)["id"]
+        db.update("accounts", "id", aid, {"balance_cents": 0, "balance_date": (TODAY - timedelta(days=5)).isoformat()})
+    services.build_summary(db)
+    assert _state(db, cash)["balance_cents"] == 100000 + 5000 - 10000 - 2000
+
+
+def test_a_later_entered_value_already_holds_the_withdrawal_and_it_stops_at_zero(client, db):
+    cash = _cash(client, 15000, date(2026, 2, 15))
+    aid = _vl(client, saving_cents=10000)["id"]
+    db.update("accounts", "id", aid, {"saving_next": "2026-02-01", "saving_from": cash, "balance_cents": 0, "balance_date": "2026-01-15"})
+    assert sparrate.apply(db, date(2026, 4, 10)) == 3
+    # Der 1. Februar steckt schon im Wert vom 15.; im März gehen 100 € ab, im April nur noch der Rest.
+    assert [(v["on_date"], v["value_cents"]) for v in ledger.valuations(db, cash)] == [
+        ("2026-02-15", 15000), ("2026-03-01", 5000), ("2026-04-01", 0)]
+
+
+def test_source_must_be_another_account_with_an_entered_value(client, db):
+    cash = _cash(client)
+    aid = _vl(client, saving_cents=4000, saving_from=cash)["id"]
+    giro = client.post("/api/accounts", json={"name": "Testgiro", "kind": "giro"}).json()["id"]
+    for wrong in (aid, giro, 99999, "1", True):
+        assert client.patch(f"/api/accounts/{aid}", json={"saving_from": wrong}).status_code == 400
+    assert db.scalar("SELECT saving_from FROM accounts WHERE id = ?", (aid,)) == cash
+    client.patch(f"/api/accounts/{aid}", json={"saving_from": None})
+    assert db.scalar("SELECT saving_from FROM accounts WHERE id = ?", (aid,)) is None
+    # Ohne Sparrate und nach dem Löschen des Kontos bleibt kein Verweis übrig.
+    client.patch(f"/api/accounts/{aid}", json={"saving_from": cash})
+    client.patch(f"/api/accounts/{aid}", json={"saving_cents": None})
+    assert db.scalar("SELECT saving_from FROM accounts WHERE id = ?", (aid,)) is None
+    client.patch(f"/api/accounts/{aid}", json={"saving_cents": 4000, "saving_from": cash})
+    client.delete(f"/api/accounts/{cash}")
+    assert db.one("SELECT saving_cents, saving_from FROM accounts WHERE id = ?", (aid,)) == {"saving_cents": 4000, "saving_from": None}

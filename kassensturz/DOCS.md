@@ -327,6 +327,11 @@ Wert ein. Jeder Eintrag bleibt erhalten, die Kontenseite zeigt die Veränderung 
   nächsten Monats. Das zählt die Einzahlungen, nicht den Kurs: Trag ab und zu den echten Wert ein, die nächste Einzahlung
   kommt obendrauf. Die Abbuchung des Sparplans bleibt auf dem Girokonto ein Vertrag, die VL zahlt der Arbeitgeber
   direkt; Kontostand und Prognose ändert die Sparrate nicht.
+- **Sparrate aus einem anderen Konto** (ab 0.3.217): Liegt das Geld schon beim Broker, wähl beim Depot unter *Kommt aus*
+  das Konto, aus dem der Sparplan zahlt. Am Termin sinkt sein Wert um die Sparrate, höchstens bis null, und das
+  Vermögen bleibt gleich. Zur Wahl stehen Depot, Festgeld und VL mit eingetragenem Wert. Bei einem Konto mit Buchungen
+  ist das nicht nötig, dort kommt die Abbuchung mit dem Bankabruf. Hast du nach dem Termin einen neuen Wert
+  eingetragen, gilt der.
 - **Fahrzeug** (ab 0.3.119, auch für andere Sachwerte): Trag den heutigen Wert ein und auf Wunsch einen *Wertverlust in %
   pro Jahr*, etwa 15 %. Der Wert sinkt dann jeden Monat am Tag des letzten Eintrags um ein Zwölftel davon (nach einem Jahr
   fehlen genau die 15 %), und jeder Schritt steht im Verlauf. Ein neu eingetragener Wert gilt, ab dann geht es von ihm aus
