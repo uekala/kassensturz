@@ -16,14 +16,16 @@ Vertragswechsel-Angebote. Dazu gibt es eine Handy-App für Android, die direkt m
 | 💶 **Frei bis zum Gehalt** | Kontostand minus feste Abbuchungen bis zum nächsten Gehaltseingang, dazu Tagesbudget und Prognose. „Kann ich mir das leisten?“ prüft eine Ausgabe vorab. |
 | 🏦 **Bankabruf** | Open Banking über Enable Banking (auch C24, N26 und Revolut), FinTS für Sparkassen, Volksbanken, ING, DKB, comdirect und viele mehr, dazu Datei-Import und Eingangsordner. |
 | 📄 **Verträge mit Gedächtnis** | Erkennung über Gläubiger-ID und Mandat, Hinweis bei Preiserhöhungen mit Mehrkosten pro Jahr, Erinnerung vor der Kündigungsfrist, Kündigungsschreiben auf Knopfdruck. |
-| 📊 **Budgets und Auswertung** | Monatsbudgets mit Plan-Strich und Vorschlägen aus deinen Ausgaben, wahlweise im Kalender- oder Gehaltsmonat. Monatsabschluss, Jahresrückblick und PDF-Berichte. |
-| 🎯 **Planen** | Sparziele, Rücklagen für Jahreskosten, Projekte mit Rahmen, geplante Ausgaben und erwartete Eingänge. |
+| 📊 **Budgets und Auswertung** | Monatsbudgets mit Plan-Strich und Vorschlägen aus deinen Ausgaben, wahlweise im Kalender- oder Gehaltsmonat. Verlauf über zwölf Monate, Monatsabschluss, Jahresrückblick und PDF-Berichte. |
+| 🎯 **Planen** | Kontostand zwölf Monate voraus mit „Was wäre, wenn“, Schuldenplan, Sparziele, Rücklagen für Jahreskosten, Projekte mit Rahmen, geplante Ausgaben und erwartete Eingänge. |
+| 🛍️ **Weniger ausgeben** | Die Shopping-Bremse meldet nach einem Kauf, was vom Budget übrig ist. Die Wunschliste fragt nach einer Bedenkzeit, ob du es noch willst. |
+| 🧾 **Belege und Steuer** | Kassenbon fotografieren, passende Buchung finden und nach Artikeln aufteilen. Vorschläge für die Steuererklärung, Freistellungsaufträge und Garantien. |
 | 📈 **Vermögen** | Konten nach Alltag, Rücklagen, Depots, Immobilien, Sachwerte und Kredite gegliedert. Depots mit Positionen per FinTS oder von Hand, Kurse für Wertpapiere und Krypto aus dem Netz. Fahrzeug und Immobilie mit Wertverlust oder -steigerung, Kredite mit Tilgungsplan, Ballonrate und Sondertilgung. |
 | 👨‍👩‍👧 **Haushalt** | Für Paare und Familien: Konten gehören einer Person oder allen, jedes Handy sieht nur das Eigene und das Gemeinsame. Eigene Budgets und Ausgleich untereinander. |
 | 🏠 **Home Assistant** | Sensoren für Kontostand, frei verfügbar, Prognose, Fixkosten, Budgets und Vermögen, Benachrichtigungen aufs Handy und ein Zahlungskalender. |
 | 🔒 **Privatsphäre** | Daten bleiben auf deinem Gerät, Zugangsdaten verschlüsselt. PIN-Sperre für die Weboberfläche und ein Privatmodus, der alle Beträge verbirgt. |
 
-![Handy-App: Übersicht, Planung und Konten als Kacheln](docs/screenshots-mobil.png)
+![Handy-App: Übersicht, Planung mit Verlauf und Konten](docs/screenshots-mobil.png)
 
 *Die Bilder zeigen erfundene Beispieldaten, keine echten Konten.*
 
@@ -77,19 +79,22 @@ Open Banking braucht einmalig eine kostenlose App bei Enable Banking; die Schrit
 ## Handy-App
 
 Die Flutter-App für Android verbindet sich per HTTPS direkt mit deinem Kassensturz, zum Beispiel über Tailscale.
-Statt langer Listen gibt es große Kacheln:
+Die wichtigste Zahl steht groß auf einer dunklen Karte, darunter folgen kurze Listen. Die App gibt es in Hell und Dunkel:
 
-- **Übersicht:** frei verfügbar bis zum Gehalt, oben nur das, was gerade deine Hilfe braucht (etwa Buchungen
-  zuordnen), darunter alle Bereiche als Kacheln: Auswertung, Leisten?, Verträge, Projekte, Haushalt, Steuer,
-  Jahresrückblick und Kategorien. Oft Genutztes rückt nach vorn.
-- **Umsätze:** Suche und Schnellfilter wie *Diesen Monat* oder *Ausgaben* mit einem Tipp, Buchungen bearbeiten,
-  aufteilen, Belege fotografieren und Kontoauszüge importieren.
-- **Planung:** jedes Budget eine Kachel mit Ring, ein Tipp zeigt die Buchungen der Kategorie. Dazu Verträge,
-  Sparziele, Jahreskosten und Projekte.
-- **Konten:** eine Kachel je Gruppe mit Summe. Dahinter Depots mit Positionen und Kursen, Kredite mit Tilgungsplan
-  und Sondertilgungsrechner.
+- **Übersicht:** frei verfügbar bis zum Gehalt mit Verlauf, darunter Knöpfe für Ausgabe, Kassenbon, Kontoauszug und
+  „Leisten?“, Hinweise, die letzten Umsätze und alle weiteren Bereiche, etwa Auswertung, Wunschliste und Verträge.
+- **Umsätze:** Suche und Schnellfilter wie *Diesen Monat* oder *Ausgaben* mit einem Tipp. Geplante Zahlungen stehen
+  über den gebuchten und lassen sich ändern, verschieben oder einmal auslassen. Buchungen bearbeiten, aufteilen und
+  mit Belegen versehen.
+- **Planung:** Budgets, Verträge und Einkommen, jeweils mit dem Verlauf der letzten zwölf Monate. Dazu Sparziele,
+  Jahreskosten und Projekte.
+- **Konten:** Nettovermögen und eine Zeile je Gruppe mit Summe. Dahinter Depots mit Positionen und Kursen, Kredite mit
+  Tilgungsplan und Sondertilgungsrechner.
 
-![Handy-App: Umsätze, Depot mit Positionen und Tilgungsplan](docs/screenshots-vermoegen.png)
+![Handy-App: Umsätze mit geplanten Zahlungen, Auswertung und Tilgungsplan](docs/screenshots-vermoegen.png)
+
+Benachrichtigungen zeigt die App auf Wunsch selbst, ohne Google-Dienst und ohne Home Assistant. Findet Kassensturz für
+eine neue Buchung keine Kategorie, lässt sie sich direkt in der Mitteilung wählen.
 
 Die App-Sperre nutzt Fingerabdruck, Gesicht oder die PIN des Handys, der Privatmodus verbirgt alle Beträge. Im
 Heimnetz nimmt die App auf Wunsch eine interne Adresse und wechselt unterwegs selbst zur externen.
