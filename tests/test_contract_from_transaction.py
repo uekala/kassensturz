@@ -169,6 +169,18 @@ def test_form_values_hold_until_the_next_payment(db, giro):
     assert c["amount_cents"] == -3050 and c["next_due"] != due
 
 
+def test_form_values_survive_a_booking_day_moved_by_the_bank(db, giro):
+    txs = [_pay(db, giro, d, -3000) for d in MONTH]
+    due = (date.today() + timedelta(days=25)).isoformat()
+    key = _create(db, txs[-1], amount_cents=-3100, next_due=due)["contract_key"]
+    moved = (date.today() - timedelta(days=9)).isoformat()
+    db.update("transactions", "id", txs[-1], {"booking_date": moved})
+    contracts.detect(db)
+    row = db.one("SELECT amount_cents, next_due, last_date FROM contracts WHERE key = ?", (key,))
+    assert row == {"amount_cents": -3100, "next_due": due, "last_date": moved}
+    _stable(db)
+
+
 def test_ends_by_itself_and_comes_back(db, giro):
     txs = [_pay(db, giro, d, -3000) for d in MONTH]
     key = _create(db, txs[0])["contract_key"]

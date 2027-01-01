@@ -31,6 +31,8 @@ SALARY_MIN_MONTHS = 2
 # Eine von Hand zugeordnete Buchung führt die Reihe fort, solange sie höchstens um diesen Anteil vom üblichen Betrag
 # abweicht. Eine Nachzahlung gehört dann zum Vertrag, ändert aber weder den erwarteten Betrag noch den Termin.
 LINK_SPREAD = 0.30
+# So weit verschiebt eine Bank den Buchungstag einer schon gemeldeten Buchung höchstens.
+MOVED_DAYS = 5
 # Welcher Eingang das Hauptgehalt ist. Ohne Angabe ist es der größte laufende Eingang.
 MAIN_INCOME_SETTING = "main_income"
 MAIN_INCOME_MIN_CENTS = 20000
@@ -431,6 +433,15 @@ def detect(db: Database) -> dict:
     return {"found": len(found)}
 
 
+def _same_payment(c: dict, upd: dict) -> bool:
+    """Ob die letzte Zahlung noch die bekannte ist. Die Bank kann ihren Buchungstag nachträglich um ein paar Tage
+    verschieben; die Zahl der Buchungen bleibt dann gleich."""
+    if not c["last_date"] or upd["last_date"] == c["last_date"]:
+        return bool(c["last_date"])
+    shift = abs((date.fromisoformat(upd["last_date"]) - date.fromisoformat(c["last_date"])).days)
+    return shift <= MOVED_DAYS and upd["count"] == c["count"]
+
+
 def _link_manual(db: Database, found: dict[str, list[dict]], own: dict[str, list[dict]]) -> None:
     """Hängt Buchungen an die Verträge von Hand: ``found`` über den Suchbegriff, ``own`` von Hand zugeordnet."""
     for c in db.query("SELECT * FROM contracts WHERE manual = 1"):
@@ -447,7 +458,7 @@ def _link_manual(db: Database, found: dict[str, list[dict]], own: dict[str, list
                          (c["key"],))
             upd["last_date"] = max(h["booking_date"] for h in regular or hits)
         # Bei einem Vertrag aus einer Buchung gelten Betrag und Termin aus dem Formular bis zur nächsten Zahlung.
-        if regular and not (c["auto_end"] and upd["last_date"] == c["last_date"]):
+        if regular and not (c["auto_end"] and _same_payment(c, upd)):
             last = max(regular, key=lambda h: h["booking_date"])
             upd["amount_cents"] = last["amount_cents"]
             if c["interval"] in INTERVAL_BY_NAME:
