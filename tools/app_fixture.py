@@ -148,8 +148,14 @@ def _reads(client, headers: dict) -> dict:
     # Was die App für eine einzelne Buchung nachlädt.
     listed = out["GET /api/v1/transactions"]["body"].get("items") or []
     for tx in listed[:6] + [t for t in listed[6:] if "TESLA" in str(t.get("counterparty"))]:
-        for tail in ("receipts", "share", "project", "charging", "contract", "contract/draft"):
+        for tail in ("receipts", "share", "project", "charging", "contract"):
             path = f"/api/v1/transactions/{tx['id']}/{tail}"
+            response = client.get(path, headers=headers)
+            out[f"GET {path}"] = {"status": response.status_code, "body": response.json()}
+        # Den Vorschlag für einen Vertrag holt die App nur, wo sie den Knopf dafür zeigt.
+        if ("contracts.from_transaction" in out["GET /api/v1/me"]["body"]["capabilities"]
+                and out[f"GET /api/v1/transactions/{tx['id']}/contract"]["body"].get("assignable")):
+            path = f"/api/v1/transactions/{tx['id']}/contract/draft"
             response = client.get(path, headers=headers)
             out[f"GET {path}"] = {"status": response.status_code, "body": response.json()}
     # Einzelne Projekte und die Tilgungspläne der Kredite, die die App beim Antippen lädt.
