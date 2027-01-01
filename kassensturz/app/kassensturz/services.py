@@ -52,8 +52,9 @@ log = logging.getLogger("kassensturz.services")
 def build_summary(db: Database) -> dict:
     # Fälliges Taschengeld zuerst, über die ganze Datenbank: Die Sicht einer Person kann nicht schreiben.
     allowance.apply(getattr(db, "parent", db))
-    sparrate.apply(getattr(db, "parent", db))
-    holdings.apply_savings(getattr(db, "parent", db))
+    start = sparrate.starting_values(getattr(db, "parent", db))
+    sparrate.apply(getattr(db, "parent", db), start=start)
+    holdings.apply_savings(getattr(db, "parent", db), start=start)
     wertverlust.apply(getattr(db, "parent", db))
     cons = contracts.list_contracts(db)
     fc = analytics.forecast(db)

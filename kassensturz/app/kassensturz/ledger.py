@@ -77,8 +77,8 @@ _TX_LINKS = (("splits", "tx_id"), ("receipts", "tx_id"), ("tx_shares", "tx_id"),
 
 
 def _untouched(db: Database, tx: dict) -> bool:
-    """Ob an einer Buchung weder eine eigene Kategorie noch Notiz, Beleg oder Aufteilung hängt."""
-    if tx["category_locked"] or tx["note"]:
+    """Ob an einer Buchung nichts von Hand hängt: eigene Kategorie, Notiz, Steuerart, Garantie, Beleg, Aufteilung."""
+    if tx["category_locked"] or tx["note"] or tx["tax_kind"] or tx["warranty_until"]:
         return False
     return not any(db.scalar(f"SELECT 1 FROM {table} WHERE {column} = ? LIMIT 1", (tx["id"],)) for table, column in _TX_LINKS)
 
@@ -92,8 +92,10 @@ def follow_moved_dates(db: Database, account_id: int, rows: list[dict], since: d
     und steht dort dieselbe (Betrag, Empfänger) an einem nahen Tag, ist es ein und derselbe Umsatz.
     Oft wechselt dabei der Händlername („dm“ wird zu „DM DROGERIE SAGT DANKE“). Dann reicht das gleiche erste
     Wort, bei ganz anderem Namen nur ein eindeutiger Treffer kurz danach. Meldet die Bank beide, bleiben beide stehen."""
-    stored = db.query("SELECT id, booking_date, amount_cents, counterparty, source, category_locked, note FROM transactions "
-                      "WHERE account_id = ? AND booking_date >= ? ORDER BY booking_date, id", (account_id, since.isoformat()))
+    # Auch Buchungen kurz vor ``since`` belegen ihre Zeile in der Bankliste, sonst hielte sie jemand für frei.
+    stored = db.query("SELECT id, booking_date, amount_cents, counterparty, source, category_locked, note, tax_kind, warranty_until "
+                      "FROM transactions WHERE account_id = ? AND booking_date >= ? ORDER BY booking_date, id",
+                      (account_id, (since - timedelta(days=MOVED_DAYS)).isoformat()))
     listed: dict[tuple, list[dict]] = defaultdict(list)
     for r in rows:
         if r.get("booking_date") and r.get("amount_cents"):
@@ -113,7 +115,10 @@ def follow_moved_dates(db: Database, account_id: int, rows: list[dict], since: d
                 pool.remove(hit)
                 present.append(tx)
         gone = rest
-    gone = [tx for tx in gone if tx["source"] == "openbanking"]
+    def may_change(tx: dict) -> bool:
+        return tx["source"] == "openbanking" and tx["booking_date"] >= since.isoformat()
+
+    gone = [tx for tx in gone if may_change(tx)]
     fresh = [r for pool in listed.values() for r in pool]
 
     def first_word(name: str | None) -> str:
@@ -139,7 +144,7 @@ def follow_moved_dates(db: Database, account_id: int, rows: list[dict], since: d
         return near(tx, c) and sum(near(tx, y) for y in fresh + twins) == 1 and sum(near(x, c) for x in gone) == 1
 
     moved = removed = 0
-    twins = [tx for tx in present if tx["source"] == "openbanking"]
+    twins = [tx for tx in present if may_change(tx)]
     with db.tx():
         # Erst die sicheren Treffer, damit ein ähnlicher Name keinem genauen die Buchung wegnimmt.
         for match in (by_payee, by_first_word, by_single_candidate):
@@ -150,8 +155,10 @@ def follow_moved_dates(db: Database, account_id: int, rows: list[dict], since: d
                         "booking_date": r["booking_date"], "value_date": r.get("value_date"),
                         "hash": tx_hash(account_id, r["booking_date"], r["amount_cents"], r.get("counterparty"), r.get("purpose"))})
                     moved += 1
-                elif _untouched(db, tx) and nearest(tx, twins, match) is not None:
+                elif _untouched(db, tx) and (twin := nearest(tx, twins, match)) is not None:
                     # Altlast: Der Umsatz steht schon mit neuem Tag da, der alte Eintrag blieb übrig.
+                    # Eine offene Frage nach der Kategorie auf dem Handy gilt dann für die Buchung, die bleibt.
+                    db.execute("UPDATE phone_notices SET tx_id = ? WHERE tx_id = ?", (twin["id"], tx["id"]))
                     db.execute("DELETE FROM transactions WHERE id = ?", (tx["id"],))
                     # Hat ein Selbsttest sie schon mitgezählt, gleicht der nächste das wieder aus.
                     if db.scalar("SELECT 1 FROM balance_checks WHERE account_id = ? AND last_tx_id < ? LIMIT 1", (account_id, tx["id"])):
@@ -332,13 +339,19 @@ def check_balance(db: Database, account_id: int, bank_cents: int, today: date | 
     return diff
 
 
+# So weit zurück zählen Abweichungen für die Frage, ob die Bank spätere Buchungen schon mitgerechnet hat.
+AHEAD_CHECK_DAYS = 14
+
+
 def booked_ahead(db: Database, account_id: int, on: str, today: date | None = None) -> int:
     """Summe der Buchungen mit späterem Buchungstag, die im Kontostand vom Tag ``on`` schon enthalten sind.
 
     An Feiertagen und Wochenenden (etwa ING) bucht die Bank sofort, nennt aber den nächsten Bankarbeitstag. Der
     Kontostand von heute ist dann schon der danach. Nur wenn der Selbsttest zeigt, dass er sich durch genau diese
-    Buchungen nicht geändert hat, fehlen sie darin noch. Ein Stand von einem früheren Tag enthält sie nie."""
-    if on < (today or date.today()).isoformat():
+    Buchungen nicht geändert hat, fehlen sie darin noch. Waren sie vorher vorgemerkt, hat er sich schon damals geändert:
+    Die Abweichung seit der Buchung gleicht dann nur die davor aus. Ein Stand von einem früheren Tag enthält sie nie."""
+    today = today or date.today()
+    if on < today.isoformat():
         return 0
     kind = db.scalar("SELECT kind FROM accounts WHERE id = ?", (account_id,))
     ahead = [t for t in db.query("SELECT id, amount_cents, counterparty, purpose, booking_text FROM transactions WHERE account_id = ? "
@@ -347,11 +360,14 @@ def booked_ahead(db: Database, account_id: int, on: str, today: date | None = No
     if not ahead:
         return 0
     total = sum(t["amount_cents"] for t in ahead)
-    checks = db.query("SELECT last_tx_id, diff_cents FROM balance_checks WHERE account_id = ?", (account_id,))
+    checks = db.query("SELECT last_tx_id, diff_cents FROM balance_checks WHERE account_id = ? AND checked_on >= ?",
+                      (account_id, (today - timedelta(days=AHEAD_CHECK_DAYS)).isoformat()))
     first = min(t["id"] for t in ahead)
-    # Abweichung, seit diese Buchungen da sind, und insgesamt (falls inzwischen andere fällig wurden).
-    unexplained = (sum(c["diff_cents"] for c in checks if c["last_tx_id"] >= first), sum(c["diff_cents"] for c in checks))
-    return 0 if -total in unexplained else total
+    before = sum(c["diff_cents"] for c in checks if c["last_tx_id"] < first)
+    after = sum(c["diff_cents"] for c in checks if c["last_tx_id"] >= first)
+    # Beides zusammen, falls inzwischen andere fällig wurden.
+    missing = (after == -total and before != total) or before + after == -total
+    return 0 if missing else total
 
 
 def booked_ahead_today(db: Database, account: dict, today: date) -> int:

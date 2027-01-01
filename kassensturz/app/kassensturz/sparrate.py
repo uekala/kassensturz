@@ -102,61 +102,84 @@ def check_source(db: Database, source_id, account_id: int | None) -> int | None:
     return source_id
 
 
-def take(db: Database, source_id: int | None, cents: int, days: list[date]) -> None:
+def starting_values(db: Database) -> dict[int, tuple[int, str | None]]:
+    """Wert und Stichtag aller Konten vor einem Lauf.
+
+    Nur daran ist zu sehen, welche Termine ein eingetragener Wert schon enthält: Der Stichtag danach kann auch von
+    einer anderen Sparrate desselben Laufs stammen."""
+    return {a["id"]: (a["balance_cents"] or 0, a["balance_date"]) for a in db.query("SELECT id, balance_cents, balance_date FROM accounts")}
+
+
+def _book(db: Database, account_id: int, cents: int, day: date, start: tuple[int, str | None]) -> None:
+    """Ändert den Wert eines Kontos am Termin und in allen späteren Schritten dieses Laufs.
+
+    Ein Abzug fällt höchstens so groß aus, dass keiner dieser Werte unter null sinkt."""
+    iso = day.isoformat()
+    steps = {v["on_date"]: v["value_cents"] for v in
+             db.query("SELECT on_date, value_cents FROM valuations WHERE account_id = ? AND on_date >= ?", (account_id, iso))}
+    if iso not in steps:
+        earlier = db.scalar("SELECT value_cents FROM valuations WHERE account_id = ? AND on_date < ? AND on_date > ? "
+                            "ORDER BY on_date DESC LIMIT 1", (account_id, iso, start[1] or ""))
+        steps[iso] = start[0] if earlier is None else earlier
+    if cents < 0:
+        cents = -min(-cents, max(min(steps.values()), 0))
+    for on, value in steps.items():
+        ledger.record_valuation(db, account_id, value + cents, on)
+    last = max(steps)
+    db.update("accounts", "id", account_id, {"balance_cents": steps[last] + cents, "balance_date": last})
+
+
+def take(db: Database, source_id: int | None, cents: int, days: list[date], start: dict[int, tuple[int, str | None]]) -> None:
     """Zieht die Sparrate an diesen Terminen vom Wert des Kontos ab, aus dem sie kommt, höchstens bis null.
 
-    Ein Wert, der nach dem Termin eingetragen wurde, enthält die Abbuchung schon. Am Termin selbst gilt das nicht:
-    Auch eine andere Sparrate kann an dem Tag schon etwas geändert haben."""
+    Ein Wert, der nach dem Termin eingetragen wurde, enthält die Abbuchung schon (``start``, siehe ``starting_values``).
+    Am Termin selbst gilt das nicht: Auch eine andere Sparrate kann an dem Tag schon etwas geändert haben."""
     if not source_id or not days:
         return
     marks = ",".join("?" * len(SOURCE_KINDS))
-    source = db.one(f"SELECT balance_cents, balance_date FROM accounts WHERE id = ? AND archived = 0 AND kind IN ({marks}) "
+    source = db.one(f"SELECT id FROM accounts WHERE id = ? AND archived = 0 AND kind IN ({marks}) "
                     "AND id NOT IN (SELECT account_id FROM holdings)", (source_id, *SOURCE_KINDS))
-    if not source or not source["balance_date"]:
+    before = start.get(source_id)
+    if not source or not before or not before[1]:
         return
-    value, anchor = source["balance_cents"] or 0, source["balance_date"]
     for day in days:
-        iso = day.isoformat()
-        if anchor > iso:
-            continue
-        value, anchor = value - min(cents, max(value, 0)), iso
-        ledger.record_valuation(db, source_id, value, iso)
-    db.update("accounts", "id", source_id, {"balance_cents": value, "balance_date": anchor})
+        if before[1] <= day.isoformat():
+            _book(db, source_id, -cents, day, before)
 
 
-def apply(db: Database, today: date | None = None) -> int:
+def apply(db: Database, today: date | None = None, start: dict[int, tuple[int, str | None]] | None = None) -> int:
     """Schreibt fällige Sparraten auf den Wert. Gibt die Zahl der Einzahlungen zurück."""
     today = today or date.today()
+    start = starting_values(db) if start is None else start
     marks = ",".join("?" * len(KINDS))
     due = db.query(
         f"SELECT id FROM accounts WHERE kind IN ({marks}) "
         "AND archived = 0 AND saving_cents > 0 AND saving_next IS NOT NULL AND saving_next <= ? "
         # Ein Depot mit Positionen bekommt seinen Wert aus Stückzahl und Kurs, nicht aus der Sparrate.
-        "AND id NOT IN (SELECT account_id FROM holdings)", (*KINDS, today.isoformat()))
+        "AND id NOT IN (SELECT account_id FROM holdings) "
+        # Erst kommt Geld auf ein Konto, dann geht etwas davon ab.
+        "ORDER BY id IN (SELECT saving_from FROM accounts WHERE saving_from IS NOT NULL) DESC, id", (*KINDS, today.isoformat()))
     added = 0
     for found in due:
         # Sperrt zuerst und liest dann neu, damit zwei Läufe dieselbe Einzahlung nicht doppelt aufschreiben.
         with db.tx(immediate=True):
-            account = db.one("SELECT saving_cents, saving_next, saving_from, balance_cents, balance_date FROM accounts WHERE id = ?",
-                             (found["id"],))
+            account = db.one("SELECT saving_cents, saving_next, saving_from FROM accounts WHERE id = ?", (found["id"],))
             if not account or not account["saving_cents"] or not account["saving_next"] or account["saving_next"] > today.isoformat():
                 continue
             try:
                 first = date.fromisoformat(account["saving_next"])
             except ValueError:
                 first = today
-            value, anchor = account["balance_cents"] or 0, account["balance_date"]
+            before = start.get(found["id"], (0, None))
             step, day, paid = 0, first, []
             while day <= today:
-                iso = day.isoformat()
                 # Ein Wert vom Termin oder danach enthält die Einzahlung schon.
-                if step < MAX_CATCH_UP and (anchor is None or anchor < iso):
-                    value, anchor = value + account["saving_cents"], iso
-                    ledger.record_valuation(db, found["id"], value, iso)
+                if step < MAX_CATCH_UP and (before[1] is None or before[1] < day.isoformat()):
+                    _book(db, found["id"], account["saving_cents"], day, before)
                     added += 1
                     paid.append(day)
                 step += 1
                 day = _step(first, step)
-            db.update("accounts", "id", found["id"], {"balance_cents": value, "balance_date": anchor, "saving_next": day.isoformat()})
-            take(db, account["saving_from"], account["saving_cents"], paid)
+            db.update("accounts", "id", found["id"], {"saving_next": day.isoformat()})
+            take(db, account["saving_from"], account["saving_cents"], paid, start)
     return added
