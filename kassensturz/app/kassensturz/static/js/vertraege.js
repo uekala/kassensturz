@@ -1,6 +1,6 @@
 // Kassensturz – Oberfläche, vertraege. Aufgeteilt aus app.js; Exporte und Importe zwischen den Modulen.
 
-import { $, ICON, api, confirmButton, dFull, dShort, fieldError, heroMoney, html, money, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toast, todayIso } from "./core.js";
+import { $, $$, ICON, api, childCats, confirmButton, dFull, dShort, fieldError, heroMoney, html, money, on, openSheet, parseMoney, raw, relDay, sheetHead, store, toInput, toast, todayIso, topCats } from "./core.js";
 import { renderSeq, rerender } from "./router.js";
 
 /* ------------------------------------------------------------------ Verträge */
@@ -13,7 +13,7 @@ export async function renderContracts(view, _params, seq) {
   const running = items.filter((c) => c.kind === "expense" && c.status !== "ignored" && c.active && !isCancelledPast(c) && c.status !== "cancelled");
   const cancelled = items.filter((c) => c.status === "cancelled");
   const income = items.filter((c) => c.kind === "income" && c.status !== "ignored" && c.active);
-  const ended = items.filter((c) => !c.active && !c.manual && c.status !== "ignored" && c.status !== "cancelled");
+  const ended = items.filter((c) => !c.active && (!c.manual || c.auto_end) && c.status !== "ignored" && c.status !== "cancelled");
   const ignored = items.filter((c) => c.status === "ignored");
   const priceUp = running.filter((c) => c.price_change_cents && c.price_change_cents < 0).length;
   const deadlineItems = running
@@ -362,25 +362,70 @@ export async function letterSheet(c, mode) {
   draw();
 }
 
-export function manualContractSheet(intervals) {
-  const sh = openSheet(html`${sheetHead("Vertrag hinzufügen")}
-    <p class="small muted">Für Zahlungen, die noch nicht oft genug vorkamen, zum Beispiel eine jährliche Versicherung.</p>
-    <label class="field"><span>Name</span><input class="input" id="m-name" autofocus></label>
+// Woran Kassensturz die nächste Abbuchung erkennt, in einem Satz.
+function futureText(d) {
+  const text = d.future.by === "word" ? `Künftige Buchungen erkennt Kassensturz an „${d.future.pattern}“ im Verwendungszweck.`
+    : d.future.by === "amount" ? "Künftige Buchungen erkennt Kassensturz am Empfänger und am Betrag."
+      : "Künftige Buchungen lassen sich nicht sicher zuordnen. Es zählen nur die angehakten, neue ordnest du selbst zu.";
+  return d.ended ? `${text} Zuletzt wurde aber lange nichts gebucht: Der Vertrag gilt als beendet, außer die nächste Zahlung liegt in der Zukunft.` : text;
+}
+
+// Ein Formular für beide Wege: leer auf der Vertragsseite, ausgefüllt mit ``draft`` aus einer Buchung.
+export function manualContractSheet(intervals, draft = null) {
+  const accounts = store.accounts.filter((a) => a.in_forecast || a.id === draft?.account_id);
+  const interval = draft?.interval || "jährlich";
+  const option = (c, indent = "") => html`<option value="${c.id}" ${c.id === draft?.category_id ? raw("selected") : ""}>${indent}${c.name}</option>`;
+  const booking = (t) => html`<li><label class="check"><input type="checkbox" data-m-tx="${t.id}" ${t.selected ? raw("checked") : ""} ${t.id === draft.tx_id ? raw("disabled") : ""}>
+    <span>${dFull(t.booking_date)}, ${money(t.amount_cents, { plus: true })}
+    <br><span class="muted small">${[t.purpose || t.counterparty, t.account_name, t.contract_name && `bisher bei ${t.contract_name}`].filter(Boolean).join(" · ")}</span></span></label></li>`;
+  const sh = openSheet(html`${sheetHead(draft ? "Neuer Vertrag" : "Vertrag hinzufügen")}
+    <p class="small muted">${draft ? "Aus dieser Buchung ausgefüllt. Prüf die Angaben und die Buchungen darunter." : "Für Zahlungen, die noch nicht oft genug vorkamen, zum Beispiel eine jährliche Versicherung."}</p>
+    <label class="field"><span>Name</span><input class="input" id="m-name" value="${draft?.name || ""}" autofocus></label>
     <div class="field-row">
-      <label class="field"><span>Betrag (Ausgabe negativ)</span><input class="input" id="m-amt" inputmode="decimal" placeholder="-412,38"></label>
-      <label class="field"><span>Rhythmus</span><select id="m-int">${intervals.map((i) => html`<option ${i === "jährlich" ? raw("selected") : ""}>${i}</option>`)}</select></label>
+      <label class="field"><span>Betrag (Ausgabe negativ)</span><input class="input" id="m-amt" inputmode="decimal" placeholder="-412,38" value="${draft ? toInput(draft.amount_cents) : ""}"></label>
+      <label class="field"><span>Rhythmus</span><select id="m-int">${intervals.map((i) => html`<option ${i === interval ? raw("selected") : ""}>${i}</option>`)}</select></label>
     </div>
     <div class="field-row">
-      <label class="field"><span>Nächste Zahlung</span><input class="input" type="date" id="m-next" value="${todayIso()}"></label>
-      <label class="field"><span>Konto</span><select id="m-acc">${store.accounts.filter((a) => a.in_forecast).map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label>
+      <label class="field"><span>Nächste Zahlung</span><input class="input" type="date" id="m-next" value="${draft?.next_due || todayIso()}"></label>
+      <label class="field"><span>Konto</span><select id="m-acc">${accounts.map((a) => html`<option value="${a.id}" ${a.id === draft?.account_id ? raw("selected") : ""}>${a.name}</option>`)}</select></label>
     </div>
-    <label class="field"><span>Buchungen erkennen am Suchbegriff (optional)</span><input class="input" id="m-pat" placeholder="z. B. huk-coburg"></label>
-    <div class="actions"><button class="btn primary" id="m-save">Hinzufügen</button></div>`.s);
+    ${draft ? html`<label class="field"><span>Kategorie</span><select id="m-cat"><option value="">Keine</option>
+      ${topCats().map((c) => html`${option(c)}${childCats(c.id).map((ch) => option(ch, "\u00a0\u00a0"))}`)}</select></label>
+      <h3>Welche Buchungen gehören dazu?</h3>
+      <ul class="list" id="m-txs">${draft.transactions.map(booking)}</ul>
+      <p class="small muted" id="m-future" aria-live="polite">${futureText(draft)}</p>`
+    : html`<label class="field"><span>Buchungen erkennen am Suchbegriff (optional)</span><input class="input" id="m-pat" placeholder="z. B. huk-coburg"></label>`}
+    <div class="actions"><button class="btn primary" id="m-save">${draft ? "Vertrag anlegen" : "Hinzufügen"}</button></div>`.s);
+  const picked = () => $$("[data-m-tx]", sh.el).filter((el) => el.checked).map((el) => Number(el.dataset.mTx));
+  if (draft) {
+    // Andere Häkchen, anderer Vorschlag. Was schon von Hand geändert ist, bleibt stehen.
+    const own = new Set();
+    for (const id of ["m-name", "m-amt", "m-int", "m-next", "m-acc", "m-cat"]) $(`#${id}`, sh.el).addEventListener("input", () => own.add(id));
+    let turn = 0;
+    on(sh.el, "[data-m-tx]", "change", async () => {
+      const mine = ++turn;
+      let d;
+      try { d = await api(`transactions/${draft.tx_id}/contract/draft?tx_ids=${picked().join(",")}`); } catch (e) { toast(e.message, { error: true }); return; }
+      if (mine !== turn || !sh.el.isConnected) return;
+      const fresh = { "m-name": d.name, "m-amt": toInput(d.amount_cents), "m-int": d.interval, "m-next": d.next_due, "m-acc": d.account_id, "m-cat": d.category_id ?? "" };
+      for (const [id, value] of Object.entries(fresh)) if (!own.has(id)) $(`#${id}`, sh.el).value = value;
+      $("#m-future", sh.el).textContent = futureText(d);
+    });
+  }
   $("#m-save", sh.el).onclick = async () => {
+    const button = $("#m-save", sh.el);
+    const body = { name: $("#m-name", sh.el).value, amount_cents: parseMoney($("#m-amt", sh.el).value), interval: $("#m-int", sh.el).value,
+      next_due: $("#m-next", sh.el).value, account_id: Number($("#m-acc", sh.el).value) || null };
+    button.disabled = true;
     try {
-      await api("contracts", { method: "POST", body: { name: $("#m-name", sh.el).value, amount_cents: parseMoney($("#m-amt", sh.el).value), interval: $("#m-int", sh.el).value,
-        next_due: $("#m-next", sh.el).value, account_id: Number($("#m-acc", sh.el).value) || null, match_pattern: $("#m-pat", sh.el).value } });
-      sh.close(); toast("Vertrag hinzugefügt"); rerender();
-    } catch (e) { toast(e.message, { error: true }); }
+      if (draft) {
+        const r = await api(`transactions/${draft.tx_id}/contract`, { method: "POST", body: { ...body, category_id: Number($("#m-cat", sh.el).value) || null, tx_ids: picked() } });
+        sh.close(); toast(r.count > 1 ? `Vertrag angelegt, mit ${r.count} Buchungen` : "Vertrag angelegt");
+      } else {
+        await api("contracts", { method: "POST", body: { ...body, match_pattern: $("#m-pat", sh.el).value } });
+        sh.close(); toast("Vertrag hinzugefügt");
+      }
+      rerender();
+    } catch (e) { toast(e.message, { error: true }); button.disabled = false; }
   };
 }

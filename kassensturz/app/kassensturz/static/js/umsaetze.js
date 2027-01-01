@@ -5,7 +5,7 @@ import { pickImportFile } from "./import.js";
 import { projectPickSheet } from "./projekte.js";
 import { renderSeq, rerender } from "./router.js";
 import { expectedNewSheet } from "./uebersicht.js";
-import { contractSheet } from "./vertraege.js";
+import { contractSheet, manualContractSheet } from "./vertraege.js";
 
 /* ------------------------------------------------------------------ Umsätze */
 export const txState = { offset: 0, items: [], selecting: false, selected: new Set() };
@@ -491,7 +491,7 @@ export async function txSheet(t) {
 export async function drawContract(box, t, close) {
   let d;
   try { d = await api(`transactions/${t.id}/contract`); } catch { return; }
-  if (!box.isConnected || !d.assignable || (!d.contract_key && !d.choices.length)) return;
+  if (!box.isConnected || !d.assignable) return;
   const how = d.link === "tx" ? "von dir zugeordnet" : d.link === "series" ? "von dir zugeordnet, mit allen ähnlichen Buchungen" : "automatisch erkannt";
   const option = (c) => html`<option value="${c.key}" ${c.key === d.contract_key ? raw("selected") : ""}>${[`${c.name}, ${money(c.amount_cents)} ${c.interval}`, c.account_name].filter(Boolean).join(", ")}</option>`;
   const running = d.choices.filter((c) => c.active), ended = d.choices.filter((c) => !c.active);
@@ -500,6 +500,7 @@ export async function drawContract(box, t, close) {
     <div class="actions" style="margin-top:0">
       ${d.contract_key ? html`<button class="btn small" type="button" id="tx-contract">Vertrag ansehen</button>` : ""}
       ${d.link ? html`<button class="btn small" type="button" id="tx-contract-auto">Zuordnung aufheben</button>` : ""}
+      <button class="btn small" type="button" id="tx-contract-new">Neuen Vertrag daraus machen</button>
     </div>
     ${d.choices.length ? html`<details id="tx-contract-edit"><summary class="link-btn">${d.contract_key ? "Anderem Vertrag zuordnen" : "Einem Vertrag zuordnen"}</summary>
       <label class="field"><span>Vertrag, auch von einem anderen Konto</span><select class="input" id="tx-contract-key">
@@ -521,6 +522,12 @@ export async function drawContract(box, t, close) {
     const c = (await api("contracts")).items.find((x) => x.key === d.contract_key);
     close();
     if (c) contractSheet(c);
+  };
+  $("#tx-contract-new", box).onclick = async () => {
+    let draft;
+    try { draft = await api(`transactions/${t.id}/contract/draft`); } catch (e) { toast(e.message, { error: true }); return; }
+    close();
+    manualContractSheet(draft.intervals, { ...draft, tx_id: t.id });
   };
   if ($("#tx-contract-auto", box)) $("#tx-contract-auto", box).onclick = () => put({ contract_key: null }, () => "Zuordnung aufgehoben");
   if ($("#tx-contract-save", box)) $("#tx-contract-save", box).onclick = () => {

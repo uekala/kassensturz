@@ -198,6 +198,8 @@ CAPABILITIES = (
     "budgets.strategy",
     # Buchung oder ganze Reihe einem Vertrag zuordnen (GET/PUT /api/v1/transactions/{id}/contract)
     "contracts.assign",
+    # Aus einer Buchung einen Vertrag anlegen (GET …/contract/draft, POST /api/v1/transactions/{id}/contract)
+    "contracts.from_transaction",
     # Eigene Kategorien verschieben und löschen (PATCH mit parent_id, DELETE /api/v1/categories/{id})
     "categories.manage",
     # Monatsmedaille, Abzeichen und Wochen-Challenge (/api/v1/rewards, …/seen, …/challenge)
@@ -2277,6 +2279,44 @@ async def set_transaction_contract(tx_id: str, request: Request):
         return _plan_error(error)
     row = db.one("SELECT * FROM transactions WHERE id = ?", (parsed,))
     audit.note(f"{audit.tx_label(row)}: {contract_links.describe(db, result, key)}", row["account_id"])
+    services.schedule_refresh()
+    return result
+
+
+@router.get("/api/v1/transactions/{tx_id}/contract/draft")
+def transaction_contract_draft(tx_id: str, request: Request, tx_ids: str = ""):
+    """Vorschlag für einen neuen Vertrag aus diesem Umsatz, nur mit Buchungen, die die Person sieht."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    parsed = _transaction_id(tx_id)
+    if parsed is None or not household.sees_transaction(get_db(), device.person_id, parsed):
+        return _not_found("Buchung")
+    try:
+        return contract_links.draft(get_db(), parsed, _view(device), contract_links.parse_ids(tx_ids))
+    except contract_links.LinkError as error:
+        return _plan_error(error)
+
+
+@router.post("/api/v1/transactions/{tx_id}/contract")
+async def create_transaction_contract(tx_id: str, request: Request):
+    """Aus einem Umsatz einen Vertrag anlegen, samt den angehakten und künftigen Buchungen."""
+    device = _authenticated_device(request)
+    if isinstance(device, Response):
+        return device
+    db = get_db()
+    parsed = _transaction_id(tx_id)
+    if parsed is None or not household.sees_transaction(db, device.person_id, parsed):
+        return _not_found("Buchung")
+    payload = await _json_object(request)
+    if payload is None:
+        return _error(400, "invalid_request", "Ungültige Anfrage.")
+    try:
+        result = contract_links.create(db, parsed, payload, _view(device))
+    except contract_links.LinkError as error:
+        return _plan_error(error)
+    row = db.one("SELECT * FROM transactions WHERE id = ?", (parsed,))
+    audit.note(f"{audit.tx_label(row)}: {contract_links.created_note(result)}", row["account_id"])
     services.schedule_refresh()
     return result
 
