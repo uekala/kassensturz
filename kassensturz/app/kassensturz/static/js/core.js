@@ -121,6 +121,8 @@ export const SAVINGS_KINDS = new Set(["tagesgeld", "sparkonto", ...VALUE_KINDS])
 export const MATURING_KINDS = new Set(["festgeld", "kredit"]);
 // Konten mit Sparrate: Der Wert wächst jeden Monat um die Einzahlung.
 export const SAVING_KINDS = new Set(["depot", "vl"]);
+// Woraus eine Sparrate kommen kann: Konten mit eingetragenem Wert, wie SOURCE_KINDS in sparrate.py.
+export const SAVING_SOURCE_KINDS = new Set(["depot", "festgeld", "vl"]);
 export const GROUP_LABEL = { alltag: "Alltag", ruecklagen: "Rücklagen", depots: "Depots", immobilien: "Immobilien", sachwerte: "Sachwerte", kredite: "Kredite" };
 
 export const ICON = {

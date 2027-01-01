@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.217
+
+- Sparrate aus einem anderen Konto: Beim Depot und beim VL-Vertrag lässt sich unter „Kommt aus“ ein Konto mit
+  eingetragenem Wert wählen, etwa das Verrechnungskonto beim selben Broker. Am Termin wächst das Depot, und der Wert
+  des anderen Kontos sinkt um die Sparrate. Bisher blieb er stehen, und das Vermögen stieg jeden Monat zu weit.
+
 ## 0.3.216
 
 - Kinderhandys: Ist „Offene Budgets abziehen“ eingeschaltet, mindern die Budgets des Haushalts dort nicht mehr
