@@ -835,6 +835,10 @@ betroffen sind Auswertung und Budgets. Hast du die Ursache gefunden oder ist sie
 über *Geprüft, Hinweis ausblenden* aus. Der erste Abruf eines Kontos legt nur den Ausgangspunkt fest. Für Konten ohne
 Bankabruf gibt es keinen Selbsttest.
 
+An Wochenenden und Feiertagen buchen manche Banken sofort, nennen als Buchungstag aber erst den nächsten Bankarbeitstag.
+Solche Buchungen stehen in der Liste mit dem späteren Datum, im Kontostand der Bank sind sie schon enthalten. Kassensturz
+zählt sie deshalb nicht noch einmal dazu.
+
 ## Umbuchungen und doppelte Ausgaben
 
 Ein Einkauf über PayPal taucht zweimal auf: als Abbuchung „PayPal Europe“ auf dem Girokonto und als Zahlung an den Händler im

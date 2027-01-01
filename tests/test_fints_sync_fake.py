@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from fints.client import FinTSOperations, NeedTANResponse
 
-from kassensturz import fints_sync
+from kassensturz import fints_sync, ledger
 
 GIRO_IBAN = "DE00123456780000000001"
 TAGESGELD_IBAN = "DE00123456780000000002"
@@ -200,6 +200,26 @@ def test_second_fetch_starts_ten_days_before_the_last_booking_and_skips_known_on
     assert summary["added"] == 0 and summary["skipped"] == 3
     starts = [c[2] for c in bank.calls if isinstance(c, tuple) and c[0] == "transactions"]
     assert starts[0] == date.today() - timedelta(days=1 + 10)
+
+
+def test_holiday_bookings_with_a_later_date_keep_the_bank_balance(db, bank, monkeypatch):
+    """Am Feiertag bucht die Bank sofort, nennt aber den nächsten Bankarbeitstag."""
+    def shown():
+        return ledger.current_balance(db, db.one("SELECT * FROM accounts WHERE iban = ?", (GIRO_IBAN,)))
+
+    def fetch():
+        conn = db.one("SELECT * FROM connections WHERE id = ?", (cid,))
+        fints_sync._sync(fints_sync.Job(cid, "x"), conn, "00000", None, background=False)
+
+    cid = _connection(db)["id"]
+    fetch()
+    assert shown() == 123456
+    rows = [_tx(-3, 100000, "Eigenes Konto", "Eingang"), _tx(-3, -150000, "Eigenes Konto", "Ausgang")]
+    monkeypatch.setattr(bank, "get_transactions", lambda account, start, end: rows if account.iban == GIRO_IBAN else [])
+    monkeypatch.setattr(bank, "get_balance", lambda account: SimpleNamespace(
+        amount=SimpleNamespace(amount=Decimal(73456) / 100), date=date.today()))
+    fetch()
+    assert shown() == 73456
 
 
 def test_several_tan_mechanisms_are_asked_once_by_hand_but_never_in_the_background(db, bank):

@@ -193,6 +193,8 @@ def net_worth_history(db: Database, months: int = 12, today: date | None = None)
             else:
                 later = db.scalar("SELECT COALESCE(SUM(amount_cents), 0) FROM transactions WHERE account_id = ? "
                                   "AND booking_date > ?", (a["id"], iso))
+                if day == today:
+                    later -= booked_ahead_today(db, a, today)
                 total += a["balance_now"] - later
         out.append({"date": iso, "cents": total})
     return out
@@ -231,6 +233,44 @@ def check_balance(db: Database, account_id: int, bank_cents: int, today: date | 
                "(SELECT id FROM balance_checks WHERE account_id = ? ORDER BY id DESC LIMIT ?)",
                (account_id, account_id, DRIFT_KEEP))
     return diff
+
+
+def booked_ahead(db: Database, account_id: int, on: str, today: date | None = None) -> int:
+    """Summe der Buchungen mit späterem Buchungstag, die im Kontostand vom Tag ``on`` schon enthalten sind.
+
+    An Feiertagen und Wochenenden (etwa ING) bucht die Bank sofort, nennt aber den nächsten Bankarbeitstag. Der
+    Kontostand von heute ist dann schon der danach. Nur wenn der Selbsttest zeigt, dass er sich durch genau diese
+    Buchungen nicht geändert hat, fehlen sie darin noch. Ein Stand von einem früheren Tag enthält sie nie."""
+    if on < (today or date.today()).isoformat():
+        return 0
+    kind = db.scalar("SELECT kind FROM accounts WHERE id = ?", (account_id,))
+    ahead = [t for t in db.query("SELECT id, amount_cents, counterparty, purpose, booking_text FROM transactions WHERE account_id = ? "
+                                 "AND booking_date > ? AND source IN ('fints', 'openbanking')", (account_id, on))
+             if not outside_balance(kind, t)]
+    if not ahead:
+        return 0
+    total = sum(t["amount_cents"] for t in ahead)
+    checks = db.query("SELECT last_tx_id, diff_cents FROM balance_checks WHERE account_id = ?", (account_id,))
+    first = min(t["id"] for t in ahead)
+    # Abweichung, seit diese Buchungen da sind, und insgesamt (falls inzwischen andere fällig wurden).
+    unexplained = (sum(c["diff_cents"] for c in checks if c["last_tx_id"] >= first), sum(c["diff_cents"] for c in checks))
+    return 0 if -total in unexplained else total
+
+
+def booked_ahead_today(db: Database, account: dict, today: date) -> int:
+    """Wie ``booked_ahead``, für Verläufe: was im heutigen Kontostand schon steckt, aber später gebucht ist."""
+    if account.get("balance_date") != today.isoformat():
+        return 0
+    return booked_ahead(db, account["id"], today.isoformat(), today)
+
+
+def set_bank_balance(db: Database, account_id: int, cents: int, on: str, today: date | None = None) -> None:
+    """Kontostand aus einem Bankabruf: erst der Selbsttest, dann der Stichtag.
+
+    ``current_balance`` zählt alles nach dem Stichtag dazu. Was die Bank schon mitgerechnet hat, wird deshalb
+    vorher herausgenommen, sonst stünde es doppelt im Kontostand."""
+    check_balance(db, account_id, cents, today)
+    set_balance_anchor(db, account_id, int(cents) - booked_ahead(db, account_id, on, today), on)
 
 
 def note_backfill(db: Database, account_id: int, cents: int) -> None:
@@ -338,7 +378,10 @@ def balance_series(db: Database, account_ids: list[int], start: date, end: date)
     )
     per_day = {r["booking_date"]: r["s"] for r in rows}
     future_sum = sum(v for k, v in per_day.items() if k > today.isoformat())
-    bal = total_now - future_sum  # Stand Ende heute ohne zukünftig datierte Buchungen
+    # Stand Ende heute ohne zukünftig datierte Buchungen, außer die Bank hat sie heute schon mitgerechnet
+    ahead = sum(booked_ahead_today(db, a, today) for a in accounts)
+    bal = total_now - future_sum + ahead
+    per_day[today.isoformat()] = per_day.get(today.isoformat(), 0) + ahead
     series = {}
     d = today
     while d >= start:
